@@ -2,12 +2,17 @@ import { describe, expect, it, vi } from 'vitest';
 import type { Mock } from 'vitest';
 import { AgentRunContext } from '../../../../shared/agent-capability';
 import { Call } from '../../domain/entities/call.entity';
+import { CallGroupScore } from '../../domain/entities/call-group-score.entity';
 import { CallMetricScore } from '../../domain/entities/call-metric-score.entity';
 import { CallSummary } from '../../domain/entities/call-summary.entity';
 import { CallTag } from '../../domain/entities/call-tag.entity';
 import { CallTranscriptLine } from '../../domain/entities/call-transcript-line.entity';
 import { CallId } from '../../domain/value-objects/call-id.value-object';
-import { CallNotFoundError, VocalAiRequestError } from '../../domain/errors';
+import { CallNotFoundError, TranscriptNotLoadedError } from '../../domain/errors';
+import { CallCustomFields } from '../../domain/value-objects/call-custom-fields.value-object';
+import { CallFileInfo } from '../../domain/value-objects/call-file-info.value-object';
+import { CallSpeechStats } from '../../domain/value-objects/call-speech-stats.value-object';
+import type { VocalAiGatewayPort } from '../../domain/ports/vocal-ai-gateway.port';
 import type { GetCallDetailUseCase } from '../../application/use-cases/get-call-detail.use-case';
 import type { GetCallStatsUseCase } from '../../application/use-cases/get-call-stats.use-case';
 import type { GetCallTranscriptUseCase } from '../../application/use-cases/get-call-transcript.use-case';
@@ -23,6 +28,29 @@ function buildCall(overrides: Partial<Parameters<typeof Call.create>[0]> = {}): 
         manager: 'Иванов',
         client: 'Клиент',
         callType: 'inbound',
+        managerExternalId: null,
+        connectionTitle: null,
+        spaceId: null,
+        mark: null,
+        file: new CallFileInfo({
+            fileId: null,
+            name: null,
+            extension: null,
+            sizeKb: null,
+            durationSeconds: null,
+            isDeleted: false,
+        }),
+        speech: new CallSpeechStats({
+            managerSpeed: null,
+            managerPart: null,
+            clientSpeed: null,
+            clientPart: null,
+        }),
+        emotions: null,
+        isTranscription: true,
+        isScored: true,
+        transcriptionFailedAttempts: 0,
+        customFields: CallCustomFields.empty(),
         callCreatedAt: new Date('2026-01-10T10:00:00Z'),
         callCompletedAt: new Date('2026-01-10T10:20:00Z'),
         scoredAt: null,
@@ -39,6 +67,10 @@ interface Fixture {
     getCallDetail: { execute: MockedFn<GetCallDetailUseCase['execute']> };
     getCallTranscript: { execute: MockedFn<GetCallTranscriptUseCase['execute']> };
     getCallStats: { execute: MockedFn<GetCallStatsUseCase['execute']> };
+    gateway: {
+        listCalls: Mock<VocalAiGatewayPort['listCalls']>;
+        getCallDetail: Mock<VocalAiGatewayPort['getCallDetail']>;
+    };
     tools: VocalAiTools;
 }
 
@@ -59,6 +91,11 @@ function createFixture(): Fixture {
             .fn<GetCallStatsUseCase['execute']>()
             .mockResolvedValue({ callCount: 0, averageScore: null, problematicShare: 0 }),
     };
+    // Test double: tools have no gateway dependency, so every method must stay uncalled.
+    const gateway = {
+        listCalls: vi.fn<VocalAiGatewayPort['listCalls']>(),
+        getCallDetail: vi.fn<VocalAiGatewayPort['getCallDetail']>(),
+    };
     const deps: VocalAiToolsDeps = {
         listCalls: listCalls as unknown as ListCallsUseCase,
         getCallDetail: getCallDetail as unknown as GetCallDetailUseCase,
@@ -67,7 +104,7 @@ function createFixture(): Fixture {
     };
     const ctx = AgentRunContext.create({ userId: 'me', threadId: 'thread-1' });
     const tools = createVocalAiTools(deps, ctx);
-    return { listCalls, getCallDetail, getCallTranscript, getCallStats, tools };
+    return { listCalls, getCallDetail, getCallTranscript, getCallStats, gateway, tools };
 }
 
 async function call(
@@ -184,28 +221,52 @@ describe('get_call', () => {
             totalScore: 80,
             maxScore: 100,
             metricScores: [
-                new CallMetricScore({
-                    callId: 42,
-                    metricId: 'm-1',
-                    metricTitle: 'Приветствие',
-                    scoreValue: 5,
-                    maxScore: 5,
-                    reason: null,
-                    recommendations: null,
-                    isException: false,
-                }),
+                {
+                    score: new CallMetricScore({
+                        callId: 42,
+                        metricId: 'm-1',
+                        metricGroupId: 'g-1',
+                        scoreValue: 5,
+                        maxScore: 5,
+                        isSumScore: false,
+                        reason: null,
+                        recommendations: null,
+                        isException: false,
+                        citations: [],
+                        editedBy: null,
+                        editedAt: null,
+                    }),
+                    title: 'Приветствие',
+                },
+            ],
+            groupScores: [
+                {
+                    score: new CallGroupScore({
+                        callId: 42,
+                        groupId: 'g-1',
+                        scoreSum: 4,
+                        scoreSumMax: 5,
+                    }),
+                    name: 'Начало разговора',
+                },
             ],
             tags: [
-                new CallTag({
-                    callId: 42,
-                    tagId: 't-1',
-                    tagTitle: 'Жалоба',
+                {
+                    tag: new CallTag({ callId: 42, tagId: 't-1', tagValueId: 'tv-1' }),
+                    title: 'Жалоба',
                     value: 'да',
-                    valueDescription: null,
-                }),
+                    description: null,
+                },
             ],
             summaries: [
-                new CallSummary({ callId: 42, summaryTitle: 'Итог', summaryText: 'Текст' }),
+                {
+                    summary: new CallSummary({
+                        callId: 42,
+                        summaryTypeId: 's-1',
+                        summaryText: 'Текст',
+                    }),
+                    title: 'Итог',
+                },
             ],
         });
 
@@ -223,6 +284,21 @@ describe('get_call', () => {
         expect((result.call as { metricScores: unknown[] }).metricScores).toHaveLength(1);
         expect((result.call as { tags: unknown[] }).tags).toHaveLength(1);
         expect((result.call as { summaries: unknown[] }).summaries).toHaveLength(1);
+        const named = result.call as {
+            metricScores: Record<string, unknown>[];
+            groupScores: Record<string, unknown>[];
+            tags: Record<string, unknown>[];
+            summaries: Record<string, unknown>[];
+        };
+        expect(named.metricScores[0]).toMatchObject({ metricTitle: 'Приветствие', scoreValue: 5 });
+        expect(named.groupScores[0]).toEqual({
+            groupId: 'g-1',
+            groupName: 'Начало разговора',
+            scoreSum: 4,
+            scoreSumMax: 5,
+        });
+        expect(named.tags[0]).toMatchObject({ tagTitle: 'Жалоба', value: 'да' });
+        expect(named.summaries[0]).toMatchObject({ summaryTitle: 'Итог', summaryText: 'Текст' });
         expect(result.call).not.toHaveProperty('transcript');
     });
 
@@ -253,6 +329,7 @@ describe('get_call_transcript', () => {
         const { getCallTranscript, tools } = createFixture();
         const line = new CallTranscriptLine({
             callId: 42,
+            lineId: 1001,
             lineIndex: 0,
             speakerName: 'Иванов',
             speakerRole: 'manager',
@@ -286,16 +363,23 @@ describe('get_call_transcript', () => {
         expect(String(result.error)).toMatch(/не найден/i);
     });
 
-    it('returns a readable error instead of throwing when the lazy fetch from VocalAI fails', async () => {
-        const { getCallTranscript, tools } = createFixture();
-        getCallTranscript.execute.mockRejectedValue(
-            new VocalAiRequestError('VocalAI listCalls failed with HTTP 503'),
-        );
+    it('answers that the transcript is not loaded yet and never calls the gateway', async () => {
+        const { getCallTranscript, gateway, tools } = createFixture();
+        getCallTranscript.execute.mockRejectedValue(new TranscriptNotLoadedError(new CallId(42)));
 
         const result = await call(tools.getCallTranscript, { callId: 42 });
 
         expect(result.found).toBe(false);
-        expect(typeof result.error).toBe('string');
+        expect(result.lines).toEqual([]);
+        expect(String(result.error)).toMatch(/ещё не загружена/i);
+        expect(gateway.getCallDetail).toHaveBeenCalledTimes(0);
+        expect(gateway.listCalls).toHaveBeenCalledTimes(0);
+    });
+
+    it('does not mention lazy loading in the tool description', () => {
+        const { tools } = createFixture();
+
+        expect(tools.getCallTranscript.description).not.toMatch(/ленив/i);
     });
 });
 

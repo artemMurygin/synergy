@@ -5,14 +5,15 @@ import { ArgumentInvalidError, BaseError } from '../../../../shared/errors';
 import type {
     CallDetailView,
     GetCallDetailUseCase,
+    NamedCallSummary,
+    NamedCallTag,
+    NamedGroupScore,
+    NamedMetricScore,
 } from '../../application/use-cases/get-call-detail.use-case';
 import type { GetCallStatsUseCase } from '../../application/use-cases/get-call-stats.use-case';
 import type { GetCallTranscriptUseCase } from '../../application/use-cases/get-call-transcript.use-case';
 import type { ListCallsUseCase } from '../../application/use-cases/list-calls.use-case';
 import type { Call } from '../../domain/entities/call.entity';
-import type { CallMetricScore } from '../../domain/entities/call-metric-score.entity';
-import type { CallSummary } from '../../domain/entities/call-summary.entity';
-import type { CallTag } from '../../domain/entities/call-tag.entity';
 import type { CallTranscriptLine } from '../../domain/entities/call-transcript-line.entity';
 import { CallId } from '../../domain/value-objects/call-id.value-object';
 import { VocalAiErrorCode } from '../../domain/errors';
@@ -54,9 +55,8 @@ function explain(error: unknown): string {
         switch (error.code) {
             case VocalAiErrorCode.CallNotFound:
                 return 'Звонок не найден в локальном хранилище';
-            case VocalAiErrorCode.RequestFailed:
-            case VocalAiErrorCode.AuthenticationFailed:
-                return 'Не удалось загрузить транскрипцию из VocalAI, попробуйте ещё раз позже';
+            case VocalAiErrorCode.TranscriptNotLoaded:
+                return 'Транскрипция ещё не загружена: звонок найден, но его детализация не синхронизирована. Попробуйте позже';
             default:
                 if (error instanceof ArgumentInvalidError) {
                     return `Некорректное значение: ${error.message}`;
@@ -119,29 +119,45 @@ function presentCall(call: Call): Record<string, unknown> {
     };
 }
 
-function presentMetricScore(score: CallMetricScore): Record<string, unknown> {
+function presentMetricScore({ score, title }: NamedMetricScore): Record<string, unknown> {
     return {
         metricId: score.metricId,
-        metricTitle: score.metricTitle,
+        metricTitle: title,
+        groupId: score.metricGroupId,
         scoreValue: score.scoreValue,
         maxScore: score.maxScore,
+        isSumScore: score.isSumScore,
         reason: score.reason,
         recommendations: score.recommendations,
         isException: score.isException,
     };
 }
 
-function presentTag(tag: CallTag): Record<string, unknown> {
+function presentGroupScore({ score, name }: NamedGroupScore): Record<string, unknown> {
     return {
-        tagId: tag.tagId,
-        tagTitle: tag.tagTitle,
-        value: tag.value,
-        valueDescription: tag.valueDescription,
+        groupId: score.groupId,
+        groupName: name,
+        scoreSum: score.scoreSum,
+        scoreSumMax: score.scoreSumMax,
     };
 }
 
-function presentSummary(summary: CallSummary): Record<string, unknown> {
-    return { summaryTitle: summary.summaryTitle, summaryText: summary.summaryText };
+function presentTag({ tag, title, value, description }: NamedCallTag): Record<string, unknown> {
+    return {
+        tagId: tag.tagId,
+        tagTitle: title,
+        tagValueId: tag.tagValueId,
+        value,
+        valueDescription: description,
+    };
+}
+
+function presentSummary({ summary, title }: NamedCallSummary): Record<string, unknown> {
+    return {
+        summaryTypeId: summary.summaryTypeId,
+        summaryTitle: title,
+        summaryText: summary.summaryText,
+    };
 }
 
 function presentCallDetail(detail: CallDetailView): Record<string, unknown> {
@@ -154,6 +170,7 @@ function presentCallDetail(detail: CallDetailView): Record<string, unknown> {
         totalScore: detail.totalScore,
         maxScore: detail.maxScore,
         metricScores: detail.metricScores.map(presentMetricScore),
+        groupScores: detail.groupScores.map(presentGroupScore),
         tags: detail.tags.map(presentTag),
         summaries: detail.summaries.map(presentSummary),
     };
@@ -170,9 +187,8 @@ function presentTranscriptLine(line: CallTranscriptLine): Record<string, unknown
 }
 
 /**
- * Tools of the vocal-ai agent: read calls and their analytics from the local sync store, with a
- * lazy fetch of the transcript as the only tool that can reach the external VocalAI API
- * (indirectly, through GetCallTranscriptUseCase). The run context is unused today because no
+ * Tools of the vocal-ai agent: read calls and their analytics from the local sync store only;
+ * no tool reaches the external VocalAI API. The run context is unused today because no
  * tool filters by the acting user; it is kept in the signature for parity with other capabilities.
  */
 // eslint-disable-next-line @typescript-eslint/explicit-function-return-type -- tool() generics are inferred per tool
@@ -216,7 +232,7 @@ export function createVocalAiTools(deps: VocalAiToolsDeps, _ctx: AgentRunContext
         {
             name: 'get_call',
             description:
-                'Детали звонка по идентификатору: метрики чек-листа, теги, AI-саммари и общая оценка, без текста транскрипции. Возвращает явную ошибку, если звонок не найден. Внешний VocalAI API не вызывается.',
+                'Детали звонка по идентификатору: метрики чек-листа с названиями, баллы по группам метрик, теги (название и значение), AI-саммари с названиями блоков и общая оценка, без текста транскрипции. Возвращает явную ошибку, если звонок не найден. Внешний VocalAI API не вызывается.',
             schema: z.object({
                 callId: z.number().int().describe('Идентификатор звонка'),
             }),
@@ -236,7 +252,7 @@ export function createVocalAiTools(deps: VocalAiToolsDeps, _ctx: AgentRunContext
         {
             name: 'get_call_transcript',
             description:
-                'Полный текст транскрипции звонка по его идентификатору. Если транскрипция ещё не сохранена локально, инструмент сам дожидается её ленивой загрузки перед возвратом результата.',
+                'Полный текст транскрипции звонка по его идентификатору из локального хранилища. Если транскрипция ещё не загружена (детализация звонка не синхронизирована), возвращает сообщение об этом; внешний VocalAI API не вызывается.',
             schema: z.object({
                 callId: z.number().int().describe('Идентификатор звонка'),
             }),

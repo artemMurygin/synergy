@@ -11,13 +11,20 @@ import {
     BACKFILL_PAGE_WINDOW_MS,
     BackfillProjectCallsUseCase,
 } from './application/use-cases/backfill-project-calls.use-case';
+import { FetchCallDetailUseCase } from './application/use-cases/fetch-call-detail.use-case';
 import { GetCallDetailUseCase } from './application/use-cases/get-call-detail.use-case';
 import { GetCallStatsUseCase } from './application/use-cases/get-call-stats.use-case';
 import { GetCallTranscriptUseCase } from './application/use-cases/get-call-transcript.use-case';
 import { ListCallsUseCase } from './application/use-cases/list-calls.use-case';
-import { SyncProjectCallsUseCase } from './application/use-cases/sync-project-calls.use-case';
+import {
+    SyncProjectCallsUseCase,
+    VOCAL_AI_DETAIL_SWEEP_BATCH,
+} from './application/use-cases/sync-project-calls.use-case';
+import { SyncReferenceDataUseCase } from './application/use-cases/sync-reference-data.use-case';
+import { CallDetailQueuePort } from './domain/ports/call-detail-queue.port';
 import { CallRepositoryPort } from './domain/ports/call-repository.port';
 import { CallTranscriptRepositoryPort } from './domain/ports/call-transcript-repository.port';
+import { ReferenceRepositoryPort } from './domain/ports/reference-repository.port';
 import { SyncCursorRepositoryPort } from './domain/ports/sync-cursor-repository.port';
 import { VocalAiGatewayPort } from './domain/ports/vocal-ai-gateway.port';
 import type {
@@ -26,11 +33,16 @@ import type {
 } from './infrastructure/vocal-ai/vocal-ai-gateway.adapter';
 import { VocalAiGateway } from './infrastructure/vocal-ai/vocal-ai-gateway.adapter';
 import { QUEUE_NAMES } from './infrastructure/queue/queue.constants';
+import { BullMqCallDetailQueue } from './infrastructure/queue/bullmq-call-detail-queue';
+import { VocalAiReferenceScheduler } from './infrastructure/queue/vocal-ai-reference-scheduler';
 import { VocalAiSyncScheduler } from './infrastructure/queue/vocal-ai-sync-scheduler';
 import { CallRepository } from './infrastructure/persistence/slonik-call.repository';
 import { CallTranscriptRepository } from './infrastructure/persistence/slonik-call-transcript.repository';
+import { ReferenceRepository } from './infrastructure/persistence/slonik-reference.repository';
 import { SyncCursorRepository } from './infrastructure/persistence/slonik-sync-cursor.repository';
 import { VocalAiAgentCapability } from './interface/agent/vocal-ai-agent.capability';
+import { VocalAiCallDetailProcessor } from './interface/queue/vocal-ai-call-detail.processor';
+import { VocalAiReferenceProcessor } from './interface/queue/vocal-ai-reference.processor';
 import { VocalAiSyncProcessor } from './interface/queue/vocal-ai-sync.processor';
 
 const BACKFILL_PAGE_WINDOW_DAYS = 1;
@@ -83,11 +95,22 @@ function createVocalAiHttpClient(baseUrl: string): VocalAiHttpClient {
                 },
             }),
         }),
+        // Retry/backoff of detail jobs are set per job by BullMqCallDetailQueue; the rate limit is on the worker.
+        BullModule.registerQueue({ name: QUEUE_NAMES.VOCAL_AI_CALL_DETAIL }),
+        BullModule.registerQueue({ name: QUEUE_NAMES.VOCAL_AI_REFERENCE }),
     ],
     providers: [
         { provide: CallRepositoryPort, useClass: CallRepository },
         { provide: CallTranscriptRepositoryPort, useClass: CallTranscriptRepository },
         { provide: SyncCursorRepositoryPort, useClass: SyncCursorRepository },
+        { provide: ReferenceRepositoryPort, useClass: ReferenceRepository },
+        { provide: CallDetailQueuePort, useClass: BullMqCallDetailQueue },
+        {
+            provide: VOCAL_AI_DETAIL_SWEEP_BATCH,
+            inject: [ConfigService],
+            useFactory: (config: ConfigService<Env, true>): number =>
+                config.get('VOCAL_AI_DETAIL_SWEEP_BATCH', { infer: true }),
+        },
         {
             provide: VocalAiGatewayPort,
             inject: [ConfigService],
@@ -124,6 +147,8 @@ function createVocalAiHttpClient(baseUrl: string): VocalAiHttpClient {
             },
         },
         BackfillProjectCallsUseCase,
+        SyncReferenceDataUseCase,
+        FetchCallDetailUseCase,
         SyncProjectCallsUseCase,
         ListCallsUseCase,
         GetCallDetailUseCase,
@@ -131,6 +156,9 @@ function createVocalAiHttpClient(baseUrl: string): VocalAiHttpClient {
         GetCallStatsUseCase,
         VocalAiSyncScheduler,
         VocalAiSyncProcessor,
+        VocalAiCallDetailProcessor,
+        VocalAiReferenceScheduler,
+        VocalAiReferenceProcessor,
         {
             provide: VOCAL_AI_AGENT_CAPABILITY,
             inject: [
