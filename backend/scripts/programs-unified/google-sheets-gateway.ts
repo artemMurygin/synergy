@@ -1,6 +1,6 @@
 import type { TokenProvider } from './google-auth';
-import type { Header, HeaderGateway } from './header';
-import type { CellLink, SheetGrid, SheetsGateway } from './sheet-merge';
+import { splitMergesAtFrozen, type Header, type HeaderGateway } from './header';
+import type { CellLink, CellWrite, SheetGrid, SheetsGateway } from './sheet-merge';
 
 interface CellData {
     userEnteredValue?: { stringValue: string };
@@ -25,7 +25,9 @@ interface SheetProps {
     readonly sheetId: number;
     readonly rowCount: number;
     readonly columnCount: number;
+    readonly frozenColumnCount: number;
 }
+
 
 /** Дописать строки/колонки сетки, если запись выходит за её границы (updateCells за границей сетки — ошибка API). */
 function growRequests(props: SheetProps, rows: number, columns: number): unknown[] {
@@ -104,14 +106,15 @@ export class GoogleSheetsGateway implements SheetsGateway, HeaderGateway {
             sheetId: props.sheetId,
             rowCount: props.gridProperties?.rowCount ?? Number.POSITIVE_INFINITY,
             columnCount: props.gridProperties?.columnCount ?? Number.POSITIVE_INFINITY,
+            frozenColumnCount: props.gridProperties?.frozenColumnCount ?? 0,
         };
     }
 
-    private async sheetIdOf(sheet: string): Promise<number> {
-        return (await this.propsOf(sheet)).sheetId;
-    }
-
-    /** Вставка колонок; в конце сетки (index >= числа колонок) — дописывание колонок, insertDimension там не работает. */
+    /**
+     * Вставка колонок; в конце сетки (index >= числа колонок) — дописывание колонок, insertDimension там не работает.
+     * Вставка внутри закреплённой зоны (index < frozenColumnCount) явно увеличивает число закреплённых колонок
+     * в том же batchUpdate: закреплённая часть шапки остаётся той же, только шире.
+     */
     async insertColumns(sheet: string, index: number, count: number): Promise<void> {
         const props = await this.propsOf(sheet);
         const sheetId = props.sheetId;
@@ -119,8 +122,12 @@ export class GoogleSheetsGateway implements SheetsGateway, HeaderGateway {
             await this.batchUpdate([{ appendDimension: { sheetId, dimension: 'COLUMNS', length: index + count - props.columnCount } }]);
             return;
         }
+        const frozen = index < props.frozenColumnCount
+            ? [{ updateSheetProperties: { properties: { sheetId, gridProperties: { frozenColumnCount: props.frozenColumnCount + count } }, fields: 'gridProperties.frozenColumnCount' } }]
+            : [];
         await this.batchUpdate([
             { insertDimension: { range: { sheetId, dimension: 'COLUMNS', startIndex: index, endIndex: index + count }, inheritFromBefore: index > 0 } },
+            ...frozen,
         ]);
     }
 
@@ -150,9 +157,38 @@ export class GoogleSheetsGateway implements SheetsGateway, HeaderGateway {
         ]);
     }
 
-    /** Шапка одним batchUpdate: снять объединения строк 1–3 в ширине шапки, записать строки 1–4, объединить заново. */
+    /**
+     * Точечная запись ячеек одним batchUpdate (по `updateCells` на ячейку): соседние ячейки не трогаются,
+     * у ячеек со ссылкой — `textFormatRuns` с `link`.
+     */
+    async writeCells(sheet: string, cells: readonly CellWrite[]): Promise<void> {
+        if (cells.length === 0) return;
+        const props = await this.propsOf(sheet);
+        const rows = Math.max(...cells.map((c) => c.row));
+        const columns = Math.max(...cells.map((c) => c.column + 1));
+        await this.batchUpdate([
+            ...growRequests(props, rows, columns),
+            ...cells.map((c) => {
+                const cell: CellData = c.value === '' ? {} : { userEnteredValue: { stringValue: c.value } };
+                if (c.hyperlink && c.value !== '') cell.textFormatRuns = [{ startIndex: 0, format: { link: { uri: c.hyperlink } } }];
+                return {
+                    updateCells: {
+                        range: { sheetId: props.sheetId, startRowIndex: c.row - 1, endRowIndex: c.row, startColumnIndex: c.column, endColumnIndex: c.column + 1 },
+                        rows: [{ values: [cell] }],
+                        fields: 'userEnteredValue,textFormatRuns',
+                    },
+                };
+            }),
+        ]);
+    }
+
+    /**
+     * Шапка одним batchUpdate: снять объединения строк 1–3 в ширине шапки, записать строки 1–4, объединить заново.
+     * Объединения разбиваются по границе закреплённых колонок (Sheets API не объединяет через неё).
+     */
     async writeHeader(sheet: string, header: Header): Promise<void> {
-        const sheetId = await this.sheetIdOf(sheet);
+        const props = await this.propsOf(sheet);
+        const sheetId = props.sheetId;
         const data = cellRows(header.rows);
         const width = data[0]?.values.length ?? 0;
         await this.batchUpdate([
@@ -164,7 +200,7 @@ export class GoogleSheetsGateway implements SheetsGateway, HeaderGateway {
                     fields: 'userEnteredValue',
                 },
             },
-            ...header.merges.map((m) => ({
+            ...splitMergesAtFrozen(header.merges, props.frozenColumnCount).map((m) => ({
                 mergeCells: {
                     range: { sheetId, startRowIndex: m.row, endRowIndex: m.row + 1, startColumnIndex: m.startColumn, endColumnIndex: m.endColumn + 1 },
                     mergeType: 'MERGE_ALL',

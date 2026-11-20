@@ -18,6 +18,11 @@ describe('parseArgs', () => {
         expect(parseArgs(['validate', '--batch', '01-spo']).dryRun).toBeUndefined();
     });
 
+    it('merge --deferred [--dry-run]: дозапись отложенных значений', () => {
+        expect(parseArgs(['merge', '--deferred', '--batch', '01-spo', '--dry-run'])).toMatchObject({ command: 'merge', batch: '01-spo', deferred: true, dryRun: true });
+        expect(parseArgs(['merge', '--batch', '01-spo']).deferred).toBeUndefined();
+    });
+
     it.each([
         [['write', '--book', 'cp', '--sheet', 'СПО']],
         [['manifest', '--book', 'xx', '--sheet', 'СПО']],
@@ -26,6 +31,7 @@ describe('parseArgs', () => {
         [['validate', '--batch', '01-spo', '--dry-run']],
         [['extract-input', '--book', 'cp', '--sheet', 'СПО', '--batch', 'b', '--chunk', '0']],
         [['merge', '--batch']],
+        [['add-fields', '--deferred', '--batch', '01-spo']],
     ])('отклоняет неверные аргументы %j', (argv) => {
         expect(() => parseArgs(argv)).toThrow();
     });

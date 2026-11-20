@@ -7,7 +7,7 @@ interface Call {
     readonly body?: any;
 }
 
-function fakeFetch(calls: Call[], gridProperties?: { rowCount: number; columnCount: number }): typeof fetch {
+function fakeFetch(calls: Call[], gridProperties?: { rowCount: number; columnCount: number; frozenColumnCount?: number }): typeof fetch {
     return (async (input: string | URL | Request, init?: RequestInit) => {
         const url = String(input);
         calls.push({ url, method: init?.method ?? 'GET', body: init?.body ? JSON.parse(String(init.body)) : undefined });
@@ -88,5 +88,64 @@ describe('GoogleSheetsGateway: границы сетки', () => {
         expect(write.updateCells.range).toEqual({ sheetId: 42, startRowIndex: 4, endRowIndex: 6, startColumnIndex: 3, endColumnIndex: 5 });
         expect(write.updateCells.fields).toBe('userEnteredValue');
         expect(write.updateCells.rows[1].values).toEqual([{ userEnteredValue: { stringValue: 'z' } }, {}]);
+    });
+});
+
+describe('GoogleSheetsGateway: закреплённые колонки', () => {
+    it('writeHeader не объединяет через границу закреплённых колонок (фикстура: 8 закреплённых, группа A–I)', async () => {
+        const calls: Call[] = [];
+        const gateway = new GoogleSheetsGateway('book', tokens, fakeFetch(calls, { rowCount: 100, columnCount: 12, frozenColumnCount: 8 }));
+        const group = ['Паспорт программы', ...Array.from({ length: 8 }, () => ''), 'Продолжение', '', ''];
+        await gateway.writeHeader('Программы', {
+            rows: [group, Array(12).fill(''), Array(12).fill('t'), Array.from({ length: 12 }, (_, i) => `f${i}`)],
+            merges: [
+                { row: 0, startColumn: 0, endColumn: 8 },
+                { row: 0, startColumn: 9, endColumn: 11 },
+            ],
+        });
+        const requests = calls.filter((c) => c.method !== 'GET')[0].body.requests;
+        const merges = requests.filter((r: any) => r.mergeCells).map((r: any) => [r.mergeCells.range.startColumnIndex, r.mergeCells.range.endColumnIndex]);
+        // A–H (закреплённые) отдельно, I — одна ячейка без объединения, J–L как было
+        expect(merges).toEqual([
+            [0, 8],
+            [9, 12],
+        ]);
+        expect(merges.every(([start, end]: number[]) => end <= 8 || start >= 8)).toBe(true);
+    });
+
+    it('insertColumns внутри закреплённой зоны увеличивает frozenColumnCount в том же batchUpdate', async () => {
+        const calls: Call[] = [];
+        const gateway = new GoogleSheetsGateway('book', tokens, fakeFetch(calls, { rowCount: 100, columnCount: 20, frozenColumnCount: 8 }));
+        await gateway.insertColumns('Программы', 3, 1);
+        expect(calls.filter((c) => c.method !== 'GET')[0].body.requests).toEqual([
+            { insertDimension: { range: { sheetId: 42, dimension: 'COLUMNS', startIndex: 3, endIndex: 4 }, inheritFromBefore: true } },
+            { updateSheetProperties: { properties: { sheetId: 42, gridProperties: { frozenColumnCount: 9 } }, fields: 'gridProperties.frozenColumnCount' } },
+        ]);
+    });
+
+    it('insertColumns на границе и правее закреплённой зоны frozenColumnCount не меняет', async () => {
+        const calls: Call[] = [];
+        const gateway = new GoogleSheetsGateway('book', tokens, fakeFetch(calls, { rowCount: 100, columnCount: 20, frozenColumnCount: 8 }));
+        await gateway.insertColumns('Программы', 8, 1);
+        expect(calls.filter((c) => c.method !== 'GET')[0].body.requests).toEqual([
+            { insertDimension: { range: { sheetId: 42, dimension: 'COLUMNS', startIndex: 8, endIndex: 9 }, inheritFromBefore: true } },
+        ]);
+    });
+});
+
+describe('GoogleSheetsGateway.writeCells', () => {
+    it('пишет только указанные ячейки, со ссылками, одним batchUpdate', async () => {
+        const calls: Call[] = [];
+        const gateway = new GoogleSheetsGateway('book', tokens, fakeFetch(calls, { rowCount: 100, columnCount: 20 }));
+        await gateway.writeCells('Программы', [
+            { row: 7, column: 8, value: 'Факультет' },
+            { row: 9, column: 2, value: 'МБ', hyperlink: 'https://x' },
+        ]);
+        const writes = calls.filter((c) => c.method !== 'GET');
+        expect(writes).toHaveLength(1);
+        const [first, second] = writes[0].body.requests;
+        expect(first.updateCells.range).toEqual({ sheetId: 42, startRowIndex: 6, endRowIndex: 7, startColumnIndex: 8, endColumnIndex: 9 });
+        expect(first.updateCells.rows).toEqual([{ values: [{ userEnteredValue: { stringValue: 'Факультет' } }] }]);
+        expect(second.updateCells.rows[0].values[0].textFormatRuns).toEqual([{ startIndex: 0, format: { link: { uri: 'https://x' } } }]);
     });
 });

@@ -7,6 +7,7 @@
  *   npm run programs:unified -- extract-input --book cp --sheet СПО --batch 01-spo --chunk 15
  *   npm run programs:unified -- validate|coverage|reconcile --batch 01-spo
  *   npm run programs:unified -- merge|add-fields --batch 01-spo [--dry-run]
+ *   npm run programs:unified -- merge --deferred --batch 01-spo [--dry-run]   (дозапись отложенных значений слитой пачки)
  *   npm run programs:unified -- provenance-design [--batch 00-design] [--dry-run]
  *   npm run programs:unified -- service-columns [--dry-run]
  */
@@ -21,6 +22,7 @@ import {
     headerCommand,
     linkOptionsOf,
     mergeCommand,
+    mergeDeferredCommand,
     provenanceDesignCommand,
     reconcileCommand,
     scopedManifest,
@@ -69,6 +71,8 @@ export interface CliArgs {
     readonly batch?: string;
     readonly chunk?: number;
     readonly dryRun?: boolean;
+    /** `merge --deferred`: дозапись значений, отложенных слиянием (у поля не было колонки). */
+    readonly deferred?: boolean;
 }
 
 const NEEDS_SHEET: readonly Command[] = ['manifest', 'link', 'extract-input'];
@@ -81,8 +85,14 @@ export function parseArgs(argv: readonly string[]): CliArgs {
     const cmd = command as Command;
     const options = new Map<string, string>();
     let dryRun = false;
+    let deferred = false;
     for (let i = 0; i < rest.length; i++) {
         const flag = rest[i];
+        if (flag === '--deferred') {
+            if (cmd !== 'merge') throw new Error(`--deferred поддерживается только подкомандой merge`);
+            deferred = true;
+            continue;
+        }
         if (flag === '--dry-run') {
             if (!ALLOWS_DRY_RUN.includes(cmd)) throw new Error(`--dry-run не поддерживается подкомандой ${cmd}`);
             dryRun = true;
@@ -112,6 +122,7 @@ export function parseArgs(argv: readonly string[]): CliArgs {
         ...(batch === undefined ? {} : { batch }),
         ...(chunk === undefined ? {} : { chunk }),
         ...(dryRun ? { dryRun } : {}),
+        ...(deferred ? { deferred } : {}),
     };
 }
 
@@ -228,6 +239,7 @@ export async function run(args: CliArgs, deps: CommandDeps): Promise<{ summary: 
             return { summary, exitCode: r.discrepancy === 0 ? 0 : 2 };
         }
         case 'merge': {
+            if (args.deferred) return runDeferred(deps, batch, dryRun);
             const r = await mergeCommand(deps, { batch, dryRun });
             const summary = {
                 dryRun,
@@ -244,7 +256,7 @@ export async function run(args: CliArgs, deps: CommandDeps): Promise<{ summary: 
         }
         case 'add-fields': {
             const r = await addFieldsCommand(deps, { batch, dryRun });
-            return { summary: { dryRun, added: r.added, writes: r.writes.map((w) => `${w.op} ${w.sheet}`) }, exitCode: 0 };
+            return { summary: { dryRun, added: r.added, reused: r.reused, writes: r.writes.map((w) => `${w.op} ${w.sheet}`) }, exitCode: 0 };
         }
         case 'reconcile': {
             const r = await reconcileCommand(deps, { batch });
@@ -270,6 +282,27 @@ export async function run(args: CliArgs, deps: CommandDeps): Promise<{ summary: 
             return { summary: { dryRun, added: r.added, designRows: r.designRows, writes: r.writes.map((w) => `${w.op} ${w.sheet}`) }, exitCode: 0 };
         }
     }
+}
+
+/** `merge --deferred`: дозапись отложенных значений, затем (без --dry-run) reconcile; код 2 — есть расхождения. */
+async function runDeferred(deps: CommandDeps, batch: string, dryRun: boolean): Promise<{ summary: unknown; exitCode: number }> {
+    const r = await mergeDeferredCommand(deps, { batch, dryRun });
+    const summary: Record<string, unknown> = {
+        dryRun,
+        deferred: r.deferred,
+        written: r.written.length,
+        alreadyWritten: r.alreadyWritten.length,
+        existingProgram: r.existingProgram.length,
+        nonEmpty: r.nonEmpty.length,
+        notFound: r.notFound.length,
+        noColumn: r.noColumn.length,
+        noColumnByField: r.noColumnByField,
+        originRows: r.originRows,
+    };
+    if (dryRun) return { summary, exitCode: 0 };
+    const rec = await reconcileCommand(deps, { batch });
+    summary.reconcile = { ok: rec.ok, mismatches: rec.mismatches.length, missingPrograms: rec.missingPrograms, expectedHyperlinks: rec.expectedHyperlinks, actualHyperlinks: rec.actualHyperlinks };
+    return { summary, exitCode: rec.ok ? 0 : 2 };
 }
 
 async function main(): Promise<void> {

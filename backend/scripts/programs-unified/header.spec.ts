@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { applyFieldInsertion, buildHeader, insertFields, type DictionaryField, type LayoutColumn } from './header';
+import { applyFieldInsertion, buildHeader, insertFields, splitMergesAtFrozen, type DictionaryField, type LayoutColumn } from './header';
 
 const f = (id: string, group: string, title = id, subgroup = ''): DictionaryField => ({
     id,
@@ -90,5 +90,26 @@ describe('applyFieldInsertion (D2)', () => {
         const result = await applyFieldInsertion(gateway, 'Программы', layout, [f('a3', 'A')], dictionary);
         expect(calls).toEqual(['insert:2:1', 'header:a1,a2,a3,b1']);
         expect(result.map((c) => c.id)).toEqual(['a1', 'a2', 'a3', 'b1']);
+    });
+});
+
+describe('splitMergesAtFrozen', () => {
+    it('разбивает объединение по границе закреплённых колонок, одиночные куски отбрасывает', () => {
+        const merges = [
+            { row: 0, startColumn: 0, endColumn: 8 },
+            { row: 0, startColumn: 9, endColumn: 12 },
+            { row: 1, startColumn: 6, endColumn: 10 },
+        ];
+        expect(splitMergesAtFrozen(merges, 8)).toEqual([
+            { row: 0, startColumn: 0, endColumn: 7 },
+            { row: 0, startColumn: 9, endColumn: 12 },
+            { row: 1, startColumn: 6, endColumn: 7 },
+            { row: 1, startColumn: 8, endColumn: 10 },
+        ]);
+    });
+
+    it('без закреплённых колонок объединения не меняются', () => {
+        const merges = [{ row: 0, startColumn: 0, endColumn: 3 }];
+        expect(splitMergesAtFrozen(merges, 0)).toEqual(merges);
     });
 });

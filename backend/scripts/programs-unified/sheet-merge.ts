@@ -27,6 +27,14 @@ export interface CellLink {
     readonly url: string;
 }
 
+/** Ячейка для точечной записи: 1-based строка, 0-based колонка; `hyperlink` — ссылка на весь текст ячейки. */
+export interface CellWrite {
+    readonly row: number;
+    readonly column: number;
+    readonly value: string;
+    readonly hyperlink?: string;
+}
+
 export type ExtractionMethod = 'скопировано' | 'разобрано' | 'протянуто' | 'по ссылке' | 'выведено';
 
 export interface BatchValue {
@@ -170,6 +178,7 @@ export async function mergeBatch(
     return { appendedPrograms: newRows.length, appendedOrigin: origin.length, skippedExisting, divergent };
 }
 
-function originRow(programId: string, v: BatchValue, batch: string, note: string): string[] {
+/** Строка «Происхождения»: ID программы, ID поля, значение, источник, способ, примечание, пачка. */
+export function originRow(programId: string, v: BatchValue, batch: string, note: string): string[] {
     return [programId, v.fieldId, v.value, v.source, v.method, note, batch];
 }

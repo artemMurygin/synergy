@@ -10,6 +10,7 @@ import {
     extractInputCommand,
     headerCommand,
     mergeCommand,
+    mergeDeferredCommand,
     provenanceDesignCommand,
     reconcileCommand,
     serviceColumnsCommand,
@@ -18,7 +19,7 @@ import {
     type SummaryGateway,
 } from './commands';
 import type { Header } from './header';
-import type { CellLink, GridCell, SheetGrid } from './sheet-merge';
+import type { CellLink, CellWrite, GridCell, SheetGrid } from './sheet-merge';
 import type { FieldInfo } from './summary-table';
 import { columnIndex, type BookData } from './types';
 
@@ -126,6 +127,11 @@ class FakeSummary implements SummaryGateway {
     async writeRange(sheet: string, startRow: number, startColumn: number, rows: string[][]): Promise<void> {
         this.writes++;
         rows.forEach((cells, r) => cells.forEach((value, c) => this.set(sheet, startRow - 1 + r, startColumn + c, { value })));
+    }
+
+    async writeCells(sheet: string, cells: readonly CellWrite[]): Promise<void> {
+        this.writes++;
+        for (const c of cells) this.set(sheet, c.row - 1, c.column, c.hyperlink ? { value: c.value, hyperlink: c.hyperlink } : { value: c.value });
     }
 
     async insertColumns(sheet: string, index: number, count: number): Promise<void> {
@@ -324,6 +330,101 @@ describe('add-fields', () => {
         const dict = summary.grids['Словарь полей'].map((r) => r.map((c) => c.value));
         expect(dict.find((r) => r[0] === 'content.about')?.[1]).toBe('K');
         expect(dict.at(-1)?.slice(0, 2)).toEqual(['offer.price_next', 'J']);
+    });
+});
+
+describe('add-fields: продолжение прерванного запуска', () => {
+    const approved = [
+        { id: 'offer.price_next', group: 'Цены', subgroup: '', title: 'Цена след. лет', meaning: 'Цена со 2-го года', type: 'деньги, ₽', source: 'ЦП: СПО!H', example: '255 000' },
+    ];
+
+    it('колонки уже вставлены, шапка не записана: колонки повторно не вставляются, данные строк 5+ не трогаются', async () => {
+        await headerCommand(deps, { batch: '01-spo' });
+        await write('new-fields.approved.json', approved);
+        await summary.insertColumns('Программы (новая шапка)', 9, 1); // прошлый запуск упал после insertDimension
+        summary.writes = 0;
+        const result = await addFieldsCommand(deps, { batch: '01-spo', dryRun: false });
+        expect(result.reused).toEqual(['J']);
+        expect(result.writes.map((w) => w.op)).not.toContain('insertColumns');
+        const rows = summary.grids['Программы (новая шапка)'];
+        expect(rows[3].map((c) => c.value).slice(8, 11)).toEqual(['offer.price', 'offer.price_next', 'content.about']);
+        expect(rows[4].map((c) => c.value).slice(8, 11)).toEqual(['300 000', '', 'текст МБ']);
+        const dict = summary.grids['Словарь полей'].map((r) => r.map((c) => c.value));
+        expect(dict.find((r) => r[0] === 'content.about')?.[1]).toBe('K');
+        expect(dict.at(-1)?.slice(0, 2)).toEqual(['offer.price_next', 'J']);
+    });
+
+    it('пустая колонка не там, где встало бы поле, — запись остановлена', async () => {
+        await headerCommand(deps, { batch: '01-spo' });
+        await write('new-fields.approved.json', approved);
+        await summary.insertColumns('Программы (новая шапка)', 2, 1);
+        summary.writes = 0;
+        await expect(addFieldsCommand(deps, { batch: '01-spo', dryRun: false })).rejects.toThrow(/не совпадают с планом/);
+        expect(summary.writes).toBe(0);
+    });
+});
+
+describe('merge --deferred', () => {
+    async function mergedWithDeferred(): Promise<void> {
+        await preparedBatch();
+        await write('chunk-01.new-fields.proposed.json', [{ id: 'offer.new', group: 'Цены', title: 'Новое' }, { id: 'offer.rejected', group: 'Цены', title: 'Отклонено' }]);
+        const output = await read<{ programs: { values: object[] }[] }>('chunk-01.output.json');
+        output.programs[0].values.push({ fieldId: 'offer.new', value: '255 000', source: 'ЦП!СПО!H29', method: 'разобрано' });
+        output.programs[1].values.push({ fieldId: 'offer.new', value: '275 000', source: 'ЦП!СПО!H30', method: 'разобрано' });
+        output.programs[1].values.push({ fieldId: 'offer.rejected', value: 'Архитектор', source: 'ЦП!СПО!D30', method: 'скопировано' });
+        await write('chunk-01.output.json', output);
+        await validateCommand(deps, { batch: '01-spo' });
+        await mergeCommand(deps, { batch: '01-spo', dryRun: false });
+        await write('new-fields.approved.json', [{ id: 'offer.new', group: 'Цены', subgroup: '', title: 'Новое', meaning: '', type: 'деньги, ₽', source: '', example: '' }]);
+        await addFieldsCommand(deps, { batch: '01-spo', dryRun: false });
+    }
+
+    it('--dry-run ничего не пишет; без него пишет только пустые ячейки строк пачки по ID программы и «Происхождение»', async () => {
+        await mergedWithDeferred();
+        const sheet = 'Программы (новая шапка)';
+        // строку пачки сдвинули: поиск по ID, не по номеру строки
+        summary.grids[sheet].splice(5, 0, [{ value: '' }]);
+        const writesBefore = summary.writes;
+        const plan = await mergeDeferredCommand(deps, { batch: '01-spo', dryRun: true });
+        expect(summary.writes).toBe(writesBefore);
+        expect(plan.deferred).toBe(3);
+        expect(plan.written.map((w) => [w.programId, w.fieldId, w.cell])).toEqual([['ПРГ-0002', 'offer.new', 'J7']]);
+        expect(plan.existingProgram.map((e) => e.programId)).toEqual(['ПРГ-0001']);
+        expect(plan.noColumnByField).toEqual({ 'offer.rejected': 1 });
+
+        const originBefore = summary.grids['Происхождение'].length;
+        const report = await mergeDeferredCommand(deps, { batch: '01-spo', dryRun: false });
+        expect(report.originRows).toBe(2);
+        expect(cell(sheet, 7, 'offer.new')).toBe('275 000');
+        expect(cell(sheet, 5, 'offer.new')).toBe(''); // строка дизайна (D7) не трогается
+        const origin = summary.grids['Происхождение'].map((r) => r.map((c) => c.value));
+        expect(origin.length).toBe(originBefore + 2);
+        expect(origin).toContainEqual(['ПРГ-0002', 'offer.new', '275 000', 'ЦП!СПО!H30', 'разобрано', '', '01-spo']);
+        expect(origin).toContainEqual(['ПРГ-0001', 'offer.new', '255 000', 'ЦП!СПО!H29', 'разобрано', 'расходится с таблицей', '01-spo']);
+        const reconciled = await reconcileCommand(deps, { batch: '01-spo' });
+        expect(reconciled.ok).toBe(true);
+
+        // повторный запуск ничего не дублирует
+        const again = await mergeDeferredCommand(deps, { batch: '01-spo', dryRun: false });
+        expect(again.written).toEqual([]);
+        expect(again.alreadyWritten).toHaveLength(1);
+        expect(again.originRows).toBe(0);
+    });
+
+    it('занятая ячейка не перезаписывается', async () => {
+        await mergedWithDeferred();
+        const sheet = 'Программы (новая шапка)';
+        const column = summary.grids[sheet][3].findIndex((c) => c.value === 'offer.new');
+        summary.grids[sheet][5][column] = { value: 'правка эксперта' };
+        const report = await mergeDeferredCommand(deps, { batch: '01-spo', dryRun: false });
+        expect(report.written).toEqual([]);
+        expect(report.nonEmpty).toMatchObject([{ programId: 'ПРГ-0002', actual: 'правка эксперта' }]);
+        expect(cell(sheet, 6, 'offer.new')).toBe('правка эксперта');
+    });
+
+    it('без merge.json — ошибка', async () => {
+        await preparedBatch();
+        await expect(mergeDeferredCommand(deps, { batch: '01-spo', dryRun: true })).rejects.toThrow(/не слита/);
     });
 });
 

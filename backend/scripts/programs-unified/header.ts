@@ -111,11 +111,30 @@ export function buildHeader(
     return { rows: [groupRow, subgroupRow, titleRow, idRow], merges };
 }
 
+/**
+ * Разбивает объединения по границе закреплённых колонок: Sheets API не объединяет закреплённые и незакреплённые
+ * колонки (`You can't merge frozen and non-frozen columns`). Куски из одной ячейки не объединяются.
+ * `frozenColumnCount` — число закреплённых колонок (граница между `frozenColumnCount - 1` и `frozenColumnCount`).
+ */
+export function splitMergesAtFrozen(merges: readonly HeaderMerge[], frozenColumnCount: number): HeaderMerge[] {
+    if (frozenColumnCount <= 0) return [...merges];
+    return merges.flatMap((m) => {
+        if (m.startColumn >= frozenColumnCount || m.endColumn < frozenColumnCount) return [m];
+        return [
+            { ...m, endColumn: frozenColumnCount - 1 },
+            { ...m, startColumn: frozenColumnCount },
+        ].filter((part) => part.endColumn > part.startColumn);
+    });
+}
+
 /** Операции над живым листом шапки: вставка колонок и запись строк 1–4 с объединениями. */
 export interface HeaderGateway {
-    /** Вставляет `count` пустых колонок перед колонкой `index` (0-based): данные правее сдвигаются. */
+    /**
+     * Вставляет `count` пустых колонок перед колонкой `index` (0-based): данные правее сдвигаются. Вставка внутри
+     * закреплённой зоны увеличивает число закреплённых колонок на `count`.
+     */
     insertColumns(sheet: string, index: number, count: number): Promise<void>;
-    /** Записывает строки шапки с первой строки листа и пересоздаёт объединения. */
+    /** Записывает строки шапки с первой строки листа и пересоздаёт объединения (не через границу закреплённых колонок). */
     writeHeader(sheet: string, header: Header): Promise<void>;
 }
 

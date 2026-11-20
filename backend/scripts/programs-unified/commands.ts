@@ -12,19 +12,24 @@ import { buildCoverageReport, type BatchEntry, type CoverageReport } from './cov
 import { designProgramsOf, designSheetOf, matchDesignPrograms, type DesignMatchResult } from './design-match';
 import { designProvenance, provenanceOriginRow, summarizeProvenance, type ProvenanceEntry } from './design-provenance';
 import { buildChunkInputs, chunkFile, headerRowsOf, type ChunkInput } from './extract-input';
-import { applyFieldInsertion, buildHeader, insertFields, type DictionaryField, type Header, type HeaderGateway } from './header';
+import { applyFieldInsertion, buildHeader, insertFields, type DictionaryField, type Header, type HeaderGateway, type LayoutColumn } from './header';
 import { buildManifest, type Manifest, type ManifestProgram } from './manifest';
 import { mbRowsOf, type MbLinkOptions } from './price-mb-link';
 import { reconcile, type ReconcileReport } from './reconcile';
 import {
     BATCH_COLUMN,
+    DIVERGES_NOTE,
     lastFilledRow,
     mergeBatch,
+    originRow,
+    RevisionConflictError,
+    revisionOf,
     STATUS_COLUMN,
     STATUS_REVIEWED,
     type BatchProgram,
     type BatchValue,
     type CellLink,
+    type CellWrite,
     type MergeResult,
     type SheetGrid,
     type SheetsGateway,
@@ -49,6 +54,8 @@ import { cellRef, columnIndex, columnLetter } from './types';
 /** Операции над сводной таблицей. */
 export interface SummaryGateway extends SheetsGateway, HeaderGateway {
     writeRange(sheet: string, startRow: number, startColumn: number, rows: string[][]): Promise<void>;
+    /** Точечная запись ячеек (со ссылками); соседние ячейки не трогаются. */
+    writeCells(sheet: string, cells: readonly CellWrite[]): Promise<void>;
 }
 
 export interface CommandDeps {
@@ -61,7 +68,7 @@ export interface CommandDeps {
 }
 
 export interface Write {
-    readonly op: 'appendRows' | 'insertColumns' | 'writeHeader' | 'writeRange';
+    readonly op: 'appendRows' | 'insertColumns' | 'writeHeader' | 'writeRange' | 'writeCells';
     readonly sheet: string;
     readonly detail: Record<string, unknown>;
 }
@@ -96,6 +103,11 @@ export class RecordingGateway implements SummaryGateway {
     async writeRange(sheet: string, startRow: number, startColumn: number, rows: string[][]): Promise<void> {
         this.writes.push({ op: 'writeRange', sheet, detail: { startRow, startColumn: columnLetter(startColumn), rows } });
         if (this.apply) await this.inner.writeRange(sheet, startRow, startColumn, rows);
+    }
+
+    async writeCells(sheet: string, cells: readonly CellWrite[]): Promise<void> {
+        this.writes.push({ op: 'writeCells', sheet, detail: { cells: cells.map((c) => `${columnLetter(c.column)}${c.row}`) } });
+        if (this.apply) await this.inner.writeCells(sheet, cells);
     }
 }
 
@@ -398,6 +410,150 @@ export async function mergeCommand(deps: CommandDeps, args: { batch: string; dry
     return report;
 }
 
+// ---------- merge --deferred ----------
+
+/** Отложенное значение уже слитой пачки: при слиянии у поля не было колонки (`skippedUnknownField`). */
+export interface DeferredEntry {
+    readonly manifestId: string;
+    readonly programId?: string;
+    readonly fieldId: string;
+    readonly value?: string;
+    readonly cell?: string;
+    readonly actual?: string;
+}
+
+export interface DeferredReport {
+    readonly batch: string;
+    readonly dryRun: boolean;
+    /** Сколько значений слияние отложило. */
+    readonly deferred: number;
+    /** Записаны в пустые ячейки строк пачки. */
+    readonly written: DeferredEntry[];
+    /** Ячейка уже содержит это значение (повторный запуск): не пишется, строка «Происхождения» — если её нет. */
+    readonly alreadyWritten: DeferredEntry[];
+    /** Колонки у поля по-прежнему нет (поле не утверждено): не пишется. */
+    readonly noColumn: DeferredEntry[];
+    readonly noColumnByField: Record<string, number>;
+    /** Программа уже была в таблице до пачки (D7): ячейка не трогается, значение идёт в «Происхождение» с пометкой. */
+    readonly existingProgram: DeferredEntry[];
+    /** Ячейка занята другим значением: не перезаписывается. */
+    readonly nonEmpty: DeferredEntry[];
+    /** Строка программы не найдена по ID в колонке A или значения нет в validated. */
+    readonly notFound: DeferredEntry[];
+    readonly originRows: number;
+    /** Значения, которые после записи должны быть в таблице (для reconcile). */
+    readonly values: { programId: string; value: BatchValue }[];
+}
+
+/**
+ * Дозапись отложенных значений уже слитой пачки (D7, D8): только поля, у которых теперь есть колонка, только
+ * в пустые ячейки строк программ пачки (строка ищется по ID программы в колонке ID, не по номеру), плюс строки
+ * «Происхождения». Повторный запуск ничего не дублирует.
+ */
+export async function mergeDeferredCommand(deps: CommandDeps, args: { batch: string; dryRun: boolean }): Promise<DeferredReport> {
+    const dir = batchDir(deps, args.batch);
+    const merge = await readJsonIfExists<MergeReport>(join(dir, 'merge.json'));
+    if (!merge) throw new Error(`Нет ${join(dir, 'merge.json')}: пачка ещё не слита (merge без --dry-run)`);
+    const { chunks } = await validatedChunks(dir);
+    const valueOf = new Map<string, BatchValue>();
+    for (const chunk of chunks) for (const p of chunk.programs) for (const v of p.values) valueOf.set(`${p.manifestId}\u0000${v.fieldId}`, v);
+    const assigned = new Map(merge.assigned.map((a) => [a.manifestId, a]));
+
+    const grid = await deps.summary.readGrid(SUMMARY.programsSheet);
+    const columns = new Map(headerColumns(grid).filter((c) => c.id !== '').map((c) => [c.id, c.index]));
+    const idColumn = columns.get(SUMMARY.idFieldId);
+    if (idColumn === undefined) throw new Error(`В строке ${SUMMARY.headerIdRow} нет колонки ${SUMMARY.idFieldId}`);
+    const rowOf = new Map<string, number>();
+    for (let r = SUMMARY.firstDataRow - 1; r < grid.rows.length; r++) {
+        const id = grid.rows[r][idColumn]?.value.trim();
+        if (!id) continue;
+        if (rowOf.has(id)) throw new Error(`ID ${id} встречается в листе программ дважды: запись остановлена`);
+        rowOf.set(id, r + 1);
+    }
+
+    const origin = await deps.summary.readGrid(SUMMARY.originSheet);
+    const originKeys = new Set(origin.rows.map((r) => `${r[0]?.value.trim()}\u0000${r[1]?.value.trim()}\u0000${r[6]?.value.trim()}`));
+
+    const written: DeferredEntry[] = [];
+    const alreadyWritten: DeferredEntry[] = [];
+    const noColumn: DeferredEntry[] = [];
+    const existingProgram: DeferredEntry[] = [];
+    const nonEmpty: DeferredEntry[] = [];
+    const notFound: DeferredEntry[] = [];
+    const cells: CellWrite[] = [];
+    const originRows: string[][] = [];
+    const values: DeferredReport['values'] = [];
+    const addOrigin = (programId: string, v: BatchValue, note: string): void => {
+        const key = `${programId}\u0000${v.fieldId}\u0000${args.batch}`;
+        if (originKeys.has(key)) return;
+        originKeys.add(key);
+        originRows.push(originRow(programId, v, args.batch, note));
+    };
+
+    for (const skipped of merge.skippedUnknownField) {
+        const base = { manifestId: skipped.manifestId, fieldId: skipped.fieldId };
+        const column = columns.get(skipped.fieldId);
+        if (column === undefined) {
+            noColumn.push(base);
+            continue;
+        }
+        const v = valueOf.get(`${skipped.manifestId}\u0000${skipped.fieldId}`);
+        const assignment = assigned.get(skipped.manifestId);
+        const row = assignment ? rowOf.get(assignment.programId) : undefined;
+        if (!v || !assignment || row === undefined) {
+            notFound.push({ ...base, ...(assignment ? { programId: assignment.programId } : {}) });
+            continue;
+        }
+        const cell = `${columnLetter(column)}${row}`;
+        const actual = grid.rows[row - 1]?.[column]?.value ?? '';
+        const entry = { ...base, programId: assignment.programId, value: v.value, cell };
+        if (assignment.existing) {
+            existingProgram.push({ ...entry, actual });
+            addOrigin(assignment.programId, v, actual === v.value ? v.note ?? '' : DIVERGES_NOTE);
+        } else if (actual === v.value) {
+            alreadyWritten.push(entry);
+            values.push({ programId: assignment.programId, value: v });
+            addOrigin(assignment.programId, v, v.note ?? '');
+        } else if (actual.trim() !== '') {
+            nonEmpty.push({ ...entry, actual });
+        } else {
+            written.push(entry);
+            values.push({ programId: assignment.programId, value: v });
+            cells.push({ row, column, value: v.value, ...(v.hyperlink ? { hyperlink: v.hyperlink } : {}) });
+            addOrigin(assignment.programId, v, v.note ?? '');
+        }
+    }
+
+    const gateway = new RecordingGateway(deps.summary, !args.dryRun);
+    if (cells.length > 0) {
+        // проверка ревизии прямо перед записью: ячейки адресуются по строкам, найденным при чтении
+        const fresh = await deps.summary.readGrid(SUMMARY.programsSheet);
+        if (revisionOf(fresh) !== revisionOf(grid)) throw new RevisionConflictError(SUMMARY.programsSheet);
+        await gateway.writeCells(SUMMARY.programsSheet, cells);
+    }
+    if (originRows.length > 0) await gateway.appendRows(SUMMARY.originSheet, lastFilledRow(origin) + 1, originRows);
+
+    const noColumnByField: Record<string, number> = {};
+    for (const e of noColumn) noColumnByField[e.fieldId] = (noColumnByField[e.fieldId] ?? 0) + 1;
+    const report: DeferredReport = {
+        batch: args.batch,
+        dryRun: args.dryRun,
+        deferred: merge.skippedUnknownField.length,
+        written,
+        alreadyWritten,
+        noColumn,
+        noColumnByField,
+        existingProgram,
+        nonEmpty,
+        notFound,
+        originRows: originRows.length,
+        values,
+    };
+    await writeJson(join(dir, args.dryRun ? 'merge-deferred-plan.json' : 'merge-deferred.json'), report);
+    await writeFile(join(dir, args.dryRun ? 'origin-deferred-plan.csv' : 'origin-deferred.csv'), csv([ORIGIN_HEADER, ...originRows]));
+    return report;
+}
+
 // ---------- coverage ----------
 
 export async function coverageCommand(deps: CommandDeps, args: { batch: string }): Promise<CoverageReport & { rejected: number }> {
@@ -441,30 +597,67 @@ export async function coverageCommand(deps: CommandDeps, args: { batch: string }
 export async function addFieldsCommand(
     deps: CommandDeps,
     args: { batch: string; dryRun: boolean },
-): Promise<{ added: { id: string; column: string }[]; writes: Write[] }> {
+): Promise<{ added: { id: string; column: string }[]; reused: string[]; writes: Write[] }> {
     const dir = batchDir(deps, args.batch);
     const approved = (await readJsonIfExists<DictionaryField[]>(join(dir, 'new-fields.approved.json'))) ?? [];
     return insertDictionaryFields(deps, approved, args.dryRun);
 }
 
-/** Вставка полей (D2): колонки в конец своей группы, шапка 1–4, строки словаря и пересчёт букв колонок в словаре. */
+/** Лист без указанных колонок (0-based): для разбора шапки без колонок-заготовок. */
+function withoutColumns(grid: SheetGrid, drop: readonly number[]): SheetGrid {
+    const skip = new Set(drop);
+    return { rows: grid.rows.map((row) => row.filter((_, c) => !skip.has(c))) };
+}
+
+/**
+ * Колонки-заготовки: пустой ID в строке 4 внутри шапки. Их оставляет прерванный `add-fields` (колонки уже вставлены,
+ * шапка не записана). Колонка с пустым ID, но с непустыми ячейками — ошибка: это не заготовка.
+ */
+export function placeholderColumns(grid: SheetGrid, columns: readonly HeaderColumn[]): number[] {
+    const empty = columns.filter((c) => c.id === '').map((c) => c.index);
+    for (const c of empty) {
+        const r = grid.rows.findIndex((row) => (row[c]?.value ?? '').trim() !== '');
+        if (r !== -1) throw new Error(`Колонка ${columnLetter(c)} без ID поля, но с данными (${columnLetter(c)}${r + 1}): запись остановлена`);
+    }
+    return empty;
+}
+
+/**
+ * Вставка полей (D2): колонки в конец своей группы, шапка 1–4, строки словаря и пересчёт букв колонок в словаре.
+ * Если прошлый запуск успел вставить колонки, но не записал шапку, и пустые колонки стоят ровно там, куда встали бы
+ * новые поля, — колонки повторно не вставляются, дописывается только шапка и словарь.
+ */
 async function insertDictionaryFields(
     deps: CommandDeps,
     fields: readonly DictionaryField[],
     dryRun: boolean,
-): Promise<{ added: { id: string; column: string }[]; writes: Write[] }> {
-    const grid = await deps.summary.readGrid(SUMMARY.programsSheet);
+): Promise<{ added: { id: string; column: string }[]; reused: string[]; writes: Write[] }> {
+    const live = await deps.summary.readGrid(SUMMARY.programsSheet);
+    const placeholders = placeholderColumns(live, headerColumns(live));
+    const grid = withoutColumns(live, placeholders);
     const columns = headerColumns(grid);
     const fresh = fields.filter((f, i) => !columns.some((c) => c.id === f.id) && fields.findIndex((x) => x.id === f.id) === i);
     const gateway = new RecordingGateway(deps.summary, !dryRun);
-    if (fresh.length === 0) return { added: [], writes: [] };
+    if (fresh.length === 0) {
+        if (placeholders.length > 0) throw new Error(`Пустые колонки ${placeholders.map(columnLetter).join(', ')} без новых полей: запись остановлена`);
+        return { added: [], reused: [], writes: [] };
+    }
     for (const f of fresh) {
         if (!/^[a-z][\w.]*$/.test(f.id) || !f.group || !f.title) throw new Error(`Поле без ID/группы/заголовка: ${JSON.stringify(f)}`);
     }
     assertHeaderReproducible(grid, columns);
     const { layout, dictionary } = layoutOf(columns);
-    const finalLayout = dryRun ? insertFields(layout, fresh) : await applyFieldInsertion(gateway, SUMMARY.programsSheet, layout, fresh, dictionary);
-    if (dryRun) {
+    let finalLayout: LayoutColumn[];
+    if (placeholders.length > 0) {
+        finalLayout = insertFields(layout, fresh);
+        const planned = fresh.map((f) => finalLayout.findIndex((c) => c.id === f.id)).sort((a, b) => a - b);
+        if (planned.join() !== placeholders.join()) {
+            throw new Error(
+                `Пустые колонки ${placeholders.map(columnLetter).join(', ')} не совпадают с планом вставки ${planned.map(columnLetter).join(', ')}: запись остановлена`,
+            );
+        }
+        await gateway.writeHeader(SUMMARY.programsSheet, buildHeader(finalLayout, [...dictionary, ...fresh]));
+    } else if (dryRun) {
         // план без записи: те же вставки, что сделал бы applyFieldInsertion
         let current = [...layout];
         for (const f of fresh) {
@@ -473,6 +666,9 @@ async function insertDictionaryFields(
             current = nextLayout;
         }
         await gateway.writeHeader(SUMMARY.programsSheet, buildHeader(current, [...dictionary, ...fresh]));
+        finalLayout = current;
+    } else {
+        finalLayout = await applyFieldInsertion(gateway, SUMMARY.programsSheet, layout, fresh, dictionary);
     }
     const letterOf = new Map(finalLayout.map((c, i) => [c.id, columnLetter(i)]));
 
@@ -484,7 +680,7 @@ async function insertDictionaryFields(
     const letters = dict.rows.slice(1, last).map((r) => [letterOf.get(r[0]?.value.trim() ?? '') ?? r[1]?.value ?? '']);
     if (letters.some((l, i) => l[0] !== (dict.rows[i + 1]?.[1]?.value ?? ''))) await gateway.writeRange(SUMMARY.dictionarySheet, 2, 1, letters);
     if (newRows.length > 0) await gateway.appendRows(SUMMARY.dictionarySheet, last + 1, newRows);
-    return { added: fresh.map((f) => ({ id: f.id, column: letterOf.get(f.id) ?? '' })), writes: gateway.writes };
+    return { added: fresh.map((f) => ({ id: f.id, column: letterOf.get(f.id) ?? '' })), reused: placeholders.map(columnLetter), writes: gateway.writes };
 }
 
 // ---------- service-columns (задача 3.2) ----------
@@ -536,8 +732,13 @@ export async function reconcileCommand(deps: CommandDeps, args: { batch: string 
     const dir = batchDir(deps, args.batch);
     const merge = await readJsonIfExists<MergeReport>(join(dir, 'merge.json'));
     if (!merge) throw new Error(`Нет ${join(dir, 'merge.json')}: сначала merge (без --dry-run)`);
+    // дозаписанные отложенные значения (`merge --deferred`) сверяются вместе со значениями слияния
+    const deferred = await readJsonIfExists<DeferredReport>(join(dir, 'merge-deferred.json'));
+    const extra = new Map<string, BatchValue[]>();
+    for (const d of deferred?.values ?? []) extra.set(d.programId, [...(extra.get(d.programId) ?? []), d.value]);
+    const programs = merge.programs.map((p) => ({ ...p, values: [...p.values, ...(extra.get(p.programId) ?? [])] }));
     const grid = await deps.summary.readGrid(SUMMARY.programsSheet);
-    const report = reconcile(grid, merge.programs, {
+    const report = reconcile(grid, programs, {
         idFieldId: SUMMARY.idFieldId,
         headerIdRow: SUMMARY.headerIdRow,
         skipProgramIds: merge.assigned.filter((a) => a.existing).map((a) => a.programId),
