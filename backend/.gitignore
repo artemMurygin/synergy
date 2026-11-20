@@ -51,3 +51,6 @@ storage/
 # Начальная загрузка: реальный файл с сотрудниками не коммитится
 db/seeds/*.json
 !db/seeds/users.example.json
+
+# Данные пачек сводной таблицы (тексты, цены) — не коммитим
+src/modules/price-policy-rag/data/unified/
