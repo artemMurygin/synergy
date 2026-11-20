@@ -10,7 +10,7 @@ const optionalJsonObject = z.record(z.string(), z.unknown()).nullable().optional
 const numericOrText = z.union([z.string(), z.number()]).nullable().optional();
 
 const fileInfoSchema = z.object({
-    file_id: optionalNumber,
+    id: optionalNumber,
     name: optionalText,
     extension: optionalText,
     size_kb: optionalNumber,
@@ -67,7 +67,7 @@ export const callCardSchema = z.object({
     callCompletedAt: optionalDate,
     scoredAt: optionalDate,
     rescoredAt: optionalDate,
-    mark: optionalNumber,
+    mark: optionalText,
     totalScore: totalScoreSchema,
     fileInfo: fileInfoSchema.nullable().optional(),
     managerSpeechSpeed: numericOrText,
@@ -109,8 +109,8 @@ const transcriptLineSchema = z.object({
 });
 
 const groupScoreSchema = z.object({
-    id: identifier,
-    name: optionalText,
+    groupId: identifier,
+    groupName: optionalText,
     scoreSum: optionalNumber,
     scoreSumMax: optionalNumber,
 });
@@ -163,6 +163,9 @@ export const projectsSchema = listOf(projectListItemSchema);
 
 export const projectInfoSchema = projectListItemSchema.extend({
     spaceId: optionalNumber,
+    isChecklistActive: optionalFlag,
+    minMetricScore: optionalNumber,
+    maxMetricScore: optionalNumber,
     connectionId: optionalNumber,
     connectionTitle: optionalText,
     connectionField1Title: optionalText,
@@ -175,13 +178,9 @@ export const projectInfoSchema = projectListItemSchema.extend({
 });
 
 export const checklistSettingsSchema = z.object({
-    isActive: optionalFlag,
-    minScore: optionalNumber,
-    maxScore: optionalNumber,
-    problemCall: z
-        .object({ mode: optionalText, threshold: optionalNumber, unit: optionalText })
-        .nullable()
-        .optional(),
+    problemCallMode: optionalText,
+    problemCallThreshold: optionalNumber,
+    problemCallUnit: optionalText,
 });
 
 const metricGroupSchema = z.object({
@@ -198,7 +197,7 @@ const metricSchema = z.object({
     title: optionalText,
     description: optionalText,
     examples: optionalText,
-    recommendationsPrompt: optionalText,
+    recommendations: optionalText,
     exceptions: optionalText,
     color: optionalText,
     minScore: optionalNumber,
@@ -207,7 +206,7 @@ const metricSchema = z.object({
     isRecommendationsActive: optionalFlag,
     isActive: optionalFlag,
     createdAt: optionalDate,
-    grades: z
+    scores: z
         .array(z.object({ value: z.number(), description: optionalText }))
         .nullable()
         .optional(),

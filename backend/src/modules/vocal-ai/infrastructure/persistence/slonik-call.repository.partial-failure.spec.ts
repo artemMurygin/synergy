@@ -194,7 +194,7 @@ describe('CallRepository.saveFromList: частичный сбой записи'
         expect(statements.some((text) => text.includes('detail_synced_at'))).toBe(false);
     });
 
-    it('заводит справочники из данных звонка через ON CONFLICT DO NOTHING', async () => {
+    it('заводит справочники из данных звонка, перезаписывая только заглушку-id', async () => {
         const { transactions, repository } = createRepository();
 
         await repository.saveFromList([buildCall(1, true)]);
@@ -206,8 +206,8 @@ describe('CallRepository.saveFromList: частичный сбой записи'
             );
         expect(ensures).toHaveLength(4);
         for (const text of ensures) {
-            expect(text).toContain('ON CONFLICT');
-            expect(text).toContain('DO NOTHING');
+            expect(text).toMatch(/ON CONFLICT \(\w+\) DO UPDATE SET (\w+) = EXCLUDED\.\1\s+WHERE/);
+            expect(text).toContain('::text');
         }
     });
 

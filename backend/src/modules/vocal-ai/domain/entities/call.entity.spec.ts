@@ -31,7 +31,7 @@ function createCall(
         scoredAt: overrides.scoredAt === undefined ? SCORED_AT : overrides.scoredAt,
         rescoredAt: overrides.rescoredAt === undefined ? null : overrides.rescoredAt,
         durationSeconds: 300,
-        mark: 4,
+        mark: '0F0E0D0C-0000-4000-8000-000000000004',
         totalScore: 8,
         maxScore: 10,
         file: new CallFileInfo({
@@ -90,7 +90,7 @@ describe('Call', () => {
         const call = createCall();
 
         expect(call.managerExternalId).toBe('manager-ext-1');
-        expect(call.mark).toBe(4);
+        expect(call.mark).toBe('0F0E0D0C-0000-4000-8000-000000000004');
         expect(call.spaceId).toBe(7);
         expect(call.connectionTitle).toBe('Телефония');
         expect(call.file.fileId).toBe(5);

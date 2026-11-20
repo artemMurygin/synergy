@@ -58,7 +58,7 @@ const callRow = z.object({
     scored_at: z.number().nullable(),
     rescored_at: z.number().nullable(),
     duration_seconds: z.number().nullable(),
-    mark: z.number().nullable(),
+    mark: z.string().nullable(),
     total_score: z.number().nullable(),
     max_score: z.number().nullable(),
     file_id: z.string().nullable(),
@@ -393,6 +393,7 @@ export class CallRepository extends CallRepositoryPort {
         const version = call.detailVersion ?? call.currentDetailVersion;
         await this.transactions.run(async () => {
             const executor = this.transactions.executor();
+            await ensureProject(executor, call.projectId);
             await this.ensureGroups(
                 executor,
                 call,
@@ -463,7 +464,7 @@ export class CallRepository extends CallRepositoryPort {
             WHERE project_id = ${projectId}
                 AND (detail_synced_at IS NULL
                      OR detail_version IS DISTINCT FROM ${CURRENT_DETAIL_VERSION_KEY})
-            ORDER BY random()
+            ORDER BY call_id
             LIMIT ${limit}`);
         return rows.map((raw) => {
             const row = detailVersionRow.parse(raw);
@@ -607,10 +608,7 @@ export class CallRepository extends CallRepositoryPort {
     private async writeCard(executor: CommonQueryMethods, call: Call): Promise<void> {
         const callId = call.callId.value;
 
-        await executor.query(sql.unsafe`
-            INSERT INTO vocal_ai_projects (project_id, title)
-            VALUES (${call.projectId}, ${call.projectId})
-            ON CONFLICT (project_id) DO NOTHING`);
+        await ensureProject(executor, call.projectId);
         await this.ensureReferences(executor, call);
         await this.upsertCard(executor, call);
 
@@ -662,7 +660,10 @@ export class CallRepository extends CallRepositoryPort {
         }
     }
 
-    /** Ensures reference rows referenced by the call; existing rows are never overwritten. */
+    /**
+     * Ensures reference rows referenced by the call. Existing rows are not overwritten, except a
+     * placeholder title (equal to the id) is replaced by a real title from the call data.
+     */
     private async ensureReferences(executor: CommonQueryMethods, call: Call): Promise<void> {
         const hints = call.referenceHints;
         await this.ensureGroups(
@@ -687,7 +688,9 @@ export class CallRepository extends CallRepositoryPort {
                         score.isSumScore,
                     ]),
                 )}
-                ON CONFLICT (metric_id) DO NOTHING`);
+                ON CONFLICT (metric_id) DO UPDATE SET title = EXCLUDED.title
+                WHERE vocal_ai_metrics.title = vocal_ai_metrics.metric_id::text
+                    AND EXCLUDED.title <> EXCLUDED.metric_id::text`);
         }
 
         if (call.tags.length > 0) {
@@ -700,7 +703,9 @@ export class CallRepository extends CallRepositoryPort {
                         hints.tagTitles.get(tagId) ?? tagId,
                     ]),
                 )}
-                ON CONFLICT (tag_id) DO NOTHING`);
+                ON CONFLICT (tag_id) DO UPDATE SET title = EXCLUDED.title
+                WHERE vocal_ai_tags.title = vocal_ai_tags.tag_id::text
+                    AND EXCLUDED.title <> EXCLUDED.tag_id::text`);
             await executor.query(sql.unsafe`
                 INSERT INTO vocal_ai_tag_values (tag_value_id, tag_id, value)
                 VALUES ${valuesList(
@@ -710,7 +715,9 @@ export class CallRepository extends CallRepositoryPort {
                         hints.tagValueTexts.get(tag.tagValueId) ?? tag.tagValueId,
                     ]),
                 )}
-                ON CONFLICT (tag_value_id) DO NOTHING`);
+                ON CONFLICT (tag_value_id) DO UPDATE SET value = EXCLUDED.value
+                WHERE vocal_ai_tag_values.value = vocal_ai_tag_values.tag_value_id::text
+                    AND EXCLUDED.value <> EXCLUDED.tag_value_id::text`);
         }
 
         if (call.summaries.length > 0) {
@@ -722,7 +729,9 @@ export class CallRepository extends CallRepositoryPort {
                         hints.summaryTitles.get(summary.summaryTypeId) ?? summary.summaryTypeId,
                     ]),
                 )}
-                ON CONFLICT (summary_type_id) DO NOTHING`);
+                ON CONFLICT (summary_type_id) DO UPDATE SET title = EXCLUDED.title
+                WHERE vocal_ai_summary_types.title = vocal_ai_summary_types.summary_type_id::text
+                    AND EXCLUDED.title <> EXCLUDED.summary_type_id::text`);
         }
     }
 
@@ -742,7 +751,9 @@ export class CallRepository extends CallRepositoryPort {
                     call.referenceHints.groupNames.get(groupId) ?? groupId,
                 ]),
             )}
-            ON CONFLICT (group_id) DO NOTHING`);
+            ON CONFLICT (group_id) DO UPDATE SET name = EXCLUDED.name
+            WHERE vocal_ai_metric_groups.name = vocal_ai_metric_groups.group_id::text
+                AND EXCLUDED.name <> EXCLUDED.group_id::text`);
     }
 
     private async upsertCard(executor: CommonQueryMethods, call: Call): Promise<void> {
@@ -884,4 +895,11 @@ export class CallRepository extends CallRepositoryPort {
                 }),
         );
     }
+}
+
+async function ensureProject(executor: CommonQueryMethods, projectId: string): Promise<void> {
+    await executor.query(sql.unsafe`
+        INSERT INTO vocal_ai_projects (project_id, title)
+        VALUES (${projectId}, ${projectId})
+        ON CONFLICT (project_id) DO NOTHING`);
 }

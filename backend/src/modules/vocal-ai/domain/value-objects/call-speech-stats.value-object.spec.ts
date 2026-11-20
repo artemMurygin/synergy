@@ -40,13 +40,26 @@ describe('CallSpeechStats.fromApi', () => {
         expect(stats.clientPart).toBe(100);
     });
 
-    it('rejects share outside 0..100', () => {
-        expect(() => CallSpeechStats.fromApi({ managerSpeechPart: '100.5%' })).toThrow(
-            ArgumentInvalidError,
-        );
-        expect(() => CallSpeechStats.fromApi({ clientSpeechPart: '-1%' })).toThrow(
-            ArgumentInvalidError,
-        );
+    it('treats API share outside 0..100 as unknown instead of failing the call', () => {
+        const stats = CallSpeechStats.fromApi({
+            managerSpeechPart: '100.5%',
+            clientSpeechPart: '-1%',
+        });
+
+        expect(stats.managerPart).toBeNull();
+        expect(stats.clientPart).toBeNull();
+    });
+
+    it('rejects share outside 0..100 when constructed directly', () => {
+        expect(
+            () =>
+                new CallSpeechStats({
+                    managerSpeed: null,
+                    managerPart: 100.5,
+                    clientSpeed: null,
+                    clientPart: null,
+                }),
+        ).toThrow(ArgumentInvalidError);
     });
 
     it('works with all-null input', () => {

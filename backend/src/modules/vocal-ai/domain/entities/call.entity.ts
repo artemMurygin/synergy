@@ -44,7 +44,7 @@ export interface CallProps {
     scoredAt: Date | null;
     rescoredAt: Date | null;
     durationSeconds: number | null;
-    mark: number | null;
+    mark: string | null;
     totalScore: number | null;
     maxScore: number | null;
     file: CallFileInfo;
@@ -126,7 +126,7 @@ export class Call extends AggregateRoot<CallProps> {
         return this.props.spaceId;
     }
 
-    get mark(): number | null {
+    get mark(): string | null {
         return this.props.mark;
     }
 

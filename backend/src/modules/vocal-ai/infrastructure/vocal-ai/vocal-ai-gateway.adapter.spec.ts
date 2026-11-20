@@ -265,7 +265,7 @@ describe('VocalAiGateway', () => {
     });
 
     describe('listCalls', () => {
-        it('пропускает звонок с некорректными данными, остальные страницы не теряются', async () => {
+        it('не теряет звонок с некорректной долей речи: значение становится null', async () => {
             httpClient.send
                 .mockResolvedValueOnce(ssoLoginResponse())
                 .mockResolvedValueOnce(providerLoginResponse())
@@ -284,7 +284,8 @@ describe('VocalAiGateway', () => {
 
             const calls = await gateway.listCalls(PROJECT_ID, window, 'callWindow');
 
-            expect(calls.map((call) => call.callId.value)).toEqual([2]);
+            expect(calls.map((call) => call.callId.value)).toEqual([1, 2]);
+            expect(calls[0]?.speech.managerPart).toBeNull();
         });
 
         it('для callWindow фильтрует только по дате звонка, не по дате оценки', async () => {
@@ -481,7 +482,7 @@ describe('VocalAiGateway', () => {
             const card = await listOne(callItem());
 
             expect(card.managerExternalId).toBe('manager-001@example.test');
-            expect(card.mark).toBe(4);
+            expect(card.mark).toBe('0F0E0D0C-0000-4000-8000-000000000004');
             expect(card.isScored).toBe(true);
             expect(card.isTranscription).toBe(true);
             expect(card.speech).toEqual({
@@ -728,7 +729,7 @@ describe('VocalAiGateway', () => {
                 connectionTitle: 'Тестовое подключение',
                 minMetricScore: 0,
                 maxMetricScore: 5,
-                problemCall: { mode: 'percent', threshold: 60, unit: '%' },
+                problemCall: { mode: 'SCORE_BELOW', threshold: 60, unit: 'PERCENT' },
             });
             expect(snapshot.project.settings.fieldTitles.field6).toBe('Поле 6');
             expect(snapshot.metricGroups.map((group) => group.groupId)).toEqual(['7', '8']);

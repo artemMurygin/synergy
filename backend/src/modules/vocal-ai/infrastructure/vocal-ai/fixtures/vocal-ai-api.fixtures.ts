@@ -23,10 +23,10 @@ export function callListItemFixture(overrides: Json = {}): Json {
         callCompletedAt: '2026-11-01T10:05:00.000Z',
         scoredAt: '2026-11-01T10:10:00.000Z',
         rescoredAt: null,
-        mark: 4,
+        mark: '0F0E0D0C-0000-4000-8000-000000000004',
         totalScore: { score: 8, maxScore: 10, color: 'green' },
         fileInfo: {
-            file_id: 9001,
+            id: 9001,
             name: 'call-test.mp3',
             extension: 'mp3',
             size_kb: 512,
@@ -101,8 +101,20 @@ export function callDetailFixture(overrides: Json = {}): Json {
         mistakes: null,
         recommendations: null,
         groups: [
-            { id: 7, name: 'Этапы разговора', scoreSum: 6, scoreSumMax: 10 },
-            { id: 8, name: 'Работа с возражениями', scoreSum: 1, scoreSumMax: 5 },
+            {
+                groupId: 7,
+                groupName: 'Этапы разговора',
+                scoreSum: 6,
+                scoreSumMax: 10,
+                color: '#008000',
+            },
+            {
+                groupId: 8,
+                groupName: 'Работа с возражениями',
+                scoreSum: 1,
+                scoreSumMax: 5,
+                color: '#FF0000',
+            },
         ],
         transcription: [
             {
@@ -169,6 +181,9 @@ export function projectInfoFixture(overrides: Json = {}): Json {
         description: 'Описание',
         totalCalls: 1000,
         spaceId: 11,
+        isChecklistActive: true,
+        minMetricScore: 0,
+        maxMetricScore: 5,
         isActive: true,
         connectionId: 33,
         connectionTitle: 'Тестовое подключение',
@@ -187,10 +202,9 @@ export function projectInfoFixture(overrides: Json = {}): Json {
 /** `GET /api/checklist/settings`. */
 export function checklistSettingsFixture(overrides: Json = {}): Json {
     return {
-        isActive: true,
-        minScore: 0,
-        maxScore: 5,
-        problemCall: { mode: 'percent', threshold: 60, unit: '%' },
+        problemCallMode: 'SCORE_BELOW',
+        problemCallThreshold: 60,
+        problemCallUnit: 'PERCENT',
         updatedBy: { email: 'author@example.test' },
         ...overrides,
     };
@@ -213,7 +227,7 @@ export function metricsFixture(): Json[] {
             title: 'Приветствие',
             description: 'Менеджер здоровается',
             examples: 'Добрый день',
-            recommendationsPrompt: null,
+            recommendations: null,
             exceptions: null,
             color: null,
             minScore: 0,
@@ -223,7 +237,7 @@ export function metricsFixture(): Json[] {
             isActive: true,
             createdAt: '2026-02-01T00:00:00.000Z',
             createdBy: { email: 'author@example.test' },
-            grades: [
+            scores: [
                 { value: 0, description: 'Нет' },
                 { value: 5, description: 'Да' },
             ],
@@ -234,7 +248,7 @@ export function metricsFixture(): Json[] {
             title: 'Выявление потребности',
             minScore: 0,
             maxScore: 5,
-            grades: [],
+            scores: [],
         },
     ];
 }

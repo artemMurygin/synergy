@@ -117,7 +117,7 @@ export function toCallCardDto(card: CallCard, projectId: string): VocalAiCallCar
         totalScore: card.totalScore?.score ?? null,
         maxScore: card.totalScore?.maxScore ?? null,
         file: {
-            fileId: textOrNull(file?.file_id),
+            fileId: textOrNull(file?.id),
             name: file?.name ?? null,
             extension: file?.extension ?? null,
             sizeKb: file?.size_kb ?? null,
@@ -161,8 +161,8 @@ export function toCallDetailDto(
             ? []
             : [
                   {
-                      groupId: String(group.id),
-                      groupTitle: group.name ?? null,
+                      groupId: String(group.groupId),
+                      groupTitle: group.groupName ?? null,
                       scoreSum: group.scoreSum,
                       scoreSumMax: group.scoreSumMax ?? 0,
                   },
@@ -241,7 +241,7 @@ export function toProjectSettings(
     checklist: ChecklistSettings,
 ): ProjectSettings {
     return new ProjectSettings({
-        isChecklistActive: checklist.isActive ?? false,
+        isChecklistActive: info.isChecklistActive ?? false,
         connectionId: info.connectionId ?? null,
         connectionTitle: info.connectionTitle ?? null,
         fieldTitles: {
@@ -253,12 +253,12 @@ export function toProjectSettings(
             field6: info.connectionField6Title ?? null,
             fieldAi: info.connectionFieldAiTitle ?? null,
         },
-        minMetricScore: checklist.minScore ?? DEFAULT_MIN_METRIC_SCORE,
-        maxMetricScore: checklist.maxScore ?? DEFAULT_MAX_METRIC_SCORE,
+        minMetricScore: info.minMetricScore ?? DEFAULT_MIN_METRIC_SCORE,
+        maxMetricScore: info.maxMetricScore ?? DEFAULT_MAX_METRIC_SCORE,
         problemCall: {
-            mode: checklist.problemCall?.mode ?? DEFAULT_PROBLEM_CALL_MODE,
-            threshold: checklist.problemCall?.threshold ?? null,
-            unit: checklist.problemCall?.unit ?? DEFAULT_PROBLEM_CALL_UNIT,
+            mode: checklist.problemCallMode ?? DEFAULT_PROBLEM_CALL_MODE,
+            threshold: checklist.problemCallThreshold ?? null,
+            unit: checklist.problemCallUnit ?? DEFAULT_PROBLEM_CALL_UNIT,
         },
     });
 }
@@ -297,7 +297,7 @@ export function toMetric(metric: MetricResponse, projectId: string): Metric {
         title: titleOrFallback(metric.title, metric.id),
         description: metric.description ?? null,
         examples: metric.examples ?? null,
-        recommendationsPrompt: metric.recommendationsPrompt ?? null,
+        recommendationsPrompt: metric.recommendations ?? null,
         exceptions: metric.exceptions ?? null,
         color: metric.color ?? null,
         minScore: metric.minScore ?? DEFAULT_MIN_METRIC_SCORE,
@@ -306,11 +306,33 @@ export function toMetric(metric: MetricResponse, projectId: string): Metric {
         isRecommendationsActive: metric.isRecommendationsActive ?? false,
         isActive: metric.isActive ?? true,
         createdAt: toDate(metric.createdAt),
-        grades: (metric.grades ?? []).map(
-            (grade) =>
-                new MetricGrade({ value: grade.value, description: grade.description ?? null }),
-        ),
+        grades: mergeGradesByValue(metric.scores ?? []),
     });
+}
+
+/** VocalAI допускает несколько градаций с одним баллом (разные формулировки) — склеиваем описания. */
+function mergeGradesByValue(
+    scores: readonly { value: number; description?: string | null }[],
+): MetricGrade[] {
+    const descriptionsByValue = new Map<number, string[]>();
+    for (const score of scores) {
+        const descriptions = descriptionsByValue.get(score.value) ?? [];
+        if (
+            score.description !== null &&
+            score.description !== undefined &&
+            score.description !== ''
+        ) {
+            descriptions.push(score.description);
+        }
+        descriptionsByValue.set(score.value, descriptions);
+    }
+    return [...descriptionsByValue].map(
+        ([value, descriptions]) =>
+            new MetricGrade({
+                value,
+                description: descriptions.length > 0 ? descriptions.join('\n\n') : null,
+            }),
+    );
 }
 
 export function toTag(tag: TagResponse, projectId: string): Tag {

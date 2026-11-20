@@ -30,6 +30,12 @@ function parseNumber(raw: string | number | null | undefined): number | null {
     return Number.isFinite(parsed) ? parsed : null;
 }
 
+/** Доля речи вне 0..100 в данных VocalAI считается неизвестной, а не ошибкой звонка. */
+function parseShare(raw: string | number | null | undefined): number | null {
+    const share = parseNumber(raw);
+    return share !== null && share >= 0 && share <= 100 ? share : null;
+}
+
 /** Статистика речи: скорость и доля речи менеджера и клиента (доля в процентах 0..100). */
 export class CallSpeechStats extends ValueObject<CallSpeechStatsProps> {
     constructor(props: CallSpeechStatsProps) {
@@ -45,9 +51,9 @@ export class CallSpeechStats extends ValueObject<CallSpeechStatsProps> {
     static fromApi(input: CallSpeechStatsApiInput): CallSpeechStats {
         return new CallSpeechStats({
             managerSpeed: parseNumber(input.managerSpeechSpeed),
-            managerPart: parseNumber(input.managerSpeechPart),
+            managerPart: parseShare(input.managerSpeechPart),
             clientSpeed: parseNumber(input.clientSpeechSpeed),
-            clientPart: parseNumber(input.clientSpeechPart),
+            clientPart: parseShare(input.clientSpeechPart),
         });
     }
 

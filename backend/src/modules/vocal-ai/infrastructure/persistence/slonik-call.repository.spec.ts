@@ -5,7 +5,11 @@ import { createPool, type DatabasePool } from 'slonik';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { migrate } from '../../../../database/postgres/migrator';
 import { TransactionRunner } from '../../../../database/postgres/transaction-runner';
-import { Call } from '../../domain/entities/call.entity';
+import {
+    Call,
+    type CallReferenceHints,
+    EMPTY_CALL_REFERENCE_HINTS,
+} from '../../domain/entities/call.entity';
 import { CallGroupScore } from '../../domain/entities/call-group-score.entity';
 import { CallMetricScore } from '../../domain/entities/call-metric-score.entity';
 import { CallSummary } from '../../domain/entities/call-summary.entity';
@@ -42,6 +46,7 @@ interface BuildCallOptions {
     groupScores?: CallGroupScore[];
     tags?: CallTag[];
     summaries?: CallSummary[];
+    referenceHints?: CallReferenceHints;
 }
 
 function buildCall(options: BuildCallOptions): Call {
@@ -59,7 +64,7 @@ function buildCall(options: BuildCallOptions): Call {
         scoredAt: options.scoredAt ?? null,
         rescoredAt: options.rescoredAt ?? null,
         durationSeconds: 300,
-        mark: 4.5,
+        mark: 'A1B2C3D4-0000-4000-8000-000000000001',
         totalScore: options.totalScore ?? null,
         maxScore: options.maxScore ?? null,
         file: new CallFileInfo({
@@ -81,6 +86,7 @@ function buildCall(options: BuildCallOptions): Call {
         isScored: true,
         transcriptionFailedAttempts: 0,
         customFields: new CallCustomFields({ field1: 'f1', callMetadata: { source: 'crm' } }),
+        referenceHints: options.referenceHints,
     });
     call.replaceChildren(
         options.metricScores ?? [],
@@ -201,6 +207,11 @@ describe.skipIf(adminUrl === undefined)('CallRepository', () => {
         return (result.rows[0] as { n: number }).n;
     }
 
+    async function titleOf(table: string, column: string, where: string): Promise<string> {
+        const result = await client.query(`SELECT ${column} AS t FROM ${table} WHERE ${where}`);
+        return (result.rows[0] as { t: string }).t;
+    }
+
     describe('saveFromList', () => {
         it('reports no failed callIds when every call persists', async () => {
             expect(await repository.saveFromList([buildCall({ callId: 1 })])).toEqual([]);
@@ -213,7 +224,7 @@ describe.skipIf(adminUrl === undefined)('CallRepository', () => {
             expect(found.managerExternalId).toBe('ivanov@example.com');
             expect(found.connectionTitle).toBe('Телефония');
             expect(found.spaceId).toBe(5);
-            expect(found.mark).toBe(4.5);
+            expect(found.mark).toBe('A1B2C3D4-0000-4000-8000-000000000001');
             expect(found.file.fileId).toBe(77);
             expect(found.file.name).toBe('call.mp3');
             expect(found.speech.managerPart).toBeCloseTo(54.54, 5);
@@ -255,6 +266,65 @@ describe.skipIf(adminUrl === undefined)('CallRepository', () => {
             expect(await count('vocal_ai_tags', 'tag_id = 50')).toBe(1);
             expect(await count('vocal_ai_tag_values', 'tag_value_id = 51 AND tag_id = 50')).toBe(1);
             expect(await count('vocal_ai_summary_types', 'summary_type_id = 900')).toBe(1);
+        });
+
+        it('names new reference entries from the call and upgrades only id placeholders', async () => {
+            await client.query(
+                `INSERT INTO vocal_ai_projects (project_id, title) VALUES ('project-1', 'Проект')`,
+            );
+            await client.query(
+                `INSERT INTO vocal_ai_metrics (metric_id, project_id, title) VALUES (7, 'project-1', 'Из справочника')`,
+            );
+            // Список звонков не содержит названия группы: запись справочника получает id.
+            await repository.saveFromList([
+                buildCall({ callId: 3, metricScores: [metricScore(3, '8', 5, 10, '3')] }),
+            ]);
+            expect(await titleOf('vocal_ai_metric_groups', 'name', 'group_id = 3')).toBe('3');
+
+            const detailed = buildCall({
+                callId: 3,
+                metricScores: [metricScore(3, '7', 5, 10, '3'), metricScore(3, '8', 5, 10, '3')],
+                groupScores: [groupScore(3, '3')],
+                summaries: [summary(3, '1544')],
+                referenceHints: {
+                    ...EMPTY_CALL_REFERENCE_HINTS,
+                    metricTitles: new Map([
+                        ['7', 'Из звонка'],
+                        ['8', 'Закрытие сделки'],
+                    ]),
+                    groupNames: new Map([['3', 'Основные критерии']]),
+                    summaryTitles: new Map([['1544', 'Саммари звонка']]),
+                },
+            });
+            await repository.saveDetail(detailed, transcriptOf(3, []));
+
+            expect(await titleOf('vocal_ai_metric_groups', 'name', 'group_id = 3')).toBe(
+                'Основные критерии',
+            );
+            expect(await titleOf('vocal_ai_metrics', 'title', 'metric_id = 8')).toBe(
+                'Закрытие сделки',
+            );
+            expect(await titleOf('vocal_ai_metrics', 'title', 'metric_id = 7')).toBe(
+                'Из справочника',
+            );
+            expect(await titleOf('vocal_ai_summary_types', 'title', 'summary_type_id = 1544')).toBe(
+                'Саммари звонка',
+            );
+        });
+
+        it('saveDetail creates the project of a call that was never saved from the list', async () => {
+            await repository.saveDetail(
+                buildCall({
+                    callId: 4,
+                    projectId: 'project-9',
+                    metricScores: [metricScore(4, '8', 5, 10, '3')],
+                    groupScores: [groupScore(4, '3')],
+                }),
+                transcriptOf(4, []),
+            );
+
+            expect(await count('vocal_ai_projects', "project_id = 'project-9'")).toBe(1);
+            expect(await count('vocal_ai_call_group_scores', 'call_id = 4')).toBe(1);
         });
 
         it('fully replaces children of an existing call on re-save with a different set', async () => {

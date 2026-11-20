@@ -33,7 +33,7 @@ function createDetailDto(): VocalAiCallDetailDto {
         callCompletedAt: null,
         scoredAt: SCORED_AT,
         rescoredAt: null,
-        mark: 8,
+        mark: '0F0E0D0C-0000-4000-8000-000000000008',
         totalScore: 80,
         maxScore: 100,
         file: {

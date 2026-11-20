@@ -10,6 +10,8 @@ import {
 import { JOB_NAMES, QUEUE_NAMES } from './queue.constants';
 
 const JOB_ID_PREFIX = 'vocal-ai-call-detail';
+/** Упавший job детализации хранится сутки: его jobId блокирует повторную постановку из sweep. */
+const FAILED_JOB_RETENTION_SECONDS = 86_400;
 
 @Injectable()
 export class BullMqCallDetailQueue extends CallDetailQueuePort {
@@ -37,7 +39,7 @@ export class BullMqCallDetailQueue extends CallDetailQueuePort {
                     // Завершённые и окончательно упавшие задачи не хранятся: иначе тот же jobId
                     // отбрасывался бы как дубликат и sweep не мог бы повторить упавший звонок.
                     removeOnComplete: true,
-                    removeOnFail: true,
+                    removeOnFail: { age: FAILED_JOB_RETENTION_SECONDS },
                 },
             })),
         );

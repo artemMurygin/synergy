@@ -91,7 +91,7 @@ export interface VocalAiCallCardDto {
     callCompletedAt: Date | null;
     scoredAt: Date | null;
     rescoredAt: Date | null;
-    mark: number | null;
+    mark: string | null;
     totalScore: number | null;
     maxScore: number | null;
     file: VocalAiCallFileDto;

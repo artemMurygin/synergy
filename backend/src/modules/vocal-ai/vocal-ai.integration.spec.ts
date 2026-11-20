@@ -57,7 +57,8 @@ const UNKNOWN_METRIC_ID = '899';
 const TAG_ID = '601';
 const TAG_VALUE_IDS = ['611', '612'];
 const SUMMARY_TYPE_ID = '501';
-const LINE_IDS = [5001, 5002];
+/** id реплик VocalAI уникальны глобально, поэтому у каждого звонка свои. */
+const lineIds = (callId: number): [number, number] => [callId * 100 + 1, callId * 100 + 2];
 
 function withDatabase(url: string, database: string): string {
     const parsed = new URL(url);
@@ -187,7 +188,7 @@ function metricScoreDto(
 function cardFixture(callId: number, metricId: string): VocalAiCallCardDto {
     return createCardDto(callId, PROJECT_ID, {
         spaceId: SPACE_ID,
-        metricScores: [metricScoreDto(metricId, LINE_IDS)],
+        metricScores: [metricScoreDto(metricId, lineIds(callId))],
         // Два значения одного тега в одном звонке.
         tags: TAG_VALUE_IDS.map((tagValueId) => ({
             tagId: TAG_ID,
@@ -211,7 +212,7 @@ function detailFixture(callId: number, metricId: string): VocalAiCallDetailDto {
         groupScores: [{ groupId: GROUP_ID, groupTitle: null, scoreSum: 8, scoreSumMax: 10 }],
         transcriptLines: [
             {
-                lineId: LINE_IDS[0],
+                lineId: lineIds(callId)[0],
                 lineIndex: 0,
                 speakerName: 'Иванов',
                 speakerRole: 'manager',
@@ -220,7 +221,7 @@ function detailFixture(callId: number, metricId: string): VocalAiCallDetailDto {
                 text: 'Добрый день!',
             },
             {
-                lineId: LINE_IDS[1],
+                lineId: lineIds(callId)[1],
                 lineIndex: 1,
                 speakerName: 'Клиент',
                 speakerRole: 'client',
