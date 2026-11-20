@@ -71,6 +71,13 @@ export const envSchema = z
         VOCAL_AI_SYNC_BACKOFF_MS: z.coerce.number().int().nonnegative().default(5000),
         // Дата (ISO), с которой начинается первичный backfill нового проекта; без неё backfill идёт с эпохи
         VOCAL_AI_BACKFILL_FROM_DATE: z.iso.date().optional(),
+        // Очередь детализации звонков: лимит запросов к VocalAI в секунду, повторы и размер пачки sweep
+        VOCAL_AI_DETAIL_RATE_PER_SECOND: z.coerce.number().int().positive().default(2),
+        VOCAL_AI_DETAIL_ATTEMPTS: z.coerce.number().int().positive().default(5),
+        VOCAL_AI_DETAIL_BACKOFF_MS: z.coerce.number().int().nonnegative().default(5000),
+        VOCAL_AI_DETAIL_SWEEP_BATCH: z.coerce.number().int().positive().default(500),
+        // Cron (Europe/Moscow) полной синхронизации справочников VocalAI
+        VOCAL_AI_REFERENCE_SYNC_CRON: z.string().min(1).default('0 3 * * *'),
         TELEGRAM_BOT_TOKEN: z.string().optional(),
         TELEGRAM_BOT_USERNAME: z.string().regex(TELEGRAM_BOT_USERNAME_PATTERN).optional(),
         TELEGRAM_UPDATES_MODE: z.enum(['webhook', 'polling', 'off']).default('off'),

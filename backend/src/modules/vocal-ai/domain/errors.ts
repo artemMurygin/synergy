@@ -13,6 +13,7 @@ export const VocalAiErrorCode = {
     RequestFailed: 'VOCAL_AI_REQUEST_FAILED',
     CallNotFound: 'VOCAL_AI_CALL_NOT_FOUND',
     RemoteCallNotFound: 'VOCAL_AI_REMOTE_CALL_NOT_FOUND',
+    TranscriptNotLoaded: 'VOCAL_AI_TRANSCRIPT_NOT_LOADED',
 } as const;
 
 /** `lineIndex` of the transcript lines is not a contiguous, monotonically increasing sequence from 0. */
@@ -50,5 +51,14 @@ export class VocalAiCallNotFoundError extends NotFoundError {
 
     constructor(callId: CallId) {
         super(`VocalAI call ${String(callId.value)} not found`);
+    }
+}
+
+/** The call is known, but its detail (transcript) has not been loaded yet (`detail_synced_at IS NULL`). */
+export class TranscriptNotLoadedError extends ConflictError {
+    override readonly code: string = VocalAiErrorCode.TranscriptNotLoaded;
+
+    constructor(callId: CallId) {
+        super(`Transcript of call ${String(callId.value)} is not loaded yet`);
     }
 }

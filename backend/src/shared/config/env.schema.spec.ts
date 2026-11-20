@@ -574,3 +574,38 @@ describe('validateEnv meeting tasks and chat system message settings', () => {
         expect(() => validateEnv({ ...REQUIRED_ENV, [name]: value })).toThrow(name);
     });
 });
+
+describe('validateEnv vocal-ai detail and reference settings', () => {
+    it('applies defaults', () => {
+        const env = validateEnv(REQUIRED_ENV);
+
+        expect(env.VOCAL_AI_DETAIL_RATE_PER_SECOND).toBe(2);
+        expect(env.VOCAL_AI_DETAIL_ATTEMPTS).toBe(5);
+        expect(env.VOCAL_AI_DETAIL_BACKOFF_MS).toBe(5000);
+        expect(env.VOCAL_AI_DETAIL_SWEEP_BATCH).toBe(500);
+        expect(env.VOCAL_AI_REFERENCE_SYNC_CRON).toBe('0 3 * * *');
+    });
+
+    it('reads overrides and coerces numbers', () => {
+        const env = validateEnv({
+            ...REQUIRED_ENV,
+            VOCAL_AI_DETAIL_RATE_PER_SECOND: '5',
+            VOCAL_AI_DETAIL_ATTEMPTS: '7',
+            VOCAL_AI_DETAIL_BACKOFF_MS: '1000',
+            VOCAL_AI_DETAIL_SWEEP_BATCH: '100',
+            VOCAL_AI_REFERENCE_SYNC_CRON: '30 2 * * *',
+        });
+
+        expect(env.VOCAL_AI_DETAIL_RATE_PER_SECOND).toBe(5);
+        expect(env.VOCAL_AI_DETAIL_ATTEMPTS).toBe(7);
+        expect(env.VOCAL_AI_DETAIL_BACKOFF_MS).toBe(1000);
+        expect(env.VOCAL_AI_DETAIL_SWEEP_BATCH).toBe(100);
+        expect(env.VOCAL_AI_REFERENCE_SYNC_CRON).toBe('30 2 * * *');
+    });
+
+    it('rejects a non-positive rate', () => {
+        expect(() =>
+            validateEnv({ ...REQUIRED_ENV, VOCAL_AI_DETAIL_RATE_PER_SECOND: '0' }),
+        ).toThrow();
+    });
+});

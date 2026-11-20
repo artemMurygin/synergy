@@ -3,10 +3,10 @@ import type { Mock } from 'vitest';
 import { PinoLogger } from 'nestjs-pino';
 import { type CallRepositoryPort } from '../../domain/ports/call-repository.port';
 import { type SyncCursorRepositoryPort } from '../../domain/ports/sync-cursor-repository.port';
-import {
-    type VocalAiCallSummaryDto,
-    type VocalAiGatewayPort,
-} from '../../domain/ports/vocal-ai-gateway.port';
+import { type CallDetailQueuePort } from '../../domain/ports/call-detail-queue.port';
+import { type VocalAiGatewayPort } from '../../domain/ports/vocal-ai-gateway.port';
+import { CallDetailVersion } from '../../domain/value-objects/call-detail-version.value-object';
+import { createCardDto } from '../test-support/call-card-dto';
 import { CallId } from '../../domain/value-objects/call-id.value-object';
 import { SyncWindow } from '../../domain/value-objects/sync-window.value-object';
 import type { BackfillResult } from './backfill-project-calls.use-case';
@@ -32,7 +32,11 @@ async function executeFlushingTimers(
 
 interface Fixture {
     gateway: { listCalls: MockedFn<VocalAiGatewayPort['listCalls']> };
-    callRepository: { upsertMany: MockedFn<CallRepositoryPort['upsertMany']> };
+    callRepository: {
+        saveFromList: MockedFn<CallRepositoryPort['saveFromList']>;
+        findDetailVersions: MockedFn<CallRepositoryPort['findDetailVersions']>;
+    };
+    detailQueue: { enqueue: MockedFn<CallDetailQueuePort['enqueue']> };
     cursorRepository: {
         get: MockedFn<SyncCursorRepositoryPort['get']>;
         set: MockedFn<SyncCursorRepositoryPort['set']>;
@@ -40,38 +44,18 @@ interface Fixture {
     useCase: BackfillProjectCallsUseCase;
 }
 
-function createSummaryDto(callId: number): VocalAiCallSummaryDto {
-    return {
-        callId: new CallId(callId),
-        projectId: PROJECT_ID,
-        manager: 'Manager',
-        client: 'Client',
-        callType: 'outgoing',
-        callCreatedAt: new Date('1970-01-01T00:00:00.000Z'),
-        callCompletedAt: null,
-        scoredAt: null,
-        rescoredAt: null,
-        durationSeconds: 60,
-        totalScore: 80,
-        maxScore: 100,
-        metricScores: [],
-        tags: [],
-        summaries: [],
-    };
-}
-
 function createFixture(backfillFromAt: Date = new Date(0)): Fixture {
     const gateway = {
         listCalls: vi.fn<VocalAiGatewayPort['listCalls']>().mockResolvedValue([]),
-        login: vi.fn<VocalAiGatewayPort['login']>(),
-        refreshToken: vi.fn<VocalAiGatewayPort['refreshToken']>(),
-        getCall: vi.fn<VocalAiGatewayPort['getCall']>(),
     };
     const callRepository = {
-        upsertMany: vi.fn<CallRepositoryPort['upsertMany']>().mockResolvedValue([]),
-        findByFilter: vi.fn<CallRepositoryPort['findByFilter']>(),
-        countByFilter: vi.fn<CallRepositoryPort['countByFilter']>(),
-        aggregateStats: vi.fn<CallRepositoryPort['aggregateStats']>(),
+        saveFromList: vi.fn<CallRepositoryPort['saveFromList']>().mockResolvedValue([]),
+        findDetailVersions: vi
+            .fn<CallRepositoryPort['findDetailVersions']>()
+            .mockResolvedValue(new Map()),
+    };
+    const detailQueue = {
+        enqueue: vi.fn<CallDetailQueuePort['enqueue']>().mockResolvedValue(undefined),
     };
     const cursorRepository = {
         get: vi.fn<SyncCursorRepositoryPort['get']>().mockResolvedValue(null),
@@ -79,14 +63,15 @@ function createFixture(backfillFromAt: Date = new Date(0)): Fixture {
     };
     const logger = new PinoLogger({ pinoHttp: { level: 'silent' } });
     const useCase = new BackfillProjectCallsUseCase(
-        gateway,
-        callRepository,
+        gateway as unknown as VocalAiGatewayPort,
+        callRepository as unknown as CallRepositoryPort,
         cursorRepository,
+        detailQueue,
         ONE_DAY_MS,
         backfillFromAt,
         logger,
     );
-    return { gateway, callRepository, cursorRepository, useCase };
+    return { gateway, callRepository, cursorRepository, detailQueue, useCase };
 }
 
 describe('BackfillProjectCallsUseCase', () => {
@@ -145,33 +130,33 @@ describe('BackfillProjectCallsUseCase', () => {
         vi.useRealTimers();
     });
 
-    it('upserts each non-empty page as it is fetched', async () => {
+    it('saves each non-empty page as it is fetched', async () => {
         vi.useFakeTimers();
         vi.setSystemTime(now);
         const { gateway, callRepository, useCase } = createFixture();
         gateway.listCalls
-            .mockResolvedValueOnce([createSummaryDto(1)])
+            .mockResolvedValueOnce([createCardDto(1)])
             .mockResolvedValueOnce([])
-            .mockResolvedValueOnce([createSummaryDto(2)]);
+            .mockResolvedValueOnce([createCardDto(2)]);
 
         const result = await executeFlushingTimers(useCase, PROJECT_ID);
 
-        expect(callRepository.upsertMany).toHaveBeenCalledTimes(2);
-        expect(callRepository.upsertMany.mock.calls[0][0].map((call) => call.callId.value)).toEqual(
-            [1],
-        );
-        expect(callRepository.upsertMany.mock.calls[1][0].map((call) => call.callId.value)).toEqual(
-            [2],
-        );
-        expect(result).toEqual({ syncedCallsCount: 2 });
+        expect(callRepository.saveFromList).toHaveBeenCalledTimes(2);
+        expect(
+            callRepository.saveFromList.mock.calls[0][0].map((call) => call.callId.value),
+        ).toEqual([1]);
+        expect(
+            callRepository.saveFromList.mock.calls[1][0].map((call) => call.callId.value),
+        ).toEqual([2]);
+        expect(result.syncedCallsCount).toBe(2);
         vi.useRealTimers();
     });
 
-    it('advances the cursor to the end of each page right after it is upserted', async () => {
+    it('advances the cursor to the end of each page right after it is saved', async () => {
         vi.useFakeTimers();
         vi.setSystemTime(now);
         const { gateway, callRepository, cursorRepository, useCase } = createFixture();
-        gateway.listCalls.mockResolvedValue([createSummaryDto(1)]);
+        gateway.listCalls.mockResolvedValue([createCardDto(1)]);
 
         await executeFlushingTimers(useCase, PROJECT_ID);
 
@@ -184,7 +169,7 @@ describe('BackfillProjectCallsUseCase', () => {
         );
         expect(cursorRepository.set).toHaveBeenNthCalledWith(3, PROJECT_ID, now);
         expect(cursorRepository.set.mock.invocationCallOrder[0]).toBeGreaterThan(
-            callRepository.upsertMany.mock.invocationCallOrder[0],
+            callRepository.saveFromList.mock.invocationCallOrder[0],
         );
         vi.useRealTimers();
     });
@@ -194,7 +179,7 @@ describe('BackfillProjectCallsUseCase', () => {
         vi.setSystemTime(now);
         const { gateway, cursorRepository, useCase } = createFixture();
         gateway.listCalls
-            .mockResolvedValueOnce([createSummaryDto(1)])
+            .mockResolvedValueOnce([createCardDto(1)])
             .mockRejectedValueOnce(new Error('vocal-ai down'));
 
         await expect(executeFlushingTimers(useCase, PROJECT_ID)).rejects.toThrow('vocal-ai down');
@@ -204,12 +189,12 @@ describe('BackfillProjectCallsUseCase', () => {
         vi.useRealTimers();
     });
 
-    it('leaves the cursor at the last completed page when upserting a later page fails, so the next cycle can resume', async () => {
+    it('leaves the cursor at the last completed page when saving a later page fails, so the next cycle can resume', async () => {
         vi.useFakeTimers();
         vi.setSystemTime(now);
         const { gateway, callRepository, cursorRepository, useCase } = createFixture();
-        gateway.listCalls.mockResolvedValue([createSummaryDto(1)]);
-        callRepository.upsertMany
+        gateway.listCalls.mockResolvedValue([createCardDto(1)]);
+        callRepository.saveFromList
             .mockResolvedValueOnce([])
             .mockRejectedValueOnce(new Error('db down'));
 
@@ -225,15 +210,17 @@ describe('BackfillProjectCallsUseCase', () => {
         vi.setSystemTime(now);
         const { gateway, callRepository, cursorRepository, useCase } = createFixture();
         gateway.listCalls
-            .mockResolvedValueOnce([createSummaryDto(1)])
-            .mockResolvedValueOnce([createSummaryDto(2), createSummaryDto(3)]);
-        callRepository.upsertMany.mockResolvedValueOnce([]).mockResolvedValueOnce([new CallId(3)]);
+            .mockResolvedValueOnce([createCardDto(1)])
+            .mockResolvedValueOnce([createCardDto(2), createCardDto(3)]);
+        callRepository.saveFromList
+            .mockResolvedValueOnce([])
+            .mockResolvedValueOnce([new CallId(3)]);
 
         const result = await executeFlushingTimers(useCase, PROJECT_ID);
 
         expect(cursorRepository.set).toHaveBeenCalledTimes(1);
         expect(cursorRepository.set).toHaveBeenCalledWith(PROJECT_ID, new Date(ONE_DAY_MS));
-        expect(result).toEqual({ syncedCallsCount: 2 });
+        expect(result.syncedCallsCount).toBe(2);
         vi.useRealTimers();
     });
 
@@ -241,13 +228,84 @@ describe('BackfillProjectCallsUseCase', () => {
         vi.useFakeTimers();
         vi.setSystemTime(now);
         const { gateway, callRepository, cursorRepository, useCase } = createFixture();
-        gateway.listCalls.mockResolvedValue([createSummaryDto(1)]);
-        callRepository.upsertMany.mockResolvedValue([new CallId(1)]);
+        gateway.listCalls.mockResolvedValue([createCardDto(1)]);
+        callRepository.saveFromList.mockResolvedValue([new CallId(1)]);
 
         for (let cycle = 0; cycle < 10; cycle += 1) {
             const result = await executeFlushingTimers(useCase, PROJECT_ID);
-            expect(result).toEqual({ syncedCallsCount: 0 });
+            expect(result.syncedCallsCount).toBe(0);
         }
+
+        expect(cursorRepository.set).not.toHaveBeenCalled();
+        vi.useRealTimers();
+    });
+
+    it('enqueues detail of every saved call of a page with the current version', async () => {
+        vi.useFakeTimers();
+        vi.setSystemTime(new Date(ONE_DAY_MS));
+        const { gateway, detailQueue, useCase } = createFixture();
+        gateway.listCalls.mockResolvedValueOnce([createCardDto(1), createCardDto(2)]);
+
+        const result = await executeFlushingTimers(useCase, PROJECT_ID);
+
+        const version = new CallDetailVersion({
+            scoredAt: createCardDto(1).scoredAt,
+            rescoredAt: null,
+            isTranscription: true,
+        });
+        expect(detailQueue.enqueue).toHaveBeenCalledWith([
+            { callId: 1, projectId: PROJECT_ID, version },
+            { callId: 2, projectId: PROJECT_ID, version },
+        ]);
+        expect(result.enqueuedDetails).toBe(2);
+        vi.useRealTimers();
+    });
+
+    it('does not enqueue calls that failed to save or whose detail is current, so a repeated backfill adds no jobs', async () => {
+        vi.useFakeTimers();
+        vi.setSystemTime(new Date(ONE_DAY_MS));
+        const { gateway, callRepository, detailQueue, useCase } = createFixture();
+        const version = new CallDetailVersion({
+            scoredAt: createCardDto(1).scoredAt,
+            rescoredAt: null,
+            isTranscription: true,
+        });
+        gateway.listCalls.mockResolvedValueOnce([
+            createCardDto(1),
+            createCardDto(2),
+            createCardDto(3),
+        ]);
+        callRepository.saveFromList.mockResolvedValueOnce([new CallId(3)]);
+        callRepository.findDetailVersions.mockResolvedValue(new Map([[1, version]]));
+
+        await executeFlushingTimers(useCase, PROJECT_ID);
+
+        expect(callRepository.findDetailVersions).toHaveBeenCalledWith([1, 2]);
+        expect(detailQueue.enqueue).toHaveBeenCalledWith([
+            { callId: 2, projectId: PROJECT_ID, version },
+        ]);
+        vi.useRealTimers();
+    });
+
+    it('does not enqueue anything for an empty page', async () => {
+        vi.useFakeTimers();
+        vi.setSystemTime(new Date(ONE_DAY_MS));
+        const { detailQueue, useCase } = createFixture();
+
+        await executeFlushingTimers(useCase, PROJECT_ID);
+
+        expect(detailQueue.enqueue).not.toHaveBeenCalled();
+        vi.useRealTimers();
+    });
+
+    it('does not advance the cursor when enqueue fails', async () => {
+        vi.useFakeTimers();
+        vi.setSystemTime(new Date(ONE_DAY_MS));
+        const { gateway, detailQueue, cursorRepository, useCase } = createFixture();
+        gateway.listCalls.mockResolvedValueOnce([createCardDto(1)]);
+        detailQueue.enqueue.mockRejectedValueOnce(new Error('redis down'));
+
+        await expect(executeFlushingTimers(useCase, PROJECT_ID)).rejects.toThrow('redis down');
 
         expect(cursorRepository.set).not.toHaveBeenCalled();
         vi.useRealTimers();
