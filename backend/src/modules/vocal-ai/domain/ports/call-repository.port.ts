@@ -29,6 +29,15 @@ export interface PendingCallDetail {
     version: CallDetailVersion;
 }
 
+/** Names from the reference data for the ids stored in a call; absent ids are not in the maps. */
+export interface CallReferenceNames {
+    metricTitles: ReadonlyMap<string, string>;
+    groupNames: ReadonlyMap<string, string>;
+    tagTitles: ReadonlyMap<string, string>;
+    tagValues: ReadonlyMap<string, { value: string; description: string | null }>;
+    summaryTitles: ReadonlyMap<string, string>;
+}
+
 export abstract class CallRepositoryPort {
     /**
      * Saves cards from the list endpoint: card, metric scores, tags and summaries (one
@@ -56,6 +65,9 @@ export abstract class CallRepositoryPort {
         projectId: string,
         limit: number,
     ): Promise<readonly PendingCallDetail[]>;
+
+    /** Reference names (metrics, groups, tags, tag values, summary types) for the call's stored ids. */
+    abstract findReferenceNames(callId: CallId): Promise<CallReferenceNames>;
 
     abstract findByFilter(filter: CallFilter): Promise<Call[]>;
 

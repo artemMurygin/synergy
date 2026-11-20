@@ -1,6 +1,23 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { VocalAiAuthenticationError, VocalAiRequestError } from '../../domain/errors';
+import {
+    VocalAiAuthenticationError,
+    VocalAiCallNotFoundError,
+    VocalAiRequestError,
+} from '../../domain/errors';
+import {
+    callDetailFixture,
+    callListItemFixture,
+    checklistSettingsFixture,
+    metricGroupsFixture,
+    metricsFixture,
+    projectInfoFixture,
+    projectsFixture,
+    spacesFixture,
+    tagsFixture,
+    userMeFixture,
+} from './fixtures/vocal-ai-api.fixtures';
 import { CallId } from '../../domain/value-objects/call-id.value-object';
+import type { VocalAiCallCardDto } from '../../domain/ports/vocal-ai-gateway.port';
 import { SyncWindow } from '../../domain/value-objects/sync-window.value-object';
 import type { VocalAiHttpRequest, VocalAiHttpResponse } from './vocal-ai-gateway.adapter';
 import { VocalAiGateway } from './vocal-ai-gateway.adapter';
@@ -39,37 +56,7 @@ function providerLoginResponse(
 }
 
 function callItem(overrides: Record<string, unknown> = {}): Record<string, unknown> {
-    return {
-        id: 777,
-        manager: 'Иван Иванов',
-        client: 'Клиент',
-        callType: 'incoming',
-        createdAt: '2026-11-01T10:00:00.000Z',
-        completedAt: '2026-11-01T10:05:00.000Z',
-        scoredAt: '2026-11-01T10:10:00.000Z',
-        rescoredAt: null,
-        durationSeconds: 300,
-        totalScore: { score: 8, maxScore: 10, color: 'green' },
-        metricScore: [
-            {
-                metricId: 42,
-                scoreValue: 4,
-                maxScore: 5,
-                reason: 'Хорошо',
-                recommendations: null,
-                isException: false,
-            },
-        ],
-        tags: [
-            {
-                id: 554,
-                title: 'Грубит',
-                values: [{ id: 1, value: 'нет', description: null }],
-            },
-        ],
-        summaries: [{ id: 1, title: 'Саммари звонка', summary: 'Короткий текст' }],
-        ...overrides,
-    };
+    return callListItemFixture({ id: 777, ...overrides });
 }
 
 function createHttpClient(): MockHttpClient {
@@ -224,8 +211,8 @@ describe('VocalAiGateway', () => {
             });
 
             const [first, second] = await Promise.all([
-                gateway.getCall(new CallId(1), PROJECT_ID),
-                gateway.getCall(new CallId(1), PROJECT_ID),
+                gateway.getCallDetail(new CallId(1), PROJECT_ID),
+                gateway.getCallDetail(new CallId(1), PROJECT_ID),
             ]);
 
             expect(first.callId.value).toBe(1);
@@ -243,7 +230,7 @@ describe('VocalAiGateway', () => {
                 .mockResolvedValueOnce(providerLoginResponse('relogin-access', 'relogin-refresh'))
                 .mockResolvedValueOnce(jsonResponse(200, { ...callItem(), id: 1 }));
 
-            const call = await gateway.getCall(new CallId(1), PROJECT_ID);
+            const call = await gateway.getCallDetail(new CallId(1), PROJECT_ID);
 
             expect(call.callId.value).toBe(1);
             expect(httpClient.send.mock.calls[4][0]).toMatchObject({
@@ -259,7 +246,7 @@ describe('VocalAiGateway', () => {
                 .mockResolvedValueOnce(jsonResponse(500, { error: 'refresh_failed' }))
                 .mockResolvedValueOnce(jsonResponse(401, { error: 'login_failed' }));
 
-            const error = await rejectionOf(gateway.getCall(new CallId(1), PROJECT_ID));
+            const error = await rejectionOf(gateway.getCallDetail(new CallId(1), PROJECT_ID));
             expect(error).toBeInstanceOf(VocalAiAuthenticationError);
 
             // Состояние не испорчено: следующий успешный обмен восстанавливает доступ без лишних шагов.
@@ -272,7 +259,7 @@ describe('VocalAiGateway', () => {
                     providerLoginResponse('recovered-access', 'recovered-refresh'),
                 )
                 .mockResolvedValueOnce(jsonResponse(200, { ...callItem(), id: 1 }));
-            const recovered = await gateway.getCall(new CallId(1), PROJECT_ID);
+            const recovered = await gateway.getCallDetail(new CallId(1), PROJECT_ID);
             expect(recovered.callId.value).toBe(1);
         });
     });
@@ -296,7 +283,7 @@ describe('VocalAiGateway', () => {
             expect(call.projectId).toBe(PROJECT_ID);
             expect(call.totalScore).toBe(8);
             expect(call.maxScore).toBe(10);
-            expect(call.metricScores).toHaveLength(1);
+            expect(call.metricScores).toHaveLength(2);
             expect(call.tags).toHaveLength(1);
             expect(call.summaries).toHaveLength(1);
 
@@ -438,48 +425,313 @@ describe('VocalAiGateway', () => {
         });
     });
 
-    describe('getCall', () => {
-        it('запрашивает карточку с project_id и возвращает детали с транскрипцией', async () => {
+    describe('полная карточка из списка', () => {
+        async function listOne(item: Record<string, unknown>): Promise<VocalAiCallCardDto> {
             httpClient.send
                 .mockResolvedValueOnce(ssoLoginResponse())
                 .mockResolvedValueOnce(providerLoginResponse())
-                .mockResolvedValueOnce(
-                    jsonResponse(200, {
-                        ...callItem(),
-                        transcription: [
-                            {
-                                speakerName: 'Иван',
-                                speakerRole: 'manager',
-                                startTime: 0,
-                                endTime: 5,
-                                text: 'Добрый день',
-                            },
-                            {
-                                speakerName: 'Клиент',
-                                speakerRole: 'client',
-                                startTime: 5,
-                                endTime: 9,
-                                text: 'Здравствуйте',
-                            },
-                        ],
-                    }),
-                );
+                .mockResolvedValueOnce(jsonResponse(200, { items: [item] }));
+            const window = new SyncWindow({
+                fromAt: new Date('2026-11-01T00:00:00Z'),
+                toAt: new Date('2026-11-16T00:00:00Z'),
+            });
+            const [card] = await gateway.listCalls(PROJECT_ID, window, 'callWindow');
+            return card;
+        }
 
-            const detail = await gateway.getCall(new CallId(777), PROJECT_ID);
+        it('читает callCompletedAt и fileInfo.duration_seconds, без file_url', async () => {
+            const card = await listOne(callItem());
+
+            expect(card.callCompletedAt).toEqual(new Date('2026-11-01T10:05:00.000Z'));
+            expect(card.file.durationSeconds).toBe(300);
+            expect(card.file).toEqual({
+                fileId: '9001',
+                name: 'call-test.mp3',
+                extension: 'mp3',
+                sizeKb: 512,
+                durationSeconds: 300,
+                isDeleted: false,
+            });
+            expect(JSON.stringify(card)).not.toContain('file_url');
+        });
+
+        it('маппит менеджера, оценку, статусы, поля и речь (строки в числа)', async () => {
+            const card = await listOne(callItem());
+
+            expect(card.managerExternalId).toBe('manager-001@example.test');
+            expect(card.mark).toBe(4);
+            expect(card.isScored).toBe(true);
+            expect(card.isTranscription).toBe(true);
+            expect(card.speech).toEqual({
+                managerSpeed: 1.61,
+                managerPart: 54.54,
+                clientSpeed: 1.2,
+                clientPart: 45.46,
+            });
+            expect(card.emotions).toEqual({ manager: { positive: 0.7 }, client: { neutral: 0.9 } });
+            expect(card.fields).toEqual(['значение 1', null, null, null, null, 'значение 6']);
+            expect(card.fieldAi).toBe('значение ИИ');
+            expect(card.additionalFields).toEqual({ custom: 'x' });
+            expect(card.callMetadata).toEqual({ source: 'synthetic' });
+        });
+
+        it('маппит оценки метрик с группой, суммой, цитатами, правкой и названием', async () => {
+            const card = await listOne(callItem());
+
+            expect(card.metricScores).toHaveLength(2);
+            expect(card.metricScores[0]).toMatchObject({
+                metricId: '42',
+                metricGroupId: '7',
+                metricTitle: 'Приветствие',
+                isSumScore: false,
+                citations: [5001, 5002],
+                editedBy: null,
+                editedAt: null,
+            });
+            expect(card.metricScores[1]).toMatchObject({
+                isSumScore: true,
+                editedBy: 'editor-001',
+                editedAt: new Date('2026-11-01T11:00:00.000Z'),
+            });
+        });
+
+        it('маппит значения тегов и типы саммари по id', async () => {
+            const card = await listOne(callItem());
+
+            expect(card.tags).toEqual([
+                {
+                    tagId: '554',
+                    tagValueId: '9101',
+                    tagTitle: 'Тональность',
+                    tagValueText: 'вежливо',
+                },
+            ]);
+            expect(card.summaries).toEqual([
+                {
+                    summaryTypeId: '1542',
+                    summaryTitle: 'Краткое содержание',
+                    summaryText: 'Синтетический итог',
+                },
+            ]);
+        });
+
+        it('принимает элемент только с id: остальные поля необязательны', async () => {
+            const card = await listOne({ id: 5 });
+
+            expect(card.callId.value).toBe(5);
+            expect(card.callCompletedAt).toBeNull();
+            expect(card.file.durationSeconds).toBeNull();
+            expect(card.isScored).toBe(false);
+            expect(card.metricScores).toEqual([]);
+        });
+
+        it('отбрасывает неизвестные поля', async () => {
+            const card = await listOne(callItem({ unknownField: 'x' }));
+
+            expect(JSON.stringify(card)).not.toContain('unknownField');
+        });
+
+        it('ошибка, если нет id звонка', async () => {
+            httpClient.send
+                .mockResolvedValueOnce(ssoLoginResponse())
+                .mockResolvedValueOnce(providerLoginResponse())
+                .mockResolvedValueOnce(jsonResponse(200, { items: [{ manager: 'x' }] }));
+            const window = new SyncWindow({
+                fromAt: new Date('2026-11-01T00:00:00Z'),
+                toAt: new Date('2026-11-16T00:00:00Z'),
+            });
+
+            const error = await rejectionOf(gateway.listCalls(PROJECT_ID, window, 'callWindow'));
+            expect(error).toBeInstanceOf(VocalAiRequestError);
+        });
+    });
+
+    describe('getCallDetail', () => {
+        function mockLogin(): void {
+            httpClient.send
+                .mockResolvedValueOnce(ssoLoginResponse())
+                .mockResolvedValueOnce(providerLoginResponse());
+        }
+
+        it('запрашивает карточку с project_id и возвращает группы и транскрипцию с id реплик', async () => {
+            mockLogin();
+            httpClient.send.mockResolvedValueOnce(
+                jsonResponse(200, callDetailFixture({ id: 777 })),
+            );
+
+            const detail = await gateway.getCallDetail(new CallId(777), PROJECT_ID);
 
             expect(detail.callId).toEqual(new CallId(777));
+            expect(detail.groupScores).toEqual([
+                { groupId: '7', groupTitle: 'Этапы разговора', scoreSum: 6, scoreSumMax: 10 },
+                {
+                    groupId: '8',
+                    groupTitle: 'Работа с возражениями',
+                    scoreSum: 1,
+                    scoreSumMax: 5,
+                },
+            ]);
             expect(detail.transcriptLines).toHaveLength(2);
-            expect(detail.transcriptLines[0].speakerRole).toBe('manager');
-            expect(detail.transcriptLines[1].text).toBe('Здравствуйте');
+            expect(detail.transcriptLines[0]).toMatchObject({
+                lineId: 5001,
+                lineIndex: 0,
+                speakerRole: 'manager',
+            });
+            expect(detail.transcriptLines[1]).toMatchObject({
+                lineId: 5002,
+                text: 'Синтетическая реплика клиента',
+            });
+            expect(detail.metricScores).toHaveLength(2);
 
-            const getRequest = httpClient.send.mock.calls[2][0] as {
-                method: string;
-                path: string;
-                query?: Record<string, string>;
-            };
-            expect(getRequest.method).toBe('GET');
-            expect(getRequest.path).toBe('/api/call/777');
-            expect(getRequest.query).toEqual({ project_id: PROJECT_ID });
+            expect(httpClient.send.mock.calls[2][0]).toMatchObject({
+                method: 'GET',
+                path: '/api/call/777',
+                query: { project_id: PROJECT_ID },
+            });
+        });
+
+        it('404 превращает в VocalAiCallNotFoundError без повторов', async () => {
+            gateway = createGateway(httpClient, { maxAttempts: 3 });
+            mockLogin();
+            httpClient.send.mockResolvedValueOnce(jsonResponse(404, { detail: 'not found' }));
+
+            const error = await rejectionOf(gateway.getCallDetail(new CallId(777), PROJECT_ID));
+
+            expect(error).toBeInstanceOf(VocalAiCallNotFoundError);
+            expect(httpClient.send).toHaveBeenCalledTimes(3);
+        });
+
+        it('повторяет запрос при 5xx и бросает VocalAiRequestError после исчерпания попыток', async () => {
+            gateway = createGateway(httpClient, { maxAttempts: 3 });
+            mockLogin();
+            httpClient.send
+                .mockResolvedValueOnce(jsonResponse(502, {}))
+                .mockResolvedValueOnce(jsonResponse(503, {}))
+                .mockResolvedValueOnce(jsonResponse(500, {}));
+
+            const error = await rejectionOf(gateway.getCallDetail(new CallId(777), PROJECT_ID));
+
+            expect(error).toBeInstanceOf(VocalAiRequestError);
+            expect(httpClient.send).toHaveBeenCalledTimes(5);
+        });
+
+        it('восстанавливается после временного 5xx', async () => {
+            gateway = createGateway(httpClient, { maxAttempts: 3 });
+            mockLogin();
+            httpClient.send
+                .mockResolvedValueOnce(jsonResponse(502, {}))
+                .mockResolvedValueOnce(jsonResponse(200, callDetailFixture({ id: 777 })));
+
+            const detail = await gateway.getCallDetail(new CallId(777), PROJECT_ID);
+
+            expect(detail.callId.value).toBe(777);
+        });
+    });
+
+    describe('справочники', () => {
+        function mockLogin(): void {
+            httpClient.send
+                .mockResolvedValueOnce(ssoLoginResponse())
+                .mockResolvedValueOnce(providerLoginResponse());
+        }
+
+        it('listCampaigns берёт кампании из /api/user/me', async () => {
+            mockLogin();
+            httpClient.send.mockResolvedValueOnce(jsonResponse(200, userMeFixture()));
+
+            const campaigns = await gateway.listCampaigns();
+
+            expect(campaigns.map((campaign) => [campaign.campaignId, campaign.title])).toEqual([
+                [105, 'Тестовая кампания'],
+                [106, 'Вторая кампания'],
+            ]);
+            expect(httpClient.send.mock.calls[2][0]).toMatchObject({ path: '/api/user/me' });
+            expect(JSON.stringify(campaigns)).not.toContain('example.test');
+        });
+
+        it('listSpaces маппит пространства кампании', async () => {
+            mockLogin();
+            httpClient.send.mockResolvedValueOnce(jsonResponse(200, spacesFixture()));
+
+            const spaces = await gateway.listSpaces(105);
+
+            expect(spaces).toHaveLength(2);
+            expect(spaces[0]).toMatchObject({ spaceId: 11, campaignId: 105, isActive: true });
+            expect(spaces[1].isActive).toBe(false);
+            expect(httpClient.send.mock.calls[2][0]).toMatchObject({ path: '/api/spaces/105' });
+        });
+
+        it('listProjects маппит проекты пространства', async () => {
+            mockLogin();
+            httpClient.send.mockResolvedValueOnce(jsonResponse(200, projectsFixture()));
+
+            const projects = await gateway.listProjects(11);
+
+            expect(projects.map((project) => project.projectId)).toEqual(['515', '516']);
+            expect(projects[0]).toMatchObject({
+                spaceId: 11,
+                title: 'Проект 515',
+                totalCalls: 1000,
+            });
+            expect(httpClient.send.mock.calls[2][0]).toMatchObject({ path: '/api/projects/11' });
+        });
+
+        it('getProjectReference собирает снимок из пяти запросов без данных авторов', async () => {
+            mockLogin();
+            httpClient.send
+                .mockResolvedValueOnce(jsonResponse(200, projectInfoFixture()))
+                .mockResolvedValueOnce(jsonResponse(200, checklistSettingsFixture()))
+                .mockResolvedValueOnce(jsonResponse(200, metricGroupsFixture()))
+                .mockResolvedValueOnce(jsonResponse(200, metricsFixture()))
+                .mockResolvedValueOnce(jsonResponse(200, tagsFixture()));
+
+            const snapshot = await gateway.getProjectReference('515');
+
+            const paths = httpClient.send.mock.calls.slice(2).map((call) => call[0].path);
+            expect(paths).toEqual([
+                '/api/project/515/',
+                '/api/checklist/settings',
+                '/api/metrics/group/list',
+                '/api/metrics/list',
+                '/api/tags/list',
+            ]);
+            expect(snapshot.project).toMatchObject({
+                projectId: '515',
+                spaceId: 11,
+                title: 'Проект 515',
+            });
+            expect(snapshot.project.settings).toMatchObject({
+                isChecklistActive: true,
+                connectionId: 33,
+                connectionTitle: 'Тестовое подключение',
+                minMetricScore: 0,
+                maxMetricScore: 5,
+                problemCall: { mode: 'percent', threshold: 60, unit: '%' },
+            });
+            expect(snapshot.project.settings.fieldTitles.field6).toBe('Поле 6');
+            expect(snapshot.metricGroups.map((group) => group.groupId)).toEqual(['7', '8']);
+            expect(snapshot.metrics.map((metric) => [metric.metricId, metric.groupId])).toEqual([
+                ['42', '7'],
+                ['43', null],
+            ]);
+            expect(snapshot.metrics[0].grades.map((grade) => grade.value)).toEqual([0, 5]);
+            expect(snapshot.tags[0].values.map((value) => value.tagValueId)).toEqual([
+                '9101',
+                '9102',
+            ]);
+            expect(snapshot.tags[0].isVisibleToManager).toBe(false);
+            const serialized = JSON.stringify(snapshot);
+            expect(serialized).not.toContain('example.test');
+            expect(serialized).not.toContain('userInfo');
+        });
+
+        it('ошибка справочника пробрасывается как VocalAiRequestError', async () => {
+            mockLogin();
+            httpClient.send.mockResolvedValueOnce(jsonResponse(403, {}));
+
+            const error = await rejectionOf(gateway.getProjectReference('515'));
+
+            expect(error).toBeInstanceOf(VocalAiRequestError);
         });
     });
 

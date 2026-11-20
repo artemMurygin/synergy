@@ -35,6 +35,7 @@ export interface VocalAiCallSpeechDto {
 export interface VocalAiCallMetricScoreDto {
     metricId: string;
     metricGroupId: string | null;
+    metricTitle: string | null;
     scoreValue: number;
     maxScore: number;
     isSumScore: boolean;
@@ -48,6 +49,7 @@ export interface VocalAiCallMetricScoreDto {
 
 export interface VocalAiCallGroupScoreDto {
     groupId: string;
+    groupTitle: string | null;
     scoreSum: number;
     scoreSumMax: number;
 }
@@ -55,10 +57,13 @@ export interface VocalAiCallGroupScoreDto {
 export interface VocalAiCallTagDto {
     tagId: string;
     tagValueId: string;
+    tagTitle: string | null;
+    tagValueText: string | null;
 }
 
 export interface VocalAiCallSummaryItemDto {
     summaryTypeId: string;
+    summaryTitle: string | null;
     summaryText: string;
 }
 

@@ -6,10 +6,17 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { migrate } from '../../../../database/postgres/migrator';
 import { TransactionRunner } from '../../../../database/postgres/transaction-runner';
 import { Call } from '../../domain/entities/call.entity';
+import { CallGroupScore } from '../../domain/entities/call-group-score.entity';
 import { CallMetricScore } from '../../domain/entities/call-metric-score.entity';
 import { CallSummary } from '../../domain/entities/call-summary.entity';
 import { CallTag } from '../../domain/entities/call-tag.entity';
+import { CallTranscript } from '../../domain/entities/call-transcript.entity';
+import { CallTranscriptLine } from '../../domain/entities/call-transcript-line.entity';
+import { CallCustomFields } from '../../domain/value-objects/call-custom-fields.value-object';
+import { CallDetailVersion } from '../../domain/value-objects/call-detail-version.value-object';
+import { CallFileInfo } from '../../domain/value-objects/call-file-info.value-object';
 import { CallId } from '../../domain/value-objects/call-id.value-object';
+import { CallSpeechStats } from '../../domain/value-objects/call-speech-stats.value-object';
 import { CallRepository } from './slonik-call.repository';
 
 // Интеграционный тест: нужна PostgreSQL. Без PROGRAMS_ETL_TEST_ADMIN_URL тест пропускается.
@@ -26,9 +33,13 @@ interface BuildCallOptions {
     projectId?: string;
     manager?: string | null;
     callCreatedAt?: Date | null;
+    scoredAt?: Date | null;
+    rescoredAt?: Date | null;
+    isTranscription?: boolean;
     totalScore?: number | null;
     maxScore?: number | null;
     metricScores?: CallMetricScore[];
+    groupScores?: CallGroupScore[];
     tags?: CallTag[];
     summaries?: CallSummary[];
 }
@@ -38,17 +49,45 @@ function buildCall(options: BuildCallOptions): Call {
         callId: new CallId(options.callId),
         projectId: options.projectId ?? 'project-1',
         manager: options.manager ?? 'Иванов',
+        managerExternalId: 'ivanov@example.com',
         client: 'Клиент',
         callType: 'incoming',
+        connectionTitle: 'Телефония',
+        spaceId: 5,
         callCreatedAt: options.callCreatedAt ?? new Date('2026-01-10T10:00:00Z'),
         callCompletedAt: new Date('2026-01-10T10:05:00Z'),
-        scoredAt: null,
-        rescoredAt: null,
+        scoredAt: options.scoredAt ?? null,
+        rescoredAt: options.rescoredAt ?? null,
         durationSeconds: 300,
+        mark: 4.5,
         totalScore: options.totalScore ?? null,
         maxScore: options.maxScore ?? null,
+        file: new CallFileInfo({
+            fileId: 77,
+            name: 'call.mp3',
+            extension: 'mp3',
+            sizeKb: 120.5,
+            durationSeconds: 300,
+            isDeleted: false,
+        }),
+        speech: new CallSpeechStats({
+            managerSpeed: 1.61,
+            managerPart: 54.54,
+            clientSpeed: 1.2,
+            clientPart: 45.46,
+        }),
+        emotions: { manager: 'calm' },
+        isTranscription: options.isTranscription ?? false,
+        isScored: true,
+        transcriptionFailedAttempts: 0,
+        customFields: new CallCustomFields({ field1: 'f1', callMetadata: { source: 'crm' } }),
     });
-    call.replaceChildren(options.metricScores ?? [], options.tags ?? [], options.summaries ?? []);
+    call.replaceChildren(
+        options.metricScores ?? [],
+        options.groupScores ?? [],
+        options.tags ?? [],
+        options.summaries ?? [],
+    );
     return call;
 }
 
@@ -57,25 +96,58 @@ function metricScore(
     metricId: string,
     scoreValue = 5,
     maxScore = 10,
+    groupId: string | null = null,
 ): CallMetricScore {
     return new CallMetricScore({
         callId,
         metricId,
-        metricTitle: `Metric ${metricId}`,
+        metricGroupId: groupId,
         scoreValue,
         maxScore,
+        isSumScore: false,
         reason: null,
         recommendations: null,
         isException: false,
+        citations: [],
+        editedBy: null,
+        editedAt: null,
     });
 }
 
-function tag(callId: number, tagId: string, value = 'v1'): CallTag {
-    return new CallTag({ callId, tagId, tagTitle: `Tag ${tagId}`, value, valueDescription: null });
+function groupScore(
+    callId: number,
+    groupId: string,
+    scoreSum = 4,
+    scoreSumMax = 8,
+): CallGroupScore {
+    return new CallGroupScore({ callId, groupId, scoreSum, scoreSumMax });
 }
 
-function summary(callId: number, title = 'Итог'): CallSummary {
-    return new CallSummary({ callId, summaryTitle: title, summaryText: `text-${title}` });
+function tag(callId: number, tagId: string, tagValueId: string): CallTag {
+    return new CallTag({ callId, tagId, tagValueId });
+}
+
+function summary(callId: number, summaryTypeId = '900'): CallSummary {
+    return new CallSummary({ callId, summaryTypeId, summaryText: `text-${summaryTypeId}` });
+}
+
+function transcriptOf(callId: number, lineIds: number[]): CallTranscript {
+    return CallTranscript.create({
+        callId: new CallId(callId),
+        lines: lineIds.map(
+            (lineId, lineIndex) =>
+                new CallTranscriptLine({
+                    callId,
+                    lineId,
+                    lineIndex,
+                    speakerName: 'Иван',
+                    speakerRole: 'manager',
+                    startTimeSeconds: lineIndex,
+                    endTimeSeconds: lineIndex + 1,
+                    text: `Строка ${String(lineId)}`,
+                }),
+        ),
+    });
 }
 
 describe.skipIf(adminUrl === undefined)('CallRepository', () => {
@@ -116,58 +188,130 @@ describe.skipIf(adminUrl === undefined)('CallRepository', () => {
 
     beforeEach(async () => {
         await client.query('DELETE FROM vocal_ai_calls');
+        await client.query('DELETE FROM vocal_ai_metrics');
+        await client.query('DELETE FROM vocal_ai_metric_groups');
+        await client.query('DELETE FROM vocal_ai_tag_values');
+        await client.query('DELETE FROM vocal_ai_tags');
+        await client.query('DELETE FROM vocal_ai_summary_types');
         await client.query('DELETE FROM vocal_ai_projects');
     });
 
-    describe('upsertMany', () => {
+    async function count(table: string, where = 'TRUE'): Promise<number> {
+        const result = await client.query(`SELECT count(*)::int AS n FROM ${table} WHERE ${where}`);
+        return (result.rows[0] as { n: number }).n;
+    }
+
+    describe('saveFromList', () => {
         it('reports no failed callIds when every call persists', async () => {
-            const failedCallIds = await repository.upsertMany([buildCall({ callId: 1 })]);
-            expect(failedCallIds).toEqual([]);
+            expect(await repository.saveFromList([buildCall({ callId: 1 })])).toEqual([]);
         });
 
-        it('inserts new calls with their children', async () => {
-            const call = buildCall({
-                callId: 1,
-                metricScores: [metricScore(1, 'm1')],
-                tags: [tag(1, 't1')],
-                summaries: [summary(1)],
-            });
-
-            await repository.upsertMany([call]);
+        it('saves the full card', async () => {
+            await repository.saveFromList([buildCall({ callId: 1 })]);
 
             const [found] = await repository.findByFilter({});
-            expect(found.callId.value).toBe(1);
-            expect(found.metricScores.map((s) => s.metricId)).toEqual(['m1']);
-            expect(found.tags.map((t) => t.tagId)).toEqual(['t1']);
-            expect(found.summaries.map((s) => s.summaryTitle)).toEqual(['Итог']);
+            expect(found.managerExternalId).toBe('ivanov@example.com');
+            expect(found.connectionTitle).toBe('Телефония');
+            expect(found.spaceId).toBe(5);
+            expect(found.mark).toBe(4.5);
+            expect(found.file.fileId).toBe(77);
+            expect(found.file.name).toBe('call.mp3');
+            expect(found.speech.managerPart).toBeCloseTo(54.54, 5);
+            expect(found.speech.managerSpeed).toBeCloseTo(1.61, 5);
+            expect(found.emotions).toEqual({ manager: 'calm' });
+            expect(found.isScored).toBe(true);
+            expect(found.customFields.field1).toBe('f1');
+            expect(found.customFields.callMetadata).toEqual({ source: 'crm' });
+            expect(found.detailSyncedAt).toBeNull();
         });
 
-        it('fully replaces children of an existing call on re-upsert with a different set', async () => {
-            await repository.upsertMany([
+        it('creates reference entries from the call data without overwriting existing ones', async () => {
+            await client.query(
+                `INSERT INTO vocal_ai_projects (project_id, title) VALUES ('project-1', 'Проект')`,
+            );
+            await client.query(
+                `INSERT INTO vocal_ai_metrics (metric_id, project_id, title) VALUES (7, 'project-1', 'Приветствие')`,
+            );
+
+            await repository.saveFromList([
                 buildCall({
-                    callId: 2,
-                    metricScores: [metricScore(2, 'm1'), metricScore(2, 'm2')],
-                    tags: [tag(2, 't1')],
+                    callId: 1,
+                    metricScores: [metricScore(1, '7', 5, 10, '3'), metricScore(1, '8')],
+                    tags: [tag(1, '50', '51')],
+                    summaries: [summary(1, '900')],
                 }),
             ]);
 
-            await repository.upsertMany([
-                buildCall({ callId: 2, manager: 'Петров', metricScores: [metricScore(2, 'm3')] }),
+            const projectTitle = await client.query(
+                `SELECT title FROM vocal_ai_projects WHERE project_id = 'project-1'`,
+            );
+            expect(projectTitle.rows).toEqual([{ title: 'Проект' }]);
+            const metricTitle = await client.query(
+                `SELECT title FROM vocal_ai_metrics WHERE metric_id = 7`,
+            );
+            expect(metricTitle.rows).toEqual([{ title: 'Приветствие' }]);
+            expect(await count('vocal_ai_metrics')).toBe(2);
+            expect(await count('vocal_ai_metric_groups', 'group_id = 3')).toBe(1);
+            expect(await count('vocal_ai_tags', 'tag_id = 50')).toBe(1);
+            expect(await count('vocal_ai_tag_values', 'tag_value_id = 51 AND tag_id = 50')).toBe(1);
+            expect(await count('vocal_ai_summary_types', 'summary_type_id = 900')).toBe(1);
+        });
+
+        it('fully replaces children of an existing call on re-save with a different set', async () => {
+            await repository.saveFromList([
+                buildCall({
+                    callId: 2,
+                    metricScores: [metricScore(2, '1'), metricScore(2, '2')],
+                    tags: [tag(2, '50', '51')],
+                }),
+            ]);
+
+            await repository.saveFromList([
+                buildCall({ callId: 2, manager: 'Петров', metricScores: [metricScore(2, '3')] }),
             ]);
 
             const [found] = await repository.findByFilter({});
             expect(found.manager).toBe('Петров');
-            expect(found.metricScores.map((s) => s.metricId)).toEqual(['m3']);
+            expect(found.metricScores.map((s) => s.metricId)).toEqual(['3']);
             expect(found.tags).toEqual([]);
         });
 
-        it('does not touch calls not included in the current upsert', async () => {
-            await repository.upsertMany([
+        it('keeps the transcript, group scores and detail_synced_at of an already detailed call', async () => {
+            const detailed = buildCall({
+                callId: 3,
+                scoredAt: new Date('2026-01-11T00:00:00Z'),
+                metricScores: [metricScore(3, '1', 5, 10, '3')],
+                groupScores: [groupScore(3, '3')],
+            });
+            detailed.markDetailSynced(
+                new Date('2026-01-12T00:00:00Z'),
+                detailed.currentDetailVersion,
+            );
+            await repository.saveDetail(detailed, transcriptOf(3, [101, 102]));
+
+            await repository.saveFromList([
+                buildCall({
+                    callId: 3,
+                    manager: 'Обновлён',
+                    scoredAt: new Date('2026-01-11T00:00:00Z'),
+                    metricScores: [metricScore(3, '1', 6, 10, '3')],
+                }),
+            ]);
+
+            expect(await count('vocal_ai_call_transcript_lines', 'call_id = 3')).toBe(2);
+            expect(await count('vocal_ai_call_group_scores', 'call_id = 3')).toBe(1);
+            const [found] = await repository.findByFilter({ callId: new CallId(3) });
+            expect(found.manager).toBe('Обновлён');
+            expect(found.detailSyncedAt).not.toBeNull();
+        });
+
+        it('does not touch calls not included in the current save', async () => {
+            await repository.saveFromList([
                 buildCall({ callId: 3 }),
                 buildCall({ callId: 4, manager: 'Сидоров' }),
             ]);
 
-            await repository.upsertMany([buildCall({ callId: 3, manager: 'Обновлён' })]);
+            await repository.saveFromList([buildCall({ callId: 3, manager: 'Обновлён' })]);
 
             const calls = await repository.findByFilter({});
             const byId = new Map(calls.map((c) => [c.callId.value, c]));
@@ -176,13 +320,144 @@ describe.skipIf(adminUrl === undefined)('CallRepository', () => {
         });
 
         it('does nothing for an empty list', async () => {
-            await expect(repository.upsertMany([])).resolves.toEqual([]);
+            await expect(repository.saveFromList([])).resolves.toEqual([]);
+        });
+    });
+
+    describe('saveDetail', () => {
+        it('saves group scores, transcript lines with line_id and detail_synced_at/detail_version', async () => {
+            const call = buildCall({
+                callId: 5,
+                scoredAt: new Date('2026-01-11T00:00:00Z'),
+                isTranscription: true,
+                metricScores: [metricScore(5, '1', 5, 10, '3')],
+                groupScores: [groupScore(5, '3')],
+            });
+            call.markDetailSynced(new Date('2026-01-12T00:00:00Z'), call.currentDetailVersion);
+
+            await repository.saveDetail(call, transcriptOf(5, [201, 202]));
+
+            const lines = await client.query(
+                'SELECT line_id::int AS line_id FROM vocal_ai_call_transcript_lines WHERE call_id = 5 ORDER BY line_index',
+            );
+            expect(lines.rows).toEqual([{ line_id: 201 }, { line_id: 202 }]);
+            const [found] = await repository.findByFilter({ callId: new CallId(5) });
+            expect(found.groupScores.map((g) => [g.groupId, g.scoreSum, g.scoreSumMax])).toEqual([
+                ['3', 4, 8],
+            ]);
+            expect(found.detailSyncedAt?.toISOString()).toBe('2026-01-12T00:00:00.000Z');
+            expect(found.detailVersion?.equals(call.currentDetailVersion)).toBe(true);
+        });
+
+        it('replaces group scores and transcript lines on repeated save', async () => {
+            const first = buildCall({
+                callId: 6,
+                groupScores: [groupScore(6, '3'), groupScore(6, '4')],
+            });
+            await repository.saveDetail(first, transcriptOf(6, [301, 302]));
+
+            const second = buildCall({ callId: 6, groupScores: [groupScore(6, '4', 1, 2)] });
+            await repository.saveDetail(second, transcriptOf(6, [303]));
+
+            expect(await count('vocal_ai_call_group_scores', 'call_id = 6')).toBe(1);
+            const lines = await client.query(
+                'SELECT line_id::int AS line_id FROM vocal_ai_call_transcript_lines WHERE call_id = 6',
+            );
+            expect(lines.rows).toEqual([{ line_id: 303 }]);
+        });
+
+        it('leaves the call untouched when a step fails (duplicate line_id of another call)', async () => {
+            const original = buildCall({ callId: 7, manager: 'Исходный' });
+            await repository.saveDetail(original, transcriptOf(7, [401]));
+            await repository.saveFromList([buildCall({ callId: 8 })]);
+
+            const clash = buildCall({
+                callId: 8,
+                manager: 'Новый',
+                groupScores: [groupScore(8, '3')],
+            });
+            await expect(repository.saveDetail(clash, transcriptOf(8, [401]))).rejects.toThrow();
+
+            const [found] = await repository.findByFilter({ callId: new CallId(8) });
+            expect(found.manager).toBe('Иванов');
+            expect(found.groupScores).toEqual([]);
+            expect(found.detailSyncedAt).toBeNull();
+        });
+    });
+
+    describe('findDetailVersions / findPendingDetail / markDetailSynced', () => {
+        it('returns the stored version, null without detail, and omits unknown calls', async () => {
+            const detailed = buildCall({
+                callId: 10,
+                scoredAt: new Date('2026-01-11T00:00:00Z'),
+                rescoredAt: new Date('2026-01-12T00:00:00Z'),
+            });
+            detailed.markDetailSynced(
+                new Date('2026-01-13T00:00:00Z'),
+                detailed.currentDetailVersion,
+            );
+            await repository.saveDetail(detailed, transcriptOf(10, []));
+            await repository.saveFromList([buildCall({ callId: 11 })]);
+
+            const versions = await repository.findDetailVersions([10, 11, 999]);
+
+            expect(versions.get(10)?.equals(detailed.currentDetailVersion)).toBe(true);
+            expect(versions.get(11)).toBeNull();
+            expect(versions.has(999)).toBe(false);
+        });
+
+        it('returns an empty map for no ids', async () => {
+            expect((await repository.findDetailVersions([])).size).toBe(0);
+        });
+
+        it('findPendingDetail returns calls without detail or with a stale version, up to limit', async () => {
+            const synced = buildCall({ callId: 20, scoredAt: new Date('2026-01-11T00:00:00Z') });
+            synced.markDetailSynced(new Date('2026-01-13T00:00:00Z'), synced.currentDetailVersion);
+            await repository.saveDetail(synced, transcriptOf(20, []));
+
+            const stale = buildCall({ callId: 21, scoredAt: new Date('2026-01-11T00:00:00Z') });
+            stale.markDetailSynced(new Date('2026-01-13T00:00:00Z'), stale.currentDetailVersion);
+            await repository.saveDetail(stale, transcriptOf(21, []));
+            await repository.saveFromList([
+                buildCall({
+                    callId: 21,
+                    scoredAt: new Date('2026-01-11T00:00:00Z'),
+                    rescoredAt: new Date('2026-01-14T00:00:00Z'),
+                }),
+                buildCall({ callId: 22 }),
+                buildCall({ callId: 23, projectId: 'project-2' }),
+            ]);
+
+            const pending = await repository.findPendingDetail('project-1', 10);
+
+            expect(pending.map((item) => item.callId)).toEqual([21, 22]);
+            expect(pending[0]?.version.rescoredAt?.toISOString()).toBe('2026-01-14T00:00:00.000Z');
+            expect(await repository.findPendingDetail('project-1', 1)).toHaveLength(1);
+        });
+
+        it('markDetailSynced removes the call from pending (404 detail)', async () => {
+            await repository.saveFromList([buildCall({ callId: 30 })]);
+            const version = new CallDetailVersion({
+                scoredAt: null,
+                rescoredAt: null,
+                isTranscription: false,
+            });
+
+            await repository.markDetailSynced(
+                new CallId(30),
+                new Date('2026-01-15T00:00:00Z'),
+                version,
+            );
+
+            expect(await repository.findPendingDetail('project-1', 10)).toEqual([]);
+            const [found] = await repository.findByFilter({ callId: new CallId(30) });
+            expect(found.detailSyncedAt?.toISOString()).toBe('2026-01-15T00:00:00.000Z');
         });
     });
 
     describe('findByFilter', () => {
         beforeEach(async () => {
-            await repository.upsertMany([
+            await repository.saveFromList([
                 buildCall({
                     callId: 10,
                     projectId: 'project-a',
@@ -190,8 +465,8 @@ describe.skipIf(adminUrl === undefined)('CallRepository', () => {
                     callCreatedAt: new Date('2026-01-01T00:00:00Z'),
                     totalScore: 9,
                     maxScore: 10,
-                    tags: [tag(10, 'quality')],
-                    metricScores: [metricScore(10, 'greeting')],
+                    tags: [tag(10, '50', '51')],
+                    metricScores: [metricScore(10, '1')],
                 }),
                 buildCall({
                     callId: 11,
@@ -200,8 +475,8 @@ describe.skipIf(adminUrl === undefined)('CallRepository', () => {
                     callCreatedAt: new Date('2026-02-01T00:00:00Z'),
                     totalScore: 3,
                     maxScore: 10,
-                    tags: [tag(11, 'escalation')],
-                    metricScores: [metricScore(11, 'closing')],
+                    tags: [tag(11, '60', '61')],
+                    metricScores: [metricScore(11, '2')],
                 }),
                 buildCall({
                     callId: 12,
@@ -237,13 +512,19 @@ describe.skipIf(adminUrl === undefined)('CallRepository', () => {
             expect(calls.map((c) => c.callId.value).sort()).toEqual([10, 12]);
         });
 
-        it('filters by tagId', async () => {
-            const calls = await repository.findByFilter({ tagId: 'escalation' });
+        it('filters by tagId through the tag values', async () => {
+            const calls = await repository.findByFilter({ tagId: '60' });
             expect(calls.map((c) => c.callId.value)).toEqual([11]);
+            expect(calls[0]?.tags.map((t) => [t.tagId, t.tagValueId])).toEqual([['60', '61']]);
+        });
+
+        it('matches nothing for a non-numeric tagId or metricId', async () => {
+            expect(await repository.findByFilter({ tagId: 'quality' })).toEqual([]);
+            expect(await repository.findByFilter({ metricId: 'greeting' })).toEqual([]);
         });
 
         it('filters by metricId', async () => {
-            const calls = await repository.findByFilter({ metricId: 'greeting' });
+            const calls = await repository.findByFilter({ metricId: '1' });
             expect(calls.map((c) => c.callId.value)).toEqual([10]);
         });
 
@@ -284,9 +565,48 @@ describe.skipIf(adminUrl === undefined)('CallRepository', () => {
         });
     });
 
+    describe('findReferenceNames', () => {
+        it('returns names of metrics, groups, tags, tag values and summary types from the reference', async () => {
+            await client.query(
+                `INSERT INTO vocal_ai_projects (project_id, title) VALUES ('project-1', 'П')`,
+            );
+            await client.query(
+                `INSERT INTO vocal_ai_metric_groups (group_id, project_id, name) VALUES (3, 'project-1', 'Этапы')`,
+            );
+            await client.query(
+                `INSERT INTO vocal_ai_metrics (metric_id, project_id, group_id, title) VALUES (1, 'project-1', 3, 'Приветствие')`,
+            );
+            await client.query(
+                `INSERT INTO vocal_ai_tags (tag_id, project_id, title) VALUES (50, 'project-1', 'Исход')`,
+            );
+            await client.query(
+                `INSERT INTO vocal_ai_tag_values (tag_value_id, tag_id, value, description) VALUES (51, 50, 'Продажа', 'Сделка')`,
+            );
+            await client.query(
+                `INSERT INTO vocal_ai_summary_types (summary_type_id, title) VALUES (900, 'Итог')`,
+            );
+            const call = buildCall({
+                callId: 40,
+                metricScores: [metricScore(40, '1', 5, 10, '3')],
+                groupScores: [groupScore(40, '3')],
+                tags: [tag(40, '50', '51')],
+                summaries: [summary(40, '900')],
+            });
+            await repository.saveDetail(call, transcriptOf(40, []));
+
+            const names = await repository.findReferenceNames(new CallId(40));
+
+            expect(names.metricTitles.get('1')).toBe('Приветствие');
+            expect(names.groupNames.get('3')).toBe('Этапы');
+            expect(names.tagTitles.get('50')).toBe('Исход');
+            expect(names.tagValues.get('51')).toEqual({ value: 'Продажа', description: 'Сделка' });
+            expect(names.summaryTitles.get('900')).toBe('Итог');
+        });
+    });
+
     describe('countByFilter', () => {
         beforeEach(async () => {
-            await repository.upsertMany([
+            await repository.saveFromList([
                 buildCall({ callId: 15, projectId: 'project-a' }),
                 buildCall({ callId: 16, projectId: 'project-a' }),
                 buildCall({ callId: 17, projectId: 'project-b' }),
@@ -306,7 +626,7 @@ describe.skipIf(adminUrl === undefined)('CallRepository', () => {
 
     describe('aggregateStats', () => {
         beforeEach(async () => {
-            await repository.upsertMany([
+            await repository.saveFromList([
                 buildCall({ callId: 20, projectId: 'project-a', totalScore: 9, maxScore: 10 }),
                 buildCall({ callId: 21, projectId: 'project-a', totalScore: 2, maxScore: 10 }),
                 buildCall({ callId: 22, projectId: 'project-b', totalScore: 8, maxScore: 10 }),

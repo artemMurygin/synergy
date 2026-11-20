@@ -1,28 +1,66 @@
 import { Injectable } from '@nestjs/common';
 import { z } from 'zod';
-import { VocalAiAuthenticationError, VocalAiRequestError } from '../../domain/errors';
-import { CallMetricScore } from '../../domain/entities/call-metric-score.entity';
-import { CallSummary } from '../../domain/entities/call-summary.entity';
-import { CallTag } from '../../domain/entities/call-tag.entity';
-import { CallTranscriptLine } from '../../domain/entities/call-transcript-line.entity';
-import { CallId } from '../../domain/value-objects/call-id.value-object';
+import {
+    VocalAiAuthenticationError,
+    VocalAiCallNotFoundError,
+    VocalAiRequestError,
+} from '../../domain/errors';
+import { ProjectReferenceSnapshot } from '../../domain/entities/reference/project-reference-snapshot';
+import type { ReferenceCampaign } from '../../domain/entities/reference/reference-campaign.entity';
+import type { ReferenceProject } from '../../domain/entities/reference/reference-project.entity';
+import type { ReferenceSpace } from '../../domain/entities/reference/reference-space.entity';
+import type { CallId } from '../../domain/value-objects/call-id.value-object';
 import type { SyncWindow } from '../../domain/value-objects/sync-window.value-object';
 import type {
+    VocalAiCallCardDto,
     VocalAiCallDetailDto,
-    VocalAiCallSummaryDto,
     VocalAiListCallsWindowKind,
     VocalAiLoginCredentials,
     VocalAiSession,
 } from '../../domain/ports/vocal-ai-gateway.port';
 import { VocalAiGatewayPort } from '../../domain/ports/vocal-ai-gateway.port';
 
+import {
+    callDetailSchema,
+    checklistSettingsSchema,
+    listCallsResponseSchema,
+    metricGroupsSchema,
+    metricsSchema,
+    projectInfoSchema,
+    projectsSchema,
+    spacesSchema,
+    tagsSchema,
+    userMeSchema,
+    type CallCard,
+} from './vocal-ai-response.schemas';
+import {
+    toCallCardDto,
+    toCallDetailDto,
+    toListedProject,
+    toMetric,
+    toMetricGroup,
+    toProjectReference,
+    toReferenceCampaign,
+    toReferenceSpace,
+    toTag,
+} from './vocal-ai-response.mappers';
+
 const SSO_LOGIN_PATH = '/api/auth/proxy/synergy_login';
 const PROVIDER_LOGIN_PATH = '/api/auth/provider/synergy';
 const REFRESH_PATH = '/api/auth/token/refresh';
 const callsListPath = (projectId: string): string => `/api/calls/project/${projectId}`;
+const USER_ME_PATH = '/api/user/me';
+const spacesPath = (campaignId: number): string => `/api/spaces/${String(campaignId)}`;
+const projectsPath = (spaceId: number): string => `/api/projects/${String(spaceId)}`;
+const projectInfoPath = (projectId: string): string => `/api/project/${projectId}/`;
+const CHECKLIST_SETTINGS_PATH = '/api/checklist/settings';
+const METRIC_GROUPS_PATH = '/api/metrics/group/list';
+const METRICS_PATH = '/api/metrics/list';
+const TAGS_PATH = '/api/tags/list';
 const callDetailPath = (callId: number): string => `/api/call/${String(callId)}`;
 
 const HTTP_UNAUTHORIZED = 401;
+const HTTP_NOT_FOUND = 404;
 const HTTP_SERVER_ERROR_MIN = 500;
 const HTTP_SUCCESS_MAX = 300;
 
@@ -66,76 +104,8 @@ const vocalAiSessionResponseSchema = z.union([
     z.object({ access_token: z.string().min(1), refresh_token: z.string().min(1) }),
 ]);
 
-const tagValueSchema = z.object({
-    value: z.union([z.string(), z.number()]),
-    description: z.string().nullable().optional(),
-});
-
-const tagSchema = z.object({
-    id: z.union([z.string(), z.number()]),
-    title: z.string(),
-    values: z.array(tagValueSchema).optional(),
-});
-
-const summaryItemSchema = z.object({
-    title: z.string(),
-    summary: z.string(),
-});
-
-const metricScoreItemSchema = z.object({
-    metricId: z.union([z.string(), z.number()]),
-    scoreValue: z.number(),
-    maxScore: z.number(),
-    reason: z.string().nullable().optional(),
-    recommendations: z.string().nullable().optional(),
-    isException: z.boolean().optional(),
-});
-
-const totalScoreSchema = z
-    .object({
-        score: z.number().nullable(),
-        maxScore: z.number().nullable(),
-    })
-    .nullable()
-    .optional();
-
-const callCardSchema = z.object({
-    id: z.number().int().positive(),
-    manager: z.string().nullable().optional(),
-    client: z.string().nullable().optional(),
-    callType: z.string().nullable().optional(),
-    createdAt: z.string().nullable().optional(),
-    completedAt: z.string().nullable().optional(),
-    scoredAt: z.string().nullable().optional(),
-    rescoredAt: z.string().nullable().optional(),
-    durationSeconds: z.number().nullable().optional(),
-    totalScore: totalScoreSchema,
-    metricScore: z.array(metricScoreItemSchema).optional(),
-    tags: z.array(tagSchema).optional(),
-    summaries: z.array(summaryItemSchema).optional(),
-});
-
-const listCallsResponseSchema = z.object({
-    offset: z.number().int().nonnegative().optional(),
-    limit: z.number().int().positive().optional(),
-    totalCalls: z.number().int().nonnegative().optional(),
-    items: z.array(callCardSchema),
-});
-
 const LIST_CALLS_PAGE_LIMIT = 100;
 const LIST_CALLS_MAX_PAGES = 1000;
-
-const transcriptLineSchema = z.object({
-    speakerName: z.string(),
-    speakerRole: z.enum(['manager', 'client']),
-    startTime: z.number(),
-    endTime: z.number(),
-    text: z.string(),
-});
-
-const callDetailSchema = callCardSchema.extend({
-    transcription: z.array(transcriptLineSchema).optional(),
-});
 
 /**
  * Адаптер `VocalAiGatewayPort`: двухшаговый логин через SSO Синергии, авто-восстановление
@@ -227,8 +197,8 @@ export class VocalAiGateway extends VocalAiGatewayPort {
         projectId: string,
         window: SyncWindow,
         windowKind: VocalAiListCallsWindowKind,
-    ): Promise<VocalAiCallSummaryDto[]> {
-        const items: VocalAiCallSummaryDto[] = [];
+    ): Promise<VocalAiCallCardDto[]> {
+        const items: VocalAiCallCardDto[] = [];
         let offset = 0;
         for (let pageIndex = 0; ; pageIndex += 1) {
             if (pageIndex >= LIST_CALLS_MAX_PAGES) {
@@ -239,7 +209,7 @@ export class VocalAiGateway extends VocalAiGatewayPort {
                 );
             }
             const page = await this.fetchCallsPage(projectId, window, windowKind, offset);
-            items.push(...page.items.map((item) => toCallSummaryDto(item, projectId)));
+            items.push(...page.items.map((item) => toCallCardDto(item, projectId)));
             const fetchedUpTo = offset + page.items.length;
             if (page.items.length < LIST_CALLS_PAGE_LIMIT) break;
             if (page.totalCalls !== undefined && fetchedUpTo >= page.totalCalls) break;
@@ -304,44 +274,105 @@ export class VocalAiGateway extends VocalAiGatewayPort {
         return { items: parsed.data.items, totalCalls: parsed.data.totalCalls };
     }
 
-    async getCall(callId: CallId, projectId: string): Promise<VocalAiCallDetailDto> {
+    async getCallDetail(callId: CallId, projectId: string): Promise<VocalAiCallDetailDto> {
         const response = await this.authorizedSend({
             method: 'GET',
             path: callDetailPath(callId.value),
             query: { project_id: projectId },
         });
-        if (response.status >= HTTP_SUCCESS_MAX) {
-            throw new VocalAiRequestError(
-                `VocalAI getCall ${String(callId.value)} failed with HTTP ${String(response.status)}`,
-                undefined,
-                { callId: callId.value, projectId, status: response.status },
-            );
-        }
-        const parsed = callDetailSchema.safeParse(response.body);
+        if (response.status === HTTP_NOT_FOUND) throw new VocalAiCallNotFoundError(callId);
+        const parsed = callDetailSchema.safeParse(
+            this.requireSuccess(response, `getCallDetail ${String(callId.value)}`, {
+                callId: callId.value,
+                projectId,
+            }),
+        );
         if (!parsed.success) {
             throw new VocalAiRequestError(
-                'VocalAI getCall returned an unexpected response',
+                'VocalAI getCallDetail returned an unexpected response',
                 undefined,
-                {
-                    callId: callId.value,
-                    projectId,
-                },
+                { callId: callId.value, projectId },
             );
         }
-        const summary = toCallSummaryDto(parsed.data, projectId);
-        const transcriptLines = (parsed.data.transcription ?? []).map(
-            (line, index) =>
-                new CallTranscriptLine({
-                    callId: summary.callId.value,
-                    lineIndex: index,
-                    speakerName: line.speakerName,
-                    speakerRole: line.speakerRole,
-                    startTimeSeconds: line.startTime,
-                    endTimeSeconds: line.endTime,
-                    text: line.text,
-                }),
+        return toCallDetailDto(parsed.data, projectId);
+    }
+
+    async listCampaigns(): Promise<ReferenceCampaign[]> {
+        const body = await this.getJson({ path: USER_ME_PATH }, 'listCampaigns');
+        const parsed = userMeSchema.safeParse(body);
+        if (!parsed.success) throw unexpectedResponse('listCampaigns');
+        return (parsed.data.campaigns ?? []).map(toReferenceCampaign);
+    }
+
+    async listSpaces(campaignId: number): Promise<ReferenceSpace[]> {
+        const body = await this.getJson({ path: spacesPath(campaignId) }, 'listSpaces');
+        const parsed = spacesSchema.safeParse(body);
+        if (!parsed.success) throw unexpectedResponse('listSpaces');
+        return parsed.data.map((space) => toReferenceSpace(space, campaignId));
+    }
+
+    async listProjects(spaceId: number): Promise<ReferenceProject[]> {
+        const body = await this.getJson({ path: projectsPath(spaceId) }, 'listProjects');
+        const parsed = projectsSchema.safeParse(body);
+        if (!parsed.success) throw unexpectedResponse('listProjects');
+        return parsed.data.map((project) => toListedProject(project, spaceId));
+    }
+
+    async getProjectReference(projectId: string): Promise<ProjectReferenceSnapshot> {
+        const query = { project_id: projectId };
+        const infoBody = await this.getJson({ path: projectInfoPath(projectId) }, 'getProject');
+        const checklistBody = await this.getJson(
+            { path: CHECKLIST_SETTINGS_PATH, query },
+            'getChecklistSettings',
         );
-        return { ...summary, transcriptLines };
+        const groupsBody = await this.getJson({ path: METRIC_GROUPS_PATH, query }, 'listGroups');
+        const metricsBody = await this.getJson({ path: METRICS_PATH, query }, 'listMetrics');
+        const tagsBody = await this.getJson({ path: TAGS_PATH, query }, 'listTags');
+
+        const info = projectInfoSchema.safeParse(infoBody);
+        const checklist = checklistSettingsSchema.safeParse(checklistBody);
+        const groups = metricGroupsSchema.safeParse(groupsBody);
+        const metrics = metricsSchema.safeParse(metricsBody);
+        const tags = tagsSchema.safeParse(tagsBody);
+        if (
+            !info.success ||
+            !checklist.success ||
+            !groups.success ||
+            !metrics.success ||
+            !tags.success
+        ) {
+            throw unexpectedResponse('getProjectReference', { projectId });
+        }
+        return ProjectReferenceSnapshot.create({
+            project: toProjectReference(info.data, checklist.data, projectId),
+            metricGroups: groups.data.map((group) => toMetricGroup(group, projectId)),
+            metrics: metrics.data.map((metric) => toMetric(metric, projectId)),
+            tags: tags.data.map((tag) => toTag(tag, projectId)),
+            summaryTypes: [],
+        });
+    }
+
+    private async getJson(
+        request: { path: string; query?: Record<string, string> },
+        operation: string,
+    ): Promise<unknown> {
+        const response = await this.authorizedSend({ method: 'GET', ...request });
+        return this.requireSuccess(response, operation, { path: request.path });
+    }
+
+    private requireSuccess(
+        response: VocalAiHttpResponse,
+        operation: string,
+        context: Record<string, unknown>,
+    ): unknown {
+        if (response.status >= HTTP_SUCCESS_MAX) {
+            throw new VocalAiRequestError(
+                `VocalAI ${operation} failed with HTTP ${String(response.status)}`,
+                undefined,
+                { ...context, status: response.status },
+            );
+        }
+        return response.body;
     }
 
     private async authorizedSend(
@@ -448,70 +479,13 @@ function toSession(body: unknown, step: 'provider' | 'refresh'): VocalAiSession 
     };
 }
 
-function toIsoDate(value: string | null | undefined): Date | null {
-    if (value === null || value === undefined) return null;
-    const date = new Date(value);
-    return Number.isNaN(date.getTime()) ? null : date;
-}
-
-type CallCard = z.infer<typeof callCardSchema>;
-
-function toCallSummaryDto(card: CallCard, projectId: string): VocalAiCallSummaryDto {
-    const callId = new CallId(card.id);
-
-    const metricScores = (card.metricScore ?? []).map(
-        (metric) =>
-            new CallMetricScore({
-                callId: callId.value,
-                metricId: String(metric.metricId),
-                // API VocalAI не возвращает metricTitle в списке/карточке звонка; требуется отдельный
-                // запрос /api/metrics/list (вне scope текущего change) для сопоставления с названием.
-                metricTitle: String(metric.metricId),
-                scoreValue: metric.scoreValue,
-                maxScore: metric.maxScore,
-                reason: metric.reason ?? null,
-                recommendations: metric.recommendations ?? null,
-                isException: metric.isException ?? false,
-            }),
+function unexpectedResponse(
+    operation: string,
+    context: Record<string, unknown> = {},
+): VocalAiRequestError {
+    return new VocalAiRequestError(
+        `VocalAI ${operation} returned an unexpected response`,
+        undefined,
+        context,
     );
-
-    const tags = (card.tags ?? []).flatMap((tag) =>
-        (tag.values ?? []).map(
-            (value) =>
-                new CallTag({
-                    callId: callId.value,
-                    tagId: String(tag.id),
-                    tagTitle: tag.title,
-                    value: String(value.value),
-                    valueDescription: value.description ?? null,
-                }),
-        ),
-    );
-
-    const summaries = (card.summaries ?? []).map(
-        (summary) =>
-            new CallSummary({
-                callId: callId.value,
-                summaryTitle: summary.title,
-                summaryText: summary.summary,
-            }),
-    );
-
-    return {
-        callId,
-        projectId,
-        manager: card.manager ?? null,
-        client: card.client ?? null,
-        callType: card.callType ?? null,
-        callCreatedAt: toIsoDate(card.createdAt),
-        callCompletedAt: toIsoDate(card.completedAt),
-        scoredAt: toIsoDate(card.scoredAt),
-        rescoredAt: toIsoDate(card.rescoredAt),
-        durationSeconds: card.durationSeconds ?? null,
-        totalScore: card.totalScore?.score ?? null,
-        maxScore: card.totalScore?.maxScore ?? null,
-        metricScores,
-        tags,
-        summaries,
-    };
 }
