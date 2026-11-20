@@ -1,7 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { Mock } from 'vitest';
-import { Call } from '../../domain/entities/call.entity';
-import { CallId } from '../../domain/value-objects/call-id.value-object';
+import type { Call } from '../../domain/entities/call.entity';
+import { toCall } from '../mappers/call-summary-dto.mapper';
+import { createCardDto } from '../test-support/call-card-dto';
 import { type CallFilter, type CallRepositoryPort } from '../../domain/ports/call-repository.port';
 import { ListCallsUseCase } from './list-calls.use-case';
 
@@ -28,20 +29,7 @@ describe('ListCallsUseCase', () => {
     const filter: CallFilter = { projectId: 'project-1', manager: 'Иванов' };
 
     it('delegates to CallRepositoryPort.findByFilter and returns its result', async () => {
-        const call = Call.create({
-            callId: new CallId(1),
-            projectId: 'project-1',
-            manager: 'Иванов',
-            client: null,
-            callType: null,
-            callCreatedAt: null,
-            callCompletedAt: null,
-            scoredAt: null,
-            rescoredAt: null,
-            durationSeconds: null,
-            totalScore: null,
-            maxScore: null,
-        });
+        const call = toCall(createCardDto(1, 'project-1', { manager: 'Иванов' }));
         const { callRepository, useCase } = createFixture([call]);
 
         const result = await useCase.execute(filter);
@@ -60,20 +48,7 @@ describe('ListCallsUseCase', () => {
     });
 
     it('reports truncated when fewer calls are returned than the total count', async () => {
-        const call = Call.create({
-            callId: new CallId(1),
-            projectId: 'project-1',
-            manager: 'Иванов',
-            client: null,
-            callType: null,
-            callCreatedAt: null,
-            callCompletedAt: null,
-            scoredAt: null,
-            rescoredAt: null,
-            durationSeconds: null,
-            totalScore: null,
-            maxScore: null,
-        });
+        const call = toCall(createCardDto(1, 'project-1', { manager: 'Иванов' }));
         const { callRepository, useCase } = createFixture([call]);
         callRepository.countByFilter.mockResolvedValue(5);
 
