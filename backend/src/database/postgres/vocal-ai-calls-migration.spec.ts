@@ -1,9 +1,9 @@
 import { randomUUID } from 'node:crypto';
 import { Client } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { migrate } from './migrator';
+import { migrateBefore } from './testing/migrate-before';
 
-// Интеграционный тест: нужна чистая PostgreSQL. Админский URL задаётся через
+// Проверяет схему на момент миграции 040 (042 пересоздаёт дочерние таблицы). Интеграционный тест: нужна чистая PostgreSQL. Админский URL задаётся через
 // PROGRAMS_ETL_TEST_ADMIN_URL. Без него тест пропускается.
 const adminUrl = process.env.PROGRAMS_ETL_TEST_ADMIN_URL;
 
@@ -42,7 +42,7 @@ describe.skipIf(adminUrl === undefined)('040_vocal_ai_calls migration', () => {
         await admin.query(`CREATE DATABASE ${dbName}`);
         await admin.end();
         const dbUrl = withDatabase(adminUrl ?? '', dbName);
-        await migrate(dbUrl);
+        await migrateBefore(dbUrl, '042');
         client = new Client({ connectionString: dbUrl });
         await client.connect();
     }, 60_000);

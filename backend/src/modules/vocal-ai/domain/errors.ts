@@ -12,6 +12,7 @@ export const VocalAiErrorCode = {
     AuthenticationFailed: 'VOCAL_AI_AUTHENTICATION_FAILED',
     RequestFailed: 'VOCAL_AI_REQUEST_FAILED',
     CallNotFound: 'VOCAL_AI_CALL_NOT_FOUND',
+    RemoteCallNotFound: 'VOCAL_AI_REMOTE_CALL_NOT_FOUND',
 } as const;
 
 /** `lineIndex` of the transcript lines is not a contiguous, monotonically increasing sequence from 0. */
@@ -40,5 +41,14 @@ export class CallNotFoundError extends NotFoundError {
 
     constructor(callId: CallId) {
         super(`Call ${String(callId.value)} not found`);
+    }
+}
+
+/** VocalAI answered 404 for a call detail request: the call no longer exists on the remote side. */
+export class VocalAiCallNotFoundError extends NotFoundError {
+    override readonly code: string = VocalAiErrorCode.RemoteCallNotFound;
+
+    constructor(callId: CallId) {
+        super(`VocalAI call ${String(callId.value)} not found`);
     }
 }
