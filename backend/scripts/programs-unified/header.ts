@@ -1,0 +1,107 @@
+/** Строка словаря полей (D2): агент предлагает, оркестратор сливает. */
+export interface DictionaryField {
+    readonly id: string;
+    readonly group: string;
+    /** Подзаголовок (строка 2 шапки); пустая строка, если нет. */
+    readonly subgroup: string;
+    /** Заголовок для человека (строка 3 шапки). */
+    readonly title: string;
+    readonly meaning: string;
+    readonly type: string;
+    readonly source: string;
+    readonly example: string;
+}
+
+export interface LayoutColumn {
+    readonly id: string;
+    readonly group: string;
+}
+
+export interface HeaderMerge {
+    /** 0-based индекс строки шапки (0..2). */
+    readonly row: number;
+    readonly startColumn: number;
+    /** Включительно. */
+    readonly endColumn: number;
+}
+
+export interface Header {
+    /** Четыре строки: группа, подгруппа, заголовок, ID поля. */
+    readonly rows: string[][];
+    readonly merges: HeaderMerge[];
+}
+
+export const SERVICE_GROUP = 'Служебные';
+
+/** Вставляет новые поля в конец своей группы; новая группа — в конец таблицы. Существующие колонки не двигаются относительно друг друга. */
+export function insertFields(layout: readonly LayoutColumn[], fields: readonly DictionaryField[]): LayoutColumn[] {
+    const result = [...layout];
+    const present = new Set(result.map((c) => c.id));
+    for (const field of fields) {
+        if (present.has(field.id)) continue;
+        present.add(field.id);
+        let last = -1;
+        result.forEach((c, i) => {
+            if (c.group === field.group) last = i;
+        });
+        const column = { id: field.id, group: field.group };
+        if (last === -1) result.push(column);
+        else result.splice(last + 1, 0, column);
+    }
+    return result;
+}
+
+function mergeRuns(row: readonly string[], rowIndex: number, groupKeys: readonly string[]): HeaderMerge[] {
+    const merges: HeaderMerge[] = [];
+    let start = 0;
+    for (let i = 1; i <= row.length; i++) {
+        if (i < row.length && groupKeys[i] === groupKeys[start]) continue;
+        if (i - 1 > start) merges.push({ row: rowIndex, startColumn: start, endColumn: i - 1 });
+        start = i;
+    }
+    return merges;
+}
+
+/** Генерирует строки 1–4 шапки и объединения ячеек (D2). Служебные колонки идут после групп. */
+export function buildHeader(
+    layout: readonly LayoutColumn[],
+    dictionary: readonly DictionaryField[],
+    serviceColumns: readonly string[] = [],
+): Header {
+    const byId = new Map(dictionary.map((f) => [f.id, f]));
+    const groupRow: string[] = [];
+    const subgroupRow: string[] = [];
+    const titleRow: string[] = [];
+    const idRow: string[] = [];
+    const groupKeys: string[] = [];
+    const subKeys: string[] = [];
+
+    layout.forEach((column, i) => {
+        const field = byId.get(column.id);
+        if (!field) throw new Error(`Поля ${column.id} нет в словаре: сначала словарь, потом шапка (D2)`);
+        const first = i === 0 || layout[i - 1].group !== column.group;
+        groupRow.push(first ? column.group : '');
+        groupKeys.push(column.group);
+        const sameSub = !first && byId.get(layout[i - 1].id)?.subgroup === field.subgroup;
+        subgroupRow.push(sameSub ? '' : field.subgroup);
+        subKeys.push(`${column.group}\u0000${field.subgroup}`);
+        titleRow.push(field.title);
+        idRow.push(field.id);
+    });
+
+    serviceColumns.forEach((name, i) => {
+        groupRow.push(i === 0 ? SERVICE_GROUP : '');
+        groupKeys.push(SERVICE_GROUP);
+        subgroupRow.push('');
+        subKeys.push(`${SERVICE_GROUP}\u0000${name}`);
+        titleRow.push(name);
+        idRow.push(name);
+    });
+
+    const merges = [
+        ...mergeRuns(groupRow, 0, groupKeys),
+        // подгруппа объединяется только при непустом подзаголовке
+        ...mergeRuns(subgroupRow, 1, subKeys).filter((m) => subgroupRow[m.startColumn] !== ''),
+    ];
+    return { rows: [groupRow, subgroupRow, titleRow, idRow], merges };
+}
