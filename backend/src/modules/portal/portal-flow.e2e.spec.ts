@@ -271,7 +271,7 @@ describe('portal flow (PortalModule wired end to end)', () => {
                 )
             ).status,
         ).toBe(403);
-        expect((await take(requestId.replace(/^./, '0'))).status).toBe(404);
+        expect((await take('00000000-0000-4000-8000-000000000000')).status).toBe(404);
         expect(
             (await json('POST', `/portal/requests/${requestId}/take`, bearer(ANNA))).status,
         ).toBe(403);
