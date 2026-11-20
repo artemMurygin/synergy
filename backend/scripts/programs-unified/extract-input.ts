@@ -1,7 +1,7 @@
 import { SHEET_LAYOUTS } from '../../src/modules/sheets-qa/sheets-qa.config';
 import type { LoadedBook } from './book-loader';
 import type { Manifest, ManifestProgram } from './manifest';
-import { linkPriceAll, type MbLinkOptions, type MbLinkResult } from './price-mb-link';
+import { crossedLinks, crossedNote, linkPriceAll, type MbLinkOptions, type MbLinkResult } from './price-mb-link';
 import { sameSheet } from './sheet-names';
 import { firstDataRowOf, type SheetSource } from './sources';
 import { cellRef, columnLetter, type SheetData } from './types';
@@ -23,6 +23,8 @@ export interface RelatedRow {
     readonly via: string;
     readonly note?: string;
     readonly linkNote?: string;
+    /** Ссылка перекрещена с другой строкой прайса (manifestId): строка МБ подобрана по названию, проверить. */
+    readonly crossedWith?: string;
     /** Куда вела гиперссылка прайса. */
     readonly link?: { readonly column: string; readonly targetSheet: string; readonly targetRow: number };
     readonly sheet?: string;
@@ -169,6 +171,9 @@ export function buildChunkInputs(options: ExtractInputOptions): ChunkInput[] {
     };
 
     const programs = manifest.programs.filter((p) => sameSheet(p.sheet, sheet.name));
+    const linksOf = new Map(programs.map((p) => [p.row, linkPriceAll({ ...p, cells: sheet.rows[p.row - 1] ?? [] }, options.linkOptions)]));
+    const idOfRow = new Map(programs.map((p) => [p.row, p.id]));
+    const crossed = crossedLinks(programs.map((p) => ({ row: p.row, links: linksOf.get(p.row) ?? [] })));
     const toChunkProgram = (p: ManifestProgram): ChunkProgram => {
         const redacted: string[] = [];
         const above = skipped.filter((s) => s.row < p.row);
@@ -180,14 +185,17 @@ export function buildChunkInputs(options: ExtractInputOptions): ChunkInput[] {
         blockHeaders.forEach((h, c) => {
             headers[c] ||= h;
         });
-        const linkResults: MbLinkResult[] = linkPriceAll({ ...p, cells: sheet.rows[p.row - 1] ?? [] }, options.linkOptions);
+        const linkResults: readonly MbLinkResult[] = linksOf.get(p.row) ?? [];
         const related: RelatedRow[] = linkResults.map((result) => {
             const target = result.targetSheet === undefined ? undefined : sheetOf(loaded, result.targetSheet);
             const usable = target && !target.hidden && result.targetRow !== undefined && result.via !== 'лист не учитывается';
+            const cross = crossed.find((c) => c.row === p.row && c.relation === result.relation);
+            const note = [result.note, cross ? crossedNote(cross.withRow) : undefined].filter(Boolean).join('; ');
             return {
                 relation: result.relation,
                 via: result.via,
-                ...(result.note ? { note: result.note } : {}),
+                ...(note ? { note } : {}),
+                ...(cross ? { crossedWith: idOfRow.get(cross.withRow) ?? String(cross.withRow) } : {}),
                 ...(result.linkNote ? { linkNote: result.linkNote } : {}),
                 ...(result.link ? { link: result.link } : {}),
                 ...(result.targetSheet === undefined ? {} : { sheet: result.targetSheet }),

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { InternalLink } from '../../src/modules/sheets-qa/infrastructure/internal-links';
 import type { LinkRelationRule } from '../../src/modules/sheets-qa/sheets-qa.config';
-import { linkPriceAll, linkPriceToMb, mbRowsOf, type MbRow } from './price-mb-link';
+import { crossedLinks, linkPriceAll, linkPriceToMb, mbRowsOf, type MbLinkResult, type MbRow } from './price-mb-link';
 import type { BookData } from './types';
 
 const rules: LinkRelationRule[] = [
@@ -236,5 +236,21 @@ describe('связи кроме МБ сверяются по тексту яче
             },
         );
         expect(result).toMatchObject({ via: 'по ссылке', relation: 'qualification_project', targetRow: 2 });
+    });
+});
+
+describe('crossedLinks', () => {
+    const r = (row: number, target: number, link: number): { row: number; links: MbLinkResult[] } => ({
+        row,
+        links: [{ via: 'по названию (ссылка неверна)', relation: 'methodical_base', targetSheet: 'МБ АСП', targetRow: target, link: { column: 'H', targetSheet: 'МБ АСП', targetRow: link } }],
+    });
+    it('находит пару строк, чьи ссылки ведут на строки МБ друг друга', () => {
+        expect(crossedLinks([r(16, 11, 10), r(17, 10, 11), r(24, 14, 15)])).toEqual([
+            { relation: 'methodical_base', row: 16, withRow: 17 },
+            { relation: 'methodical_base', row: 17, withRow: 16 },
+        ]);
+    });
+    it('сдвиг ссылок на одну строку — не перекрещивание', () => {
+        expect(crossedLinks([r(8, 2, 3), r(9, 3, 4)])).toEqual([]);
     });
 });

@@ -23,6 +23,12 @@ describe('parseArgs', () => {
         expect(parseArgs(['merge', '--batch', '01-spo']).deferred).toBeUndefined();
     });
 
+    it('fix --file [--dry-run]: точечные правки, путь файла абсолютный', () => {
+        const args = parseArgs(['fix', '--batch', '01-spo', '--file', 'fixes.json', '--dry-run']);
+        expect(args).toMatchObject({ command: 'fix', batch: '01-spo', dryRun: true });
+        expect(args.file).toMatch(/^\/.*fixes\.json$/);
+    });
+
     it('validate|merge --supplement: дозаполнение полей слитой пачки', () => {
         expect(parseArgs(['validate', '--supplement', '--fields', 'org.name, program.level', '--batch', '01-spo'])).toMatchObject({
             command: 'validate',
@@ -45,6 +51,9 @@ describe('parseArgs', () => {
         [['extract-input', '--book', 'cp', '--sheet', 'СПО', '--batch', 'b', '--chunk', '0']],
         [['merge', '--batch']],
         [['add-fields', '--deferred', '--batch', '01-spo']],
+        [['fix', '--batch', '01-spo']],
+        [['fix', '--file', 'f.json']],
+        [['merge', '--batch', '01-spo', '--file', 'f.json']],
     ])('отклоняет неверные аргументы %j', (argv) => {
         expect(() => parseArgs(argv)).toThrow();
     });

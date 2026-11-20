@@ -224,3 +224,34 @@ function overrideOf(price: PriceRow, overrides: Readonly<Record<string, string>>
     });
     return key === undefined ? undefined : overrides[key];
 }
+
+/** Перекрещенные ссылки: ссылка строки A ведёт на строку МБ, найденную по названию для строки B, и наоборот. */
+export interface CrossedLink {
+    readonly relation: string;
+    readonly row: number;
+    readonly withRow: number;
+}
+
+export const crossedNote = (withRow: number): string => `ссылка перекрещена со строкой прайса ${withRow}: её ссылка ведёт на эту строку МБ, а ссылка этой строки — на её`;
+
+/** Пары строк прайса с перекрещенными ссылками на МБ (по каждой строке пары — отдельная запись). */
+export function crossedLinks(programs: readonly { readonly row: number; readonly links: readonly MbLinkResult[] }[]): CrossedLink[] {
+    const byLinkTarget = new Map<string, { row: number; result: MbLinkResult }>();
+    const key = (relation: string, sheet: string, row: number): string => `${relation}\u0000${sheetKey(sheet)}\u0000${row}`;
+    for (const p of programs) {
+        for (const r of p.links) if (r.link) byLinkTarget.set(key(r.relation, r.link.targetSheet, r.link.targetRow), { row: p.row, result: r });
+    }
+    const crossed: CrossedLink[] = [];
+    for (const p of programs) {
+        for (const r of p.links) {
+            if (!r.link || r.targetSheet === undefined || r.targetRow === undefined || r.targetRow === r.link.targetRow) continue;
+            const other = byLinkTarget.get(key(r.relation, r.targetSheet, r.targetRow));
+            if (!other || other.row === p.row) continue;
+            const o = other.result;
+            if (o.targetSheet !== undefined && sheetKey(o.targetSheet) === sheetKey(r.link.targetSheet) && o.targetRow === r.link.targetRow) {
+                crossed.push({ relation: r.relation, row: p.row, withRow: other.row });
+            }
+        }
+    }
+    return crossed;
+}

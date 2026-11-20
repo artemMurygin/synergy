@@ -10,6 +10,7 @@
  *   npm run programs:unified -- merge --deferred --batch 01-spo [--dry-run]   (дозапись отложенных значений слитой пачки)
  *   npm run programs:unified -- validate --supplement --fields org.name,program.level --batch 01-spo   (дозаполнение слитой пачки)
  *   npm run programs:unified -- merge --supplement --batch 01-spo [--dry-run]   (запись дозаполнения в пустые ячейки)
+ *   npm run programs:unified -- fix --batch 01-spo --file fixes.json [--dry-run]   (точечные правки по проверке, с «Происхождением» и reconcile)
  *   npm run programs:unified -- provenance-design [--batch 00-design] [--dry-run]
  *   npm run programs:unified -- service-columns [--dry-run]
  */
@@ -21,6 +22,7 @@ import {
     addFieldsCommand,
     coverageCommand,
     extractInputCommand,
+    fixCommand,
     headerCommand,
     linkOptionsOf,
     mergeCommand,
@@ -37,7 +39,7 @@ import {
 import { serviceAccountTokenProvider } from './google-auth';
 import { GoogleSheetsGateway } from './google-sheets-gateway';
 import type { Manifest } from './manifest';
-import { linkPriceAll, type MbLinkResult } from './price-mb-link';
+import { crossedLinks, linkPriceAll, type MbLinkResult } from './price-mb-link';
 import { sameSheet } from './sheet-names';
 import { SUMMARY } from './summary-table';
 
@@ -64,6 +66,7 @@ export const COMMANDS = [
     'reconcile',
     'provenance-design',
     'service-columns',
+    'fix',
 ] as const;
 export type Command = (typeof COMMANDS)[number];
 
@@ -80,11 +83,13 @@ export interface CliArgs {
     readonly supplement?: boolean;
     /** `validate --supplement --fields a,b`: дозаполняемые поля. */
     readonly fields?: string[];
+    /** `fix --file`: JSON со списком правок. */
+    readonly file?: string;
 }
 
 const NEEDS_SHEET: readonly Command[] = ['manifest', 'link', 'extract-input'];
-const NEEDS_BATCH: readonly Command[] = ['header', 'extract-input', 'validate', 'coverage', 'merge', 'add-fields', 'reconcile'];
-const ALLOWS_DRY_RUN: readonly Command[] = ['merge', 'add-fields', 'provenance-design', 'service-columns'];
+const NEEDS_BATCH: readonly Command[] = ['header', 'extract-input', 'validate', 'coverage', 'merge', 'add-fields', 'reconcile', 'fix'];
+const ALLOWS_DRY_RUN: readonly Command[] = ['merge', 'add-fields', 'provenance-design', 'service-columns', 'fix'];
 
 export function parseArgs(argv: readonly string[]): CliArgs {
     const [command, ...rest] = argv;
@@ -130,6 +135,9 @@ export function parseArgs(argv: readonly string[]): CliArgs {
         fields = (options.get('fields') ?? '').split(',').map((f) => f.trim()).filter(Boolean);
     }
     if (cmd === 'validate' && supplement && !fields?.length) throw new Error('validate --supplement: нужен --fields org.name,program.level');
+    if (options.has('file') && cmd !== 'fix') throw new Error('--file поддерживается только подкомандой fix');
+    const file = options.get('file');
+    if (cmd === 'fix' && !file) throw new Error('fix: нужен --file <правки.json>');
     let chunk: number | undefined;
     if (cmd === 'extract-input') {
         chunk = Number(options.get('chunk') ?? '15');
@@ -145,6 +153,7 @@ export function parseArgs(argv: readonly string[]): CliArgs {
         ...(deferred ? { deferred } : {}),
         ...(supplement ? { supplement } : {}),
         ...(fields ? { fields } : {}),
+        ...(file ? { file: resolve(file) } : {}),
     };
 }
 
@@ -197,6 +206,7 @@ export function linkReport(manifest: Manifest, programs: readonly ProgramLinks[]
                 total: withLink.length,
                 correct: withLink.filter((r) => r.via === 'по ссылке').length,
             },
+            crossed: crossedLinks(programs).map((c) => `${c.relation}: строка ${c.row} <-> ${c.withRow}`),
         },
         programs,
         skipped: manifest.skipped,
@@ -299,6 +309,25 @@ export async function run(args: CliArgs, deps: CommandDeps): Promise<{ summary: 
                 originRows: r.originRows,
             };
             return { summary, exitCode: 0 };
+        }
+        case 'fix': {
+            const r = await fixCommand(deps, { batch, file: args.file ?? '', dryRun });
+            const show = (e: { cell?: string; fieldId: string; programId: string; actual?: string }): string => `${e.programId} ${e.cell ?? ''} ${e.fieldId}${e.actual ? `: «${e.actual.slice(0, 50)}»` : ''}`;
+            const summary: Record<string, unknown> = {
+                dryRun,
+                fixes: r.fixes,
+                written: r.written.map(show),
+                alreadyWritten: r.alreadyWritten.length,
+                nonEmpty: r.nonEmpty.map(show),
+                unexpected: r.unexpected.map(show),
+                notFound: r.notFound.map(show),
+                noColumn: r.noColumn.map(show),
+                originRows: r.originRows,
+            };
+            if (dryRun) return { summary, exitCode: r.unexpected.length > 0 ? 2 : 0 };
+            const rec = await reconcileCommand(deps, { batch });
+            summary.reconcile = { ok: rec.ok, mismatches: rec.mismatches.length, missingPrograms: rec.missingPrograms, expectedHyperlinks: rec.expectedHyperlinks, actualHyperlinks: rec.actualHyperlinks };
+            return { summary, exitCode: rec.ok ? 0 : 2 };
         }
         case 'service-columns': {
             const r = await serviceColumnsCommand(deps, { dryRun });

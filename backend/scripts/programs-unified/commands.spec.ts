@@ -8,6 +8,7 @@ import {
     addFieldsCommand,
     coverageCommand,
     extractInputCommand,
+    fixCommand,
     headerCommand,
     mergeCommand,
     mergeDeferredCommand,
@@ -428,6 +429,79 @@ describe('merge --deferred', () => {
     it('без merge.json — ошибка', async () => {
         await preparedBatch();
         await expect(mergeDeferredCommand(deps, { batch: '01-spo', dryRun: true })).rejects.toThrow(/не слита/);
+    });
+});
+
+describe('fix (точечные правки по проверке)', () => {
+    const SHEET = 'Программы (новая шапка)';
+    const NOTE = 'исправление по проверке выборки 01-spo';
+    const fixFile = async (name: string, fixes: object[]): Promise<string> => {
+        const file = join(dir, name);
+        await writeFile(file, JSON.stringify({ fixes }));
+        return file;
+    };
+    async function merged(): Promise<void> {
+        await preparedBatch();
+        await validateCommand(deps, { batch: '01-spo' });
+        await mergeCommand(deps, { batch: '01-spo', dryRun: false });
+    }
+    const fixes = [
+        { programId: 'ПРГ-0002', fieldId: 'content.about', value: 'Исправлено', expect: 'Про архитектуру', source: 'ЦП!МБ СПО!F3', method: 'по ссылке', note: NOTE },
+        { programId: 'ПРГ-0002', fieldId: 'program.profile', value: 'Профиль', source: 'ЦП!СПО!C30', method: 'разобрано', note: NOTE },
+        { programId: 'ПРГ-0001', fieldId: 'program.profile', value: 'Дизайн-профиль', source: 'ЦП!СПО!C29', method: 'разобрано', note: NOTE },
+        { programId: 'ПРГ-0001', fieldId: 'program.qualification', value: 'Другое', source: 'ЦП!СПО!D29', method: 'скопировано', note: NOTE },
+        { programId: 'ПРГ-0009', fieldId: 'program.profile', value: 'x', source: 's', method: 'скопировано', note: NOTE },
+    ];
+
+    it('--dry-run не пишет; запись с expect перезаписывает, без expect — только пустые; «Происхождение»; reconcile учитывает правки; повтор не дублирует', async () => {
+        await merged();
+        const file = await fixFile('fixes.json', fixes);
+        const writesBefore = summary.writes;
+        const plan = await fixCommand(deps, { batch: '01-spo', file, dryRun: true });
+        expect(summary.writes).toBe(writesBefore);
+        expect(plan.written.map((w) => [w.programId, w.fieldId, w.cell])).toEqual([
+            ['ПРГ-0002', 'content.about', 'J6'],
+            ['ПРГ-0002', 'program.profile', 'F6'],
+            ['ПРГ-0001', 'program.profile', 'F5'],
+        ]);
+        expect(plan.nonEmpty).toMatchObject([{ programId: 'ПРГ-0001', fieldId: 'program.qualification', actual: 'Дизайнер' }]);
+        expect(plan.notFound).toMatchObject([{ programId: 'ПРГ-0009' }]);
+        expect(await read<{ label: string }>('fix-fixes.plan.json')).toMatchObject({ label: 'fixes' });
+
+        const report = await fixCommand(deps, { batch: '01-spo', file, dryRun: false });
+        expect(report.originRows).toBe(3);
+        expect(cell(SHEET, 6, 'content.about')).toBe('Исправлено');
+        expect(cell(SHEET, 5, 'program.profile')).toBe('Дизайн-профиль');
+        expect(cell(SHEET, 5, 'program.qualification')).toBe('Дизайнер');
+        const origin = summary.grids['Происхождение'].map((r) => r.map((c) => c.value));
+        expect(origin).toContainEqual(['ПРГ-0002', 'content.about', 'Исправлено', 'ЦП!МБ СПО!F3', 'по ссылке', NOTE, '01-spo']);
+        expect((await reconcileCommand(deps, { batch: '01-spo' })).ok).toBe(true);
+
+        // правка программы дизайна сверяется: ручное изменение ячейки видно
+        summary.grids[SHEET][4][summary.grids[SHEET][3].findIndex((c) => c.value === 'program.profile')] = { value: 'сбито' };
+        expect((await reconcileCommand(deps, { batch: '01-spo' })).mismatches).toMatchObject([{ programId: 'ПРГ-0001', fieldId: 'program.profile' }]);
+        summary.grids[SHEET][4][summary.grids[SHEET][3].findIndex((c) => c.value === 'program.profile')] = { value: 'Дизайн-профиль' };
+
+        const again = await fixCommand(deps, { batch: '01-spo', file, dryRun: false });
+        expect(again.written).toEqual([]);
+        expect(again.alreadyWritten).toHaveLength(3);
+        expect(again.originRows).toBe(0);
+    });
+
+    it('старое значение не совпало с expect: в плане — unexpected, без --dry-run — ошибка и ни одной записи', async () => {
+        await merged();
+        const file = await fixFile('bad.json', [fixes[1], { ...fixes[0], expect: 'не то' }]);
+        const plan = await fixCommand(deps, { batch: '01-spo', file, dryRun: true });
+        expect(plan.unexpected).toMatchObject([{ fieldId: 'content.about', actual: 'Про архитектуру' }]);
+        const writesBefore = summary.writes;
+        await expect(fixCommand(deps, { batch: '01-spo', file, dryRun: false })).rejects.toThrow(/не совпали/);
+        expect(summary.writes).toBe(writesBefore);
+    });
+
+    it('файл правок без обязательных полей или с повтором — ошибка', async () => {
+        await merged();
+        await expect(fixCommand(deps, { batch: '01-spo', file: await fixFile('a.json', [{ programId: 'ПРГ-0002' }]), dryRun: true })).rejects.toThrow(/fieldId/);
+        await expect(fixCommand(deps, { batch: '01-spo', file: await fixFile('b.json', [fixes[1], fixes[1]]), dryRun: true })).rejects.toThrow(/дважды/);
     });
 });
 

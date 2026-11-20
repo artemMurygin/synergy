@@ -4,7 +4,7 @@
  */
 import { existsSync } from 'node:fs';
 import { mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import { RELATION_OVERRIDES } from '../../src/modules/sheets-qa/sheets-qa.config';
 import type { LoadedBook } from './book-loader';
 import { validateChunk, type ChunkOutput, type ValidatedChunk } from './chunk-validate';
@@ -676,6 +676,159 @@ async function fillEmptyCells(
     return { report, originRows };
 }
 
+// ---------- fix ----------
+
+/**
+ * Точечное исправление ячейки строки программы по проверке (явный список). `expect` задан — ячейка должна
+ * содержать ровно его (так перезаписываются непустые ячейки); не задан — пишется только в пустую ячейку.
+ * `value: ''` очищает ячейку.
+ */
+export interface FixEntry extends BatchValue {
+    readonly programId: string;
+    readonly expect?: string;
+}
+
+export interface FixResultEntry {
+    readonly programId: string;
+    readonly fieldId: string;
+    readonly value: string;
+    readonly cell?: string;
+    readonly actual?: string;
+    readonly expect?: string;
+}
+
+export interface FixReport {
+    readonly batch: string;
+    readonly label: string;
+    readonly dryRun: boolean;
+    readonly fixes: number;
+    readonly written: FixResultEntry[];
+    /** Ячейка уже содержит значение (повторный запуск): не пишется. */
+    readonly alreadyWritten: FixResultEntry[];
+    /** Без `expect`: ячейка занята другим значением — не перезаписывается. */
+    readonly nonEmpty: FixResultEntry[];
+    /** С `expect`: в ячейке не то, что ожидалось — запись всей правки остановлена (без --dry-run). */
+    readonly unexpected: FixResultEntry[];
+    readonly notFound: FixResultEntry[];
+    readonly noColumn: FixResultEntry[];
+    readonly originRows: number;
+    /** Значения, которые после записи должны быть в таблице (reconcile учитывает их поверх слияния). */
+    readonly values: { programId: string; value: BatchValue }[];
+}
+
+/** Отчёт применённой правки: `fix-<метка>.json`; план — `fix-<метка>.plan.json`. */
+export const fixReportFile = (label: string, dryRun: boolean): string => `fix-${label}${dryRun ? '.plan' : ''}.json`;
+
+function fixesOf(data: unknown): FixEntry[] {
+    const list = Array.isArray(data) ? data : (data as { fixes?: unknown } | undefined)?.fixes;
+    if (!Array.isArray(list) || list.length === 0) throw new Error('Файл правок: ожидается непустой массив или { fixes: [...] }');
+    return list.map((raw: unknown, i) => {
+        const f = raw as Partial<FixEntry>;
+        for (const key of ['programId', 'fieldId', 'value', 'source', 'method', 'note'] as const) {
+            if (typeof f[key] !== 'string') throw new Error(`Правка #${i + 1}: нет строкового поля ${key}`);
+        }
+        if (f.expect !== undefined && typeof f.expect !== 'string') throw new Error(`Правка #${i + 1}: expect должен быть строкой`);
+        return f as FixEntry;
+    });
+}
+
+export async function fixCommand(deps: CommandDeps, args: { batch: string; file: string; dryRun: boolean }): Promise<FixReport> {
+    const dir = batchDir(deps, args.batch);
+    const label = basename(args.file).replace(/\.json$/i, '');
+    if (!/^[\w.-]+$/.test(label)) throw new Error(`Недопустимое имя файла правок: «${label}»`);
+    const fixes = fixesOf(await readJson<unknown>(args.file));
+    const seen = new Set<string>();
+    for (const f of fixes) {
+        const key = `${f.programId}\u0000${f.fieldId}`;
+        if (seen.has(key)) throw new Error(`Правка ${f.programId} ${f.fieldId} встречается дважды`);
+        seen.add(key);
+    }
+
+    const grid = await deps.summary.readGrid(SUMMARY.programsSheet);
+    const columns = new Map(headerColumns(grid).filter((c) => c.id !== '').map((c) => [c.id, c.index]));
+    const idColumn = columns.get(SUMMARY.idFieldId);
+    if (idColumn === undefined) throw new Error(`В строке ${SUMMARY.headerIdRow} нет колонки ${SUMMARY.idFieldId}`);
+    const rowOf = new Map<string, number>();
+    for (let r = SUMMARY.firstDataRow - 1; r < grid.rows.length; r++) {
+        const id = grid.rows[r][idColumn]?.value.trim();
+        if (!id) continue;
+        if (rowOf.has(id)) throw new Error(`ID ${id} встречается в листе программ дважды: запись остановлена`);
+        rowOf.set(id, r + 1);
+    }
+    const origin = await deps.summary.readGrid(SUMMARY.originSheet);
+    const originKeys = new Set(origin.rows.map((r) => r.slice(0, 7).map((c) => c?.value ?? '').join('\u0000')));
+
+    const written: FixResultEntry[] = [];
+    const alreadyWritten: FixResultEntry[] = [];
+    const nonEmpty: FixResultEntry[] = [];
+    const unexpected: FixResultEntry[] = [];
+    const notFound: FixResultEntry[] = [];
+    const noColumn: FixResultEntry[] = [];
+    const cells: CellWrite[] = [];
+    const originRows: string[][] = [];
+    const values: FixReport['values'] = [];
+    for (const f of fixes) {
+        const { programId, expect, ...v } = f;
+        const base = { programId, fieldId: f.fieldId, value: f.value };
+        const column = columns.get(f.fieldId);
+        if (column === undefined) {
+            noColumn.push(base);
+            continue;
+        }
+        const row = rowOf.get(programId);
+        if (row === undefined) {
+            notFound.push(base);
+            continue;
+        }
+        const actual = grid.rows[row - 1]?.[column]?.value ?? '';
+        const entry = { ...base, cell: `${columnLetter(column)}${row}`, actual, ...(expect === undefined ? {} : { expect }) };
+        const accept = (): void => {
+            values.push({ programId, value: v });
+            const line = originRow(programId, v, args.batch, f.note ?? '');
+            const key = line.join('\u0000');
+            if (originKeys.has(key)) return;
+            originKeys.add(key);
+            originRows.push(line);
+        };
+        if (actual === f.value) {
+            alreadyWritten.push(entry);
+            accept();
+        } else if (expect !== undefined && actual !== expect) {
+            unexpected.push(entry);
+        } else if (expect === undefined && actual.trim() !== '') {
+            nonEmpty.push(entry);
+        } else {
+            written.push(entry);
+            cells.push({ row, column, value: f.value, ...(f.hyperlink ? { hyperlink: f.hyperlink } : {}) });
+            accept();
+        }
+    }
+    if (!args.dryRun && unexpected.length > 0) {
+        throw new Error(`Старые значения не совпали, правка не записана:\n${unexpected.map((e) => `${e.cell} ${e.fieldId}: «${(e.actual ?? '').slice(0, 60)}»`).join('\n')}`);
+    }
+
+    const gateway = new RecordingGateway(deps.summary, !args.dryRun);
+    if (cells.length > 0) {
+        const fresh = await deps.summary.readGrid(SUMMARY.programsSheet);
+        if (revisionOf(fresh) !== revisionOf(grid)) throw new RevisionConflictError(SUMMARY.programsSheet);
+        await gateway.writeCells(SUMMARY.programsSheet, cells);
+    }
+    if (originRows.length > 0) await gateway.appendRows(SUMMARY.originSheet, lastFilledRow(origin) + 1, originRows);
+
+    const report: FixReport = { batch: args.batch, label, dryRun: args.dryRun, fixes: fixes.length, written, alreadyWritten, nonEmpty, unexpected, notFound, noColumn, originRows: originRows.length, values };
+    await mkdir(dir, { recursive: true });
+    await writeJson(join(dir, fixReportFile(label, args.dryRun)), report);
+    await writeFile(join(dir, `origin-fix-${label}${args.dryRun ? '-plan' : ''}.csv`), csv([ORIGIN_HEADER, ...originRows]));
+    return report;
+}
+
+/** Применённые правки пачки (`fix-*.json`, без планов) по имени файла. */
+async function appliedFixes(dir: string): Promise<FixReport[]> {
+    if (!existsSync(dir)) return [];
+    const names = (await readdir(dir)).filter((n) => /^fix-[\w.-]+\.json$/.test(n) && !n.endsWith('.plan.json')).sort();
+    return Promise.all(names.map((n) => readJson<FixReport>(join(dir, n))));
+}
+
 // ---------- coverage ----------
 
 export async function coverageCommand(deps: CommandDeps, args: { batch: string }): Promise<CoverageReport & { rejected: number }> {
@@ -860,13 +1013,25 @@ export async function reconcileCommand(deps: CommandDeps, args: { batch: string 
     const supplement = await readJsonIfExists<DeferredReport>(join(dir, SUPPLEMENT.report));
     const extra = new Map<string, BatchValue[]>();
     for (const d of [...(deferred?.values ?? []), ...(supplement?.values ?? [])]) extra.set(d.programId, [...(extra.get(d.programId) ?? []), d.value]);
-    const programs = merge.programs.map((p) => ({ ...p, values: [...p.values, ...(extra.get(p.programId) ?? [])] }));
+    // правки (`fix`) заменяют значение поля; у программ дизайна (D7) сверяются только они
+    const fixed = new Map<string, Map<string, BatchValue>>();
+    for (const fix of await appliedFixes(dir)) {
+        for (const f of fix.values) fixed.set(f.programId, (fixed.get(f.programId) ?? new Map()).set(f.value.fieldId, f.value));
+    }
+    const existing = new Set(merge.assigned.filter((a) => a.existing).map((a) => a.programId));
+    const withFixes = (programId: string, values: readonly BatchValue[]): BatchValue[] => {
+        const own = fixed.get(programId);
+        if (!own) return [...values];
+        return [...values.filter((v) => !own.has(v.fieldId)), ...own.values()];
+    };
+    const programs = merge.programs.map((p) => ({ programId: p.programId, values: withFixes(p.programId, existing.has(p.programId) ? [] : [...p.values, ...(extra.get(p.programId) ?? [])]) }));
+    for (const programId of fixed.keys()) if (!programs.some((p) => p.programId === programId)) programs.push({ programId, values: withFixes(programId, []) });
     const grid = await deps.summary.readGrid(SUMMARY.programsSheet);
-    const report = reconcile(grid, programs, {
-        idFieldId: SUMMARY.idFieldId,
-        headerIdRow: SUMMARY.headerIdRow,
-        skipProgramIds: merge.assigned.filter((a) => a.existing).map((a) => a.programId),
-    });
+    const report = reconcile(
+        grid,
+        programs.filter((p) => p.values.length > 0 || !existing.has(p.programId)),
+        { idFieldId: SUMMARY.idFieldId, headerIdRow: SUMMARY.headerIdRow },
+    );
     await writeJson(join(dir, 'reconcile.json'), report);
     return report;
 }

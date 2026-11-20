@@ -111,3 +111,30 @@ describe('buildChunkInputs: контекст для «Вуза» и «Уровн
         });
     });
 });
+
+describe('buildChunkInputs: перекрещённые ссылки на МБ (АСПОРД 16/17)', () => {
+    it('помечает обе строки: crossedWith и note, строка МБ — по названию', () => {
+        const crossedLoaded: LoadedBook = {
+            ...loaded,
+            links: [
+                { sheet: 'СПО', column: 'V', row: 7, targetSheet: 'МБ СПО', targetRow: 3 },
+                { sheet: 'СПО', column: 'V', row: 8, targetSheet: 'МБ СПО', targetRow: 2 },
+            ],
+        };
+        const rows = [...book.sheets[0].rows];
+        rows[7] = row({ C: 'Архитектура 07.02.01', D: 'Архитектор', V: 'МБ СПО' });
+        const crossedBook: BookData = { id: 'ЦП', sheets: [{ ...book.sheets[0], rows }, book.sheets[1]] };
+        const [chunk] = buildChunkInputs({
+            loaded: { ...crossedLoaded, book: crossedBook },
+            source,
+            manifest: buildManifest([crossedBook], [source]),
+            linkOptions: { ...linkOptions, links: crossedLoaded.links, mbRows: mbRowsOf(crossedBook) },
+            batch: '04-asp',
+            chunkSize: 15,
+        });
+        const mb = (i: number) => chunk.programs[i].related.find((r) => r.relation === 'methodical_base')!;
+        expect(mb(0)).toMatchObject({ via: 'по названию (ссылка неверна)', row: 2, crossedWith: 'ЦП!СПО!R8', link: { targetRow: 3 } });
+        expect(mb(0).note).toMatch(/перекрещена со строкой прайса 8/);
+        expect(mb(1)).toMatchObject({ row: 3, crossedWith: 'ЦП!СПО!R7' });
+    });
+});

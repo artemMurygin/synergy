@@ -1,7 +1,7 @@
 export const meta = {
   name: 'fill-unified-batch',
   description: 'Пачка заполнения сводной таблицы программ (change programs-unified-table, D6–D10): подготовка CLI, извлечение агентами по чанкам, валидация, исправление, выборочная проверка, новые поля, слияние, сверка, покрытие',
-  whenToUse: 'Пачки 1+ (лист прайса ЦП + его МБ) и пачка 0 (происхождение дизайна). args: { batch: "01-spo", book: "cp", sheet: "СПО", mbSheet: "МБ СПО", write?: false, sampleRate?: 0.1, chunk?: 15 } или { batch: "00-design", write?: false }. Дозаполнение полей уже слитой пачки по существующим chunk-NN.input.json: { batch: "01-spo", fieldsOnly: ["org.name", "program.level"], write?: false }. Без write:true в Google ничего не пишется (merge/provenance-design в --dry-run, add-fields не запускается).',
+  whenToUse: 'Пачки 1+ (лист прайса ЦП + его МБ) и пачка 0 (происхождение дизайна). args: { batch: "01-spo", book: "cp", sheet: "СПО", mbSheet: "МБ СПО" | mbSheets: ["МБ БАК", "МБ ПО", "МБ квалификация"], write?: false, sampleRate?: 0.1, chunk?: 15 } или { batch: "00-design", write?: false }. Дозаполнение полей уже слитой пачки по существующим chunk-NN.input.json: { batch: "01-spo", fieldsOnly: ["org.name", "program.level"], write?: false }. Без write:true в Google ничего не пишется (merge/provenance-design в --dry-run, add-fields не запускается).',
   phases: [
     { title: 'Prepare', detail: 'CLI: header, manifest, link, extract-input -> список чанков', model: 'haiku' },
     { title: 'Extract', detail: 'агент на чанк: chunk-NN.output.json и предложения новых полей', model: 'sonnet' },
@@ -24,7 +24,13 @@ const DESIGN = BATCH === '00-design'
 const WRITE = A.write === true
 const BOOK = A.book || 'cp'
 const SHEET = A.sheet
-const MB_SHEET = A.mbSheet || ''
+// Листы МБ пачки: mbSheets: ["МБ БАК", "МБ ПО", "МБ квалификация"] или один mbSheet. Строки связанных листов
+// extract-input берёт по всем правилам связи листа прайса (PRICE_LINK_RULES); список нужен для проверки в Prepare.
+if (A.mbSheets !== undefined && (!Array.isArray(A.mbSheets) || !A.mbSheets.every((s) => typeof s === 'string' && s !== ''))) {
+  throw new Error('args.mbSheets: массив имён листов МБ, например ["МБ БАК", "МБ ПО", "МБ квалификация"]')
+}
+const MB_SHEETS = Array.isArray(A.mbSheets) ? A.mbSheets : A.mbSheet ? [A.mbSheet] : []
+const MB_SHEET = MB_SHEETS.map((s) => '«' + s + '»').join(', ')
 const SAMPLE_RATE = typeof A.sampleRate === 'number' ? A.sampleRate : 0.1
 const CHUNK = A.chunk || 15
 const FIELDS_ONLY = Array.isArray(A.fieldsOnly) ? A.fieldsOnly : null
@@ -216,6 +222,7 @@ const EXTRACT_RULES = [
   '- Форму и базу (ПКО / ПКО онлайн / ПВО / ДО / ДО с преподавателем; 9 кл. / 11 кл. / СПО / ВО, гарантия трудоустройства) определяй по заголовку колонки (header ячейки). Не путай колонки: цена ПВО не может попасть в поле ПКО.',
   '- `Да` / `-` / пусто различать: `Да` в поле «Есть…» — только если в колонке формы/базы есть цена (method `выведено`, note «есть цена в <ячейка>»); `-` — только если в ячейке прайса стоит «-» или «нет»; если ячейка пуста — поле не заполнять.',
   '- Тексты МБ переносятся целиком, без сокращений и пересказа, в поля content.* (по смыслу колонки МБ из header), method `по ссылке`, source — ячейка МБ. content.mb_ref: `<лист МБ>!<строка>` и в скобках способ связи из related[].via, method `выведено`, note = via.',
+  '- related[].crossedWith: ссылка этой строки прайса перекрещена с другой строкой (ссылки двух строк ведут на строки МБ друг друга). Строка МБ в related подобрана по названию — используй её, но сверь название программы; в note content.mb_ref добавь «ссылка перекрещена с <crossedWith>».',
   '- Гиперссылка: если у ячейки-источника есть hyperlinks и поле про материал/ссылку (тип «текст + ссылка»), положи одну из них в hyperlink (ровно строкой из входа).',
   '- Не заполняй program.id, program.seq_no, service.batch, service.review_status — их ставит слияние.',
   '- Секреты (логины, пароли, платёжные ссылки, доступы к LMS) не переносить никогда.',
@@ -351,7 +358,7 @@ if (FIELDS_ONLY) {
 // ---------- 1. Prepare ----------
 phase('Prepare')
 const prep = await agent([
-  'Подготовка пачки ' + BATCH + ' сводной таблицы программ: книга ' + BOOK + ', лист прайса «' + SHEET + '»' + (MB_SHEET ? ', МБ «' + MB_SHEET + '»' : '') + '.',
+  'Подготовка пачки ' + BATCH + ' сводной таблицы программ: книга ' + BOOK + ', лист прайса «' + SHEET + '»' + (MB_SHEET ? ', МБ ' + MB_SHEET : '') + '.',
   NET,
   'Выполни по порядку (из каждой команды бери JSON-итог):',
   '1. `' + CLI + ' header --batch ' + BATCH + '` -> fields (заодно пишет словарь эксперта dictionary-values.json).',
@@ -359,6 +366,7 @@ const prep = await agent([
   '3. `' + CLI + ' link --book ' + BOOK + ' --sheet ' + SHEET + '` -> кратко способы связи с МБ (summary.byRelation) в linkSummary.',
   '4. `' + CLI + ' extract-input --book ' + BOOK + ' --sheet ' + SHEET + ' --batch ' + BATCH + ' --chunk ' + CHUNK + '` -> programs, existing (как строки «manifestId -> ПРГ»).',
   'Затем для каждого файла ' + DIR + '/chunk-NN.input.json выясни число программ (длина массива programs), например: `node -e` с JSON.parse по каждому файлу. Верни chunks: [{chunk, programs}].',
+  'В linkSummary добавь: summary.crossed из итога link (перекрещённые ссылки, если есть) и листы related[].sheet во входах с числом строк по каждому' + (MB_SHEETS.length ? '; если среди них есть лист не из списка ' + JSON.stringify(MB_SHEETS) + ' — напиши это первой фразой linkSummary («лист вне списка: ...»), но ok не снимай.' : '.'),
   'Ничего не правь. При ошибке любой команды верни ok=false и error с текстом ошибки.',
 ].join('\n'), { ...CHEAP, label: 'prepare ' + BATCH, schema: PREPARE_SCHEMA })
 if (!prep || !prep.ok || !prep.chunks || prep.chunks.length === 0) {
@@ -433,7 +441,7 @@ const reviews = (await parallel(quota.map((q) => () => agent([
   'Файлы: вход `' + chunkPath(q.chunk, 'input') + '`, прошедшие значения `' + chunkPath(q.chunk, 'validated') + '` (programs[].values), словарь `' + DIR + '/fields.json`.',
   'Что проверить:',
   '1. Выборку из ' + q.sample + ' программ чанка (выбери разнообразно: разные факультеты и формы обучения, хотя бы одну строку на каждую форму, встречающуюся в чанке; программы с existingProgramId можно брать). Для каждой — все значения.',
-  '2. Плюс во всех программах чанка: все значения с method `выведено`; все значения программ, у которых related[relation=methodical_base].via — `по названию (ссылка неверна)`, `по названиям` или `переопределение` (проверь, что строка МБ действительно про эту программу: название, квалификация, факультет).',
+  '2. Плюс во всех программах чанка: все значения с method `выведено`; все значения программ, у которых related[relation=methodical_base].via — `по названию (ссылка неверна)`, `по названиям` или `переопределение`, а также с related[].crossedWith (перекрещённые ссылки — каждую такую программу отметь хотя бы `сомнением` с пояснением, какую строку МБ взяли) (проверь, что строка МБ действительно про эту программу: название, квалификация, факультет).',
   'Для каждого значения сверь по сырым ячейкам входа: значение есть в ячейке source; смысл колонки (header ячейки) соответствует полю (meaning/title в fields.json): форма, база, первый год / следующие годы, гарантия трудоустройства; тексты МБ перенесены целиком и из правильной строки МБ.',
   'Запиши находки в `' + chunkPath(q.chunk, 'review') + '`: { "findings": [ { "manifestId": "...", "fieldId": "...", "verdict": "ошибка" | "сомнение" | "ок", "comment": "..." } ] }. `ошибка` — только подтверждённая по ячейкам (такое значение исключается из слияния); `сомнение` — уходит эксперту; `ок` можно не перечислять. Если ошибок нет — findings: [].',
   'Не правь output/validated, CLI не запускай, в Google не пиши.',
