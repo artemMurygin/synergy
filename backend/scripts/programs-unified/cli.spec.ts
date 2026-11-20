@@ -23,7 +23,20 @@ describe('parseArgs', () => {
         expect(parseArgs(['merge', '--batch', '01-spo']).deferred).toBeUndefined();
     });
 
+    it('validate|merge --supplement: дозаполнение полей слитой пачки', () => {
+        expect(parseArgs(['validate', '--supplement', '--fields', 'org.name, program.level', '--batch', '01-spo'])).toMatchObject({
+            command: 'validate',
+            supplement: true,
+            fields: ['org.name', 'program.level'],
+        });
+        expect(parseArgs(['merge', '--supplement', '--batch', '01-spo', '--dry-run'])).toMatchObject({ command: 'merge', supplement: true, dryRun: true });
+    });
+
     it.each([
+        [['validate', '--supplement', '--batch', '01-spo']],
+        [['validate', '--fields', 'org.name', '--batch', '01-spo']],
+        [['coverage', '--supplement', '--batch', '01-spo']],
+        [['merge', '--supplement', '--deferred', '--batch', '01-spo']],
         [['write', '--book', 'cp', '--sheet', 'СПО']],
         [['manifest', '--book', 'xx', '--sheet', 'СПО']],
         [['manifest', '--book', 'cp']],

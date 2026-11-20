@@ -55,12 +55,14 @@ const RESERVED_FIELDS = new Set(['program.id', 'service.batch', 'service.review_
  * Проверка ответа агента по входу чанка (D6, D9): ячейка-источник должна быть среди ячеек входа (строка
  * прайса, связанные строки МБ, заголовок факультета для `протянуто`), поле — в `fields.json` или среди
  * предложенных новых полей, способ — из списка, гиперссылка — у ячейки-источника. Пустые значения не пишутся.
+ * Значение поля-справочника (`dictionary`: «Вуз», «Уровень») — только одно из значений словаря эксперта.
  */
 export function validateChunk(
     input: ChunkInput,
     output: ChunkOutput,
     fields: readonly FieldInfo[],
     proposedFieldIds: ReadonlySet<string> = new Set(),
+    dictionary: Readonly<Record<string, readonly string[]>> = {},
 ): ValidatedChunk {
     const kinds = new Map(fields.map((f) => [f.id, f.kind]));
     const programsById = new Map(input.programs.map((p) => [p.manifestId, p]));
@@ -110,6 +112,11 @@ export function validateChunk(
             }
             if (!METHODS.includes(v.method as ExtractMethod)) {
                 reject(v, 'unknown-method', `способ «${v.method}» не из списка: ${METHODS.join(' | ')}`);
+                continue;
+            }
+            const allowed = dictionary[v.fieldId] ?? [];
+            if (allowed.length > 0 && !allowed.includes(v.value.trim())) {
+                reject(v, 'not-in-dictionary', `«${v.value}» нет в словаре эксперта поля ${v.fieldId}: ${allowed.join(' | ')}`);
                 continue;
             }
             if (fieldsSeen.has(v.fieldId)) {

@@ -1,7 +1,7 @@
 export const meta = {
   name: 'fill-unified-batch',
   description: 'Пачка заполнения сводной таблицы программ (change programs-unified-table, D6–D10): подготовка CLI, извлечение агентами по чанкам, валидация, исправление, выборочная проверка, новые поля, слияние, сверка, покрытие',
-  whenToUse: 'Пачки 1+ (лист прайса ЦП + его МБ) и пачка 0 (происхождение дизайна). args: { batch: "01-spo", book: "cp", sheet: "СПО", mbSheet: "МБ СПО", write?: false, sampleRate?: 0.1, chunk?: 15 } или { batch: "00-design", write?: false }. Без write:true в Google ничего не пишется (merge/provenance-design в --dry-run, add-fields не запускается).',
+  whenToUse: 'Пачки 1+ (лист прайса ЦП + его МБ) и пачка 0 (происхождение дизайна). args: { batch: "01-spo", book: "cp", sheet: "СПО", mbSheet: "МБ СПО", write?: false, sampleRate?: 0.1, chunk?: 15 } или { batch: "00-design", write?: false }. Дозаполнение полей уже слитой пачки по существующим chunk-NN.input.json: { batch: "01-spo", fieldsOnly: ["org.name", "program.level"], write?: false }. Без write:true в Google ничего не пишется (merge/provenance-design в --dry-run, add-fields не запускается).',
   phases: [
     { title: 'Prepare', detail: 'CLI: header, manifest, link, extract-input -> список чанков', model: 'haiku' },
     { title: 'Extract', detail: 'агент на чанк: chunk-NN.output.json и предложения новых полей', model: 'sonnet' },
@@ -11,6 +11,7 @@ export const meta = {
     { title: 'Fields', detail: 'слияние предложений новых полей -> new-fields.approved.json; add-fields при write', model: 'opus' },
     { title: 'Merge', detail: 'CLI merge (или --dry-run), reconcile, coverage', model: 'haiku' },
     { title: 'Provenance', detail: 'пачка 0: CLI provenance-design (с записью при write)', model: 'haiku' },
+    { title: 'Supplement', detail: 'fieldsOnly: дозаполнение полей слитой пачки (extract -> validate --supplement -> fix -> merge --supplement + reconcile)', model: 'sonnet' },
     { title: 'Report', detail: 'итог пачки' },
   ],
 }
@@ -26,7 +27,11 @@ const SHEET = A.sheet
 const MB_SHEET = A.mbSheet || ''
 const SAMPLE_RATE = typeof A.sampleRate === 'number' ? A.sampleRate : 0.1
 const CHUNK = A.chunk || 15
-if (!DESIGN && !SHEET) throw new Error('args.sheet обязателен для пачки с листом прайса (например "СПО")')
+const FIELDS_ONLY = Array.isArray(A.fieldsOnly) ? A.fieldsOnly : null
+if (FIELDS_ONLY && (DESIGN || FIELDS_ONLY.length === 0 || !FIELDS_ONLY.every((f) => typeof f === 'string' && /^[a-z][\w.]*$/.test(f)))) {
+  throw new Error('args.fieldsOnly: непустой массив ID полей, например ["org.name", "program.level"]; для пачки 0 не поддерживается')
+}
+if (!DESIGN && !FIELDS_ONLY && !SHEET) throw new Error('args.sheet обязателен для пачки с листом прайса (например "СПО")')
 
 const ROOT = '/Users/artemmurygin/Desktop/СИНЕРГИЯ/Проекты'
 const BACKEND = ROOT + '/backend'
@@ -191,24 +196,15 @@ if (DESIGN) {
   return report
 }
 
-// ---------- 1. Prepare ----------
-phase('Prepare')
-const prep = await agent([
-  'Подготовка пачки ' + BATCH + ' сводной таблицы программ: книга ' + BOOK + ', лист прайса «' + SHEET + '»' + (MB_SHEET ? ', МБ «' + MB_SHEET + '»' : '') + '.',
-  NET,
-  'Выполни по порядку (из каждой команды бери JSON-итог):',
-  '1. `' + CLI + ' header --batch ' + BATCH + '` -> fields.',
-  '2. `' + CLI + ' manifest --book ' + BOOK + ' --sheet ' + SHEET + '` -> программ в манифесте.',
-  '3. `' + CLI + ' link --book ' + BOOK + ' --sheet ' + SHEET + '` -> кратко способы связи с МБ (summary.byRelation) в linkSummary.',
-  '4. `' + CLI + ' extract-input --book ' + BOOK + ' --sheet ' + SHEET + ' --batch ' + BATCH + ' --chunk ' + CHUNK + '` -> programs, existing (как строки «manifestId -> ПРГ»).',
-  'Затем для каждого файла ' + DIR + '/chunk-NN.input.json выясни число программ (длина массива programs), например: `node -e` с JSON.parse по каждому файлу. Верни chunks: [{chunk, programs}].',
-  'Ничего не правь. При ошибке любой команды верни ok=false и error с текстом ошибки.',
-].join('\n'), { ...CHEAP, label: 'prepare ' + BATCH, schema: PREPARE_SCHEMA })
-if (!prep || !prep.ok || !prep.chunks || prep.chunks.length === 0) {
-  return { batch: BATCH, ok: false, stage: 'Prepare', error: (prep && prep.error) || 'нет чанков' }
-}
-const CHUNKS = prep.chunks.slice().sort((a, b) => a.chunk - b.chunk)
-log('Манифест: ' + prep.programs + ' программ, чанков: ' + CHUNKS.length + '; уже в таблице: ' + (prep.existing || []).length)
+// «Вуз» и «Уровень»: в ячейках строки их нет, их задаёт лист / блок / заголовок факультета (решение эксперта: ставят агенты)
+const DICTIONARY_FILE = DIR + '/dictionary-values.json'
+const CONTEXT_RULE = [
+  '- ОБЯЗАТЕЛЬНО у каждой программы (кроме dropReason) заполни «Вуз» (`org.name`) и «Уровень» (`program.level`). В ячейках строки их обычно нет — выведи из контекста: книга (book входа; ЦП — основная таблица Синергии), лист (sheet входа), блок (programs[].block и blockHeader), заголовок факультета/вуза над строкой (facultyHeader), сопоставленная строка МБ (related). method `выведено`; note вида «по листу-источнику ЦП!СПО (блок «СПО», факультет «<facultyHeader.text>»)»; source — facultyHeader.ref, если он есть, иначе blockHeader.ref, иначе ячейка названия программы из cells.',
+  '- Значения «Вуза» и «Уровня» — строго из словаря эксперта `' + DICTIONARY_FILE + '` (fields — допустимые значения, combinations — сочетания «Вуз / Уровень» строк дизайна с листом прайса и ID программ). Другое написание валидатор отклонит (код not-in-dictionary). По строкам дизайна ПРГ-0001..0050:',
+  '  Вуз: «Синергия» | «МТИ» | «МАП». Уровень: «Колледж» | «Бак» | «СПЦ» | «МАГ» | «АСП» | «СПО» | «БАК» (регистр как здесь: у Синергии «Колледж»/«Бак», у МТИ и МАП «СПО»/«БАК»).',
+  '  Лист/блок -> значения: ЦП!СПО -> Синергия / Колледж (ПРГ-0001..0005); ЦП!БАКСПЦ -> Синергия / Бак (бакалавриат, ПРГ-0006..0017, 0019..0027) или СПЦ (специалитет: код направления вида NN.05.NN или заголовок «специалитет», ПРГ-0018); ЦП!МАГ -> Синергия / МАГ (ПРГ-0028..0034); ЦП!АСПОРД блок «аспирантура» -> Синергия / АСП (ПРГ-0035..0039); ЦП!МТИ блок «колледж» -> МТИ / СПО (ПРГ-0040), блок «бакалавриат» -> МТИ / БАК (ПРГ-0041..0042); ЦП!МАП блок «колледж» -> МАП / СПО (ПРГ-0043..0045), блок «бакалавриат» -> МАП / БАК (ПРГ-0046..0050).',
+  '  Если заголовок факультета или строка МБ явно называют другой вуз из словаря — бери его. Если подходящего значения в словаре нет (ординатура, магистратура/аспирантура МТИ и МАП, вуз вне словаря) — поле не заполняй и напиши об этом в notes; новых написаний не придумывай.',
+].join('\n')
 
 // ---------- правила извлечения ----------
 const EXTRACT_RULES = [
@@ -225,6 +221,7 @@ const EXTRACT_RULES = [
   '- Секреты (логины, пароли, платёжные ссылки, доступы к LMS) не переносить никогда.',
   '- Поле, для которого нет колонки в fields.json, не выдумывай и не подставляй в чужое поле: добавь предложение в файл предложений (см. ниже) и можешь выдать значение с этим новым fieldId — оно пройдёт валидацию и будет записано, только если поле утвердят.',
   '- programs[].existingProgramId означает, что программа уже есть в таблице (дизайн): всё равно извлеки все значения — слияние их не перезапишет, а расхождения отметит.',
+  CONTEXT_RULE,
 ].join('\n')
 
 const OUTPUT_FORMAT = [
@@ -234,12 +231,148 @@ const OUTPUT_FORMAT = [
   'Формат предложений новых полей — массив: [ { "id": "offer.pko.grade9.promo", "group": "Форма: ПКО", "subgroup": "База: 9 классов", "title": "Акция", "meaning": "...", "type": "текст", "source": "ЦП: СПО!J (текст «с 01.09»)", "example": "с 01.09" } ]. id — латиница через точки по образцу fields.json; group — существующая группа шапки, если поле к ней относится.',
 ].join('\n')
 
+// ---------- дозаполнение полей слитой пачки (fieldsOnly) ----------
+if (FIELDS_ONLY) {
+  const FIELD_LIST = FIELDS_ONLY.map((f) => '`' + f + '`').join(', ')
+  const SUPP_SCHEMA = {
+    type: 'object',
+    properties: {
+      ok: { type: 'boolean' },
+      error: { type: 'string' },
+      dryRun: { type: 'boolean' },
+      candidates: { type: 'integer', description: 'deferred из вывода merge --supplement' },
+      written: { type: 'integer' },
+      alreadyWritten: { type: 'integer' },
+      existingProgram: { type: 'integer' },
+      nonEmpty: { type: 'integer' },
+      nonEmptyCells: { type: 'array', items: { type: 'string' } },
+      notFound: { type: 'integer' },
+      noColumn: { type: 'integer' },
+      originRows: { type: 'integer' },
+      reconcileOk: { type: 'boolean', description: 'false, если reconcile не запускался (dry-run)' },
+      reconcileMismatches: { type: 'integer' },
+    },
+    required: ['ok'],
+  }
+
+  phase('Prepare')
+  const sprep = await agent([
+    'Подготовка дозаполнения полей ' + FIELD_LIST + ' уже слитой пачки ' + BATCH + ' сводной таблицы программ.',
+    NET,
+    '1. Проверь, что есть `' + DIR + '/merge.json` (пачка слита). Если нет — верни ok=false, error «пачка не слита».',
+    '2. `' + CLI + ' header --batch ' + BATCH + '` — обновит fields.json и словарь эксперта dictionary-values.json. Верни fields.',
+    '3. extract-input НЕ запускай: входы chunk-NN.input.json уже есть и должны остаться как при слиянии. Для каждого `' + DIR + '/chunk-NN.input.json` через `node -e` посчитай programs (длина programs) и сколько из них с existingProgramId. Верни chunks: [{chunk, programs}] и existing как строки «chunk NN: K программ дизайна».',
+    'Ничего не правь. При ошибке верни ok=false и error.',
+  ].join('\n'), { ...CHEAP, label: 'prepare fieldsOnly ' + BATCH, schema: PREPARE_SCHEMA })
+  if (!sprep || !sprep.ok || !sprep.chunks || sprep.chunks.length === 0) {
+    return { batch: BATCH, fieldsOnly: FIELDS_ONLY, ok: false, stage: 'Prepare', error: (sprep && sprep.error) || 'нет чанков' }
+  }
+  const SCHUNKS = sprep.chunks.slice().sort((a, b) => a.chunk - b.chunk)
+  const suppPath = (n, kind) => DIR + '/chunk-' + pad(n) + '.supplement.' + kind + '.json'
+  const SUPP_RULES = [
+    'Правила дозаполнения (design.md D6, D9 в ' + CHANGE + '/design.md):',
+    '- Заполняешь ТОЛЬКО поля ' + FIELD_LIST + '. Других полей в ответе быть не должно.',
+    '- Программы с existingProgramId (строки дизайна) НЕ включай в ответ вовсе: их не трогаем. Остальные программы входа — все, у каждой values с этими полями (или dropReason, если строка не программа).',
+    '- method — одно из: `скопировано` | `разобрано` | `протянуто` (source = facultyHeader.ref) | `по ссылке` (ячейка связанной строки МБ) | `выведено` (note обязательна). source — адрес ячейки ровно как ref входа.',
+    CONTEXT_RULE,
+  ].join('\n')
+  log('Дозаполнение ' + FIELD_LIST + ': чанков ' + SCHUNKS.length + ', программ ' + SCHUNKS.reduce((n, c) => n + c.programs, 0) + ' (программы дизайна пропускаются)')
+
+  phase('Extract')
+  const sext = await parallel(SCHUNKS.map((c) => () => agent([
+    'Ты дозаполняешь поля ' + FIELD_LIST + ' программ уже слитой пачки ' + BATCH + ' (чанк ' + c.chunk + ' из ' + SCHUNKS.length + ', программ: ' + c.programs + ').',
+    'Вход: `' + chunkPath(c.chunk, 'input') + '` (book, sheet; у программ: block, faculty, facultyHeader, blockHeader, cells, related). Словарь полей: `' + DIR + '/fields.json` (прочитай записи этих полей). Словарь эксперта: `' + DICTIONARY_FILE + '`.',
+    SUPP_RULES,
+    'Формат ответа (JSON-файл, UTF-8): { "chunk": ' + c.chunk + ', "programs": [ { "manifestId": "ЦП!СПО!R7", "values": [ { "fieldId": "org.name", "value": "Синергия", "source": "ЦП!СПО!B6", "method": "выведено", "note": "по листу-источнику ЦП!СПО (блок «СПО», факультет «…»)" } ] } ] }',
+    'Запиши ответ в `' + suppPath(c.chunk, 'output') + '` (перезапиши, если есть). Файлы chunk-NN.output.json / validated.json НЕ трогай. Проверь, что файл — валидный JSON (`node -e "JSON.parse(require(\'fs\').readFileSync(process.argv[1],\'utf8\'))" <файл>`). В Google ничего не пиши, CLI не запускай.',
+    'Верни сводку: chunk, programs (сколько программ в ответе), values, dropped, proposedFields=0, notes (где значения не нашлось в словаре и почему).',
+  ].join('\n\n'), { model: 'sonnet', label: 'supplement chunk ' + pad(c.chunk), phase: 'Extract', schema: EXTRACT_SCHEMA })))
+  const sextOk = sext.filter(Boolean)
+  if (sextOk.length < SCHUNKS.length) log('Дозаполнение не вернуло результат для ' + (SCHUNKS.length - sextOk.length) + ' чанков: они попадут в missingOutputs валидатора')
+
+  const svalidatePrompt = (round) => [
+    'Валидация дозаполнения пачки ' + BATCH + ' (раунд ' + round + '). Сеть не нужна.',
+    'Выполни: `' + CLI + ' validate --supplement --fields ' + FIELDS_ONLY.join(',') + ' --batch ' + BATCH + '`. Код возврата 1 означает, что у части чанков нет supplement.output — перенеси missingOutputs.',
+    'Затем для каждого ' + DIR + '/chunk-NN.supplement.validated.json возьми chunk, summary.passed и summary.rejected (через `node -e`).',
+    'Верни ok (команда отработала), passed, rejected, missingOutputs, missingPrograms и chunks: [{chunk, passed, rejected}]. Ничего не правь.',
+  ].join('\n')
+  phase('Validate')
+  let sval = await agent(svalidatePrompt(1), { ...CHEAP, label: 'validate --supplement', phase: 'Validate', schema: VALIDATE_SCHEMA })
+  if (!sval || !sval.ok) return { batch: BATCH, fieldsOnly: FIELDS_ONLY, ok: false, stage: 'Validate', error: sval && sval.error }
+  const sFirstRejected = sval.rejected
+  log('Валидация дозаполнения: прошло ' + sval.passed + ', отказов ' + sval.rejected)
+
+  phase('Fix')
+  const sToFix = sval.chunks.filter((c) => c.rejected > 0)
+  let sfixes = []
+  if (sToFix.length > 0) {
+    sfixes = (await parallel(sToFix.map((c) => () => agent([
+      'Исправь отказы валидатора в дозаполнении (пачка ' + BATCH + ', чанк ' + c.chunk + ', отказов: ' + c.rejected + '). Это единственный раунд исправления (D6).',
+      'Отказы с причинами: массив rejected в `' + suppPath(c.chunk, 'validated') + '`. Вход: `' + chunkPath(c.chunk, 'input') + '`; словарь эксперта: `' + DICTIONARY_FILE + '`; правишь `' + suppPath(c.chunk, 'output') + '`.',
+      SUPP_RULES,
+      'Коды: not-in-dictionary — замени на значение из словаря эксперта по контексту строки или удали значение, если подходящего нет; existing-program — удали программу дизайна из ответа; not-supplement-field — удали значение; derived-without-note — добавь note; source-not-in-input / not-header-source — поправь source/method. Пропущенные программы (missingPrograms) добавь. Значения без отказов не трогай.',
+      'Перезапиши `' + suppPath(c.chunk, 'output') + '` валидным JSON. CLI не запускай, в Google не пиши.',
+      'Верни chunk, fixed, removed, notes.',
+    ].join('\n\n'), { model: 'sonnet', label: 'fix supplement ' + pad(c.chunk), phase: 'Fix', schema: FIX_SCHEMA })))).filter(Boolean)
+    sval = await agent(svalidatePrompt(2), { ...CHEAP, label: 'validate --supplement (повтор)', phase: 'Fix', schema: VALIDATE_SCHEMA })
+    if (!sval || !sval.ok) return { batch: BATCH, fieldsOnly: FIELDS_ONLY, ok: false, stage: 'Fix', error: sval && sval.error }
+    log('После исправления: прошло ' + sval.passed + ', отказов ' + sval.rejected + ' (в таблицу не попадут)')
+  } else {
+    log('Отказов нет: исправление не нужно')
+  }
+
+  phase('Supplement')
+  const smerge = await agent([
+    'Запись дозаполнения пачки ' + BATCH + ' в сводную таблицу: только ПУСТЫЕ ячейки полей ' + FIELD_LIST + ' в строках новых программ пачки (ищутся по ID программы), плюс строки «Происхождения»; программы дизайна и занятые ячейки не трогаются.',
+    NET,
+    WRITE
+      ? 'Выполни ровно одну команду: `' + CLI + ' merge --supplement --batch ' + BATCH + '` — она сама запускает reconcile (код 2 = есть расхождения сверки: это не ошибка запуска, перенеси reconcile.ok и reconcile.mismatches). Если команда сообщает об изменении листа (ревизия) — НЕ повторяй и не обходи: верни ok=false и error.'
+      : 'Выполни ровно одну команду: `' + CLI + ' merge --supplement --batch ' + BATCH + ' --dry-run` — только план, в Google ничего не пишется (reconcileOk=false).',
+    'Из JSON-вывода: dryRun, candidates = deferred, written, alreadyWritten, existingProgram, nonEmpty, nonEmptyCells (если есть), notFound, noColumn, originRows, reconcileOk = reconcile.ok, reconcileMismatches = reconcile.mismatches.',
+    'Ничего не правь руками ни в файлах, ни в Google. ok=false — только если команда упала.',
+  ].join('\n\n'), { ...CHEAP, label: WRITE ? 'merge --supplement' : 'merge --supplement --dry-run', schema: SUPP_SCHEMA })
+
+  phase('Report')
+  const sreport = {
+    batch: BATCH,
+    fieldsOnly: FIELDS_ONLY,
+    write: WRITE,
+    ok: !!(smerge && smerge.ok) && (!WRITE || !!smerge.reconcileOk),
+    values: { extracted: sextOk.reduce((n, e) => n + (e.values || 0), 0), passed: sval.passed, rejectedFirstRound: sFirstRejected, rejectedFinal: sval.rejected, missingOutputs: sval.missingOutputs || [], missingPrograms: sval.missingPrograms || [] },
+    notes: sextOk.filter((e) => e.notes).map((e) => 'чанк ' + pad(e.chunk) + ': ' + e.notes),
+    fixes: sfixes.map((f) => ({ chunk: f.chunk, fixed: f.fixed, removed: f.removed })),
+    merge: smerge,
+    files: DIR + '/chunk-NN.supplement.*.json, ' + DIR + (WRITE ? '/merge-supplement.json' : '/merge-supplement-plan.json'),
+  }
+  log('Дозаполнение ' + BATCH + ': прошло ' + sval.passed + ', отказов ' + sval.rejected + ', записано ' + (smerge && smerge.written) + ', уже было ' + (smerge && smerge.alreadyWritten) + ', занято ' + (smerge && smerge.nonEmpty) + (WRITE ? ', сверка ' + (smerge && smerge.reconcileOk ? 'ок' : 'не ок') : ' (dry-run)'))
+  return sreport
+}
+
+// ---------- 1. Prepare ----------
+phase('Prepare')
+const prep = await agent([
+  'Подготовка пачки ' + BATCH + ' сводной таблицы программ: книга ' + BOOK + ', лист прайса «' + SHEET + '»' + (MB_SHEET ? ', МБ «' + MB_SHEET + '»' : '') + '.',
+  NET,
+  'Выполни по порядку (из каждой команды бери JSON-итог):',
+  '1. `' + CLI + ' header --batch ' + BATCH + '` -> fields (заодно пишет словарь эксперта dictionary-values.json).',
+  '2. `' + CLI + ' manifest --book ' + BOOK + ' --sheet ' + SHEET + '` -> программ в манифесте.',
+  '3. `' + CLI + ' link --book ' + BOOK + ' --sheet ' + SHEET + '` -> кратко способы связи с МБ (summary.byRelation) в linkSummary.',
+  '4. `' + CLI + ' extract-input --book ' + BOOK + ' --sheet ' + SHEET + ' --batch ' + BATCH + ' --chunk ' + CHUNK + '` -> programs, existing (как строки «manifestId -> ПРГ»).',
+  'Затем для каждого файла ' + DIR + '/chunk-NN.input.json выясни число программ (длина массива programs), например: `node -e` с JSON.parse по каждому файлу. Верни chunks: [{chunk, programs}].',
+  'Ничего не правь. При ошибке любой команды верни ok=false и error с текстом ошибки.',
+].join('\n'), { ...CHEAP, label: 'prepare ' + BATCH, schema: PREPARE_SCHEMA })
+if (!prep || !prep.ok || !prep.chunks || prep.chunks.length === 0) {
+  return { batch: BATCH, ok: false, stage: 'Prepare', error: (prep && prep.error) || 'нет чанков' }
+}
+const CHUNKS = prep.chunks.slice().sort((a, b) => a.chunk - b.chunk)
+log('Манифест: ' + prep.programs + ' программ, чанков: ' + CHUNKS.length + '; уже в таблице: ' + (prep.existing || []).length)
+
 // ---------- 2. Extract ----------
 phase('Extract')
 const extracted = await parallel(CHUNKS.map((c) => () => agent([
   'Ты извлекаешь значения программ из сырых ячеек прайса ЦП и МБ в поля сводной таблицы (пачка ' + BATCH + ', чанк ' + c.chunk + ' из ' + CHUNKS.length + ', программ: ' + c.programs + ').',
-  'Вход: `' + chunkPath(c.chunk, 'input') + '` (программы с ячейками строки прайса: ref, column, header, value, hyperlinks; related — строки МБ/квалификации по итогу связи; facultyHeader — заголовок факультета выше).',
-  'Словарь полей: `' + DIR + '/fields.json` (id, column, group, subgroup, title, meaning, type, values, source). Прочитай его целиком перед работой.',
+  'Вход: `' + chunkPath(c.chunk, 'input') + '` (book и sheet — книга и лист-источник; программы с ячейками строки прайса: ref, column, header, value, hyperlinks; related — строки МБ/квалификации по итогу связи; block — блок листа; facultyHeader — заголовок факультета выше; blockHeader — шапка блока).',
+  'Словарь полей: `' + DIR + '/fields.json` (id, column, group, subgroup, title, meaning, type, values, source). Прочитай его целиком перед работой. Словарь эксперта для «Вуза» и «Уровня»: `' + DICTIONARY_FILE + '`.',
   EXTRACT_RULES,
   OUTPUT_FORMAT,
   'Запиши ответ в `' + chunkPath(c.chunk, 'output') + '` (перезапиши, если есть). Предложения новых полей — в `' + chunkPath(c.chunk, 'new-fields.proposed') + '` (пустой массив [], если предложений нет).',
@@ -270,10 +403,10 @@ if (toFix.length > 0) {
   fixes = (await parallel(toFix.map((c) => () => agent([
     'Исправь отказы валидатора в ответе агента извлечения (пачка ' + BATCH + ', чанк ' + c.chunk + ', отказов: ' + c.rejected + '). Это единственный раунд исправления (D6).',
     'Отказы с причинами: массив rejected в `' + chunkPath(c.chunk, 'validated') + '` (manifestId, fieldId, value, source, method, code, reason).',
-    'Вход: `' + chunkPath(c.chunk, 'input') + '`; словарь: `' + DIR + '/fields.json`; ответ, который правишь: `' + chunkPath(c.chunk, 'output') + '`.',
+    'Вход: `' + chunkPath(c.chunk, 'input') + '`; словарь: `' + DIR + '/fields.json`; словарь эксперта: `' + DICTIONARY_FILE + '`; ответ, который правишь: `' + chunkPath(c.chunk, 'output') + '`.',
     EXTRACT_RULES,
     'Для каждого отказа найди нужное значение в сырых ячейках входа и исправь value/source/method/note/hyperlink. Если подтверждающей ячейки нет — удали значение (не выдумывай). Значения, не попавшие в отказы, не трогай. Пропущенные программы (missingPrograms) добавь со значениями или dropReason.',
-    'Коды: number-not-in-cell — цифр нет в ячейке; text-not-in-cell — текста нет в ячейке; source-not-in-input — ячейки нет во входе; not-header-source — `протянуто` не из facultyHeader; derived-without-note — у `выведено` нет note; unknown-field — нет поля (предложи его в `' + chunkPath(c.chunk, 'new-fields.proposed') + '`, если оно правда нужно); hyperlink-not-in-cell — ссылка не из hyperlinks ячейки; secret-* — удалить.',
+    'Коды: number-not-in-cell — цифр нет в ячейке; text-not-in-cell — текста нет в ячейке; source-not-in-input — ячейки нет во входе; not-header-source — `протянуто` не из facultyHeader; derived-without-note — у `выведено` нет note; unknown-field — нет поля (предложи его в `' + chunkPath(c.chunk, 'new-fields.proposed') + '`, если оно правда нужно); hyperlink-not-in-cell — ссылка не из hyperlinks ячейки; not-in-dictionary — «Вуз»/«Уровень» не из словаря эксперта: возьми значение словаря по контексту строки или удали; secret-* — удалить.',
     'Перезапиши `' + chunkPath(c.chunk, 'output') + '` валидным JSON. CLI не запускай, в Google не пиши.',
     'Верни chunk, fixed, removed, notes.',
   ].join('\n\n'), { model: 'sonnet', label: 'fix chunk ' + pad(c.chunk), phase: 'Fix', schema: FIX_SCHEMA })))).filter(Boolean)

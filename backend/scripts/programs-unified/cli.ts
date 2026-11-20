@@ -8,6 +8,8 @@
  *   npm run programs:unified -- validate|coverage|reconcile --batch 01-spo
  *   npm run programs:unified -- merge|add-fields --batch 01-spo [--dry-run]
  *   npm run programs:unified -- merge --deferred --batch 01-spo [--dry-run]   (дозапись отложенных значений слитой пачки)
+ *   npm run programs:unified -- validate --supplement --fields org.name,program.level --batch 01-spo   (дозаполнение слитой пачки)
+ *   npm run programs:unified -- merge --supplement --batch 01-spo [--dry-run]   (запись дозаполнения в пустые ячейки)
  *   npm run programs:unified -- provenance-design [--batch 00-design] [--dry-run]
  *   npm run programs:unified -- service-columns [--dry-run]
  */
@@ -23,6 +25,7 @@ import {
     linkOptionsOf,
     mergeCommand,
     mergeDeferredCommand,
+    mergeSupplementCommand,
     provenanceDesignCommand,
     reconcileCommand,
     scopedManifest,
@@ -73,6 +76,10 @@ export interface CliArgs {
     readonly dryRun?: boolean;
     /** `merge --deferred`: дозапись значений, отложенных слиянием (у поля не было колонки). */
     readonly deferred?: boolean;
+    /** `validate|merge --supplement`: дозаполнение полей уже слитой пачки (`chunk-NN.supplement.*.json`). */
+    readonly supplement?: boolean;
+    /** `validate --supplement --fields a,b`: дозаполняемые поля. */
+    readonly fields?: string[];
 }
 
 const NEEDS_SHEET: readonly Command[] = ['manifest', 'link', 'extract-input'];
@@ -86,11 +93,17 @@ export function parseArgs(argv: readonly string[]): CliArgs {
     const options = new Map<string, string>();
     let dryRun = false;
     let deferred = false;
+    let supplement = false;
     for (let i = 0; i < rest.length; i++) {
         const flag = rest[i];
         if (flag === '--deferred') {
             if (cmd !== 'merge') throw new Error(`--deferred поддерживается только подкомандой merge`);
             deferred = true;
+            continue;
+        }
+        if (flag === '--supplement') {
+            if (cmd !== 'merge' && cmd !== 'validate') throw new Error(`--supplement поддерживается только подкомандами validate и merge`);
+            supplement = true;
             continue;
         }
         if (flag === '--dry-run') {
@@ -110,6 +123,13 @@ export function parseArgs(argv: readonly string[]): CliArgs {
     if (NEEDS_SHEET.includes(cmd) && !sheet) throw new Error('--sheet: имя листа-источника (СПО, БАК/СПЦ, ...)');
     const batch = options.get('batch') ?? (cmd === 'provenance-design' ? '00-design' : undefined);
     if (NEEDS_BATCH.includes(cmd) && !batch) throw new Error('--batch: id пачки (01-spo, ...)');
+    if (deferred && supplement) throw new Error('--deferred и --supplement вместе не используются');
+    let fields: string[] | undefined;
+    if (options.has('fields')) {
+        if (!(cmd === 'validate' && supplement)) throw new Error('--fields поддерживается только с validate --supplement');
+        fields = (options.get('fields') ?? '').split(',').map((f) => f.trim()).filter(Boolean);
+    }
+    if (cmd === 'validate' && supplement && !fields?.length) throw new Error('validate --supplement: нужен --fields org.name,program.level');
     let chunk: number | undefined;
     if (cmd === 'extract-input') {
         chunk = Number(options.get('chunk') ?? '15');
@@ -123,6 +143,8 @@ export function parseArgs(argv: readonly string[]): CliArgs {
         ...(chunk === undefined ? {} : { chunk }),
         ...(dryRun ? { dryRun } : {}),
         ...(deferred ? { deferred } : {}),
+        ...(supplement ? { supplement } : {}),
+        ...(fields ? { fields } : {}),
     };
 }
 
@@ -230,7 +252,7 @@ export async function run(args: CliArgs, deps: CommandDeps): Promise<{ summary: 
             return { summary: result, exitCode: 0 };
         }
         case 'validate': {
-            const result = await validateCommand(deps, { batch });
+            const result = await validateCommand(deps, { batch, ...(args.supplement ? { supplement: { fields: args.fields ?? [] } } : {}) });
             return { summary: result, exitCode: result.missingOutputs.length > 0 ? 1 : 0 };
         }
         case 'coverage': {
@@ -240,6 +262,7 @@ export async function run(args: CliArgs, deps: CommandDeps): Promise<{ summary: 
         }
         case 'merge': {
             if (args.deferred) return runDeferred(deps, batch, dryRun);
+            if (args.supplement) return runDeferred(deps, batch, dryRun, true);
             const r = await mergeCommand(deps, { batch, dryRun });
             const summary = {
                 dryRun,
@@ -284,9 +307,9 @@ export async function run(args: CliArgs, deps: CommandDeps): Promise<{ summary: 
     }
 }
 
-/** `merge --deferred`: дозапись отложенных значений, затем (без --dry-run) reconcile; код 2 — есть расхождения. */
-async function runDeferred(deps: CommandDeps, batch: string, dryRun: boolean): Promise<{ summary: unknown; exitCode: number }> {
-    const r = await mergeDeferredCommand(deps, { batch, dryRun });
+/** `merge --deferred|--supplement`: дозапись в пустые ячейки, затем (без --dry-run) reconcile; код 2 — есть расхождения. */
+async function runDeferred(deps: CommandDeps, batch: string, dryRun: boolean, supplement = false): Promise<{ summary: unknown; exitCode: number }> {
+    const r = await (supplement ? mergeSupplementCommand : mergeDeferredCommand)(deps, { batch, dryRun });
     const summary: Record<string, unknown> = {
         dryRun,
         deferred: r.deferred,
@@ -294,6 +317,7 @@ async function runDeferred(deps: CommandDeps, batch: string, dryRun: boolean): P
         alreadyWritten: r.alreadyWritten.length,
         existingProgram: r.existingProgram.length,
         nonEmpty: r.nonEmpty.length,
+        ...(r.nonEmpty.length > 0 ? { nonEmptyCells: r.nonEmpty.slice(0, 20).map((e) => `${e.cell} ${e.fieldId}: «${e.actual}», предложено «${e.value}»`) } : {}),
         notFound: r.notFound.length,
         noColumn: r.noColumn.length,
         noColumnByField: r.noColumnByField,

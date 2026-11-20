@@ -11,6 +11,7 @@ import {
     headerCommand,
     mergeCommand,
     mergeDeferredCommand,
+    mergeSupplementCommand,
     provenanceDesignCommand,
     reconcileCommand,
     serviceColumnsCommand,
@@ -76,7 +77,7 @@ const IDS = [
     'service.batch',
     'service.review_status',
 ];
-const TYPES: Record<string, string> = { 'offer.price': 'деньги, ₽' };
+const TYPES: Record<string, string> = { 'offer.price': 'деньги, ₽', 'org.name': 'справочник', 'program.level': 'справочник' };
 
 const toGrid = (rows: string[][]): SheetGrid => ({ rows: rows.map((r) => r.map((value) => ({ value }))) });
 
@@ -206,6 +207,8 @@ describe('header', () => {
         const fields = await read<FieldInfo[]>('fields.json');
         expect(result.fields).toBe(IDS.length);
         expect(fields.find((f) => f.id === 'offer.price')).toMatchObject({ column: 'I', kind: 'number', meaning: 'смысл offer.price', group: 'Цены' });
+        expect(result.dictionary).toEqual({ 'org.name': ['Синергия'], 'program.level': ['Колледж'] });
+        expect(await read('dictionary-values.json')).toMatchObject({ combinations: [{ org: 'Синергия', level: 'Колледж', sheet: 'СПО', programs: ['ПРГ-0001'] }] });
     });
 });
 
@@ -425,6 +428,84 @@ describe('merge --deferred', () => {
     it('без merge.json — ошибка', async () => {
         await preparedBatch();
         await expect(mergeDeferredCommand(deps, { batch: '01-spo', dryRun: true })).rejects.toThrow(/не слита/);
+    });
+});
+
+describe('validate|merge --supplement (дозаполнение «Вуза» и «Уровня»)', () => {
+    const SHEET = 'Программы (новая шапка)';
+    const FIELDS = ['org.name', 'program.level'];
+    const derived = (fieldId: string, value: string): object => ({ fieldId, value, source: 'ЦП!СПО!B28', method: 'выведено', note: 'по листу-источнику ЦП!СПО (факультет «ФАКУЛЬТЕТ ДИЗАЙНА м. Сокол»)' });
+
+    async function mergedWithSupplement(level = 'Колледж'): Promise<void> {
+        await preparedBatch();
+        await validateCommand(deps, { batch: '01-spo' });
+        await mergeCommand(deps, { batch: '01-spo', dryRun: false });
+        await write('chunk-01.supplement.output.json', {
+            chunk: 1,
+            programs: [
+                { manifestId: 'ЦП!СПО!R29', values: [derived('org.name', 'Синергия')] },
+                {
+                    manifestId: 'ЦП!СПО!R30',
+                    values: [derived('org.name', 'Синергия'), derived('program.level', level), { fieldId: 'offer.price', value: '310 000', source: 'ЦП!СПО!H30', method: 'разобрано' }],
+                },
+            ],
+        });
+    }
+
+    it('validate --supplement: только дозаполняемые поля новых программ и значения словаря эксперта', async () => {
+        await mergedWithSupplement('СПО');
+        const result = await validateCommand(deps, { batch: '01-spo', supplement: { fields: FIELDS } });
+        expect(result).toMatchObject({ validated: 1, missingOutputs: [], passed: 1, rejected: 3, missingPrograms: [], fields: FIELDS });
+        const validated = await read<{ rejected: { manifestId: string; fieldId: string; code: string }[] }>('chunk-01.supplement.validated.json');
+        expect(validated.rejected.map((r) => [r.manifestId, r.fieldId, r.code])).toEqual([
+            ['ЦП!СПО!R30', 'program.level', 'not-in-dictionary'],
+            ['ЦП!СПО!R29', 'org.name', 'existing-program'],
+            ['ЦП!СПО!R30', 'offer.price', 'not-supplement-field'],
+        ]);
+        // основной validated не тронут
+        expect((await read<{ summary: { passed: number } }>('chunk-01.validated.json')).summary.passed).toBe(6);
+        await expect(validateCommand(deps, { batch: '01-spo', supplement: { fields: ['org.unknown'] } })).rejects.toThrow(/нет в fields.json/);
+    });
+
+    it('merge --supplement: --dry-run не пишет; запись только в пустые ячейки новых программ, «Происхождение», сверка; повтор не дублирует', async () => {
+        await mergedWithSupplement();
+        await validateCommand(deps, { batch: '01-spo', supplement: { fields: FIELDS } });
+        const writesBefore = summary.writes;
+        const plan = await mergeSupplementCommand(deps, { batch: '01-spo', dryRun: true });
+        expect(summary.writes).toBe(writesBefore);
+        expect(plan.written.map((w) => [w.programId, w.fieldId, w.cell])).toEqual([
+            ['ПРГ-0002', 'org.name', 'B6'],
+            ['ПРГ-0002', 'program.level', 'C6'],
+        ]);
+        expect(plan.existingProgram).toEqual([]);
+
+        const originBefore = summary.grids['Происхождение'].length;
+        const report = await mergeSupplementCommand(deps, { batch: '01-spo', dryRun: false });
+        expect(report.originRows).toBe(2);
+        expect(cell(SHEET, 6, 'org.name')).toBe('Синергия');
+        expect(cell(SHEET, 6, 'program.level')).toBe('Колледж');
+        expect(cell(SHEET, 5, 'org.name')).toBe('Синергия'); // строка дизайна как была
+        const origin = summary.grids['Происхождение'].map((r) => r.map((c) => c.value));
+        expect(origin.length).toBe(originBefore + 2);
+        expect(origin).toContainEqual(['ПРГ-0002', 'program.level', 'Колледж', 'ЦП!СПО!B28', 'выведено', 'по листу-источнику ЦП!СПО (факультет «ФАКУЛЬТЕТ ДИЗАЙНА м. Сокол»)', '01-spo']);
+        expect((await reconcileCommand(deps, { batch: '01-spo' })).ok).toBe(true);
+
+        const again = await mergeSupplementCommand(deps, { batch: '01-spo', dryRun: false });
+        expect(again.written).toEqual([]);
+        expect(again.alreadyWritten).toHaveLength(2);
+        expect(again.originRows).toBe(0);
+    });
+
+    it('merge --supplement: занятая ячейка не перезаписывается; без validate --supplement — ошибка', async () => {
+        await mergedWithSupplement();
+        await expect(mergeSupplementCommand(deps, { batch: '01-spo', dryRun: true })).rejects.toThrow(/validate --supplement/);
+        await validateCommand(deps, { batch: '01-spo', supplement: { fields: FIELDS } });
+        const column = summary.grids[SHEET][3].findIndex((c) => c.value === 'program.level');
+        summary.grids[SHEET][5][column] = { value: 'Бак' };
+        const report = await mergeSupplementCommand(deps, { batch: '01-spo', dryRun: false });
+        expect(report.nonEmpty).toMatchObject([{ programId: 'ПРГ-0002', fieldId: 'program.level', actual: 'Бак', value: 'Колледж' }]);
+        expect(cell(SHEET, 6, 'program.level')).toBe('Бак');
+        expect(report.written.map((w) => w.fieldId)).toEqual(['org.name']);
     });
 });
 

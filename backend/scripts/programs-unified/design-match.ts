@@ -151,3 +151,39 @@ export function matchDesignPrograms(
     matches.sort((a, b) => a.programId.localeCompare(b.programId));
     return { matches, unmatched };
 }
+
+/** Словарь эксперта для полей-справочников: фактические значения строк дизайна (`dictionary-values.json`). */
+export interface DictionaryValues {
+    /** Поле -> допустимые значения (ровно как в строках дизайна, без новых написаний). */
+    readonly fields: Record<string, string[]>;
+    /** Сочетания «Вуз / Уровень» строк дизайна с листом прайса ЦП, откуда такие программы. */
+    readonly combinations: { org: string; level: string; sheet: string; programs: string[] }[];
+}
+
+/**
+ * Допустимые значения справочников (тип поля `справочник`, кроме служебных) по строкам дизайна: агенты извлечения
+ * выводят «Вуз» и «Уровень» из контекста строки и берут написание только отсюда, валидатор отклоняет остальное.
+ */
+export function dictionaryValuesOf(grid: SheetGrid, fields: readonly { id: string; type: string }[]): DictionaryValues {
+    const designs = designProgramsOf(grid);
+    const ids = fields.filter((f) => /справочник/i.test(f.type) && !f.id.startsWith('service.')).map((f) => f.id);
+    const values: Record<string, string[]> = {};
+    for (const id of ids) {
+        const seen: string[] = [];
+        for (const d of designs) {
+            const v = (d.values[id] ?? '').trim();
+            if (v !== '' && !seen.includes(v)) seen.push(v);
+        }
+        values[id] = seen;
+    }
+    const combinations: DictionaryValues['combinations'] = [];
+    for (const d of designs) {
+        const org = d.org.trim();
+        const level = d.level.trim();
+        if (org === '' && level === '') continue;
+        const found = combinations.find((c) => c.org === org && c.level === level);
+        if (found) found.programs.push(d.programId);
+        else combinations.push({ org, level, sheet: designSheetOf(org, level) ?? '', programs: [d.programId] });
+    }
+    return { fields: values, combinations };
+}

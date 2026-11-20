@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { designProgramsOf, designSheetOf, matchDesignPrograms, type DesignProgram } from './design-match';
+import { designProgramsOf, designSheetOf, dictionaryValuesOf, matchDesignPrograms, type DesignProgram } from './design-match';
 import type { ManifestProgram } from './manifest';
 import type { SheetGrid } from './sheet-merge';
 
@@ -88,5 +88,36 @@ describe('designProgramsOf', () => {
         };
         const designs = designProgramsOf(grid);
         expect(designs.map((d) => [d.programId, d.name, d.code, d.row])).toEqual([['ПРГ-0001', 'Дизайн Дизайнер', '54.02.01', 5]]);
+    });
+});
+
+describe('dictionaryValuesOf', () => {
+    it('берёт значения справочников и сочетания «Вуз / Уровень» только из строк дизайна', () => {
+        const ids = ['program.id', 'org.name', 'program.level', 'service.batch', 'service.review_status'];
+        const grid: SheetGrid = {
+            rows: [
+                ['Паспорт', '', '', 'Служебные', ''],
+                ['', '', '', '', ''],
+                ids,
+                ids,
+                ['ПРГ-0001', 'Синергия', 'Колледж', 'design-expert', 'проверено экспертом'],
+                ['ПРГ-0002', 'Синергия', 'Колледж', 'design-expert', 'проверено экспертом'],
+                ['ПРГ-0003', 'МТИ', 'БАК', '', ''],
+                ['ПРГ-0004', 'Синергия ', 'колледж спо', '01-spo', 'черновик'],
+            ].map((r) => r.map((value) => ({ value }))),
+        };
+        const fields = [
+            { id: 'org.name', type: 'справочник' },
+            { id: 'program.level', type: 'справочник' },
+            { id: 'service.review_status', type: 'справочник' },
+            { id: 'program.id', type: 'ПРГ-NNNN' },
+        ];
+        expect(dictionaryValuesOf(grid, fields)).toEqual({
+            fields: { 'org.name': ['Синергия', 'МТИ'], 'program.level': ['Колледж', 'БАК'] },
+            combinations: [
+                { org: 'Синергия', level: 'Колледж', sheet: 'СПО', programs: ['ПРГ-0001', 'ПРГ-0002'] },
+                { org: 'МТИ', level: 'БАК', sheet: 'МТИ', programs: ['ПРГ-0003'] },
+            ],
+        });
     });
 });

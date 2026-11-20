@@ -91,3 +91,23 @@ describe('buildChunkInputs', () => {
         expect(program.redacted).toEqual(['ЦП!СПО!H8']);
     });
 });
+
+describe('buildChunkInputs: контекст для «Вуза» и «Уровня»', () => {
+    it('передаёт книгу, лист, блок, заголовок факультета и ячейку шапки блока', () => {
+        const rows = [...book.sheets[0].rows];
+        rows.splice(5, 0, row({ B: 'Направление подготовки', H: 'Стоимость' }));
+        const withBlock: BookData = { id: 'ЦП', sheets: [{ ...book.sheets[0], rows }, book.sheets[1]] };
+        const blockLoaded: LoadedBook = { book: withBlock, meta: [], links: [], hyperlinks: [] };
+        const blockManifest = buildManifest([withBlock], [source]);
+        const [chunk] = buildChunkInputs({ loaded: blockLoaded, source, manifest: blockManifest, linkOptions: { ...linkOptions, links: [], mbRows: mbRowsOf(withBlock) }, batch: '01-spo', chunkSize: 15 });
+        expect(chunk).toMatchObject({ book: 'ЦП', sheet: 'СПО' });
+        expect(chunk.programs[0]).toMatchObject({
+            manifestId: 'ЦП!СПО!R8',
+            block: 'СПО',
+            faculty,
+            facultyHeader: { ref: 'ЦП!СПО!B7', row: 7, text: faculty },
+            blockHeaderRow: 6,
+            blockHeader: { ref: 'ЦП!СПО!B6', row: 6, text: 'Направление подготовки' },
+        });
+    });
+});

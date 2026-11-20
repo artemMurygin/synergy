@@ -9,7 +9,7 @@ import { RELATION_OVERRIDES } from '../../src/modules/sheets-qa/sheets-qa.config
 import type { LoadedBook } from './book-loader';
 import { validateChunk, type ChunkOutput, type ValidatedChunk } from './chunk-validate';
 import { buildCoverageReport, type BatchEntry, type CoverageReport } from './coverage-report';
-import { designProgramsOf, designSheetOf, matchDesignPrograms, type DesignMatchResult } from './design-match';
+import { designProgramsOf, designSheetOf, dictionaryValuesOf, matchDesignPrograms, type DesignMatchResult, type DictionaryValues } from './design-match';
 import { designProvenance, provenanceOriginRow, summarizeProvenance, type ProvenanceEntry } from './design-provenance';
 import { buildChunkInputs, chunkFile, headerRowsOf, type ChunkInput } from './extract-input';
 import { applyFieldInsertion, buildHeader, insertFields, type DictionaryField, type Header, type HeaderGateway, type LayoutColumn } from './header';
@@ -197,14 +197,22 @@ export function designMatchesOf(loaded: LoadedBook, grid: SheetGrid, sheets?: re
 
 // ---------- header ----------
 
-export async function headerCommand(deps: CommandDeps, args: { batch: string }): Promise<{ file: string; fields: number }> {
+/** Файл словаря эксперта (значения справочников по строкам дизайна) в папке пачки. */
+export const DICTIONARY_VALUES_FILE = 'dictionary-values.json';
+
+export async function headerCommand(
+    deps: CommandDeps,
+    args: { batch: string },
+): Promise<{ file: string; fields: number; dictionary: Record<string, string[]> }> {
     const [programs, dictionary] = await Promise.all([deps.summary.readGrid(SUMMARY.programsSheet), deps.summary.readGrid(SUMMARY.dictionarySheet)]);
     const fields = fieldsOf(programs, dictionary);
     const dir = batchDir(deps, args.batch);
     await mkdir(dir, { recursive: true });
     const file = join(dir, 'fields.json');
     await writeJson(file, fields);
-    return { file, fields: fields.length };
+    const values = dictionaryValuesOf(programs, fields);
+    await writeJson(join(dir, DICTIONARY_VALUES_FILE), values);
+    return { file, fields: fields.length, dictionary: values.fields };
 }
 
 // ---------- extract-input ----------
@@ -253,15 +261,77 @@ async function proposedFieldIds(dir: string): Promise<Set<string>> {
     return ids;
 }
 
-export async function validateCommand(
-    deps: CommandDeps,
-    args: { batch: string },
-): Promise<{ chunks: number; validated: number; missingOutputs: number[]; passed: number; rejected: number; missingPrograms: string[] }> {
+/** Дозаполнение полей уже слитой пачки (`fieldsOnly` workflow): файлы `chunk-NN.supplement.*.json`. */
+export const SUPPLEMENT = {
+    output: 'supplement.output',
+    validated: 'supplement.validated',
+    summary: 'validate-supplement.json',
+    report: 'merge-supplement.json',
+    plan: 'merge-supplement-plan.json',
+} as const;
+
+export interface ValidateSummary {
+    readonly chunks: number;
+    readonly validated: number;
+    readonly missingOutputs: number[];
+    readonly passed: number;
+    readonly rejected: number;
+    readonly missingPrograms: string[];
+    /** Только для `--supplement`: дозаполняемые поля. */
+    readonly fields?: string[];
+}
+
+/**
+ * Ответ дозаполнения: значения только указанных полей и только у новых программ пачки (программы дизайна, D7,
+ * не трогаются). Остальное уходит в отказы с причиной; пропущенными считаются только слитые новые программы.
+ */
+export function restrictSupplement(
+    result: ValidatedChunk,
+    input: ChunkInput,
+    fields: readonly string[],
+    merged?: ReadonlySet<string>,
+): ValidatedChunk {
+    const allowed = new Set(fields);
+    const rejected = [...result.rejected];
+    const programs = result.programs.map((p) => {
+        const values = p.values.filter((v) => {
+            const code = p.existingProgramId ? 'existing-program' : allowed.has(v.fieldId) ? undefined : 'not-supplement-field';
+            if (!code) return true;
+            const reason = code === 'existing-program' ? `программа дизайна ${p.existingProgramId} не дозаполняется` : `поле ${v.fieldId} не из дозаполняемых: ${fields.join(', ')}`;
+            rejected.push({ manifestId: p.manifestId, fieldId: v.fieldId, value: v.value, source: v.source, method: v.method, code, reason });
+            return false;
+        });
+        return { ...p, values, expertReview: values.filter((v) => v.method === 'выведено').map((v) => v.fieldId) };
+    });
+    const answered = new Set(result.programs.map((p) => p.manifestId));
+    const missingPrograms = input.programs
+        .filter((p) => !p.existingProgramId && !answered.has(p.manifestId) && (!merged || merged.has(p.manifestId)))
+        .map((p) => p.manifestId);
+    return {
+        ...result,
+        programs,
+        rejected,
+        summary: { ...result.summary, passed: programs.reduce((n, p) => n + p.values.length, 0), rejected: rejected.length, missingPrograms },
+    };
+}
+
+export async function validateCommand(deps: CommandDeps, args: { batch: string; supplement?: { fields: readonly string[] } }): Promise<ValidateSummary> {
     const dir = batchDir(deps, args.batch);
     const fieldsFile = join(dir, 'fields.json');
     if (!existsSync(fieldsFile)) throw new Error(`Нет ${fieldsFile}: сначала подкоманда header`);
     const fields = await readJson<FieldInfo[]>(fieldsFile);
-    const proposed = await proposedFieldIds(dir);
+    const supplement = args.supplement;
+    if (supplement) {
+        if (supplement.fields.length === 0) throw new Error('--supplement: нужен список полей --fields');
+        const unknown = supplement.fields.filter((id) => !fields.some((f) => f.id === id));
+        if (unknown.length > 0) throw new Error(`Полей ${unknown.join(', ')} нет в fields.json`);
+    }
+    const proposed = supplement ? new Set<string>() : await proposedFieldIds(dir);
+    const dictionary = (await readJsonIfExists<DictionaryValues>(join(dir, DICTIONARY_VALUES_FILE)))?.fields ?? {};
+    const merge = supplement ? await readJsonIfExists<MergeReport>(join(dir, 'merge.json')) : undefined;
+    const merged = merge ? new Set(merge.assigned.filter((a) => !a.existing).map((a) => a.manifestId)) : undefined;
+    const outputKind = supplement ? SUPPLEMENT.output : 'output';
+    const validatedKind = supplement ? SUPPLEMENT.validated : 'validated';
     const inputs = await chunkNumbers(dir, 'input');
     const missingOutputs: number[] = [];
     let passed = 0;
@@ -269,28 +339,37 @@ export async function validateCommand(
     const missingPrograms: string[] = [];
     let validated = 0;
     for (const n of inputs) {
-        const outputFile = join(dir, chunkFile(n, 'output'));
+        const outputFile = join(dir, chunkFile(n, outputKind));
         if (!existsSync(outputFile)) {
             missingOutputs.push(n);
             continue;
         }
         const input = await readJson<ChunkInput>(join(dir, chunkFile(n, 'input')));
-        const result = validateChunk(input, await readJson<ChunkOutput>(outputFile), fields, proposed);
-        await writeJson(join(dir, chunkFile(n, 'validated')), result);
+        let result = validateChunk(input, await readJson<ChunkOutput>(outputFile), fields, proposed, dictionary);
+        if (supplement) result = restrictSupplement(result, input, supplement.fields, merged);
+        await writeJson(join(dir, chunkFile(n, validatedKind)), result);
         validated++;
         passed += result.summary.passed;
         rejected += result.summary.rejected;
         missingPrograms.push(...result.summary.missingPrograms);
     }
-    const summary = { chunks: inputs.length, validated, missingOutputs, passed, rejected, missingPrograms };
-    await writeJson(join(dir, 'validate.json'), summary);
+    const summary: ValidateSummary = {
+        chunks: inputs.length,
+        validated,
+        missingOutputs,
+        passed,
+        rejected,
+        missingPrograms,
+        ...(supplement ? { fields: [...supplement.fields] } : {}),
+    };
+    await writeJson(join(dir, supplement ? SUPPLEMENT.summary : 'validate.json'), summary);
     return summary;
 }
 
-async function validatedChunks(dir: string): Promise<{ inputs: number[]; chunks: ValidatedChunk[] }> {
+async function validatedChunks(dir: string, kind = 'validated'): Promise<{ inputs: number[]; chunks: ValidatedChunk[] }> {
     const inputs = await chunkNumbers(dir, 'input');
     const chunks: ValidatedChunk[] = [];
-    for (const n of await chunkNumbers(dir, 'validated')) chunks.push(await readJson<ValidatedChunk>(join(dir, chunkFile(n, 'validated'))));
+    for (const n of await chunkNumbers(dir, kind)) chunks.push(await readJson<ValidatedChunk>(join(dir, chunkFile(n, kind))));
     return { inputs, chunks };
 }
 
@@ -425,7 +504,7 @@ export interface DeferredEntry {
 export interface DeferredReport {
     readonly batch: string;
     readonly dryRun: boolean;
-    /** Сколько значений слияние отложило. */
+    /** Сколько значений-кандидатов: отложенных слиянием (`--deferred`) или прошедших дозаполнение (`--supplement`). */
     readonly deferred: number;
     /** Записаны в пустые ячейки строк пачки. */
     readonly written: DeferredEntry[];
@@ -445,6 +524,13 @@ export interface DeferredReport {
     readonly values: { programId: string; value: BatchValue }[];
 }
 
+/** Значение-кандидат на дозапись в строку уже слитой программы. */
+interface FillCandidate {
+    readonly manifestId: string;
+    readonly fieldId: string;
+    readonly value?: BatchValue;
+}
+
 /**
  * Дозапись отложенных значений уже слитой пачки (D7, D8): только поля, у которых теперь есть колонка, только
  * в пустые ячейки строк программ пачки (строка ищется по ID программы в колонке ID, не по номеру), плюс строки
@@ -457,6 +543,44 @@ export async function mergeDeferredCommand(deps: CommandDeps, args: { batch: str
     const { chunks } = await validatedChunks(dir);
     const valueOf = new Map<string, BatchValue>();
     for (const chunk of chunks) for (const p of chunk.programs) for (const v of p.values) valueOf.set(`${p.manifestId}\u0000${v.fieldId}`, v);
+    const candidates = merge.skippedUnknownField.map((s) => ({ ...s, value: valueOf.get(`${s.manifestId}\u0000${s.fieldId}`) }));
+    const report = await fillEmptyCells(deps, args.batch, args.dryRun, merge, candidates, { existingToOrigin: true });
+    await writeJson(join(dir, args.dryRun ? 'merge-deferred-plan.json' : 'merge-deferred.json'), report.report);
+    await writeFile(join(dir, args.dryRun ? 'origin-deferred-plan.csv' : 'origin-deferred.csv'), csv([ORIGIN_HEADER, ...report.originRows]));
+    return report.report;
+}
+
+/**
+ * Дозаполнение полей уже слитой пачки (`fieldsOnly` workflow, например «Вуз» и «Уровень»): значения из
+ * `chunk-NN.supplement.validated.json` пишутся только в пустые ячейки новых программ пачки, с «Происхождением».
+ * Программы дизайна (D7) не трогаются вовсе; занятые ячейки не перезаписываются; повторный запуск не дублирует.
+ */
+export async function mergeSupplementCommand(deps: CommandDeps, args: { batch: string; dryRun: boolean }): Promise<DeferredReport> {
+    const dir = batchDir(deps, args.batch);
+    const merge = await readJsonIfExists<MergeReport>(join(dir, 'merge.json'));
+    if (!merge) throw new Error(`Нет ${join(dir, 'merge.json')}: пачка ещё не слита (merge без --dry-run)`);
+    const { inputs, chunks } = await validatedChunks(dir, SUPPLEMENT.validated);
+    const have = new Set(chunks.map((c) => c.chunk));
+    const missing = inputs.filter((n) => !have.has(n));
+    if (missing.length > 0) throw new Error(`Нет chunk-NN.${SUPPLEMENT.validated}.json для чанков ${missing.join(', ')}: сначала validate --supplement`);
+    const candidates: FillCandidate[] = [];
+    for (const chunk of chunks.sort((x, y) => x.chunk - y.chunk)) {
+        for (const p of chunk.programs) for (const v of p.values) candidates.push({ manifestId: p.manifestId, fieldId: v.fieldId, value: v });
+    }
+    const report = await fillEmptyCells(deps, args.batch, args.dryRun, merge, candidates, { existingToOrigin: false });
+    await writeJson(join(dir, args.dryRun ? SUPPLEMENT.plan : SUPPLEMENT.report), report.report);
+    await writeFile(join(dir, args.dryRun ? 'origin-supplement-plan.csv' : 'origin-supplement.csv'), csv([ORIGIN_HEADER, ...report.originRows]));
+    return report.report;
+}
+
+async function fillEmptyCells(
+    deps: CommandDeps,
+    batch: string,
+    dryRun: boolean,
+    merge: MergeReport,
+    candidates: readonly FillCandidate[],
+    options: { existingToOrigin: boolean },
+): Promise<{ report: DeferredReport; originRows: string[][] }> {
     const assigned = new Map(merge.assigned.map((a) => [a.manifestId, a]));
 
     const grid = await deps.summary.readGrid(SUMMARY.programsSheet);
@@ -484,21 +608,21 @@ export async function mergeDeferredCommand(deps: CommandDeps, args: { batch: str
     const originRows: string[][] = [];
     const values: DeferredReport['values'] = [];
     const addOrigin = (programId: string, v: BatchValue, note: string): void => {
-        const key = `${programId}\u0000${v.fieldId}\u0000${args.batch}`;
+        const key = `${programId}\u0000${v.fieldId}\u0000${batch}`;
         if (originKeys.has(key)) return;
         originKeys.add(key);
-        originRows.push(originRow(programId, v, args.batch, note));
+        originRows.push(originRow(programId, v, batch, note));
     };
 
-    for (const skipped of merge.skippedUnknownField) {
-        const base = { manifestId: skipped.manifestId, fieldId: skipped.fieldId };
-        const column = columns.get(skipped.fieldId);
+    for (const candidate of candidates) {
+        const base = { manifestId: candidate.manifestId, fieldId: candidate.fieldId };
+        const column = columns.get(candidate.fieldId);
         if (column === undefined) {
             noColumn.push(base);
             continue;
         }
-        const v = valueOf.get(`${skipped.manifestId}\u0000${skipped.fieldId}`);
-        const assignment = assigned.get(skipped.manifestId);
+        const v = candidate.value;
+        const assignment = assigned.get(candidate.manifestId);
         const row = assignment ? rowOf.get(assignment.programId) : undefined;
         if (!v || !assignment || row === undefined) {
             notFound.push({ ...base, ...(assignment ? { programId: assignment.programId } : {}) });
@@ -509,7 +633,7 @@ export async function mergeDeferredCommand(deps: CommandDeps, args: { batch: str
         const entry = { ...base, programId: assignment.programId, value: v.value, cell };
         if (assignment.existing) {
             existingProgram.push({ ...entry, actual });
-            addOrigin(assignment.programId, v, actual === v.value ? v.note ?? '' : DIVERGES_NOTE);
+            if (options.existingToOrigin) addOrigin(assignment.programId, v, actual === v.value ? (v.note ?? '') : DIVERGES_NOTE);
         } else if (actual === v.value) {
             alreadyWritten.push(entry);
             values.push({ programId: assignment.programId, value: v });
@@ -524,7 +648,7 @@ export async function mergeDeferredCommand(deps: CommandDeps, args: { batch: str
         }
     }
 
-    const gateway = new RecordingGateway(deps.summary, !args.dryRun);
+    const gateway = new RecordingGateway(deps.summary, !dryRun);
     if (cells.length > 0) {
         // проверка ревизии прямо перед записью: ячейки адресуются по строкам, найденным при чтении
         const fresh = await deps.summary.readGrid(SUMMARY.programsSheet);
@@ -536,9 +660,9 @@ export async function mergeDeferredCommand(deps: CommandDeps, args: { batch: str
     const noColumnByField: Record<string, number> = {};
     for (const e of noColumn) noColumnByField[e.fieldId] = (noColumnByField[e.fieldId] ?? 0) + 1;
     const report: DeferredReport = {
-        batch: args.batch,
-        dryRun: args.dryRun,
-        deferred: merge.skippedUnknownField.length,
+        batch,
+        dryRun,
+        deferred: candidates.length,
         written,
         alreadyWritten,
         noColumn,
@@ -549,9 +673,7 @@ export async function mergeDeferredCommand(deps: CommandDeps, args: { batch: str
         originRows: originRows.length,
         values,
     };
-    await writeJson(join(dir, args.dryRun ? 'merge-deferred-plan.json' : 'merge-deferred.json'), report);
-    await writeFile(join(dir, args.dryRun ? 'origin-deferred-plan.csv' : 'origin-deferred.csv'), csv([ORIGIN_HEADER, ...originRows]));
-    return report;
+    return { report, originRows };
 }
 
 // ---------- coverage ----------
@@ -733,9 +855,11 @@ export async function reconcileCommand(deps: CommandDeps, args: { batch: string 
     const merge = await readJsonIfExists<MergeReport>(join(dir, 'merge.json'));
     if (!merge) throw new Error(`Нет ${join(dir, 'merge.json')}: сначала merge (без --dry-run)`);
     // дозаписанные отложенные значения (`merge --deferred`) сверяются вместе со значениями слияния
+    // и дозаполненные (`merge --supplement`)
     const deferred = await readJsonIfExists<DeferredReport>(join(dir, 'merge-deferred.json'));
+    const supplement = await readJsonIfExists<DeferredReport>(join(dir, SUPPLEMENT.report));
     const extra = new Map<string, BatchValue[]>();
-    for (const d of deferred?.values ?? []) extra.set(d.programId, [...(extra.get(d.programId) ?? []), d.value]);
+    for (const d of [...(deferred?.values ?? []), ...(supplement?.values ?? [])]) extra.set(d.programId, [...(extra.get(d.programId) ?? []), d.value]);
     const programs = merge.programs.map((p) => ({ ...p, values: [...p.values, ...(extra.get(p.programId) ?? [])] }));
     const grid = await deps.summary.readGrid(SUMMARY.programsSheet);
     const report = reconcile(grid, programs, {

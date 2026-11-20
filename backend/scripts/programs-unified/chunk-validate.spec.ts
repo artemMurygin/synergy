@@ -143,3 +143,24 @@ describe('validateChunk (D6, D9)', () => {
         expect(third.programs[0].expertReview).toEqual(['duration']);
     });
 });
+
+describe('validateChunk: словарь эксперта', () => {
+    it('значение поля-справочника — только из словаря (по строкам дизайна), без новых написаний', () => {
+        const dict = [...fields, field('org.name'), field('program.level')];
+        const output: ChunkOutput = {
+            chunk: 1,
+            programs: [
+                {
+                    manifestId: 'ЦП!СПО!R7',
+                    values: [
+                        { fieldId: 'org.name', value: 'Синергия', source: 'ЦП!СПО!B6', method: 'выведено', note: 'по листу-источнику ЦП!СПО' },
+                        { fieldId: 'program.level', value: 'колледж (СПО)', source: 'ЦП!СПО!B6', method: 'выведено', note: 'по листу-источнику ЦП!СПО' },
+                    ],
+                },
+            ],
+        };
+        const result = validateChunk(input, output, dict, new Set(), { 'org.name': ['Синергия', 'МТИ', 'МАП'], 'program.level': ['Колледж', 'Бак'] });
+        expect(result.programs.find((p) => p.manifestId === 'ЦП!СПО!R7')?.values.map((v) => v.fieldId)).toEqual(['org.name']);
+        expect(result.rejected).toEqual([expect.objectContaining({ fieldId: 'program.level', code: 'not-in-dictionary' })]);
+    });
+});

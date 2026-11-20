@@ -45,6 +45,8 @@ export interface ChunkProgram {
     readonly faculty: string;
     readonly facultyHeader?: HeaderCell;
     readonly blockHeaderRow?: number;
+    /** Первая непустая ячейка шапки блока (у листов с блоками: колледж / бакалавриат / ...): источник для «Уровня». */
+    readonly blockHeader?: HeaderCell;
     /** Программа уже есть в сводной таблице (строки дизайна): слияние значения не перезапишет (D7). */
     readonly existingProgramId?: string;
     readonly cells: readonly InputCell[];
@@ -194,6 +196,7 @@ export function buildChunkInputs(options: ExtractInputOptions): ChunkInput[] {
             };
         });
         const facultyHeader = faculty ? headerCellOf(bookId, sheet, faculty.row) : undefined;
+        const blockHeaderCell = blockHeader ? headerCellOf(bookId, sheet, blockHeader.row) : undefined;
         const existing = options.existing?.get(p.id);
         return {
             manifestId: p.id,
@@ -203,6 +206,7 @@ export function buildChunkInputs(options: ExtractInputOptions): ChunkInput[] {
             faculty: p.faculty,
             ...(facultyHeader ? { facultyHeader } : {}),
             ...(blockHeader ? { blockHeaderRow: blockHeader.row } : {}),
+            ...(blockHeaderCell ? { blockHeader: blockHeaderCell } : {}),
             ...(existing ? { existingProgramId: existing } : {}),
             cells: rowCells(bookId, sheet, p.row, headers, links, redacted),
             related,
