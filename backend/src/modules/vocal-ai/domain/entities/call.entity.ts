@@ -1,6 +1,11 @@
 import { AggregateRoot } from '../../../../shared/ddd';
 import { ArgumentInvalidError } from '../../../../shared/errors';
+import type { CallCustomFields } from '../value-objects/call-custom-fields.value-object';
+import { CallDetailVersion } from '../value-objects/call-detail-version.value-object';
+import type { CallFileInfo } from '../value-objects/call-file-info.value-object';
 import { CallId } from '../value-objects/call-id.value-object';
+import type { CallSpeechStats } from '../value-objects/call-speech-stats.value-object';
+import type { CallGroupScore } from './call-group-score.entity';
 import type { CallMetricScore } from './call-metric-score.entity';
 import type { CallSummary } from './call-summary.entity';
 import type { CallTag } from './call-tag.entity';
@@ -8,40 +13,61 @@ import type { CallTag } from './call-tag.entity';
 export interface CallProps {
     projectId: string;
     manager: string | null;
+    managerExternalId: string | null;
     client: string | null;
     callType: string | null;
+    connectionTitle: string | null;
+    spaceId: number | null;
     callCreatedAt: Date | null;
     callCompletedAt: Date | null;
     scoredAt: Date | null;
     rescoredAt: Date | null;
     durationSeconds: number | null;
+    mark: number | null;
     totalScore: number | null;
     maxScore: number | null;
+    file: CallFileInfo;
+    speech: CallSpeechStats;
+    emotions: unknown;
+    isTranscription: boolean;
+    isScored: boolean;
+    transcriptionFailedAttempts: number;
+    customFields: CallCustomFields;
+    detailSyncedAt: Date | null;
+    detailVersion: CallDetailVersion | null;
     metricScores: CallMetricScore[];
+    groupScores: CallGroupScore[];
     tags: CallTag[];
     summaries: CallSummary[];
 }
 
-export interface CreateCallProps {
+export interface CreateCallProps extends Omit<
+    CallProps,
+    'detailSyncedAt' | 'detailVersion' | 'metricScores' | 'groupScores' | 'tags' | 'summaries'
+> {
     callId: CallId;
-    projectId: string;
-    manager: string | null;
-    client: string | null;
-    callType: string | null;
-    callCreatedAt: Date | null;
-    callCompletedAt: Date | null;
-    scoredAt: Date | null;
-    rescoredAt: Date | null;
-    durationSeconds: number | null;
-    totalScore: number | null;
-    maxScore: number | null;
+    detailSyncedAt?: Date | null;
+    detailVersion?: CallDetailVersion | null;
 }
 
 export class Call extends AggregateRoot<CallProps> {
-    static create({ callId, ...props }: CreateCallProps): Call {
+    static create({
+        callId,
+        detailSyncedAt = null,
+        detailVersion = null,
+        ...props
+    }: CreateCallProps): Call {
         return new Call({
             id: String(callId.value),
-            props: { ...props, metricScores: [], tags: [], summaries: [] },
+            props: {
+                ...props,
+                detailSyncedAt,
+                detailVersion,
+                metricScores: [],
+                groupScores: [],
+                tags: [],
+                summaries: [],
+            },
         });
     }
 
@@ -55,6 +81,68 @@ export class Call extends AggregateRoot<CallProps> {
 
     get manager(): string | null {
         return this.props.manager;
+    }
+
+    get managerExternalId(): string | null {
+        return this.props.managerExternalId;
+    }
+
+    get connectionTitle(): string | null {
+        return this.props.connectionTitle;
+    }
+
+    get spaceId(): number | null {
+        return this.props.spaceId;
+    }
+
+    get mark(): number | null {
+        return this.props.mark;
+    }
+
+    get file(): CallFileInfo {
+        return this.props.file;
+    }
+
+    get speech(): CallSpeechStats {
+        return this.props.speech;
+    }
+
+    get emotions(): unknown {
+        return this.props.emotions;
+    }
+
+    get isTranscription(): boolean {
+        return this.props.isTranscription;
+    }
+
+    get isScored(): boolean {
+        return this.props.isScored;
+    }
+
+    get transcriptionFailedAttempts(): number {
+        return this.props.transcriptionFailedAttempts;
+    }
+
+    get customFields(): CallCustomFields {
+        return this.props.customFields;
+    }
+
+    get detailSyncedAt(): Date | null {
+        return this.props.detailSyncedAt === null ? null : new Date(this.props.detailSyncedAt);
+    }
+
+    /** Версия оценки, с которой детализация была загружена в последний раз. */
+    get detailVersion(): CallDetailVersion | null {
+        return this.props.detailVersion;
+    }
+
+    /** Версия детализации, соответствующая текущим данным карточки. */
+    get currentDetailVersion(): CallDetailVersion {
+        return new CallDetailVersion({
+            scoredAt: this.props.scoredAt,
+            rescoredAt: this.props.rescoredAt,
+            isTranscription: this.props.isTranscription,
+        });
     }
 
     get client(): string | null {
@@ -97,6 +185,10 @@ export class Call extends AggregateRoot<CallProps> {
         return this.props.metricScores;
     }
 
+    get groupScores(): readonly CallGroupScore[] {
+        return this.props.groupScores;
+    }
+
     get tags(): readonly CallTag[] {
         return this.props.tags;
     }
@@ -106,18 +198,39 @@ export class Call extends AggregateRoot<CallProps> {
     }
 
     /**
-     * Полностью заменяет дочерние записи звонка: отбрасывает дубликаты
-     * по metricId/tagId внутри набора, оставляя последнее вхождение.
+     * Нужна ли загрузка детализации. `stored` - версия, с которой детализация сохранена в БД:
+     * `null` для нового звонка и для звонка без детализации (`detail_synced_at IS NULL`).
+     */
+    needsDetail(stored: CallDetailVersion | null): boolean {
+        if (stored === null) {
+            return true;
+        }
+        return !stored.equals(this.currentDetailVersion);
+    }
+
+    /** Отмечает, что детализация загружена в момент `at` для версии `version`. */
+    markDetailSynced(at: Date, version: CallDetailVersion): void {
+        this.props.detailSyncedAt = new Date(at);
+        this.props.detailVersion = version;
+        this.touch();
+    }
+
+    /**
+     * Полностью заменяет дочерние записи звонка. Дубликаты внутри набора отбрасываются
+     * (остаётся последнее вхождение): метрики по metricId, группы по groupId, значения тегов
+     * по tagValueId (несколько значений одного тега допустимы), саммари по summaryTypeId.
      */
     replaceChildren(
         metricScores: readonly CallMetricScore[],
+        groupScores: readonly CallGroupScore[],
         tags: readonly CallTag[],
         summaries: readonly CallSummary[],
     ): void {
-        this.assertOwnership(metricScores, tags, summaries);
+        this.assertOwnership([...metricScores, ...groupScores, ...tags, ...summaries]);
         this.props.metricScores = deduplicateByKey(metricScores, (score) => score.metricId);
-        this.props.tags = deduplicateByKey(tags, (tag) => tag.tagId);
-        this.props.summaries = [...summaries];
+        this.props.groupScores = deduplicateByKey(groupScores, (score) => score.groupId);
+        this.props.tags = deduplicateByKey(tags, (tag) => tag.tagValueId);
+        this.props.summaries = deduplicateByKey(summaries, (summary) => summary.summaryTypeId);
         this.touch();
     }
 
@@ -127,19 +240,9 @@ export class Call extends AggregateRoot<CallProps> {
         }
     }
 
-    private assertOwnership(
-        metricScores: readonly CallMetricScore[],
-        tags: readonly CallTag[],
-        summaries: readonly CallSummary[],
-    ): void {
+    private assertOwnership(children: readonly { callId: number }[]): void {
         const ownCallId = this.callId.value;
-        const belongsToThisCall = (childCallId: number): boolean => childCallId === ownCallId;
-
-        if (
-            !metricScores.every((score) => belongsToThisCall(score.callId)) ||
-            !tags.every((tag) => belongsToThisCall(tag.callId)) ||
-            !summaries.every((summary) => belongsToThisCall(summary.callId))
-        ) {
+        if (!children.every((child) => child.callId === ownCallId)) {
             throw new ArgumentInvalidError('Call children must belong to this callId');
         }
     }

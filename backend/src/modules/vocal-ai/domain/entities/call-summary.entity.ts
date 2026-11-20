@@ -3,10 +3,11 @@ import { ArgumentInvalidError } from '../../../../shared/errors';
 
 export interface CallSummaryProps {
     callId: number;
-    summaryTitle: string;
+    summaryTypeId: string;
     summaryText: string;
 }
 
+/** Саммари звонка по типу блока. Название блока живёт в справочнике. */
 export class CallSummary extends ValueObject<CallSummaryProps> {
     constructor(props: CallSummaryProps) {
         super(props);
@@ -17,17 +18,17 @@ export class CallSummary extends ValueObject<CallSummaryProps> {
         return this.props.callId;
     }
 
-    get summaryTitle(): string {
-        return this.props.summaryTitle;
+    get summaryTypeId(): string {
+        return this.props.summaryTypeId;
     }
 
     get summaryText(): string {
         return this.props.summaryText;
     }
 
-    protected validate({ summaryTitle }: CallSummaryProps): void {
-        if (summaryTitle.trim() === '') {
-            throw new ArgumentInvalidError('Call summary title must not be blank');
+    protected validate({ summaryTypeId }: CallSummaryProps): void {
+        if (summaryTypeId.trim() === '') {
+            throw new ArgumentInvalidError('Call summary summaryTypeId must not be blank');
         }
     }
 }

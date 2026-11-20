@@ -4,9 +4,10 @@ import { CallId } from '../value-objects/call-id.value-object';
 import { CallTranscript } from './call-transcript.entity';
 import { CallTranscriptLine } from './call-transcript-line.entity';
 
-function buildLine(lineIndex: number): CallTranscriptLine {
+function buildLine(lineIndex: number, lineId = 1000 + lineIndex): CallTranscriptLine {
     return new CallTranscriptLine({
         callId: 42,
+        lineId,
         lineIndex,
         speakerName: 'Иван',
         speakerRole: 'manager',
@@ -67,5 +68,29 @@ describe('CallTranscript', () => {
                 lines: [buildLine(0), buildLine(0)],
             }),
         ).toThrow(InvalidCallTranscriptError);
+    });
+
+    it('rejects duplicated lineId values', () => {
+        expect(() =>
+            CallTranscript.create({
+                callId: new CallId(42),
+                lines: [buildLine(0, 7), buildLine(1, 7)],
+            }),
+        ).toThrow(InvalidCallTranscriptError);
+    });
+
+    describe('filterCitations', () => {
+        const transcript = CallTranscript.create({
+            callId: new CallId(42),
+            lines: [buildLine(0), buildLine(1)],
+        });
+
+        it('keeps only lineIds that belong to this call', () => {
+            expect(transcript.filterCitations([1000, 555, 1001])).toEqual([1000, 1001]);
+        });
+
+        it('returns an empty list when nothing matches', () => {
+            expect(transcript.filterCitations([1, 2])).toEqual([]);
+        });
     });
 });

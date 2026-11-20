@@ -4,11 +4,10 @@ import { ArgumentInvalidError } from '../../../../shared/errors';
 export interface CallTagProps {
     callId: number;
     tagId: string;
-    tagTitle: string;
-    value: string;
-    valueDescription: string | null;
+    tagValueId: string;
 }
 
+/** Значение тега звонка. Название тега и текст значения живут в справочнике. */
 export class CallTag extends ValueObject<CallTagProps> {
     constructor(props: CallTagProps) {
         super(props);
@@ -23,21 +22,16 @@ export class CallTag extends ValueObject<CallTagProps> {
         return this.props.tagId;
     }
 
-    get tagTitle(): string {
-        return this.props.tagTitle;
+    get tagValueId(): string {
+        return this.props.tagValueId;
     }
 
-    get value(): string {
-        return this.props.value;
-    }
-
-    get valueDescription(): string | null {
-        return this.props.valueDescription;
-    }
-
-    protected validate({ tagId }: CallTagProps): void {
+    protected validate({ tagId, tagValueId }: CallTagProps): void {
         if (tagId.trim() === '') {
             throw new ArgumentInvalidError('Call tag tagId must not be blank');
+        }
+        if (tagValueId.trim() === '') {
+            throw new ArgumentInvalidError('Call tag tagValueId must not be blank');
         }
     }
 }
