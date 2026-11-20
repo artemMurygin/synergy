@@ -1,22 +1,48 @@
-import type { CellLink, SheetGrid, SheetsGateway } from './sheet-merge';
+import type { TokenProvider } from './google-auth';
 import type { Header, HeaderGateway } from './header';
-import { columnLetter } from './types';
+import type { CellLink, SheetGrid, SheetsGateway } from './sheet-merge';
 
-/** REST-реализация `SheetsGateway` (Sheets API v4); токен с правом записи — из `GOOGLE_ACCESS_TOKEN`. Живой записью не покрыта тестами. */
+interface CellData {
+    userEnteredValue?: { stringValue: string };
+    textFormatRuns?: { startIndex: number; format: { link: { uri: string } } }[];
+}
+
+/** Ячейки строк для `updateCells`: пустое значение — пустая ячейка, у ячеек со ссылкой — `textFormatRuns` с `link`. */
+function cellRows(rows: readonly (readonly string[])[], links: readonly CellLink[] = []): { values: CellData[] }[] {
+    const width = Math.max(0, ...rows.map((r) => r.length));
+    return rows.map((row, r) => ({
+        values: Array.from({ length: width }, (_, c): CellData => {
+            const link = links.find((l) => l.row === r && l.column === c);
+            const text = link?.text ?? row[c] ?? '';
+            const cell: CellData = text === '' ? {} : { userEnteredValue: { stringValue: text } };
+            if (link) cell.textFormatRuns = [{ startIndex: 0, format: { link: { uri: link.url } } }];
+            return cell;
+        }),
+    }));
+}
+
+/**
+ * REST-реализация `SheetsGateway` (Sheets API v4). Токен — сервисного аккаунта (`GOOGLE_SERVICE_ACCOUNT_KEY_FILE`).
+ * Запись значений и гиперссылок — одним `batchUpdate`, чтобы при ошибке не осталось строк без ссылок.
+ */
 export class GoogleSheetsGateway implements SheetsGateway, HeaderGateway {
     constructor(
         private readonly spreadsheetId: string,
-        private readonly accessToken = process.env.GOOGLE_ACCESS_TOKEN,
+        private readonly tokens: TokenProvider,
+        private readonly fetchImpl: typeof fetch = fetch,
     ) {}
 
     private async call(path: string, init?: RequestInit): Promise<any> {
-        if (!this.accessToken) throw new Error('GOOGLE_ACCESS_TOKEN не задан');
-        const response = await fetch(`https://sheets.googleapis.com/v4/spreadsheets/${this.spreadsheetId}${path}`, {
+        const response = await this.fetchImpl(`https://sheets.googleapis.com/v4/spreadsheets/${this.spreadsheetId}${path}`, {
             ...init,
-            headers: { Authorization: `Bearer ${this.accessToken}`, 'Content-Type': 'application/json' },
+            headers: { Authorization: `Bearer ${await this.tokens()}`, 'Content-Type': 'application/json' },
         });
         if (!response.ok) throw new Error(`Sheets API ${response.status}: ${await response.text()}`);
         return response.json();
+    }
+
+    private batchUpdate(requests: readonly unknown[]): Promise<unknown> {
+        return this.call(':batchUpdate', { method: 'POST', body: JSON.stringify({ requests }) });
     }
 
     async readGrid(sheet: string): Promise<SheetGrid> {
@@ -31,42 +57,25 @@ export class GoogleSheetsGateway implements SheetsGateway, HeaderGateway {
     }
 
     async appendRows(sheet: string, startRow: number, rows: string[][], links: readonly CellLink[] = []): Promise<void> {
-        const width = Math.max(...rows.map((r) => r.length));
-        const range = `'${sheet}'!A${startRow}:${columnLetter(width - 1)}${startRow + rows.length - 1}`;
-        // PUT в явный диапазон ниже последней строки: существующие ячейки не затрагиваются
-        await this.call(`/values/${encodeURIComponent(range)}?valueInputOption=RAW`, {
-            method: 'PUT',
-            body: JSON.stringify({ range, majorDimension: 'ROWS', values: rows }),
-        });
-        if (links.length > 0) await this.writeLinks(sheet, startRow, links);
-    }
-
-    /** Гиперссылки ячеек через batchUpdate (values API в режиме RAW ссылки не пишет). */
-    private async writeLinks(sheet: string, startRow: number, links: readonly CellLink[]): Promise<void> {
+        if (rows.length === 0) return;
         const sheetId = await this.sheetIdOf(sheet);
-        const requests = links.map((link) => ({
-            updateCells: {
-                range: {
-                    sheetId,
-                    startRowIndex: startRow - 1 + link.row,
-                    endRowIndex: startRow + link.row,
-                    startColumnIndex: link.column,
-                    endColumnIndex: link.column + 1,
-                },
-                rows: [
-                    {
-                        values: [
-                            {
-                                userEnteredValue: { stringValue: link.text },
-                                textFormatRuns: [{ startIndex: 0, format: { link: { uri: link.url } } }],
-                            },
-                        ],
+        const data = cellRows(rows, links);
+        // явный диапазон ниже последней строки: существующие ячейки не затрагиваются
+        await this.batchUpdate([
+            {
+                updateCells: {
+                    range: {
+                        sheetId,
+                        startRowIndex: startRow - 1,
+                        endRowIndex: startRow - 1 + rows.length,
+                        startColumnIndex: 0,
+                        endColumnIndex: data[0].values.length,
                     },
-                ],
-                fields: 'userEnteredValue,textFormatRuns',
+                    rows: data,
+                    fields: 'userEnteredValue,textFormatRuns',
+                },
             },
-        }));
-        await this.call(':batchUpdate', { method: 'POST', body: JSON.stringify({ requests }) });
+        ]);
     }
 
     private async sheetIdOf(sheet: string): Promise<number> {
@@ -78,29 +87,31 @@ export class GoogleSheetsGateway implements SheetsGateway, HeaderGateway {
 
     async insertColumns(sheet: string, index: number, count: number): Promise<void> {
         const sheetId = await this.sheetIdOf(sheet);
-        const requests = [
+        await this.batchUpdate([
             { insertDimension: { range: { sheetId, dimension: 'COLUMNS', startIndex: index, endIndex: index + count }, inheritFromBefore: index > 0 } },
-        ];
-        await this.call(':batchUpdate', { method: 'POST', body: JSON.stringify({ requests }) });
+        ]);
     }
 
+    /** Шапка одним batchUpdate: снять объединения строк 1–3 в ширине шапки, записать строки 1–4, объединить заново. */
     async writeHeader(sheet: string, header: Header): Promise<void> {
         const sheetId = await this.sheetIdOf(sheet);
-        const width = Math.max(...header.rows.map((r) => r.length));
-        const range = `'${sheet}'!A1:${columnLetter(width - 1)}${header.rows.length}`;
-        await this.call(`/values/${encodeURIComponent(range)}?valueInputOption=RAW`, {
-            method: 'PUT',
-            body: JSON.stringify({ range, majorDimension: 'ROWS', values: header.rows }),
-        });
-        const requests = [
-            { unmergeCells: { range: { sheetId, startRowIndex: 0, endRowIndex: header.rows.length - 1 } } },
+        const data = cellRows(header.rows);
+        const width = data[0]?.values.length ?? 0;
+        await this.batchUpdate([
+            { unmergeCells: { range: { sheetId, startRowIndex: 0, endRowIndex: header.rows.length - 1, startColumnIndex: 0, endColumnIndex: width } } },
+            {
+                updateCells: {
+                    range: { sheetId, startRowIndex: 0, endRowIndex: header.rows.length, startColumnIndex: 0, endColumnIndex: width },
+                    rows: data,
+                    fields: 'userEnteredValue',
+                },
+            },
             ...header.merges.map((m) => ({
                 mergeCells: {
                     range: { sheetId, startRowIndex: m.row, endRowIndex: m.row + 1, startColumnIndex: m.startColumn, endColumnIndex: m.endColumn + 1 },
                     mergeType: 'MERGE_ALL',
                 },
             })),
-        ];
-        await this.call(':batchUpdate', { method: 'POST', body: JSON.stringify({ requests }) });
+        ]);
     }
 }
