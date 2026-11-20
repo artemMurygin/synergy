@@ -34,6 +34,10 @@ export class BullMqCallDetailQueue extends CallDetailQueuePort {
                     jobId: buildJobId(item),
                     attempts,
                     backoff: { type: 'exponential', delay: backoffMs },
+                    // Завершённые и окончательно упавшие задачи не хранятся: иначе тот же jobId
+                    // отбрасывался бы как дубликат и sweep не мог бы повторить упавший звонок.
+                    removeOnComplete: true,
+                    removeOnFail: true,
                 },
             })),
         );

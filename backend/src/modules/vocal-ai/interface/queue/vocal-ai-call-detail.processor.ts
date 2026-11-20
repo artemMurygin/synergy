@@ -1,6 +1,9 @@
+import type { OnApplicationBootstrap } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { OnWorkerEvent, Processor, WorkerHost } from '@nestjs/bullmq';
 import type { Job } from 'bullmq';
 import { PinoLogger } from 'nestjs-pino';
+import type { Env } from '../../../../shared/config/env.schema';
 import { FetchCallDetailUseCase } from '../../application/use-cases/fetch-call-detail.use-case';
 import { CallId } from '../../domain/value-objects/call-id.value-object';
 import { QUEUE_NAMES } from '../../infrastructure/queue/queue.constants';
@@ -16,22 +19,26 @@ type VocalAiCallDetailJob = Pick<
 >;
 
 const DEFAULT_ATTEMPTS = 1;
-const DEFAULT_RATE_PER_SECOND = 2;
+const DETAIL_RATE_WINDOW_MS = 1000;
 
-// Читается на этапе декорирования, до старта DI: тот же env, что и в env.schema.
-const ratePerSecond =
-    Number(process.env.VOCAL_AI_DETAIL_RATE_PER_SECOND) || DEFAULT_RATE_PER_SECOND;
-
+// Лимит берётся из ConfigService при старте приложения (onApplicationBootstrap), а не из
+// process.env при импорте файла; до этого воркер стартует с минимальным лимитом 1 задача/с.
 @Processor(QUEUE_NAMES.VOCAL_AI_CALL_DETAIL, {
-    limiter: { max: ratePerSecond, duration: 1000 },
+    limiter: { max: 1, duration: DETAIL_RATE_WINDOW_MS },
 })
-export class VocalAiCallDetailProcessor extends WorkerHost {
+export class VocalAiCallDetailProcessor extends WorkerHost implements OnApplicationBootstrap {
     constructor(
         private readonly fetchCallDetail: FetchCallDetailUseCase,
         private readonly logger: PinoLogger,
+        private readonly config: ConfigService<Env, true>,
     ) {
         super();
         this.logger.setContext(VocalAiCallDetailProcessor.name);
+    }
+
+    onApplicationBootstrap(): void {
+        const max = this.config.get('VOCAL_AI_DETAIL_RATE_PER_SECOND', { infer: true });
+        this.worker.opts.limiter = { max, duration: DETAIL_RATE_WINDOW_MS };
     }
 
     async process(job: VocalAiCallDetailJob): Promise<void> {

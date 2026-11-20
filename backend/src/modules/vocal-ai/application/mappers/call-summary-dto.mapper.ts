@@ -1,4 +1,4 @@
-import { Call } from '../../domain/entities/call.entity';
+import { Call, type CallReferenceHints } from '../../domain/entities/call.entity';
 import { CallGroupScore } from '../../domain/entities/call-group-score.entity';
 import { CallMetricScore } from '../../domain/entities/call-metric-score.entity';
 import { CallSummary } from '../../domain/entities/call-summary.entity';
@@ -19,12 +19,58 @@ function parseFileId(fileId: string | null): number | null {
     return Number.isFinite(parsed) ? parsed : null;
 }
 
+function titleMap<T>(
+    items: readonly T[],
+    getId: (item: T) => string,
+    getTitle: (item: T) => string | null,
+): Map<string, string> {
+    const result = new Map<string, string>();
+    for (const item of items) {
+        const title = getTitle(item);
+        if (title !== null && title.trim() !== '') result.set(getId(item), title);
+    }
+    return result;
+}
+
+/** Названия справочных записей из данных звонка (для создания отсутствующих записей). */
+export function toReferenceHints(dto: VocalAiCallCardDto): CallReferenceHints {
+    const groups = 'groupScores' in dto ? (dto as VocalAiCallDetailDto).groupScores : [];
+    return {
+        metricTitles: titleMap(
+            dto.metricScores,
+            (m) => m.metricId,
+            (m) => m.metricTitle,
+        ),
+        groupNames: titleMap(
+            groups,
+            (g) => g.groupId,
+            (g) => g.groupTitle,
+        ),
+        tagTitles: titleMap(
+            dto.tags,
+            (t) => t.tagId,
+            (t) => t.tagTitle,
+        ),
+        tagValueTexts: titleMap(
+            dto.tags,
+            (t) => t.tagValueId,
+            (t) => t.tagValueText,
+        ),
+        summaryTitles: titleMap(
+            dto.summaries,
+            (s) => s.summaryTypeId,
+            (s) => s.summaryTitle,
+        ),
+    };
+}
+
 export function toCall(dto: VocalAiCallCardDto): Call {
     const callId = dto.callId.value;
     const [field1, field2, field3, field4, field5, field6] = dto.fields;
     const call = Call.create({
         callId: dto.callId,
         projectId: dto.projectId,
+        referenceHints: toReferenceHints(dto),
         manager: dto.manager,
         managerExternalId: dto.managerExternalId,
         client: dto.client,

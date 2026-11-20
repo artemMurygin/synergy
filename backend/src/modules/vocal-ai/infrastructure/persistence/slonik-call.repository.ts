@@ -463,7 +463,7 @@ export class CallRepository extends CallRepositoryPort {
             WHERE project_id = ${projectId}
                 AND (detail_synced_at IS NULL
                      OR detail_version IS DISTINCT FROM ${CURRENT_DETAIL_VERSION_KEY})
-            ORDER BY call_id
+            ORDER BY random()
             LIMIT ${limit}`);
         return rows.map((raw) => {
             const row = detailVersionRow.parse(raw);
@@ -664,6 +664,7 @@ export class CallRepository extends CallRepositoryPort {
 
     /** Ensures reference rows referenced by the call; existing rows are never overwritten. */
     private async ensureReferences(executor: CommonQueryMethods, call: Call): Promise<void> {
+        const hints = call.referenceHints;
         await this.ensureGroups(
             executor,
             call,
@@ -681,7 +682,7 @@ export class CallRepository extends CallRepositoryPort {
                         score.metricId,
                         call.projectId,
                         score.metricGroupId,
-                        score.metricId,
+                        hints.metricTitles.get(score.metricId) ?? score.metricId,
                         score.maxScore,
                         score.isSumScore,
                     ]),
@@ -696,14 +697,18 @@ export class CallRepository extends CallRepositoryPort {
                     unique(call.tags.map((tag) => tag.tagId)).map((tagId) => [
                         tagId,
                         call.projectId,
-                        tagId,
+                        hints.tagTitles.get(tagId) ?? tagId,
                     ]),
                 )}
                 ON CONFLICT (tag_id) DO NOTHING`);
             await executor.query(sql.unsafe`
                 INSERT INTO vocal_ai_tag_values (tag_value_id, tag_id, value)
                 VALUES ${valuesList(
-                    call.tags.map((tag) => [tag.tagValueId, tag.tagId, tag.tagValueId]),
+                    call.tags.map((tag) => [
+                        tag.tagValueId,
+                        tag.tagId,
+                        hints.tagValueTexts.get(tag.tagValueId) ?? tag.tagValueId,
+                    ]),
                 )}
                 ON CONFLICT (tag_value_id) DO NOTHING`);
         }
@@ -712,7 +717,10 @@ export class CallRepository extends CallRepositoryPort {
             await executor.query(sql.unsafe`
                 INSERT INTO vocal_ai_summary_types (summary_type_id, title)
                 VALUES ${valuesList(
-                    call.summaries.map((summary) => [summary.summaryTypeId, summary.summaryTypeId]),
+                    call.summaries.map((summary) => [
+                        summary.summaryTypeId,
+                        hints.summaryTitles.get(summary.summaryTypeId) ?? summary.summaryTypeId,
+                    ]),
                 )}
                 ON CONFLICT (summary_type_id) DO NOTHING`);
         }
@@ -727,7 +735,13 @@ export class CallRepository extends CallRepositoryPort {
         if (ids.length === 0) return;
         await executor.query(sql.unsafe`
             INSERT INTO vocal_ai_metric_groups (group_id, project_id, name)
-            VALUES ${valuesList(ids.map((groupId) => [groupId, call.projectId, groupId]))}
+            VALUES ${valuesList(
+                ids.map((groupId) => [
+                    groupId,
+                    call.projectId,
+                    call.referenceHints.groupNames.get(groupId) ?? groupId,
+                ]),
+            )}
             ON CONFLICT (group_id) DO NOTHING`);
     }
 

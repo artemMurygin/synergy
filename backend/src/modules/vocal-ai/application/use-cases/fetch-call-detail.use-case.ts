@@ -1,3 +1,4 @@
+import { toReferenceHints } from '../mappers/call-summary-dto.mapper';
 import { Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
 import { Call } from '../../domain/entities/call.entity';
@@ -128,6 +129,7 @@ export class FetchCallDetailUseCase {
         return Call.create({
             callId: dto.callId,
             projectId: dto.projectId,
+            referenceHints: toReferenceHints(dto),
             manager: dto.manager,
             managerExternalId: dto.managerExternalId,
             client: dto.client,

@@ -265,6 +265,28 @@ describe('VocalAiGateway', () => {
     });
 
     describe('listCalls', () => {
+        it('пропускает звонок с некорректными данными, остальные страницы не теряются', async () => {
+            httpClient.send
+                .mockResolvedValueOnce(ssoLoginResponse())
+                .mockResolvedValueOnce(providerLoginResponse())
+                .mockResolvedValueOnce(
+                    jsonResponse(200, {
+                        items: [
+                            callItem({ id: 1, managerSpeechPart: '100.4%' }),
+                            callItem({ id: 2 }),
+                        ],
+                    }),
+                );
+            const window = new SyncWindow({
+                fromAt: new Date('2026-11-01T00:00:00Z'),
+                toAt: new Date('2026-11-16T00:00:00Z'),
+            });
+
+            const calls = await gateway.listCalls(PROJECT_ID, window, 'callWindow');
+
+            expect(calls.map((call) => call.callId.value)).toEqual([2]);
+        });
+
         it('для callWindow фильтрует только по дате звонка, не по дате оценки', async () => {
             httpClient.send
                 .mockResolvedValueOnce(ssoLoginResponse())

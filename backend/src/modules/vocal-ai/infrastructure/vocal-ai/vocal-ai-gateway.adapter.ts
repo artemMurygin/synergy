@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { z } from 'zod';
 import {
     VocalAiAuthenticationError,
@@ -123,6 +123,8 @@ export class VocalAiGateway extends VocalAiGatewayPort {
 
     private recoverInFlight: Promise<VocalAiSession> | null = null;
 
+    private readonly logger = new Logger(VocalAiGateway.name);
+
     constructor(
         private readonly httpClient: VocalAiHttpClient,
         private readonly settings: VocalAiGatewaySettings,
@@ -209,7 +211,18 @@ export class VocalAiGateway extends VocalAiGatewayPort {
                 );
             }
             const page = await this.fetchCallsPage(projectId, window, windowKind, offset);
-            items.push(...page.items.map((item) => toCallCardDto(item, projectId)));
+            for (const item of page.items) {
+                try {
+                    items.push(toCallCardDto(item, projectId));
+                } catch (error: unknown) {
+                    // Один некорректный звонок не должен блокировать синхронизацию проекта.
+                    this.logger.warn(
+                        `Skipped VocalAI call ${String(item.id)} of project ${projectId} with invalid data: ${
+                            error instanceof Error ? error.name : 'UnknownError'
+                        }`,
+                    );
+                }
+            }
             const fetchedUpTo = offset + page.items.length;
             if (page.items.length < LIST_CALLS_PAGE_LIMIT) break;
             if (page.totalCalls !== undefined && fetchedUpTo >= page.totalCalls) break;

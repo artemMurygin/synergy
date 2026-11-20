@@ -100,6 +100,25 @@ describe('BullMqCallDetailQueue', () => {
         });
     });
 
+    it('removes finished and failed jobs so the same jobId can be enqueued again', async () => {
+        const { queue, addBulk } = createQueue();
+
+        await queue.enqueue([
+            {
+                callId: 1,
+                projectId: 'p1',
+                version: new CallDetailVersion({
+                    scoredAt,
+                    rescoredAt: null,
+                    isTranscription: true,
+                }),
+            },
+        ]);
+
+        const jobs = addBulk.mock.calls[0]?.[0] as { opts: Record<string, unknown> }[];
+        expect(jobs[0]?.opts).toMatchObject({ removeOnComplete: true, removeOnFail: true });
+    });
+
     it('does nothing for an empty list', async () => {
         const { queue, addBulk } = createQueue();
 

@@ -1,4 +1,6 @@
+import type { ConfigService } from '@nestjs/config';
 import type { Job } from 'bullmq';
+import type { Env } from '../../../../shared/config/env.schema';
 import { PinoLogger } from 'nestjs-pino';
 import { describe, expect, it, vi } from 'vitest';
 import type { MockInstance } from 'vitest';
@@ -23,6 +25,7 @@ function createFixture(): Fixture {
     const processor = new VocalAiCallDetailProcessor(
         { execute } as unknown as FetchCallDetailUseCase,
         logger,
+        { get: vi.fn().mockReturnValue(7) } as unknown as ConfigService<Env, true>,
     );
     return { execute, error, warn, processor };
 }
@@ -32,6 +35,16 @@ function createJob(attemptsMade: number, attempts: number | undefined): JobStub 
 }
 
 describe('VocalAiCallDetailProcessor', () => {
+    it('applies the rate limit from ConfigService to the worker on bootstrap', () => {
+        const { processor } = createFixture();
+        const worker = { opts: { limiter: { max: 1, duration: 1000 } } };
+        Object.defineProperty(processor, 'worker', { value: worker });
+
+        processor.onApplicationBootstrap();
+
+        expect(worker.opts.limiter).toEqual({ max: 7, duration: 1000 });
+    });
+
     it('runs the fetch use case for the call of its own job', async () => {
         const { execute, processor } = createFixture();
 

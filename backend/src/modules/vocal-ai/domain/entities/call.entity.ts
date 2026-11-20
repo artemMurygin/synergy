@@ -10,6 +10,27 @@ import type { CallMetricScore } from './call-metric-score.entity';
 import type { CallSummary } from './call-summary.entity';
 import type { CallTag } from './call-tag.entity';
 
+/**
+ * Названия справочных записей, пришедшие вместе с данными звонка. Не часть снимка оценки и не
+ * сохраняются в звонке: репозиторий использует их только при создании отсутствующей записи
+ * справочника, чтобы она не получила в качестве названия собственный id.
+ */
+export interface CallReferenceHints {
+    readonly metricTitles: ReadonlyMap<string, string>;
+    readonly groupNames: ReadonlyMap<string, string>;
+    readonly tagTitles: ReadonlyMap<string, string>;
+    readonly tagValueTexts: ReadonlyMap<string, string>;
+    readonly summaryTitles: ReadonlyMap<string, string>;
+}
+
+export const EMPTY_CALL_REFERENCE_HINTS: CallReferenceHints = {
+    metricTitles: new Map(),
+    groupNames: new Map(),
+    tagTitles: new Map(),
+    tagValueTexts: new Map(),
+    summaryTitles: new Map(),
+};
+
 export interface CallProps {
     projectId: string;
     manager: string | null;
@@ -39,15 +60,23 @@ export interface CallProps {
     groupScores: CallGroupScore[];
     tags: CallTag[];
     summaries: CallSummary[];
+    referenceHints: CallReferenceHints;
 }
 
 export interface CreateCallProps extends Omit<
     CallProps,
-    'detailSyncedAt' | 'detailVersion' | 'metricScores' | 'groupScores' | 'tags' | 'summaries'
+    | 'detailSyncedAt'
+    | 'detailVersion'
+    | 'metricScores'
+    | 'groupScores'
+    | 'tags'
+    | 'summaries'
+    | 'referenceHints'
 > {
     callId: CallId;
     detailSyncedAt?: Date | null;
     detailVersion?: CallDetailVersion | null;
+    referenceHints?: CallReferenceHints;
 }
 
 export class Call extends AggregateRoot<CallProps> {
@@ -55,6 +84,7 @@ export class Call extends AggregateRoot<CallProps> {
         callId,
         detailSyncedAt = null,
         detailVersion = null,
+        referenceHints = EMPTY_CALL_REFERENCE_HINTS,
         ...props
     }: CreateCallProps): Call {
         return new Call({
@@ -67,6 +97,7 @@ export class Call extends AggregateRoot<CallProps> {
                 groupScores: [],
                 tags: [],
                 summaries: [],
+                referenceHints,
             },
         });
     }
@@ -195,6 +226,14 @@ export class Call extends AggregateRoot<CallProps> {
 
     get summaries(): readonly CallSummary[] {
         return this.props.summaries;
+    }
+
+    get referenceHints(): CallReferenceHints {
+        return this.props.referenceHints;
+    }
+
+    setReferenceHints(hints: CallReferenceHints): void {
+        this.props.referenceHints = hints;
     }
 
     /**
