@@ -51,3 +51,22 @@ describe('assembleBook', () => {
         );
     });
 });
+
+describe('assembleBook: гиперссылки ячеек', () => {
+    it('внутренние ссылки получают URL Google с gid листа', async () => {
+        const { hyperlinks } = await assembleBook('ЦП', await xlsx(), meta, 'BOOK');
+        expect(hyperlinks).toEqual(
+            expect.arrayContaining([
+                { sheet: 'БАК/СПЦ', cell: 'AA20', location: "'МБ БАК'!5:5", url: 'https://docs.google.com/spreadsheets/d/BOOK/edit#gid=4&range=5:5' },
+            ]),
+        );
+    });
+
+    it('внешние ссылки берутся из связей листа', async () => {
+        const workbook = new Workbook();
+        workbook.addWorksheet('СПО').getCell('W29').value = { text: 'УП', hyperlink: 'https://drive.google.com/x' };
+        const data = Buffer.from(await workbook.xlsx.writeBuffer());
+        const { hyperlinks } = await assembleBook('ЦП', data, [{ title: 'СПО', sheetId: 9, hidden: false }], 'BOOK');
+        expect(hyperlinks).toEqual([{ sheet: 'СПО', cell: 'W29', url: 'https://drive.google.com/x' }]);
+    });
+});

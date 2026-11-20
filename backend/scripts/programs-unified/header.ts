@@ -33,7 +33,10 @@ export interface Header {
 
 export const SERVICE_GROUP = 'Служебные';
 
-/** Вставляет новые поля в конец своей группы; новая группа — в конец таблицы. Существующие колонки не двигаются относительно друг друга. */
+/**
+ * Вставляет новые поля в конец своей группы; новая группа — в конец таблицы, но перед служебной группой
+ * (`Служебные` всегда последняя). Существующие колонки не двигаются относительно друг друга.
+ */
 export function insertFields(layout: readonly LayoutColumn[], fields: readonly DictionaryField[]): LayoutColumn[] {
     const result = [...layout];
     const present = new Set(result.map((c) => c.id));
@@ -45,8 +48,10 @@ export function insertFields(layout: readonly LayoutColumn[], fields: readonly D
             if (c.group === field.group) last = i;
         });
         const column = { id: field.id, group: field.group };
-        if (last === -1) result.push(column);
-        else result.splice(last + 1, 0, column);
+        const service = field.group === SERVICE_GROUP ? -1 : result.findIndex((c) => c.group === SERVICE_GROUP);
+        if (last !== -1) result.splice(last + 1, 0, column);
+        else if (service !== -1) result.splice(service, 0, column);
+        else result.push(column);
     }
     return result;
 }

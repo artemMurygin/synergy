@@ -8,7 +8,7 @@ import {
     type SheetGrid,
 } from './sheet-merge';
 
-const HEADER = ['program.id', 'name', 'price', 'Пачка', 'Статус проверки'];
+const HEADER = ['program.id', 'name', 'price', 'service.batch', 'service.review_status'];
 const grid = (...data: string[][]): SheetGrid => ({
     rows: [[], [], [], HEADER, ...data].map((r) => r.map((value) => ({ value }))),
 });

@@ -61,9 +61,11 @@ export interface MergeResult {
     readonly divergent: number;
 }
 
-export const BATCH_COLUMN = 'Пачка';
-export const STATUS_COLUMN = 'Статус проверки';
+/** ID служебных полей в строке 4 (заголовки для человека — «Пачка» и «Статус проверки»). */
+export const BATCH_COLUMN = 'service.batch';
+export const STATUS_COLUMN = 'service.review_status';
 export const STATUS_DRAFT = 'черновик';
+export const STATUS_REVIEWED = 'проверено экспертом';
 export const DIVERGES_NOTE = 'расходится с таблицей';
 
 export class RevisionConflictError extends Error {
@@ -105,7 +107,7 @@ export async function mergeBatch(
     const batchColumn = columns.get(BATCH_COLUMN);
     const statusColumn = columns.get(STATUS_COLUMN);
     if (batchColumn === undefined || statusColumn === undefined) {
-        throw new Error(`В шапке нет служебных колонок «${BATCH_COLUMN}» и «${STATUS_COLUMN}»`);
+        throw new Error(`В шапке нет служебных колонок ${BATCH_COLUMN} («Пачка») и ${STATUS_COLUMN} («Статус проверки»)`);
     }
 
     const existing = new Map<string, readonly GridCell[]>();

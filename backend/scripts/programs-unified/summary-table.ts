@@ -1,0 +1,181 @@
+import { SERVICE_GROUP, type DictionaryField, type LayoutColumn } from './header';
+import { BATCH_COLUMN, STATUS_COLUMN, type SheetGrid } from './sheet-merge';
+import { columnLetter } from './types';
+
+/** Сводная таблица «Копия ЦП (NEW)»: листы, строка ID полей, первая строка данных. */
+export const SUMMARY = {
+    spreadsheetId: '1uHnEo8FusfoCwIveHuWWb1SmYrv00---xwj_2vkhE9Q',
+    programsSheet: 'Программы (новая шапка)',
+    dictionarySheet: 'Словарь полей',
+    originSheet: 'Происхождение',
+    idFieldId: 'program.id',
+    headerIdRow: 4,
+    firstDataRow: 5,
+} as const;
+
+/** Пачка строк дизайна, перенесённых экспертом до инструментов. */
+export const DESIGN_BATCH = 'design-expert';
+
+/** Служебные поля в конце листа (D7): пачка и статус проверки. */
+export const SERVICE_FIELDS: readonly DictionaryField[] = [
+    {
+        id: BATCH_COLUMN,
+        group: SERVICE_GROUP,
+        subgroup: '',
+        title: 'Пачка',
+        meaning: 'Пачка заполнения, из которой пришла строка (D7); design-expert — 50 строк дизайна от эксперта',
+        type: 'текст',
+        source: '— (ставит шаг слияния)',
+        example: '01-spo',
+    },
+    {
+        id: STATUS_COLUMN,
+        group: SERVICE_GROUP,
+        subgroup: '',
+        title: 'Статус проверки',
+        meaning: 'Статус проверки строки экспертом (D7, D10): черновик -> проверено экспертом',
+        type: 'справочник',
+        source: '— (ставит шаг слияния, меняет эксперт)',
+        example: 'черновик | проверено экспертом',
+    },
+];
+
+/** Колонка листа программ по шапке: ID поля (строка 4), группа и подгруппа (строки 1–2 с протяжкой), заголовок (строка 3). */
+export interface HeaderColumn {
+    readonly index: number;
+    readonly column: string;
+    readonly id: string;
+    readonly group: string;
+    readonly subgroup: string;
+    readonly title: string;
+}
+
+const cellValue = (grid: SheetGrid, row: number, col: number): string => grid.rows[row - 1]?.[col]?.value ?? '';
+
+/**
+ * Колонки шапки листа программ. Группа протягивается вправо до следующего непустого значения строки 1,
+ * подгруппа — внутри группы до следующего непустого значения строки 2 (объединённые ячейки отдают значение
+ * только в первой ячейке).
+ */
+export function headerColumns(grid: SheetGrid, idRow: number = SUMMARY.headerIdRow): HeaderColumn[] {
+    const ids = grid.rows[idRow - 1] ?? [];
+    let width = ids.length;
+    while (width > 0 && ids[width - 1].value === '') width--;
+    const columns: HeaderColumn[] = [];
+    let group = '';
+    let subgroup = '';
+    for (let c = 0; c < width; c++) {
+        const groupCell = cellValue(grid, 1, c).trim();
+        if (groupCell !== '') {
+            group = groupCell;
+            subgroup = '';
+        }
+        const subCell = cellValue(grid, 2, c).trim();
+        if (subCell !== '') subgroup = subCell;
+        columns.push({ index: c, column: columnLetter(c), id: ids[c].value.trim(), group, subgroup, title: cellValue(grid, 3, c) });
+    }
+    return columns;
+}
+
+/** Раскладка и словарь для `buildHeader`/`applyFieldInsertion`, восстановленные из живой шапки. */
+export function layoutOf(columns: readonly HeaderColumn[]): { layout: LayoutColumn[]; dictionary: DictionaryField[] } {
+    return {
+        layout: columns.map((c) => ({ id: c.id, group: c.group })),
+        dictionary: columns.map((c) => ({
+            id: c.id,
+            group: c.group,
+            subgroup: c.subgroup,
+            title: c.title,
+            meaning: '',
+            type: '',
+            source: '',
+            example: '',
+        })),
+    };
+}
+
+/** Колонки листа «Словарь полей» (A:O). */
+export const DICTIONARY_COLUMNS = [
+    'ID поля',
+    'Колонка (новый лист)',
+    'Колонка (Лист2)',
+    'Группа',
+    'База',
+    'Название в шапке (стр. 3)',
+    'Исходный заголовок',
+    'Смысл (черновик — проверить)',
+    'Тип',
+    'Значения в данных',
+    'Заполнено из 50',
+    'Где заполнено (вуз, уровень)',
+    'Источник в первоисточниках',
+    'Целевая сущность (черновик)',
+    'Вопросы эксперту',
+] as const;
+
+/** Строка словаря для нового поля (D2). */
+export function dictionaryRow(field: DictionaryField, column: string, target = ''): string[] {
+    return [field.id, column, '—', field.group, field.subgroup, field.title, '—', field.meaning, field.type, field.example, '', '', field.source, target, ''];
+}
+
+/** Поле для агентов извлечения (`fields.json`). */
+export interface FieldInfo {
+    readonly id: string;
+    readonly column: string;
+    readonly group: string;
+    readonly subgroup: string;
+    readonly title: string;
+    readonly meaning: string;
+    readonly type: string;
+    /** `number` — валидатор сверяет цифры, `text` — подстроку (D6). */
+    readonly kind: 'number' | 'text';
+    readonly values: string;
+    readonly source: string;
+    readonly questions: string;
+}
+
+export function fieldKind(type: string): 'number' | 'text' {
+    return /деньги|^число/i.test(type.trim()) ? 'number' : 'text';
+}
+
+/** Поля по строке 4 листа программ, дополненные смыслом, типом, значениями и источниками из словаря. */
+export function fieldsOf(programs: SheetGrid, dictionary: SheetGrid): FieldInfo[] {
+    const byId = new Map<string, readonly string[]>();
+    for (const row of dictionary.rows.slice(1)) {
+        const cells = row.map((c) => c.value);
+        if (cells[0]) byId.set(cells[0].trim(), cells);
+    }
+    return headerColumns(programs).map((c) => {
+        const d = byId.get(c.id) ?? [];
+        const type = d[8] ?? '';
+        return {
+            id: c.id,
+            column: c.column,
+            group: c.group,
+            subgroup: c.subgroup,
+            title: c.title,
+            meaning: d[7] ?? '',
+            type,
+            kind: fieldKind(type),
+            values: d[9] ?? '',
+            source: d[12] ?? '',
+            questions: d[14] ?? '',
+        };
+    });
+}
+
+const PROGRAM_ID = /^ПРГ-(\d+)$/;
+
+/** Номера `ПРГ-NNNN` в колонке ID программ: следующий свободный — после максимального. */
+export function maxProgramNumber(grid: SheetGrid, idColumn = 0, firstDataRow: number = SUMMARY.firstDataRow): number {
+    let max = 0;
+    for (let r = firstDataRow - 1; r < grid.rows.length; r++) {
+        const match = PROGRAM_ID.exec(grid.rows[r]?.[idColumn]?.value.trim() ?? '');
+        if (match) max = Math.max(max, Number(match[1]));
+    }
+    return max;
+}
+
+export function programId(n: number): string {
+    return `ПРГ-${String(n).padStart(4, '0')}`;
+}

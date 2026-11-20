@@ -57,3 +57,61 @@ export async function readXlsxLinks(
     }
     return links;
 }
+
+/** Гиперссылка ячейки: внешняя (`url`) или внутренняя (`location`, как в атрибуте xlsx). */
+export interface CellHyperlink {
+    /** Имя листа как в Google. */
+    readonly sheet: string;
+    /** A1-адрес ячейки (`H29`). */
+    readonly cell: string;
+    readonly url?: string;
+    readonly location?: string;
+}
+
+function relsPathOf(sheetPath: string): string {
+    const at = sheetPath.lastIndexOf('/');
+    return `${sheetPath.slice(0, at)}/_rels/${sheetPath.slice(at + 1)}.rels`;
+}
+
+/**
+ * Все гиперссылки ячеек xlsx-выгрузки: внешние (`r:id` -> Target связи листа) и внутренние (`location`).
+ * Нужны агенту извлечения (ссылки на учебные планы, МБ) и для переноса ссылок в сводную таблицу.
+ */
+export async function readXlsxHyperlinks(
+    data: Buffer | ArrayBuffer,
+    sheetName: (xlsxName: string) => string = (name) => name,
+): Promise<CellHyperlink[]> {
+    const zip = await JSZip.loadAsync(data);
+    const result: CellHyperlink[] = [];
+    for (const [name, path] of await sheetFiles(zip)) {
+        const xml = (await zip.file(path)?.async('string')) ?? '';
+        const tags = xml.match(/<hyperlink\b[^>]*>/g) ?? [];
+        if (tags.length === 0) continue;
+        const rels = (await zip.file(relsPathOf(path))?.async('string')) ?? '';
+        const targets = new Map<string, string>();
+        for (const tag of rels.match(/<Relationship\b[^>]*>/g) ?? []) {
+            const id = attribute(tag, 'Id');
+            const target = attribute(tag, 'Target');
+            if (id !== undefined && target !== undefined) targets.set(id, target);
+        }
+        for (const tag of tags) {
+            const ref = /^[A-Z]+\d+/.exec(attribute(tag, 'ref') ?? '')?.at(0);
+            if (ref === undefined) continue;
+            const url = targets.get(attribute(tag, 'r:id') ?? '');
+            const location = attribute(tag, 'location');
+            if (url === undefined && location === undefined) continue;
+            result.push({ sheet: sheetName(name), cell: ref, ...(url === undefined ? {} : { url }), ...(location === undefined ? {} : { location }) });
+        }
+    }
+    return result;
+}
+
+/** Внутренняя ссылка xlsx как URL Google-таблицы: `'МБ СПО'!18:18` -> `.../edit#gid=<gid>&range=18:18`. */
+export function internalLinkUrl(spreadsheetId: string, location: string, gidOf: (sheet: string) => number | undefined): string | undefined {
+    const base = `https://docs.google.com/spreadsheets/d/${spreadsheetId}/edit`;
+    if (/^#?gid=\d+/.test(location)) return `${base}#${location.replace(/^#/, '')}`;
+    const named = /^'((?:[^']|'')+)'!(.+)$/.exec(location) ?? /^([^'!]+)!(.+)$/.exec(location);
+    if (!named) return undefined;
+    const gid = gidOf(named[1].replace(/''/g, "'"));
+    return gid === undefined ? undefined : `${base}#gid=${gid}&range=${named[2]}`;
+}

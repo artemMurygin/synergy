@@ -1,23 +1,45 @@
 /**
- * CLI инструментов сводной таблицы. Только чтение книг; отчёт — JSON в `price-policy-rag/data/unified/dry-run/`.
+ * CLI инструментов сводной таблицы (D0–D8). Отчёты `manifest`/`link` — в `price-policy-rag/data/unified/dry-run/`,
+ * файлы пачек — в `price-policy-rag/data/unified/batches/<пачка>/`.
  *
- *   npm run programs:unified -- manifest --book cp --sheet СПО
- *   npm run programs:unified -- link --book cp --sheet СПО
+ *   npm run programs:unified -- manifest|link --book cp --sheet СПО
+ *   npm run programs:unified -- header --batch 01-spo
+ *   npm run programs:unified -- extract-input --book cp --sheet СПО --batch 01-spo --chunk 15
+ *   npm run programs:unified -- validate|coverage|reconcile --batch 01-spo
+ *   npm run programs:unified -- merge|add-fields --batch 01-spo [--dry-run]
+ *   npm run programs:unified -- provenance-design [--batch 00-design] [--dry-run]
+ *   npm run programs:unified -- service-columns [--dry-run]
  */
 import { existsSync } from 'node:fs';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
-import { RELATION_OVERRIDES } from '../../src/modules/sheets-qa/sheets-qa.config';
 import { loadBookByUrl, type LoadedBook } from './book-loader';
+import {
+    addFieldsCommand,
+    coverageCommand,
+    extractInputCommand,
+    headerCommand,
+    linkOptionsOf,
+    mergeCommand,
+    provenanceDesignCommand,
+    reconcileCommand,
+    scopedManifest,
+    serviceColumnsCommand,
+    sourceOf,
+    validateCommand,
+    type CommandDeps,
+} from './commands';
 import { serviceAccountTokenProvider } from './google-auth';
-import { buildManifest, type Manifest } from './manifest';
-import { linkPriceAll, mbRowsOf, type MbLinkResult } from './price-mb-link';
+import { GoogleSheetsGateway } from './google-sheets-gateway';
+import type { Manifest } from './manifest';
+import { linkPriceAll, type MbLinkResult } from './price-mb-link';
 import { sameSheet } from './sheet-names';
-import { EXCLUDED_SHEET_NAMES, PRICE_LINK_RULES, PRICE_SOURCES, type SheetSource } from './sources';
+import { SUMMARY } from './summary-table';
 
 const BACKEND_DIR = resolve(__dirname, '../..');
 const LINKS_FILE = resolve(BACKEND_DIR, 'src/modules/price-policy-rag/raw-data-liks-list.json');
 export const DRY_RUN_DIR = resolve(BACKEND_DIR, 'src/modules/price-policy-rag/data/unified/dry-run');
+export const BATCHES_DIR = resolve(BACKEND_DIR, 'src/modules/price-policy-rag/data/unified/batches');
 
 /** Книги из `raw-data-liks-list.json` (D0): короткое имя в CLI -> ключ в файле и имя в «Происхождении». */
 export const BOOKS: Readonly<Record<string, { readonly key: string; readonly id: string }>> = {
@@ -25,35 +47,72 @@ export const BOOKS: Readonly<Record<string, { readonly key: string; readonly id:
     theatre: { key: 'Театральный факультет', id: 'ТФ' },
 };
 
-export type Command = 'manifest' | 'link';
+export const COMMANDS = [
+    'manifest',
+    'link',
+    'header',
+    'extract-input',
+    'validate',
+    'coverage',
+    'merge',
+    'add-fields',
+    'reconcile',
+    'provenance-design',
+    'service-columns',
+] as const;
+export type Command = (typeof COMMANDS)[number];
 
 export interface CliArgs {
     readonly command: Command;
     readonly book: string;
     readonly sheet: string;
+    readonly batch?: string;
+    readonly chunk?: number;
+    readonly dryRun?: boolean;
 }
+
+const NEEDS_SHEET: readonly Command[] = ['manifest', 'link', 'extract-input'];
+const NEEDS_BATCH: readonly Command[] = ['header', 'extract-input', 'validate', 'coverage', 'merge', 'add-fields', 'reconcile'];
+const ALLOWS_DRY_RUN: readonly Command[] = ['merge', 'add-fields', 'provenance-design', 'service-columns'];
 
 export function parseArgs(argv: readonly string[]): CliArgs {
     const [command, ...rest] = argv;
-    if (command !== 'manifest' && command !== 'link') throw new Error('Подкоманда: manifest | link');
+    if (!COMMANDS.includes(command as Command)) throw new Error(`Подкоманда: ${COMMANDS.join(' | ')}`);
+    const cmd = command as Command;
     const options = new Map<string, string>();
-    for (let i = 0; i < rest.length; i += 2) {
+    let dryRun = false;
+    for (let i = 0; i < rest.length; i++) {
         const flag = rest[i];
+        if (flag === '--dry-run') {
+            if (!ALLOWS_DRY_RUN.includes(cmd)) throw new Error(`--dry-run не поддерживается подкомандой ${cmd}`);
+            dryRun = true;
+            continue;
+        }
         const value = rest[i + 1];
-        if (!flag?.startsWith('--') || value === undefined) throw new Error(`Ожидается --флаг значение, получено: ${flag ?? ''}`);
+        if (!flag.startsWith('--') || value === undefined || value.startsWith('--')) throw new Error(`Ожидается --флаг значение, получено: ${flag}`);
         options.set(flag.slice(2), value);
+        i++;
     }
-    const book = options.get('book');
-    const sheet = options.get('sheet');
-    if (!book || !BOOKS[book]) throw new Error(`--book: ${Object.keys(BOOKS).join(' | ')}`);
-    if (!sheet) throw new Error('--sheet: имя листа-источника (СПО, БАК/СПЦ, ...)');
-    return { command, book, sheet };
-}
-
-function sourceOf(sheet: string): SheetSource {
-    const source = PRICE_SOURCES.find((s) => sameSheet(s.sheet, sheet));
-    if (!source) throw new Error(`Лист «${sheet}» не описан в PRICE_SOURCES`);
-    return source;
+    const book = options.get('book') ?? 'cp';
+    const sheet = options.get('sheet') ?? '';
+    if (!BOOKS[book]) throw new Error(`--book: ${Object.keys(BOOKS).join(' | ')}`);
+    if (NEEDS_SHEET.includes(cmd) && !options.has('book')) throw new Error(`--book: ${Object.keys(BOOKS).join(' | ')}`);
+    if (NEEDS_SHEET.includes(cmd) && !sheet) throw new Error('--sheet: имя листа-источника (СПО, БАК/СПЦ, ...)');
+    const batch = options.get('batch') ?? (cmd === 'provenance-design' ? '00-design' : undefined);
+    if (NEEDS_BATCH.includes(cmd) && !batch) throw new Error('--batch: id пачки (01-spo, ...)');
+    let chunk: number | undefined;
+    if (cmd === 'extract-input') {
+        chunk = Number(options.get('chunk') ?? '15');
+        if (!Number.isInteger(chunk) || chunk < 1) throw new Error('--chunk: целое число программ в чанке, не меньше 1');
+    }
+    return {
+        command: cmd,
+        book,
+        sheet,
+        ...(batch === undefined ? {} : { batch }),
+        ...(chunk === undefined ? {} : { chunk }),
+        ...(dryRun ? { dryRun } : {}),
+    };
 }
 
 function countBy<T>(items: readonly T[], key: (item: T) => string): Record<string, number> {
@@ -111,35 +170,23 @@ export function linkReport(manifest: Manifest, programs: readonly ProgramLinks[]
     };
 }
 
-async function loadBook(args: CliArgs): Promise<LoadedBook> {
-    const book = BOOKS[args.book];
+async function loadBook(bookKey: string): Promise<LoadedBook> {
+    const book = BOOKS[bookKey];
     const urls = JSON.parse(await readFile(LINKS_FILE, 'utf8')) as Record<string, string>;
     const url = urls[book.key];
     if (!url) throw new Error(`Нет ссылки «${book.key}» в raw-data-liks-list.json`);
     return loadBookByUrl(book.id, url, serviceAccountTokenProvider(process.env.GOOGLE_SERVICE_ACCOUNT_KEY_FILE, BACKEND_DIR));
 }
 
-export async function run(args: CliArgs): Promise<{ file: string; report: object }> {
+async function runReport(args: CliArgs): Promise<{ file: string; report: object }> {
     const source = sourceOf(args.sheet);
-    const loaded = await loadBook(args);
-    const manifest = buildManifest([loaded.book], [source]);
-    // листы, не относящиеся к источнику, в отчёт пачки не нужны: оставляем только сведения о самом листе
-    const scoped: Manifest = {
-        ...manifest,
-        skippedSheets: manifest.skippedSheets.filter((s) => s.book === '' || sameSheet(s.sheet, source.sheet)),
-    };
+    const loaded = await loadBook(args.book);
+    const scoped = scopedManifest(loaded, source);
     let report: object;
     if (args.command === 'manifest') {
         report = manifestReport(scoped, args);
     } else {
-        const excluded = new Set([...EXCLUDED_SHEET_NAMES, ...loaded.book.sheets.filter((s) => s.hidden).map((s) => s.name)]);
-        const options = {
-            links: loaded.links,
-            rules: PRICE_LINK_RULES,
-            mbRows: mbRowsOf(loaded.book),
-            overrides: RELATION_OVERRIDES,
-            excludedSheets: excluded,
-        };
+        const options = linkOptionsOf(loaded);
         const sheet = loaded.book.sheets.find((s) => sameSheet(s.name, source.sheet));
         const programs = scoped.programs.map((p) => ({
             id: p.id,
@@ -155,13 +202,90 @@ export async function run(args: CliArgs): Promise<{ file: string; report: object
     return { file, report };
 }
 
+/** Итог подкоманды для печати; `exitCode` != 0 — шаг не прошёл (workflow видит это по коду возврата). */
+export async function run(args: CliArgs, deps: CommandDeps): Promise<{ summary: unknown; exitCode: number }> {
+    const batch = args.batch ?? '';
+    const dryRun = args.dryRun === true;
+    switch (args.command) {
+        case 'manifest':
+        case 'link': {
+            const { file, report } = await runReport(args);
+            return { summary: { ...(report as { summary: object }).summary, file }, exitCode: 0 };
+        }
+        case 'header':
+            return { summary: await headerCommand(deps, { batch }), exitCode: 0 };
+        case 'extract-input': {
+            const result = await extractInputCommand(deps, { book: args.book, sheet: args.sheet, batch, chunk: args.chunk ?? 15 });
+            return { summary: result, exitCode: 0 };
+        }
+        case 'validate': {
+            const result = await validateCommand(deps, { batch });
+            return { summary: result, exitCode: result.missingOutputs.length > 0 ? 1 : 0 };
+        }
+        case 'coverage': {
+            const r = await coverageCommand(deps, { batch });
+            const summary = { transferred: r.transferred.length, dropped: r.dropped.length, unparsed: r.unparsed.length, unknown: r.unknown.length, duplicates: r.duplicates.length, rejected: r.rejected, discrepancy: r.discrepancy };
+            return { summary, exitCode: r.discrepancy === 0 ? 0 : 2 };
+        }
+        case 'merge': {
+            const r = await mergeCommand(deps, { batch, dryRun });
+            const summary = {
+                dryRun,
+                programs: r.programs.length,
+                newPrograms: r.assigned.filter((a) => !a.existing).map((a) => `${a.programId} <- ${a.manifestId}`),
+                existingPrograms: r.assigned.filter((a) => a.existing).map((a) => `${a.programId} <- ${a.manifestId}`),
+                plan: r.plan,
+                divergent: r.result.divergent,
+                skippedUnknownField: r.skippedUnknownField.length,
+                excludedByReview: r.excludedByReview.length,
+                missingValidated: r.missingValidated,
+            };
+            return { summary, exitCode: 0 };
+        }
+        case 'add-fields': {
+            const r = await addFieldsCommand(deps, { batch, dryRun });
+            return { summary: { dryRun, added: r.added, writes: r.writes.map((w) => `${w.op} ${w.sheet}`) }, exitCode: 0 };
+        }
+        case 'reconcile': {
+            const r = await reconcileCommand(deps, { batch });
+            const summary = { ok: r.ok, mismatches: r.mismatches.length, missingPrograms: r.missingPrograms, expectedHyperlinks: r.expectedHyperlinks, actualHyperlinks: r.actualHyperlinks };
+            return { summary, exitCode: r.ok ? 0 : 2 };
+        }
+        case 'provenance-design': {
+            const r = await provenanceDesignCommand(deps, { batch, dryRun, book: args.book });
+            const summary = {
+                dryRun,
+                matched: r.matches.matches.length,
+                unmatched: r.matches.unmatched,
+                values: r.entries.length,
+                confirmed: r.summary.confirmed,
+                diverges: r.summary.diverges,
+                notFound: r.summary.notFound,
+                originRows: r.originRows,
+            };
+            return { summary, exitCode: 0 };
+        }
+        case 'service-columns': {
+            const r = await serviceColumnsCommand(deps, { dryRun });
+            return { summary: { dryRun, added: r.added, designRows: r.designRows, writes: r.writes.map((w) => `${w.op} ${w.sheet}`) }, exitCode: 0 };
+        }
+    }
+}
+
 async function main(): Promise<void> {
     const envFile = resolve(BACKEND_DIR, '.env');
     if (existsSync(envFile)) process.loadEnvFile(envFile);
     const args = parseArgs(process.argv.slice(2));
-    const { file, report } = await run(args);
-    console.log(JSON.stringify((report as { summary: unknown }).summary, null, 2));
-    console.log(`Отчёт: ${file}`);
+    const deps: CommandDeps = {
+        batchesDir: BATCHES_DIR,
+        summary: new GoogleSheetsGateway(SUMMARY.spreadsheetId, serviceAccountTokenProvider(process.env.GOOGLE_SERVICE_ACCOUNT_KEY_FILE, BACKEND_DIR)),
+        loadBook,
+        log: (line) => console.log(line),
+    };
+    const { summary, exitCode } = await run(args, deps);
+    console.log(JSON.stringify(summary, null, 2));
+    if (args.batch) console.log(`Файлы пачки: ${resolve(BATCHES_DIR, args.batch)}`);
+    process.exitCode = exitCode;
 }
 
 if (process.argv[1] !== undefined && resolve(process.argv[1]) === __filename) {

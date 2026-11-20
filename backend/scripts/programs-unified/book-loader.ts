@@ -5,7 +5,7 @@ import type { TokenProvider } from './google-auth';
 import { sameSheet } from './sheet-names';
 import { googleSheetName } from './sources';
 import type { BookData } from './types';
-import { readXlsxLinks } from './xlsx-links';
+import { internalLinkUrl, readXlsxHyperlinks, readXlsxLinks, type CellHyperlink } from './xlsx-links';
 
 /** Id книги из ссылки на Google-таблицу из `raw-data-liks-list.json`. */
 export function spreadsheetIdOf(url: string): string | undefined {
@@ -24,6 +24,9 @@ export interface LoadedBook {
     /** Внутренние гиперссылки всех листов, имена листов как в Google. */
     readonly links: InternalLink[];
     readonly meta: readonly SheetMeta[];
+    /** Все гиперссылки ячеек; у внутренних `url` собран как ссылка Google на лист и диапазон. */
+    readonly hyperlinks: readonly CellHyperlink[];
+    readonly spreadsheetId?: string;
 }
 
 function text(value: CellValue): string {
@@ -97,7 +100,7 @@ export async function fetchXlsx(spreadsheetId: string, token?: string): Promise<
 }
 
 /** Собирает книгу из xlsx и метаданных: значения, имена и скрытость листов как в Google, гиперссылки. */
-export async function assembleBook(id: string, xlsx: Buffer, meta: readonly SheetMeta[]): Promise<LoadedBook> {
+export async function assembleBook(id: string, xlsx: Buffer, meta: readonly SheetMeta[], spreadsheetId?: string): Promise<LoadedBook> {
     const book = await parseWorkbook(id, xlsx, meta);
     const gids = Object.fromEntries(meta.map((m) => [String(m.sheetId), m.title]));
     const names = new Map<string, string>();
@@ -105,7 +108,13 @@ export async function assembleBook(id: string, xlsx: Buffer, meta: readonly Shee
         if (!names.has(xlsxName)) names.set(xlsxName, meta.find((m) => sameSheet(m.title, xlsxName))?.title ?? googleSheetName(xlsxName));
         return names.get(xlsxName) ?? xlsxName;
     };
-    return { book, links: await readXlsxLinks(xlsx, gids, toGoogle), meta };
+    const gidOf = (sheet: string): number | undefined => meta.find((m) => sameSheet(m.title, sheet))?.sheetId;
+    const hyperlinks = (await readXlsxHyperlinks(xlsx, toGoogle)).map((h) => {
+        if (h.url !== undefined || h.location === undefined || spreadsheetId === undefined) return h;
+        const url = internalLinkUrl(spreadsheetId, h.location, gidOf);
+        return url === undefined ? h : { ...h, url };
+    });
+    return { book, links: await readXlsxLinks(xlsx, gids, toGoogle), meta, hyperlinks, ...(spreadsheetId === undefined ? {} : { spreadsheetId }) };
 }
 
 /** Читает книгу по ссылке из `raw-data-liks-list.json` (D0) с токеном сервисного аккаунта. */
@@ -114,7 +123,7 @@ export async function loadBookByUrl(id: string, url: string, tokens: TokenProvid
     if (!spreadsheetId) throw new Error(`Не ссылка на Google-таблицу: ${url}`);
     const token = await tokens();
     const [meta, xlsx] = await Promise.all([fetchSheetMeta(spreadsheetId, token), fetchXlsx(spreadsheetId, token)]);
-    return assembleBook(id, xlsx, meta);
+    return assembleBook(id, xlsx, meta, spreadsheetId);
 }
 
 export async function loadBookFromFile(id: string, path: string, meta: readonly SheetMeta[] = []): Promise<LoadedBook> {

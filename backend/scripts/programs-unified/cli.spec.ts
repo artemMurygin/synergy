@@ -7,12 +7,28 @@ describe('parseArgs', () => {
         expect(parseArgs(['link', '--book', 'cp', '--sheet', 'БАК/СПЦ'])).toEqual({ command: 'link', book: 'cp', sheet: 'БАК/СПЦ' });
     });
 
-    it.each([[['write', '--book', 'cp', '--sheet', 'СПО']], [['manifest', '--book', 'xx', '--sheet', 'СПО']], [['manifest', '--book', 'cp']]])(
-        'отклоняет неверные аргументы %j',
-        (argv) => {
-            expect(() => parseArgs(argv)).toThrow();
-        },
-    );
+    it('extract-input: пачка и размер чанка (по умолчанию 15)', () => {
+        expect(parseArgs(['extract-input', '--book', 'cp', '--sheet', 'СПО', '--batch', '01-spo', '--chunk', '10'])).toMatchObject({ batch: '01-spo', chunk: 10 });
+        expect(parseArgs(['extract-input', '--book', 'cp', '--sheet', 'СПО', '--batch', '01-spo']).chunk).toBe(15);
+    });
+
+    it('--dry-run — флаг без значения; provenance-design по умолчанию пачка 00-design', () => {
+        expect(parseArgs(['merge', '--batch', '01-spo', '--dry-run'])).toMatchObject({ command: 'merge', batch: '01-spo', dryRun: true });
+        expect(parseArgs(['provenance-design', '--dry-run'])).toMatchObject({ batch: '00-design', dryRun: true, book: 'cp' });
+        expect(parseArgs(['validate', '--batch', '01-spo']).dryRun).toBeUndefined();
+    });
+
+    it.each([
+        [['write', '--book', 'cp', '--sheet', 'СПО']],
+        [['manifest', '--book', 'xx', '--sheet', 'СПО']],
+        [['manifest', '--book', 'cp']],
+        [['validate']],
+        [['validate', '--batch', '01-spo', '--dry-run']],
+        [['extract-input', '--book', 'cp', '--sheet', 'СПО', '--batch', 'b', '--chunk', '0']],
+        [['merge', '--batch']],
+    ])('отклоняет неверные аргументы %j', (argv) => {
+        expect(() => parseArgs(argv)).toThrow();
+    });
 });
 
 describe('linkReport', () => {

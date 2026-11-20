@@ -7,12 +7,12 @@ interface Call {
     readonly body?: any;
 }
 
-function fakeFetch(calls: Call[]): typeof fetch {
+function fakeFetch(calls: Call[], gridProperties?: { rowCount: number; columnCount: number }): typeof fetch {
     return (async (input: string | URL | Request, init?: RequestInit) => {
         const url = String(input);
         calls.push({ url, method: init?.method ?? 'GET', body: init?.body ? JSON.parse(String(init.body)) : undefined });
         const payload = url.includes('fields=') && url.includes('sheetId')
-            ? { sheets: [{ properties: { sheetId: 42, title: 'Программы' } }] }
+            ? { sheets: [{ properties: { sheetId: 42, title: 'Программы', gridProperties } }] }
             : {};
         return new Response(JSON.stringify(payload), { status: 200 });
     }) as typeof fetch;
@@ -58,5 +58,35 @@ describe('GoogleSheetsGateway.writeHeader', () => {
         expect(unmerge.unmergeCells.range).toEqual({ sheetId: 42, startRowIndex: 0, endRowIndex: 3, startColumnIndex: 0, endColumnIndex: 2 });
         expect(values.updateCells.range).toMatchObject({ startRowIndex: 0, endRowIndex: 4, startColumnIndex: 0, endColumnIndex: 2 });
         expect(merge.mergeCells.range).toEqual({ sheetId: 42, startRowIndex: 0, endRowIndex: 1, startColumnIndex: 0, endColumnIndex: 2 });
+    });
+});
+
+describe('GoogleSheetsGateway: границы сетки', () => {
+    it('appendRows дописывает строки сетки, если запись выходит за её границы', async () => {
+        const calls: Call[] = [];
+        const gateway = new GoogleSheetsGateway('book', tokens, fakeFetch(calls, { rowCount: 10, columnCount: 5 }));
+        await gateway.appendRows('Программы', 10, [['a'], ['b'], ['c']]);
+        const [grow, write] = calls.filter((c) => c.method !== 'GET')[0].body.requests;
+        expect(grow).toEqual({ appendDimension: { sheetId: 42, dimension: 'ROWS', length: 2 } });
+        expect(write.updateCells.range.endRowIndex).toBe(12);
+    });
+
+    it('insertColumns в конце сетки дописывает колонки (appendDimension)', async () => {
+        const calls: Call[] = [];
+        const gateway = new GoogleSheetsGateway('book', tokens, fakeFetch(calls, { rowCount: 10, columnCount: 5 }));
+        await gateway.insertColumns('Программы', 5, 2);
+        expect(calls.filter((c) => c.method !== 'GET')[0].body.requests).toEqual([
+            { appendDimension: { sheetId: 42, dimension: 'COLUMNS', length: 2 } },
+        ]);
+    });
+
+    it('writeRange пишет только свой прямоугольник', async () => {
+        const calls: Call[] = [];
+        const gateway = new GoogleSheetsGateway('book', tokens, fakeFetch(calls, { rowCount: 100, columnCount: 5 }));
+        await gateway.writeRange('Программы', 5, 3, [['x', 'y'], ['z', '']]);
+        const [write] = calls.filter((c) => c.method !== 'GET')[0].body.requests;
+        expect(write.updateCells.range).toEqual({ sheetId: 42, startRowIndex: 4, endRowIndex: 6, startColumnIndex: 3, endColumnIndex: 5 });
+        expect(write.updateCells.fields).toBe('userEnteredValue');
+        expect(write.updateCells.rows[1].values).toEqual([{ userEnteredValue: { stringValue: 'z' } }, {}]);
     });
 });

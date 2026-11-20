@@ -73,13 +73,13 @@ function parseRef(ref: string): { sheet: string; cell: string } | undefined {
     return { sheet: parts.slice(1, -1).join('!'), cell: parts[parts.length - 1] };
 }
 
-function isBlacklisted(ref: string): boolean {
+export function isBlacklisted(ref: string): boolean {
     const parsed = parseRef(ref);
     if (!parsed) return false;
     return BLACKLIST.some((entry) => entry.sheet === parsed.sheet.trim() && entry.cell.test(parsed.cell));
 }
 
-function hasSecret(text: string): boolean {
+export function hasSecret(text: string): boolean {
     return SECRET_PATTERNS.some((pattern) => pattern.test(text));
 }
 

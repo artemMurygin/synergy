@@ -24,6 +24,12 @@ describe('insertFields (D2)', () => {
         expect(result.map((c) => c.id)).toEqual(['a1', 'a2', 'a3', 'b1']);
     });
 
+    it('новая группа встаёт перед служебной группой', () => {
+        const withService: LayoutColumn[] = [...layout, { id: 'service.batch', group: 'Служебные' }];
+        const result = insertFields(withService, [f('c1', 'C'), f('service.review_status', 'Служебные')]);
+        expect(result.map((c) => c.id)).toEqual(['a1', 'a2', 'b1', 'c1', 'service.batch', 'service.review_status']);
+    });
+
     it('новая группа добавляется в конец, порядок новых полей сохраняется', () => {
         const result = insertFields(layout, [f('c1', 'C'), f('c2', 'C'), f('b2', 'B')]);
         expect(result.map((c) => c.id)).toEqual(['a1', 'a2', 'b1', 'b2', 'c1', 'c2']);

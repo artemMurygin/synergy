@@ -21,6 +21,22 @@ function cellRows(rows: readonly (readonly string[])[], links: readonly CellLink
     }));
 }
 
+interface SheetProps {
+    readonly sheetId: number;
+    readonly rowCount: number;
+    readonly columnCount: number;
+}
+
+/** Дописать строки/колонки сетки, если запись выходит за её границы (updateCells за границей сетки — ошибка API). */
+function growRequests(props: SheetProps, rows: number, columns: number): unknown[] {
+    const requests: unknown[] = [];
+    if (rows > props.rowCount) requests.push({ appendDimension: { sheetId: props.sheetId, dimension: 'ROWS', length: rows - props.rowCount } });
+    if (columns > props.columnCount) {
+        requests.push({ appendDimension: { sheetId: props.sheetId, dimension: 'COLUMNS', length: columns - props.columnCount } });
+    }
+    return requests;
+}
+
 /**
  * REST-реализация `SheetsGateway` (Sheets API v4). Токен — сервисного аккаунта (`GOOGLE_SERVICE_ACCOUNT_KEY_FILE`).
  * Запись значений и гиперссылок — одним `batchUpdate`, чтобы при ошибке не осталось строк без ссылок.
@@ -58,10 +74,12 @@ export class GoogleSheetsGateway implements SheetsGateway, HeaderGateway {
 
     async appendRows(sheet: string, startRow: number, rows: string[][], links: readonly CellLink[] = []): Promise<void> {
         if (rows.length === 0) return;
-        const sheetId = await this.sheetIdOf(sheet);
+        const props = await this.propsOf(sheet);
+        const sheetId = props.sheetId;
         const data = cellRows(rows, links);
         // явный диапазон ниже последней строки: существующие ячейки не затрагиваются
         await this.batchUpdate([
+            ...growRequests(props, startRow - 1 + rows.length, data[0].values.length),
             {
                 updateCells: {
                     range: {
@@ -78,17 +96,57 @@ export class GoogleSheetsGateway implements SheetsGateway, HeaderGateway {
         ]);
     }
 
-    private async sheetIdOf(sheet: string): Promise<number> {
-        const meta = await this.call(`?fields=${encodeURIComponent('sheets.properties(sheetId,title)')}`);
-        const id = (meta.sheets ?? []).find((s: any) => s.properties?.title === sheet)?.properties?.sheetId;
-        if (id === undefined) throw new Error(`Лист «${sheet}» не найден`);
-        return id;
+    private async propsOf(sheet: string): Promise<SheetProps> {
+        const meta = await this.call(`?fields=${encodeURIComponent('sheets.properties(sheetId,title,gridProperties)')}`);
+        const props = (meta.sheets ?? []).find((s: any) => s.properties?.title === sheet)?.properties;
+        if (props?.sheetId === undefined) throw new Error(`Лист «${sheet}» не найден`);
+        return {
+            sheetId: props.sheetId,
+            rowCount: props.gridProperties?.rowCount ?? Number.POSITIVE_INFINITY,
+            columnCount: props.gridProperties?.columnCount ?? Number.POSITIVE_INFINITY,
+        };
     }
 
+    private async sheetIdOf(sheet: string): Promise<number> {
+        return (await this.propsOf(sheet)).sheetId;
+    }
+
+    /** Вставка колонок; в конце сетки (index >= числа колонок) — дописывание колонок, insertDimension там не работает. */
     async insertColumns(sheet: string, index: number, count: number): Promise<void> {
-        const sheetId = await this.sheetIdOf(sheet);
+        const props = await this.propsOf(sheet);
+        const sheetId = props.sheetId;
+        if (index >= props.columnCount) {
+            await this.batchUpdate([{ appendDimension: { sheetId, dimension: 'COLUMNS', length: index + count - props.columnCount } }]);
+            return;
+        }
         await this.batchUpdate([
             { insertDimension: { range: { sheetId, dimension: 'COLUMNS', startIndex: index, endIndex: index + count }, inheritFromBefore: index > 0 } },
+        ]);
+    }
+
+    /** Записывает прямоугольник значений с ячейки (`startRow`, `startColumn`), 1-based строка и 0-based колонка; соседние ячейки не трогает. */
+    async writeRange(sheet: string, startRow: number, startColumn: number, rows: string[][]): Promise<void> {
+        if (rows.length === 0) return;
+        const props = await this.propsOf(sheet);
+        const width = Math.max(...rows.map((r) => r.length));
+        const data = rows.map((row) => ({
+            values: Array.from({ length: width }, (_, c): CellData => (row[c] ? { userEnteredValue: { stringValue: row[c] } } : {})),
+        }));
+        await this.batchUpdate([
+            ...growRequests(props, startRow - 1 + rows.length, startColumn + width),
+            {
+                updateCells: {
+                    range: {
+                        sheetId: props.sheetId,
+                        startRowIndex: startRow - 1,
+                        endRowIndex: startRow - 1 + rows.length,
+                        startColumnIndex: startColumn,
+                        endColumnIndex: startColumn + width,
+                    },
+                    rows: data,
+                    fields: 'userEnteredValue',
+                },
+            },
         ]);
     }
 
