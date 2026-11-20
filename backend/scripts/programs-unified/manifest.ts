@@ -1,5 +1,5 @@
 import { columnIndex, type BookData, type SheetData } from './types';
-import { EXCLUDED_SHEET_NAMES, firstDataRowOf, type SheetSource } from './sources';
+import { EXCLUDED_SHEET_NAMES, firstDataRowOf, googleSheetName, type SheetSource } from './sources';
 
 export interface ManifestProgram {
     /** `книга!лист!R<строка>`: ключ строки манифеста и ссылка происхождения. */
@@ -12,7 +12,7 @@ export interface ManifestProgram {
     readonly title: string;
 }
 
-export type SkipKind = 'faculty-header' | 'empty-row' | 'no-title' | 'outside-blocks';
+export type SkipKind = 'faculty-header' | 'block-header' | 'empty-row' | 'no-title' | 'outside-blocks';
 
 export interface ManifestSkip {
     readonly id: string;
@@ -42,7 +42,14 @@ function clean(text: string | undefined): string {
 }
 
 function sheetByName(book: BookData, name: string): SheetData | undefined {
-    return book.sheets.find((sheet) => sheet.name === name || sheet.name.trim() === name);
+    const google = googleSheetName(name);
+    return book.sheets.find((sheet) => [name, google].includes(sheet.name) || [name, google].includes(sheet.name.trim()));
+}
+
+/** Шапка блока: строка с заголовками колонок («Направление программы», «Форма обучения», «Срок», «Стоимость», «МБ»). */
+const BLOCK_HEADER_WORDS = /^(направлени[ея]|форма обучения|срок|стоимость|мб)(\s|$)/i;
+function isBlockHeader(cells: readonly string[]): boolean {
+    return cells.filter((cell) => BLOCK_HEADER_WORDS.test(clean(cell))).length >= 2;
 }
 
 function lastNonEmptyRow(rows: readonly (readonly string[])[]): number {
@@ -107,6 +114,10 @@ export function buildManifest(
                     if (currentBlock !== '') faculty = '';
                     currentBlock = block;
                 }
+                if (isBlockHeader(cells)) {
+                    skipped.push({ ...base, kind: 'block-header', reason: 'шапка блока (заголовки колонок)' });
+                    continue;
+                }
                 const header = headerText(cells, nameColumns);
                 if (header !== undefined) {
                     faculty = header;
@@ -131,6 +142,12 @@ export function buildManifest(
                 }
                 programs.push({ ...base, block, faculty, title });
             }
+        }
+    }
+    // лист-источник, которого нет ни в одной книге, не должен молча давать нулевое покрытие
+    for (const source of sources) {
+        if (!books.some((book) => sheetByName(book, source.sheet))) {
+            skippedSheets.push({ book: '', sheet: source.sheet, reason: 'лист-источник не найден ни в одной книге' });
         }
     }
     return { programs, skipped, skippedSheets };

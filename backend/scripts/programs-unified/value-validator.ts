@@ -61,9 +61,10 @@ export function normalizeText(text: string): string {
     return text.replace(/[\s ]+/g, ' ').trim().toLowerCase();
 }
 
-/** Цифры без разделителей разрядов: «290 000» -> «290000». */
-function digitsText(text: string): string {
-    return text.replace(/(?<=\d)[\s ]+(?=\d)/g, '').replace(/[^\d]+/g, ' ');
+/** Числа ячейки целиком: «290 000» -> «290000»; пробел склеивает только группы по три цифры, перенос строки не склеивает. */
+function numbersOf(text: string): string[] {
+    const tokens = text.match(/\d+(?:[ \u00a0]\d{3}(?!\d))*/g) ?? [];
+    return tokens.map((token) => token.replace(/\D/g, ''));
 }
 
 function parseRef(ref: string): { sheet: string; cell: string } | undefined {
@@ -104,7 +105,7 @@ function check(item: ExtractedValue, ctx: ValidationContext): Rejected | undefin
     }
     if (item.kind === 'number') {
         const wanted = item.value.replace(/\D+/g, '');
-        const found = wanted !== '' && digitsText(cell).split(' ').some((part) => part.includes(wanted));
+        const found = wanted !== '' && numbersOf(cell).includes(wanted);
         return found ? undefined : reject('number-not-in-cell', `цифр ${wanted || item.value} нет в ${item.source}`);
     }
     return normalizeText(cell).includes(normalizeText(item.value))

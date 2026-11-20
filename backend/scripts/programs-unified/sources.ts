@@ -54,3 +54,13 @@ export function firstDataRowOf(sheet: string): number {
 
 /** Лист «МБ ПО » с пробелом не учитывается (D11); «МБ ПО» без пробела — учитывается. */
 export const EXCLUDED_SHEET_NAMES: ReadonlySet<string> = new Set(['МБ ПО ']);
+
+/** Имя листа в Google-книге, если оно отличается от xlsx-экспорта (в xlsx «/» в именах листов запрещён и вырезается). */
+export const GOOGLE_SHEET_NAMES: Readonly<Record<string, string>> = {
+    БАКСПЦ: 'БАК/СПЦ',
+    АСПОРД: 'АСП/ОРД',
+};
+
+export function googleSheetName(name: string): string {
+    return GOOGLE_SHEET_NAMES[name.trim()] ?? name;
+}

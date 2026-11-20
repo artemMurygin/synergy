@@ -49,4 +49,11 @@ describe('reconcile (2.3)', () => {
         ], opts);
         expect(r.ok).toBe(true);
     });
+
+    it('программы, пропущенные слиянием как существующие, не сверяются (D7)', () => {
+        const r = reconcile(grid([c('ПРГ-1'), c('Старая'), c('МБ', 'https://x/1')]), batch, { ...opts, skipProgramIds: ['ПРГ-1'] });
+        expect(r.mismatches).toEqual([]);
+        expect(r.missingPrograms).toEqual([]);
+        expect(r.ok).toBe(true);
+    });
 });

@@ -1,5 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { Workbook, type CellValue } from 'exceljs';
+import { googleSheetName } from './sources';
 import type { BookData } from './types';
 
 /** Id книги из ссылки на Google-таблицу из `raw-data-liks-list.json`. */
@@ -33,7 +34,7 @@ export async function parseWorkbook(id: string, data: Buffer | ArrayBuffer): Pro
                 });
                 rows[number - 1] = Array.from(cells, (c) => c ?? '');
             });
-            return { name: ws.name, hidden: ws.state !== 'visible', rows: Array.from(rows, (r) => r ?? []) };
+            return { name: googleSheetName(ws.name), hidden: ws.state !== 'visible', rows: Array.from(rows, (r) => r ?? []) };
         }),
     };
 }

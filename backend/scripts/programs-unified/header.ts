@@ -105,3 +105,35 @@ export function buildHeader(
     ];
     return { rows: [groupRow, subgroupRow, titleRow, idRow], merges };
 }
+
+/** Операции над живым листом шапки: вставка колонок и запись строк 1–4 с объединениями. */
+export interface HeaderGateway {
+    /** Вставляет `count` пустых колонок перед колонкой `index` (0-based): данные правее сдвигаются. */
+    insertColumns(sheet: string, index: number, count: number): Promise<void>;
+    /** Записывает строки шапки с первой строки листа и пересоздаёт объединения. */
+    writeHeader(sheet: string, header: Header): Promise<void>;
+}
+
+/**
+ * Вставка новых полей в живой лист (D2): для каждого поля сначала вставляется колонка в конец его группы
+ * (данные сдвигаются вместе с колонками), затем шапка записывается целиком по новой раскладке.
+ */
+export async function applyFieldInsertion(
+    gateway: HeaderGateway,
+    sheet: string,
+    layout: readonly LayoutColumn[],
+    newFields: readonly DictionaryField[],
+    dictionary: readonly DictionaryField[],
+    serviceColumns: readonly string[] = [],
+): Promise<LayoutColumn[]> {
+    let current = [...layout];
+    for (const field of newFields) {
+        if (current.some((c) => c.id === field.id)) continue;
+        const next = insertFields(current, [field]);
+        await gateway.insertColumns(sheet, next.findIndex((c) => c.id === field.id), 1);
+        current = next;
+    }
+    const all = [...dictionary, ...newFields.filter((f) => !dictionary.some((d) => d.id === f.id))];
+    await gateway.writeHeader(sheet, buildHeader(current, all, serviceColumns));
+    return current;
+}

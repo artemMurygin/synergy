@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { InternalLink } from '../../src/modules/sheets-qa/infrastructure/internal-links';
 import type { LinkRelationRule } from '../../src/modules/sheets-qa/sheets-qa.config';
-import { linkPriceToMb, type MbRow } from './price-mb-link';
+import { linkPriceAll, linkPriceToMb, type MbRow } from './price-mb-link';
 
 const rules: LinkRelationRule[] = [
     {
@@ -67,5 +67,26 @@ describe('linkPriceToMb', () => {
             { ...base, links: [], overrides: { 'МАГ!9': 'МБ МАГ!4' } },
         );
         expect(result).toMatchObject({ via: 'переопределение', targetSheet: 'МБ МАГ', targetRow: 4 });
+    });
+
+    it('находит связи на МБ квалификация и МБ ПО, не только на МБ', () => {
+        const allRules: LinkRelationRule[] = [
+            ...rules,
+            { sheet: 'БАКСПЦ', column: 'G', relation: 'qualification_project', targetSheet: 'МБ квалификация' },
+            { sheet: 'БАКСПЦ', column: 'H', relation: 'profession', targetSheet: 'МБ ПО' },
+        ];
+        const rows: MbRow[] = [...mb, { sheet: 'МБ квалификация', row: 2, title: 'Проект' }, { sheet: 'МБ ПО', row: 5, title: 'Психолог-консультант' }];
+        const results = linkPriceAll(
+            { sheet: 'БАКСПЦ', row: 10, title: 'Психолог-консультант' },
+            {
+                ...base,
+                rules: allRules,
+                mbRows: rows,
+                links: [link({ sheet: 'БАКСПЦ', column: 'G', row: 10, targetSheet: 'МБ квалификация', targetRow: 2 })],
+            },
+        );
+        expect(results.map((r) => r.relation)).toEqual(['methodical_base', 'qualification_project', 'profession']);
+        expect(results[1]).toMatchObject({ via: 'гиперссылка', targetSheet: 'МБ квалификация', targetRow: 2 });
+        expect(results[2]).toMatchObject({ via: 'по названиям', targetSheet: 'МБ ПО', targetRow: 5, note: 'по названиям' });
     });
 });

@@ -13,8 +13,18 @@ export interface SheetGrid {
 /** Доступ к Google Sheets; реализация — `GoogleSheetsGateway`, в тестах — заглушка. */
 export interface SheetsGateway {
     readGrid(sheet: string): Promise<SheetGrid>;
-    /** Дописывает строки, начиная со строки `startRow` (1-based). Существующие ячейки не меняет. */
-    appendRows(sheet: string, startRow: number, rows: string[][]): Promise<void>;
+    /**
+     * Дописывает строки, начиная со строки `startRow` (1-based). Существующие ячейки не меняет.
+     * `links` — гиперссылки ячеек дописываемых строк (`row` — индекс в `rows`, `column` — 0-based).
+     */
+    appendRows(sheet: string, startRow: number, rows: string[][], links?: readonly CellLink[]): Promise<void>;
+}
+
+export interface CellLink {
+    readonly row: number;
+    readonly column: number;
+    readonly text: string;
+    readonly url: string;
 }
 
 export type ExtractionMethod = 'скопировано' | 'разобрано' | 'протянуто' | 'по ссылке' | 'выведено';
@@ -104,8 +114,15 @@ export async function mergeBatch(
         if (id) existing.set(id, before.rows[r]);
     }
 
+    const seen = new Set<string>();
+    for (const program of programs) {
+        if (seen.has(program.programId)) throw new Error(`Дубль ${program.programId} в пачке: слияние остановлено`);
+        seen.add(program.programId);
+    }
+
     const width = Math.max(idRow.length, ...[...columns.values()].map((c) => c + 1));
     const newRows: string[][] = [];
+    const links: CellLink[] = [];
     const origin: string[][] = [];
     const skippedExisting: string[] = [];
     let divergent = 0;
@@ -127,7 +144,9 @@ export async function mergeBatch(
         }
         const row: string[] = Array.from({ length: width }, () => '');
         for (const v of program.values) {
-            row[columns.get(v.fieldId)!] = v.value;
+            const column = columns.get(v.fieldId)!;
+            row[column] = v.value;
+            if (v.hyperlink) links.push({ row: newRows.length, column, text: v.value, url: v.hyperlink });
             origin.push(originRow(program.programId, v, options.batch, v.note ?? ''));
         }
         row[idColumn] = program.programId;
@@ -141,7 +160,7 @@ export async function mergeBatch(
     const fresh = await gateway.readGrid(options.programsSheet);
     if (revisionOf(fresh) !== revision) throw new RevisionConflictError(options.programsSheet);
 
-    if (newRows.length > 0) await gateway.appendRows(options.programsSheet, lastFilledRow(fresh) + 1, newRows);
+    if (newRows.length > 0) await gateway.appendRows(options.programsSheet, lastFilledRow(fresh) + 1, newRows, links);
     if (origin.length > 0) {
         const originGrid = await gateway.readGrid(options.originSheet);
         await gateway.appendRows(options.originSheet, lastFilledRow(originGrid) + 1, origin);

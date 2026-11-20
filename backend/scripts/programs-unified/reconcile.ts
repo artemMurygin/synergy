@@ -25,7 +25,12 @@ const norm = (s: string): string => s.replace(/\r\n/g, '\n');
 export function reconcile(
     grid: SheetGrid,
     programs: readonly BatchProgram[],
-    options: { idFieldId: string; headerIdRow: number },
+    options: {
+        idFieldId: string;
+        headerIdRow: number;
+        /** Программы, пропущенные слиянием как уже существующие (`MergeResult.skippedExisting`): их значения не перезаписывались (D7). */
+        skipProgramIds?: readonly string[];
+    },
 ): ReconcileReport {
     const header = grid.rows[options.headerIdRow - 1] ?? [];
     const columns = new Map<string, number>();
@@ -46,7 +51,9 @@ export function reconcile(
     let expectedHyperlinks = 0;
     let actualHyperlinks = 0;
 
+    const skip = new Set(options.skipProgramIds ?? []);
     for (const program of programs) {
+        if (skip.has(program.programId)) continue;
         const r = rowOf.get(program.programId);
         if (r === undefined) {
             missingPrograms.push(program.programId);

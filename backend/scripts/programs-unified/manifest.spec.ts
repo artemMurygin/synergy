@@ -75,3 +75,31 @@ describe('buildManifest', () => {
         expect(rows).toEqual([3, 4, 5, 6, 7, 8, 9]);
     });
 });
+
+describe('buildManifest: шапки блоков, имена листов, отсутствующие листы', () => {
+    const book: BookData = {
+        id: 'ЦП',
+        sheets: [
+            {
+                name: 'БАК/СПЦ',
+                hidden: false,
+                rows: [
+                    row('', '', '', 'Направление программы', 'Форма обучения', 'Срок', 'Стоимость', 'МБ'),
+                    row('', '', '', 'Психология', 'очная'),
+                ],
+            },
+        ],
+    };
+
+    it('пропускает шапку блока с причиной и использует имя листа как в Google', () => {
+        const m = buildManifest([book], [{ sheet: 'БАКСПЦ', nameColumns: ['D'] }], () => 1);
+        expect(m.skipped.map((s) => [s.row, s.kind])).toEqual([[1, 'block-header']]);
+        expect(m.programs.map((p) => p.id)).toEqual(['ЦП!БАК/СПЦ!R2']);
+    });
+
+    it('сообщает о листе-источнике, которого нет в книгах', () => {
+        const m = buildManifest([book], [{ sheet: 'МТИ', nameColumns: ['C'] }], () => 1);
+        expect(m.programs).toEqual([]);
+        expect(m.skippedSheets).toEqual([{ book: '', sheet: 'МТИ', reason: 'лист-источник не найден ни в одной книге' }]);
+    });
+});

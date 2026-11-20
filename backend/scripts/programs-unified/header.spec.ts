@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildHeader, insertFields, type DictionaryField, type LayoutColumn } from './header';
+import { applyFieldInsertion, buildHeader, insertFields, type DictionaryField, type LayoutColumn } from './header';
 
 const f = (id: string, group: string, title = id, subgroup = ''): DictionaryField => ({
     id,
@@ -65,5 +65,24 @@ describe('buildHeader (D2)', () => {
 
     it('поле без записи в словаре - ошибка (D2: сначала словарь)', () => {
         expect(() => buildHeader([{ id: 'zz', group: 'A' }], dict)).toThrow(/zz/);
+    });
+});
+
+describe('applyFieldInsertion (D2)', () => {
+    it('вставляет колонку в живой лист перед сдвигаемыми данными и пишет шапку', async () => {
+        const calls: string[] = [];
+        const gateway = {
+            insertColumns: async (_s: string, index: number, count: number) => void calls.push(`insert:${index}:${count}`),
+            writeHeader: async (_s: string, header: { rows: string[][] }) => void calls.push(`header:${header.rows[3].join(',')}`),
+        };
+        const layout: LayoutColumn[] = [
+            { id: 'a1', group: 'A' },
+            { id: 'a2', group: 'A' },
+            { id: 'b1', group: 'B' },
+        ];
+        const dictionary = [f('a1', 'A'), f('a2', 'A'), f('b1', 'B')];
+        const result = await applyFieldInsertion(gateway, 'Программы', layout, [f('a3', 'A')], dictionary);
+        expect(calls).toEqual(['insert:2:1', 'header:a1,a2,a3,b1']);
+        expect(result.map((c) => c.id)).toEqual(['a1', 'a2', 'a3', 'b1']);
     });
 });

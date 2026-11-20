@@ -18,6 +18,19 @@ const v = (over: Partial<ExtractedValue>): ExtractedValue => ({
     value: '400000', source: 'ЦП!СПО!H7', method: 'разобрано', ...over,
 });
 
+describe('validateValues: число целиком', () => {
+    it.each(['40', '4000', '345', '0003', '3450003', '40000'])('отклоняет %s как часть другого числа', (value) => {
+        const r = validateValues([v({ value })], ctx);
+        expect(r.rejected[0]).toMatchObject({ code: 'number-not-in-cell' });
+    });
+
+    it('принимает оба числа из ячейки и «3», «10» как отдельные', () => {
+        for (const value of ['400 000', '345000', '3', '10']) {
+            expect(validateValues([v({ value })], ctx).passed).toHaveLength(1);
+        }
+    });
+});
+
 describe('validateValues', () => {
     it('пропускает число, цифры которого есть в ячейке', () => {
         const r = validateValues([v({})], ctx);

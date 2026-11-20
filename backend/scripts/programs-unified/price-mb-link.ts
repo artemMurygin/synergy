@@ -51,10 +51,11 @@ function inRows(rule: LinkRelationRule, row: number): boolean {
     return rule.rows === undefined || rule.rows.some(([from, to]) => row >= from && row <= to);
 }
 
-function rulesFor(price: PriceRow, rules: readonly LinkRelationRule[]): LinkRelationRule[] {
-    return rules.filter(
-        (rule) => rule.sheet === price.sheet && rule.relation === 'methodical_base' && inRows(rule, price.row),
-    );
+/** Связи прайса, которые ищутся скриптом: МБ, «МБ квалификация» (qualification_project), «МБ ПО» (profession). */
+export const PRICE_RELATIONS = ['methodical_base', 'qualification_project', 'profession'] as const;
+
+function rulesFor(price: PriceRow, rules: readonly LinkRelationRule[], relation: string): LinkRelationRule[] {
+    return rules.filter((rule) => rule.sheet === price.sheet && rule.relation === relation && inRows(rule, price.row));
 }
 
 /**
@@ -62,7 +63,18 @@ function rulesFor(price: PriceRow, rules: readonly LinkRelationRule[]): LinkRela
  * переопределение, иначе подбор по названиям с пометкой. Неверные ссылки не исправляются, а помечаются.
  */
 export function linkPriceToMb(price: PriceRow, options: MbLinkOptions): MbLinkResult {
-    const rules = rulesFor(price, options.rules);
+    return linkPriceByRelation(price, options, 'methodical_base');
+}
+
+/** Связи строки прайса по всем отслеживаемым отношениям (МБ, квалификация, профессия); без правил отношение пропускается. */
+export function linkPriceAll(price: PriceRow, options: MbLinkOptions): MbLinkResult[] {
+    return PRICE_RELATIONS.filter((relation) => rulesFor(price, options.rules, relation).length > 0).map((relation) =>
+        linkPriceByRelation(price, options, relation),
+    );
+}
+
+export function linkPriceByRelation(price: PriceRow, options: MbLinkOptions, relation: string): MbLinkResult {
+    const rules = rulesFor(price, options.rules, relation);
 
     for (const rule of rules) {
         const link = options.links.find(
@@ -81,7 +93,7 @@ export function linkPriceToMb(price: PriceRow, options: MbLinkOptions): MbLinkRe
         return different ? { ...base, note: DIFFERENT_NAME_NOTE } : base;
     }
 
-    const override = options.overrides[`${price.sheet}!${price.row}`];
+    const override = relation === 'methodical_base' ? options.overrides[`${price.sheet}!${price.row}`] : undefined;
     if (override !== undefined) {
         if (override === '') return { via: 'нет' };
         const [sheet, row] = override.split('!');
@@ -98,7 +110,7 @@ export function linkPriceToMb(price: PriceRow, options: MbLinkOptions): MbLinkRe
     if (!best) return { via: 'нет' };
     return {
         via: 'по названиям',
-        relation: 'methodical_base',
+        relation,
         targetSheet: best.row.sheet,
         targetRow: best.row.row,
         note: BY_NAME_NOTE,

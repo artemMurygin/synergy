@@ -27,7 +27,9 @@ class FakeGateway implements SheetsGateway {
         if (this.mutateAfterRead && this.reads === 2) return grid(...this.programs.rows.slice(4).map((r) => r.map((c) => c.value)), ['ПРГ-9', 'x', '', '', '']);
         return this.programs;
     }
-    async appendRows(sheet: string, startRow: number, rows: string[][]): Promise<void> {
+    links: unknown[] = [];
+    async appendRows(sheet: string, startRow: number, rows: string[][], links: readonly unknown[] = []): Promise<void> {
+        this.links.push(...links);
         this.appended.push({ sheet, startRow, rows });
     }
 }
@@ -90,5 +92,21 @@ describe('mergeBatch (D7, D8)', () => {
     it('revisionOf зависит от содержимого', () => {
         expect(revisionOf(grid(['a']))).not.toBe(revisionOf(grid(['b'])));
         expect(revisionOf(grid(['a']))).toBe(revisionOf(grid(['a'])));
+    });
+
+    it('передаёт гиперссылки новых строк в gateway', async () => {
+        const gw = new FakeGateway(grid());
+        const program: BatchProgram = {
+            programId: 'ПРГ-3',
+            values: [{ fieldId: 'name', value: 'МБ', source: 'ЦП!МАП!A1', method: 'по ссылке', hyperlink: 'https://x#gid=1' }],
+        };
+        await mergeBatch(gw, [program], options);
+        expect(gw.links).toEqual([{ row: 0, column: 1, text: 'МБ', url: 'https://x#gid=1' }]);
+    });
+
+    it('останавливает слияние при дубле programId в пачке', async () => {
+        const gw = new FakeGateway(grid());
+        await expect(mergeBatch(gw, [prog('ПРГ-5', { name: 'a' }), prog('ПРГ-5', { name: 'b' })], options)).rejects.toThrow(/Дубль ПРГ-5/);
+        expect(gw.appended).toHaveLength(0);
     });
 });
