@@ -1,5 +1,6 @@
 import { columnIndex, type BookData, type SheetData } from './types';
-import { EXCLUDED_SHEET_NAMES, firstDataRowOf, googleSheetName, type SheetSource } from './sources';
+import { sameSheet } from './sheet-names';
+import { EXCLUDED_SHEET_NAMES, firstDataRowOf, type SheetSource } from './sources';
 
 export interface ManifestProgram {
     /** `книга!лист!R<строка>`: ключ строки манифеста и ссылка происхождения. */
@@ -41,15 +42,21 @@ function clean(text: string | undefined): string {
     return (text ?? '').replace(/[\s ]+/g, ' ').trim();
 }
 
+/** Лист книги по имени из конфига (xlsx-имя «БАКСПЦ» или Google-имя «БАК/СПЦ»). */
 function sheetByName(book: BookData, name: string): SheetData | undefined {
-    const google = googleSheetName(name);
-    return book.sheets.find((sheet) => [name, google].includes(sheet.name) || [name, google].includes(sheet.name.trim()));
+    return book.sheets.find((sheet) => sameSheet(sheet.name, name));
 }
 
-/** Шапка блока: строка с заголовками колонок («Направление программы», «Форма обучения», «Срок», «Стоимость», «МБ»). */
-const BLOCK_HEADER_WORDS = /^(направлени[ея]|форма обучения|срок|стоимость|мб)(\s|$)/i;
+/**
+ * Шапка блока: не меньше двух ячеек, целиком равных заголовкам колонок («Направление программы», «Форма
+ * обучения», «Срок», «Стоимость», «МБ»), и ни одного кода направления. Ячейки данных вида «МБ ВО» или
+ * «Стоимость 290 000» шапкой не считаются.
+ */
+const BLOCK_HEADER_CELL = /^(направлени[ея]( программы| подготовки)?|форма обучения|срок( обучения)?|стоимость( обучения)?|мб)$/i;
+const ANY_DIRECTION_CODE = /\d{2}\.\d{2}\.\d{2}/;
 function isBlockHeader(cells: readonly string[]): boolean {
-    return cells.filter((cell) => BLOCK_HEADER_WORDS.test(clean(cell))).length >= 2;
+    if (cells.some((cell) => ANY_DIRECTION_CODE.test(cell))) return false;
+    return cells.filter((cell) => BLOCK_HEADER_CELL.test(clean(cell))).length >= 2;
 }
 
 function lastNonEmptyRow(rows: readonly (readonly string[])[]): number {

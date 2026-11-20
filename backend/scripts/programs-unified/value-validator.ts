@@ -61,9 +61,9 @@ export function normalizeText(text: string): string {
     return text.replace(/[\s ]+/g, ' ').trim().toLowerCase();
 }
 
-/** Числа ячейки целиком: «290 000» -> «290000»; пробел склеивает только группы по три цифры, перенос строки не склеивает. */
+/** Числа ячейки целиком: «290 000» -> «290000»; пробел (обычный, неразрывный, узкий U+202F, тонкий U+2009) склеивает только группы по три цифры, перенос строки не склеивает. */
 function numbersOf(text: string): string[] {
-    const tokens = text.match(/\d+(?:[ \u00a0]\d{3}(?!\d))*/g) ?? [];
+    const tokens = text.match(/\d+(?:[ \u00a0\u202f\u2009]\d{3}(?!\d))*/g) ?? [];
     return tokens.map((token) => token.replace(/\D/g, ''));
 }
 

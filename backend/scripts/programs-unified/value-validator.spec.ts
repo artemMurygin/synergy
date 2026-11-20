@@ -86,3 +86,10 @@ describe('validateValues', () => {
         expect(r.rejected[0].code).toBe('secret-pattern');
     });
 });
+
+describe('validateValues: узкие пробелы в разрядах', () => {
+    it.each(['290 000', '290 000'])('склеивает разряды через U+202F и U+2009: %j', (cell) => {
+        const local: ValidationContext = { cellText: () => cell, headerRefs: new Set() };
+        expect(validateValues([v({ value: '290000' })], local).passed).toHaveLength(1);
+    });
+});

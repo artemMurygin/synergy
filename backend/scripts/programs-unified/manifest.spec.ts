@@ -103,3 +103,30 @@ describe('buildManifest: шапки блоков, имена листов, от�
         expect(m.skippedSheets).toEqual([{ book: '', sheet: 'МТИ', reason: 'лист-источник не найден ни в одной книге' }]);
     });
 });
+
+describe('buildManifest: строка данных со словами шапки — программа, а не шапка блока', () => {
+    it('ячейки «МБ ВО», «Срок 4 года», «Стоимость 290 000» не делают строку шапкой', () => {
+        const book: BookData = {
+            id: 'ЦП',
+            sheets: [
+                {
+                    name: 'БАК/СПЦ',
+                    hidden: false,
+                    rows: [
+                        row('', '', '', 'Направление программы', 'Форма обучения', 'Срок', 'Стоимость', 'МБ'),
+                        row('', '+', '', 'Лечебное дело - 31.05.01', 'Срок 4 года', 'Стоимость 290 000', 'МБ ВО', 'МБ'),
+                    ],
+                },
+            ],
+        };
+        const m = buildManifest([book], [{ sheet: 'БАКСПЦ', nameColumns: ['D'] }], () => 1);
+        expect(m.skipped.map((s) => [s.row, s.kind])).toEqual([[1, 'block-header']]);
+        expect(m.programs.map((p) => p.row)).toEqual([2]);
+    });
+
+    it('находит лист АСП/ОРД по имени из sheets-qa (АСПОРД)', () => {
+        const book: BookData = { id: 'ЦП', sheets: [{ name: 'АСП/ОРД', hidden: false, rows: [row('', '', 'Экономика')] }] };
+        const m = buildManifest([book], [{ sheet: 'АСПОРД', nameColumns: ['C'] }], () => 1);
+        expect(m.programs.map((p) => p.id)).toEqual(['ЦП!АСП/ОРД!R1']);
+    });
+});
