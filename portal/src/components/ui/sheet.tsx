@@ -12,6 +12,8 @@ export interface SheetProps {
   eyebrow?: string
   /** Block under the title (master «Header Extra»: status badge, date) */
   header?: ReactNode
+  /** Skeleton instead of the visible title while the content loads (the title stays as the accessible name) */
+  loading?: boolean
   body: ReactNode
   footer?: ReactNode
   /** Receives focus on close when the element focused at open time is gone (direct link to the panel) */
@@ -20,7 +22,7 @@ export interface SheetProps {
 
 /* Sheet / Master: right side panel 480 wide over a 50% ink scrim, header with a close button, scrolling body, optional footer.
    Below 640px it takes the whole screen. The slide-in is skipped under prefers-reduced-motion. */
-export function Sheet({ open, onClose, title, eyebrow, header, body, footer, returnFocusTo }: SheetProps) {
+export function Sheet({ open, onClose, title, eyebrow, header, loading, body, footer, returnFocusTo }: SheetProps) {
   const titleId = `${useId()}-title`
   const panelRef = useRef<HTMLDivElement>(null)
   useModalBehavior(panelRef, { open, onClose, returnFocusFallback: returnFocusTo })
@@ -49,9 +51,10 @@ export function Sheet({ open, onClose, title, eyebrow, header, body, footer, ret
         <div className="flex shrink-0 items-start gap-2 border-b border-border py-4 pr-2 pl-4 sm:py-5 sm:pr-4 sm:pl-6">
           <div className="flex min-w-0 flex-1 flex-col gap-2">
             {eyebrow ? <span className="text-[11px] font-bold tracking-[0.4px] text-ink-60 uppercase">{eyebrow}</span> : null}
-            <h2 id={titleId} className="font-display text-[22px] leading-[1.25] font-bold break-words text-ink">
+            <h2 id={titleId} className={cn('font-display text-[22px] leading-[1.25] font-bold break-words text-ink', loading && 'sr-only')}>
               {title}
             </h2>
+            {loading ? <div aria-hidden="true" className="h-[26px] w-60 rounded-sm bg-surface-sunken" /> : null}
             {header ? <div className="flex flex-wrap items-center gap-2">{header}</div> : null}
           </div>
           <button
@@ -67,7 +70,7 @@ export function Sheet({ open, onClose, title, eyebrow, header, body, footer, ret
         </div>
         <div className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto px-4 pt-5 pb-6 sm:px-6">{body}</div>
         {footer ? (
-          <div data-testid="sheet-footer" className="flex shrink-0 items-center justify-end gap-2 border-t border-border px-6 py-4">
+          <div data-testid="sheet-footer" className="flex shrink-0 items-center justify-end gap-2 border-t border-border px-4 py-3 sm:px-6 sm:py-4">
             {footer}
           </div>
         ) : null}

@@ -42,7 +42,7 @@ export interface SkillsTableProps {
 }
 
 /** Layout tiers by the width of the container, not of the window. */
-interface Layout {
+export interface Layout {
   cards: boolean
   agentColumn: boolean
   dateColumn: boolean
@@ -62,7 +62,7 @@ export function layoutFor(width: number, hideAgent: boolean): Layout {
   }
 }
 
-function useContainerWidth() {
+export function useContainerWidth() {
   const ref = useRef<HTMLDivElement>(null)
   const [width, setWidth] = useState(0)
   useEffect(() => {
@@ -114,14 +114,14 @@ function SummaryTiles({ counts }: { counts: SkillCounts }) {
   )
 }
 
-interface Notice {
+export interface Notice {
   skillId: string
   title: string
   text: string
   conflict: boolean
 }
 
-function SkillRow({
+export function SkillRow({
   skill,
   products,
   highlighted,

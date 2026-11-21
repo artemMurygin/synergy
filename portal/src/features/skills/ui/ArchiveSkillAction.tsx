@@ -22,10 +22,12 @@ export interface ArchiveSkillActionProps {
   /** Controlled mode: the dialog is opened from outside (a menu item) and the action draws no button of its own. */
   open?: boolean
   onOpenChange?: (open: boolean) => void
+  /** Called when the skill is archived (the open panel closes here). */
+  onArchived?: () => void
 }
 
 /** Square outline icon button (36 px, 44 px on mobile) that archives a skill after a confirmation. */
-export function ArchiveSkillAction({ skillId, skillName, open: controlledOpen, onOpenChange }: ArchiveSkillActionProps) {
+export function ArchiveSkillAction({ skillId, skillName, open: controlledOpen, onOpenChange, onArchived }: ArchiveSkillActionProps) {
   const [innerOpen, setInnerOpen] = useState(false)
   const controlled = controlledOpen !== undefined
   const open = controlled ? controlledOpen : innerOpen
@@ -33,7 +35,7 @@ export function ArchiveSkillAction({ skillId, skillName, open: controlledOpen, o
     if (!controlled) setInnerOpen(next)
     onOpenChange?.(next)
   }
-  const archive = useArchiveSkill()
+  const archive = useArchiveSkill({ onArchived })
   const label = `Архивировать навык «${skillName}»`
 
   function close() {
