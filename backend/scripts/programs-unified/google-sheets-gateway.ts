@@ -1,6 +1,7 @@
 import type { TokenProvider } from './google-auth';
 import { argSeparatorOf, type ArgSeparator, type RegistryGateway, type RegistrySheetState } from './registry';
 import { splitMergesAtFrozen, type Header, type HeaderGateway } from './header';
+import type { RgbColor, RowHighlightGateway } from './highlight';
 import type { CellLink, CellWrite, SheetGrid, SheetsGateway } from './sheet-merge';
 
 interface CellData {
@@ -44,7 +45,7 @@ function growRequests(props: SheetProps, rows: number, columns: number): unknown
  * REST-реализация `SheetsGateway` (Sheets API v4). Токен — сервисного аккаунта (`GOOGLE_SERVICE_ACCOUNT_KEY_FILE`).
  * Запись значений и гиперссылок — одним `batchUpdate`, чтобы при ошибке не осталось строк без ссылок.
  */
-export class GoogleSheetsGateway implements SheetsGateway, HeaderGateway, RegistryGateway {
+export class GoogleSheetsGateway implements SheetsGateway, HeaderGateway, RegistryGateway, RowHighlightGateway {
     constructor(
         private readonly spreadsheetId: string,
         private readonly tokens: TokenProvider,
@@ -235,5 +236,20 @@ export class GoogleSheetsGateway implements SheetsGateway, HeaderGateway, Regist
 
     async applyRequests(requests: readonly unknown[]): Promise<void> {
         await this.batchUpdate(requests);
+    }
+
+    /** Фон строк целиком одним batchUpdate (`repeatCell` без границ колонок); значения и прочий формат не трогаются. */
+    async highlightRows(sheet: string, rows: readonly number[], color: RgbColor): Promise<void> {
+        if (rows.length === 0) return;
+        const { sheetId } = await this.propsOf(sheet);
+        await this.batchUpdate(
+            rows.map((row) => ({
+                repeatCell: {
+                    range: { sheetId, startRowIndex: row - 1, endRowIndex: row },
+                    cell: { userEnteredFormat: { backgroundColor: color } },
+                    fields: 'userEnteredFormat.backgroundColor',
+                },
+            })),
+        );
     }
 }

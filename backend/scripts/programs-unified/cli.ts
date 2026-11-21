@@ -14,6 +14,7 @@
  *   npm run programs:unified -- provenance-design [--batch 00-design] [--dry-run]
  *   npm run programs:unified -- service-columns [--dry-run]
  *   npm run programs:unified -- registry [--dry-run]   (лист «Реестр листов»: все листы книг-источников и статус переноса)
+ *   npm run programs:unified -- highlight --programs ПРГ-0579,ПРГ-0580 --color yellow [--dry-run]   (заливка строк программ, значения не меняются)
  */
 import { existsSync } from 'node:fs';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
@@ -39,6 +40,7 @@ import {
 } from './commands';
 import { serviceAccountTokenProvider, type TokenProvider } from './google-auth';
 import { GoogleSheetsGateway } from './google-sheets-gateway';
+import { HIGHLIGHT_COLORS, highlightCommand, type RowHighlightGateway } from './highlight';
 import { countByStatus, fetchSourceBook, REGISTRY_SHEET, registryCommand, STATUSES, type SourceBook } from './registry';
 import type { Manifest } from './manifest';
 import { crossedLinks, linkPriceAll, type MbLinkResult } from './price-mb-link';
@@ -70,6 +72,7 @@ export const COMMANDS = [
     'service-columns',
     'fix',
     'registry',
+    'highlight',
 ] as const;
 export type Command = (typeof COMMANDS)[number];
 
@@ -88,11 +91,15 @@ export interface CliArgs {
     readonly fields?: string[];
     /** `fix --file`: JSON со списком правок. */
     readonly file?: string;
+    /** `highlight --programs a,b`: ID программ, строки которых заливаются. */
+    readonly programs?: string[];
+    /** `highlight --color`: имя цвета из `HIGHLIGHT_COLORS`. */
+    readonly color?: string;
 }
 
 const NEEDS_SHEET: readonly Command[] = ['manifest', 'link', 'extract-input'];
 const NEEDS_BATCH: readonly Command[] = ['header', 'extract-input', 'validate', 'coverage', 'merge', 'add-fields', 'reconcile', 'fix'];
-const ALLOWS_DRY_RUN: readonly Command[] = ['merge', 'add-fields', 'provenance-design', 'service-columns', 'fix', 'registry'];
+const ALLOWS_DRY_RUN: readonly Command[] = ['merge', 'add-fields', 'provenance-design', 'service-columns', 'fix', 'registry', 'highlight'];
 
 export function parseArgs(argv: readonly string[]): CliArgs {
     const [command, ...rest] = argv;
@@ -141,6 +148,15 @@ export function parseArgs(argv: readonly string[]): CliArgs {
     if (options.has('file') && cmd !== 'fix') throw new Error('--file поддерживается только подкомандой fix');
     const file = options.get('file');
     if (cmd === 'fix' && !file) throw new Error('fix: нужен --file <правки.json>');
+    if ((options.has('programs') || options.has('color')) && cmd !== 'highlight') throw new Error('--programs и --color поддерживаются только подкомандой highlight');
+    let programs: string[] | undefined;
+    let color: string | undefined;
+    if (cmd === 'highlight') {
+        programs = (options.get('programs') ?? '').split(',').map((p) => p.trim()).filter(Boolean);
+        if (programs.length === 0) throw new Error('highlight: нужен --programs ПРГ-0001,ПРГ-0002');
+        color = options.get('color') ?? '';
+        if (!HIGHLIGHT_COLORS[color]) throw new Error(`--color: ${Object.keys(HIGHLIGHT_COLORS).join(' | ')}`);
+    }
     let chunk: number | undefined;
     if (cmd === 'extract-input') {
         chunk = Number(options.get('chunk') ?? '15');
@@ -157,6 +173,8 @@ export function parseArgs(argv: readonly string[]): CliArgs {
         ...(supplement ? { supplement } : {}),
         ...(fields ? { fields } : {}),
         ...(file ? { file: resolve(file) } : {}),
+        ...(programs ? { programs } : {}),
+        ...(color ? { color } : {}),
     };
 }
 
@@ -261,7 +279,7 @@ async function runReport(args: CliArgs): Promise<{ file: string; report: object 
 }
 
 /** Итог подкоманды для печати; `exitCode` != 0 — шаг не прошёл (workflow видит это по коду возврата). */
-export async function run(args: CliArgs, deps: CommandDeps): Promise<{ summary: unknown; exitCode: number }> {
+export async function run(args: CliArgs, deps: CommandDeps & { readonly highlight?: RowHighlightGateway }): Promise<{ summary: unknown; exitCode: number }> {
     const batch = args.batch ?? '';
     const dryRun = args.dryRun === true;
     switch (args.command) {
@@ -367,6 +385,11 @@ export async function run(args: CliArgs, deps: CommandDeps): Promise<{ summary: 
             };
             return { summary, exitCode: 0 };
         }
+        case 'highlight': {
+            if (!deps.highlight) throw new Error('highlight: не задан шлюз заливки');
+            const r = await highlightCommand(deps.highlight, { programs: args.programs ?? [], color: args.color ?? '', dryRun });
+            return { summary: { dryRun, color: r.color, rows: r.rows.map((x) => `${x.programId}: строка ${x.row}`) }, exitCode: 0 };
+        }
         case 'service-columns': {
             const r = await serviceColumnsCommand(deps, { dryRun });
             return { summary: { dryRun, added: r.added, designRows: r.designRows, writes: r.writes.map((w) => `${w.op} ${w.sheet}`) }, exitCode: 0 };
@@ -402,9 +425,10 @@ async function main(): Promise<void> {
     const args = parseArgs(process.argv.slice(2));
     const tokens = serviceAccountTokenProvider(process.env.GOOGLE_SERVICE_ACCOUNT_KEY_FILE, BACKEND_DIR);
     const summaryGateway = new GoogleSheetsGateway(SUMMARY.spreadsheetId, tokens);
-    const deps: CommandDeps = {
+    const deps: CommandDeps & { highlight: RowHighlightGateway } = {
         batchesDir: BATCHES_DIR,
         summary: summaryGateway,
+        highlight: summaryGateway,
         loadBook,
         log: (line) => console.log(line),
         registry: {

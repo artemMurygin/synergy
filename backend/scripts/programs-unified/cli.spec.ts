@@ -38,7 +38,20 @@ describe('parseArgs', () => {
         expect(parseArgs(['merge', '--supplement', '--batch', '01-spo', '--dry-run'])).toMatchObject({ command: 'merge', supplement: true, dryRun: true });
     });
 
+    it('highlight --programs --color [--dry-run]: заливка строк программ', () => {
+        expect(parseArgs(['highlight', '--programs', 'ПРГ-0579, ПРГ-0580', '--color', 'yellow', '--dry-run'])).toMatchObject({
+            command: 'highlight',
+            programs: ['ПРГ-0579', 'ПРГ-0580'],
+            color: 'yellow',
+            dryRun: true,
+        });
+    });
+
     it.each([
+        [['highlight', '--color', 'yellow']],
+        [['highlight', '--programs', 'ПРГ-0001']],
+        [['highlight', '--programs', 'ПРГ-0001', '--color', 'red']],
+        [['merge', '--batch', '01-spo', '--programs', 'ПРГ-0001']],
         [['validate', '--supplement', '--batch', '01-spo']],
         [['validate', '--fields', 'org.name', '--batch', '01-spo']],
         [['coverage', '--supplement', '--batch', '01-spo']],

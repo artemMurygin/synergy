@@ -149,3 +149,20 @@ describe('GoogleSheetsGateway.writeCells', () => {
         expect(second.updateCells.rows[0].values[0].textFormatRuns).toEqual([{ startIndex: 0, format: { link: { uri: 'https://x' } } }]);
     });
 });
+
+describe('GoogleSheetsGateway.highlightRows', () => {
+    it('заливает строки целиком одним batchUpdate и меняет только backgroundColor', async () => {
+        const calls: Call[] = [];
+        const gateway = new GoogleSheetsGateway('book', tokens, fakeFetch(calls));
+        await gateway.highlightRows('Программы', [583, 585], { red: 1, green: 0.949, blue: 0.8 });
+        const writes = calls.filter((c) => c.method !== 'GET');
+        expect(writes).toHaveLength(1);
+        expect(writes[0].body.requests).toEqual([583, 585].map((row) => ({
+            repeatCell: {
+                range: { sheetId: 42, startRowIndex: row - 1, endRowIndex: row },
+                cell: { userEnteredFormat: { backgroundColor: { red: 1, green: 0.949, blue: 0.8 } } },
+                fields: 'userEnteredFormat.backgroundColor',
+            },
+        })));
+    });
+});
