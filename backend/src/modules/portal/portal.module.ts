@@ -15,6 +15,8 @@ import { SaveAgentGuideUseCase } from './application/save-agent-guide.use-case';
 import { SetProductDepartmentsUseCase } from './application/set-product-departments.use-case';
 import { GetBugUseCase } from './application/get-bug.use-case';
 import { GetCatalogUseCase } from './application/get-catalog.use-case';
+import { CreateRequestAttachmentLinkUseCase } from './application/create-request-attachment-link.use-case';
+import { DeleteRequestAttachmentUseCase } from './application/delete-request-attachment.use-case';
 import { GetRequestUseCase } from './application/get-request.use-case';
 import { ListAgentsUseCase } from './application/list-agents.use-case';
 import { EditBugCommentUseCase } from './application/edit-bug-comment.use-case';
@@ -94,6 +96,8 @@ import { registerPortalErrorStatuses } from './interface/portal-error-status';
     ],
     providers: [
         SubmitRequestUseCase,
+        CreateRequestAttachmentLinkUseCase,
+        DeleteRequestAttachmentUseCase,
         ListMyRequestsUseCase,
         GetRequestUseCase,
         ListQueueUseCase,

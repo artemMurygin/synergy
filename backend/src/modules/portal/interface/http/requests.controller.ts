@@ -1,6 +1,7 @@
 import {
     Body,
     Controller,
+    Delete,
     Get,
     HttpCode,
     HttpStatus,
@@ -19,6 +20,8 @@ import {
     type AuthenticatedUser,
 } from '../../../auth/interface/http/decorators';
 import { AcceptRequestUseCase } from '../../application/accept-request.use-case';
+import { CreateRequestAttachmentLinkUseCase } from '../../application/create-request-attachment-link.use-case';
+import { DeleteRequestAttachmentUseCase } from '../../application/delete-request-attachment.use-case';
 import { GetRequestUseCase } from '../../application/get-request.use-case';
 import { ListMyRequestsUseCase } from '../../application/list-my-requests.use-case';
 import { ListQueueUseCase } from '../../application/list-queue.use-case';
@@ -26,7 +29,7 @@ import { RejectRequestUseCase } from '../../application/reject-request.use-case'
 import { SubmitRequestUseCase } from '../../application/submit-request.use-case';
 import { TakeRequestUseCase } from '../../application/take-request.use-case';
 import { userOf } from './user-of';
-import { RequestListResponse, RequestResponse } from './requests.responses';
+import { AttachmentLinkResponse, RequestListResponse, RequestResponse } from './requests.responses';
 import {
     type AcceptRequestBody,
     acceptRequestSchema,
@@ -62,6 +65,8 @@ export class RequestsController {
         private readonly acceptRequest: AcceptRequestUseCase,
         private readonly rejectRequest: RejectRequestUseCase,
         private readonly takeRequest: TakeRequestUseCase,
+        private readonly createAttachmentLinkUseCase: CreateRequestAttachmentLinkUseCase,
+        private readonly deleteAttachmentUseCase: DeleteRequestAttachmentUseCase,
     ) {}
 
     @Post('requests')
@@ -211,5 +216,54 @@ export class RequestsController {
             reason: body.reason,
         });
         return new RequestResponse(view);
+    }
+
+    @Post('requests/:id/attachments/:fileId/download-link')
+    @HttpCode(HttpStatus.OK)
+    @ApiOperation({
+        summary:
+            'Short-lived download link for a request attachment: the author or a developer; others get 404',
+    })
+    @ApiResponse({ status: HttpStatus.OK, type: AttachmentLinkResponse })
+    @badRequest
+    @notFound
+    @errorResponse(HttpStatus.GONE, 'The attachment file was deleted or expired')
+    @errorResponse(HttpStatus.SERVICE_UNAVAILABLE, 'Download links are not configured')
+    @unauthorized
+    async createAttachmentLink(
+        @CurrentUser() user: AuthenticatedUser | undefined,
+        @Param('id', ParseUUIDPipe) id: string,
+        @Param('fileId', ParseUUIDPipe) fileId: string,
+    ): Promise<AttachmentLinkResponse> {
+        const actor = userOf(user);
+        const link = await this.createAttachmentLinkUseCase.execute({
+            actorId: actor.id,
+            roles: actor.roles,
+            requestId: id,
+            fileId,
+        });
+        return new AttachmentLinkResponse(link);
+    }
+
+    @Delete('requests/:id/attachments/:fileId')
+    @HttpCode(HttpStatus.NO_CONTENT)
+    @ApiOperation({ summary: 'Delete a request attachment (the author only, any status)' })
+    @ApiResponse({ status: HttpStatus.NO_CONTENT, description: 'Attachment deleted' })
+    @badRequest
+    @forbidden
+    @notFound
+    @unauthorized
+    async deleteAttachment(
+        @CurrentUser() user: AuthenticatedUser | undefined,
+        @Param('id', ParseUUIDPipe) id: string,
+        @Param('fileId', ParseUUIDPipe) fileId: string,
+    ): Promise<void> {
+        const actor = userOf(user);
+        await this.deleteAttachmentUseCase.execute({
+            actorId: actor.id,
+            roles: actor.roles,
+            requestId: id,
+            fileId,
+        });
     }
 }

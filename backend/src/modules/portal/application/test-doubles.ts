@@ -253,7 +253,10 @@ export class InMemoryRequestRepository extends RequestRepository implements Tran
     snapshot(): () => void {
         const saved = new Map(this.byId);
         const savedStatuses = new Map(this.statuses);
+        const savedRemoved = [...this.removed];
         return () => {
+            this.removed.length = 0;
+            this.removed.push(...savedRemoved);
             this.byId.clear();
             for (const [id, request] of saved) this.byId.set(id, request);
             this.statuses.clear();

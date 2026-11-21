@@ -1,4 +1,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { CreateRequestAttachmentLinkUseCase } from '../../application/create-request-attachment-link.use-case';
+import { DeleteRequestAttachmentUseCase } from '../../application/delete-request-attachment.use-case';
+import { DownloadLinksUnavailableError } from '../../../files/application/errors';
 import { AcceptRequestUseCase } from '../../application/accept-request.use-case';
 import { GetRequestUseCase } from '../../application/get-request.use-case';
 import { ListMyRequestsUseCase } from '../../application/list-my-requests.use-case';
@@ -17,6 +20,7 @@ import {
     RequestAttachmentInUseError,
     RequestAttachmentKindNotAllowedError,
     RequestAttachmentNotFoundError,
+    RequestAttachmentNotOwnedError,
     RequestNotFoundError,
     RequestNotTakenError,
     SkillNotFoundError,
@@ -36,6 +40,8 @@ const queue = { execute: vi.fn() };
 const accept = { execute: vi.fn() };
 const reject = { execute: vi.fn() };
 const take = { execute: vi.fn() };
+const attachmentLink = { execute: vi.fn() };
+const deleteAttachment = { execute: vi.fn() };
 const PRODUCT_ID = '8f1c2d3e-4a5b-4c6d-8e7f-9a0b1c2d3e4f';
 
 const view: RequestView = {
@@ -89,6 +95,8 @@ describe('RequestsController', () => {
                 { provide: AcceptRequestUseCase, useValue: accept },
                 { provide: RejectRequestUseCase, useValue: reject },
                 { provide: TakeRequestUseCase, useValue: take },
+                { provide: CreateRequestAttachmentLinkUseCase, useValue: attachmentLink },
+                { provide: DeleteRequestAttachmentUseCase, useValue: deleteAttachment },
             ],
         });
     });
@@ -106,6 +114,11 @@ describe('RequestsController', () => {
         accept.execute.mockResolvedValue(view);
         reject.execute.mockResolvedValue(view);
         take.execute.mockResolvedValue(view);
+        attachmentLink.execute.mockResolvedValue({
+            url: 'https://api.test/files/f/content?token=t',
+            expiresAt: new Date('2026-11-06T10:05:00.000Z'),
+        });
+        deleteAttachment.execute.mockResolvedValue(undefined);
     });
 
     function call(
@@ -583,6 +596,100 @@ describe('RequestsController', () => {
                 reason: 'x',
             });
             expect(response.status).toBe(403);
+        });
+    });
+
+    describe('POST /portal/requests/:id/attachments/:fileId/download-link', () => {
+        const path = `/portal/requests/${REQUEST_ID}/attachments/${FILE_ID}/download-link`;
+
+        it.each([[[]], [['developer']]] as const)(
+            'answers 200 with the link for roles %j',
+            async (roles) => {
+                const response = await call('POST', path, undefined, fixture.bearer([...roles]));
+                expect(response.status).toBe(200);
+                expect(await response.json()).toEqual({
+                    url: 'https://api.test/files/f/content?token=t',
+                    expiresAt: '2026-11-06T10:05:00.000Z',
+                });
+                expect(attachmentLink.execute).toHaveBeenCalledWith({
+                    actorId: USER_ID,
+                    roles,
+                    requestId: REQUEST_ID,
+                    fileId: FILE_ID,
+                });
+            },
+        );
+
+        it('maps errors: 404, 410, 503', async () => {
+            attachmentLink.execute.mockRejectedValueOnce(
+                new RequestAttachmentNotFoundError(FILE_ID),
+            );
+            const missing = await call('POST', path);
+            expect(missing.status).toBe(404);
+            expect(await missing.json()).toMatchObject({ code: 'PORTAL_ATTACHMENT_NOT_FOUND' });
+
+            attachmentLink.execute.mockRejectedValueOnce(new RequestAttachmentGoneError(FILE_ID));
+            const gone = await call('POST', path);
+            expect(gone.status).toBe(410);
+            expect(await gone.json()).toMatchObject({ code: 'PORTAL_ATTACHMENT_GONE' });
+
+            attachmentLink.execute.mockRejectedValueOnce(new DownloadLinksUnavailableError());
+            expect((await call('POST', path)).status).toBe(503);
+        });
+
+        it('answers 400 for non-uuid ids and 401 without a token', async () => {
+            expect(
+                (await call('POST', `/portal/requests/x/attachments/${FILE_ID}/download-link`))
+                    .status,
+            ).toBe(400);
+            expect(
+                (await call('POST', `/portal/requests/${REQUEST_ID}/attachments/x/download-link`))
+                    .status,
+            ).toBe(400);
+            expect((await call('POST', path, undefined, {})).status).toBe(401);
+            expect(attachmentLink.execute).not.toHaveBeenCalled();
+        });
+    });
+
+    describe('DELETE /portal/requests/:id/attachments/:fileId', () => {
+        const path = `/portal/requests/${REQUEST_ID}/attachments/${FILE_ID}`;
+
+        it('answers 204 for the author', async () => {
+            const response = await call('DELETE', path);
+            expect(response.status).toBe(204);
+            expect(deleteAttachment.execute).toHaveBeenCalledWith({
+                actorId: USER_ID,
+                roles: [],
+                requestId: REQUEST_ID,
+                fileId: FILE_ID,
+            });
+        });
+
+        it('answers 403 for a developer who is not the author', async () => {
+            deleteAttachment.execute.mockRejectedValueOnce(
+                new RequestAttachmentNotOwnedError(FILE_ID),
+            );
+            const response = await call('DELETE', path, undefined, fixture.bearer(['developer']));
+            expect(response.status).toBe(403);
+            expect(await response.json()).toMatchObject({ code: 'PORTAL_ATTACHMENT_NOT_OWNED' });
+        });
+
+        it('answers 404 for a missing attachment', async () => {
+            deleteAttachment.execute.mockRejectedValueOnce(
+                new RequestAttachmentNotFoundError(FILE_ID),
+            );
+            expect((await call('DELETE', path)).status).toBe(404);
+        });
+
+        it('answers 400 for non-uuid ids and 401 without a token', async () => {
+            expect((await call('DELETE', `/portal/requests/x/attachments/${FILE_ID}`)).status).toBe(
+                400,
+            );
+            expect(
+                (await call('DELETE', `/portal/requests/${REQUEST_ID}/attachments/x`)).status,
+            ).toBe(400);
+            expect((await call('DELETE', path, undefined, {})).status).toBe(401);
+            expect(deleteAttachment.execute).not.toHaveBeenCalled();
         });
     });
 });

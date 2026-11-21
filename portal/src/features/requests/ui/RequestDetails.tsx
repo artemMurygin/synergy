@@ -1,6 +1,9 @@
 import type { ReactNode } from 'react'
 import { Link } from 'react-router'
 import { Button } from '@/components/ui/button'
+import { useSession } from '@/features/auth'
+import { IdeaDetailsSection } from './IdeaDetailsSection'
+import { RequestAttachmentList } from './RequestAttachmentList'
 import { formatEffortHours } from '@/lib/format'
 import { initials } from '@/lib/initials'
 import { REQUEST_STATUS_LABEL } from '@/lib/status-labels'
@@ -10,10 +13,6 @@ import { RequestStatusBadge } from './RequestStatusBadge'
 const FLOW: readonly RequestStatusCode[] = ['new', 'under_review', 'planned', 'in_dev', 'testing', 'launched']
 const REJECTED_FLOW: readonly RequestStatusCode[] = ['new', 'under_review', 'rejected']
 const AWAITING: readonly RequestStatusCode[] = ['new', 'under_review']
-const WEEKS_PER_MONTH = 4.3
-const DAYS_PER_MONTH = 30
-
-const PERIOD_FULL = { day: 'день', week: 'нед', month: 'мес' } as const
 
 const longDate = (iso: string) =>
   new Date(iso).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', year: 'numeric' }).replace(/\s?г\.$/, '')
@@ -36,19 +35,6 @@ function pluralDays(n: number): string {
   if (mod10 === 1 && mod100 !== 11) return `${String(n)} день`
   if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) return `${String(n)} дня`
   return `${String(n)} дней`
-}
-
-/** Estimated hours saved per month, computed on the client from the questionnaire. */
-function monthlySavings(request: IdeaRequest): string {
-  const perMonth =
-    request.frequency.period === 'day'
-      ? request.frequency.count * DAYS_PER_MONTH
-      : request.frequency.period === 'week'
-        ? request.frequency.count * WEEKS_PER_MONTH
-        : request.frequency.count
-  const hours = (perMonth * request.minutesPerRun * request.peopleCount) / 60
-  const value = hours < 10 ? (Math.floor(hours * 10) / 10).toString().replace('.', ',') : String(Math.floor(hours))
-  return `≈ ${value} ч`
 }
 
 function Svg({ children, size = 16, className }: { children: ReactNode; size?: number; className?: string }) {
@@ -79,17 +65,6 @@ function Card({ title, aside, className = '', children }: { title: string; aside
       </div>
       {children}
     </section>
-  )
-}
-
-function Fact({ label, value, accent }: { label: string; value: string; accent?: boolean }) {
-  return (
-    <div className="flex flex-col gap-0.5 rounded-lg bg-surface-alt p-3.5 min-[900px]:p-4">
-      <dd className={`font-display text-[22px] font-medium leading-none tracking-[-0.4px] ${accent ? 'text-brand-red' : 'text-ink'}`}>
-        {value}
-      </dd>
-      <dt className="text-xs font-medium text-ink-60">{label}</dt>
-    </div>
   )
 }
 
@@ -331,9 +306,10 @@ export interface RequestDetailsProps {
 
 export function RequestDetails({ request, decision, comments }: RequestDetailsProps) {
   const code = request.status.code
+  const { profile } = useSession()
+  const canDelete = profile !== null && profile.id === request.author.id
   const waiting = code === 'new' ? ` · ждёт решения ${pluralDays(waitingDays(request.createdAt))}` : ''
   const inWork = request.reviewer && request.takenAt ? ` · в работе у ${request.reviewer.fullName} с ${shortDate(request.takenAt)}` : ''
-  const frequency = request.frequency
   return (
     <article className="flex flex-col gap-3.5 min-[900px]:gap-6">
       <header className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-2 gap-y-2 min-[900px]:grid-cols-[auto_auto_minmax(0,1fr)] min-[900px]:gap-x-3.5 min-[900px]:gap-y-2.5">
@@ -379,23 +355,14 @@ export function RequestDetails({ request, decision, comments }: RequestDetailsPr
               </Notice>
             </div>
           ) : null}
-          <section
-            aria-labelledby="request-process"
-            className="order-3 flex flex-col gap-3.5 rounded-lg border border-border bg-surface p-5 min-[900px]:order-none min-[900px]:gap-[18px] min-[900px]:p-6"
-          >
-            <h2 id="request-process" className="text-[13px] font-bold leading-[15px] text-ink">
-              Как сейчас
-            </h2>
-            <p className="whitespace-pre-wrap break-words text-sm leading-[1.5] text-ink-80 min-[900px]:text-[15px] min-[900px]:leading-[1.55]">
-              {request.currentProcess}
-            </p>
-            <dl className="grid grid-cols-2 gap-2.5 min-[900px]:grid-cols-4 min-[900px]:gap-3">
-              <Fact label="как часто" value={`${String(frequency.count)} / ${PERIOD_FULL[frequency.period]}`} />
-              <Fact label="за один раз" value={`${String(request.minutesPerRun)} мин`} />
-              <Fact label="так делают" value={`${String(request.peopleCount)} чел.`} />
-              <Fact label="экономии в месяц" value={monthlySavings(request)} accent />
-            </dl>
-          </section>
+          <div className="order-3 min-[900px]:order-none">
+            <IdeaDetailsSection request={request} />
+          </div>
+          <div className="order-3 empty:hidden min-[900px]:order-none">
+            {request.attachments.length > 0 ? (
+              <RequestAttachmentList requestId={request.id} attachments={request.attachments} canDelete={canDelete} />
+            ) : null}
+          </div>
           {code === 'rejected' || decision ? null : <History request={request} />}
           {comments ? <div className="order-4 min-[900px]:order-none">{comments}</div> : null}
         </div>
