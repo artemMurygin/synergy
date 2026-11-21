@@ -219,6 +219,7 @@ describe.skipIf(adminUrl === undefined)('Slonik portal repositories', () => {
 
     beforeEach(async () => {
         await client.query('DELETE FROM portal_requests');
+        await client.query('DELETE FROM stored_file');
         await client.query('DELETE FROM portal_skills');
         await client.query('DELETE FROM portal_agent_products');
         await client.query('DELETE FROM portal_agents');
