@@ -60,3 +60,19 @@ describe('ArchiveSkillAction', () => {
     expect((await screen.findByRole('alert')).textContent).toMatch(/Сбой сервера/)
   })
 })
+
+describe('ArchiveSkillAction controlled', () => {
+  it('draws no button and shows the dialog by the open prop', async () => {
+    const onOpenChange = vi.fn()
+    const Wrapper = queryWrapper()
+    render(
+      <Wrapper>
+        <ArchiveSkillAction skillId="s1" skillName="Сводка встречи" open onOpenChange={onOpenChange} />
+      </Wrapper>
+    )
+    expect(screen.queryByRole('button', { name: 'Архивировать навык «Сводка встречи»' })).toBeNull()
+    expect(screen.getByRole('alertdialog').textContent).toMatch(/Архивировать навык «Сводка встречи»\?/)
+    await userEvent.click(screen.getByRole('button', { name: 'Отмена' }))
+    expect(onOpenChange).toHaveBeenCalledWith(false)
+  })
+})

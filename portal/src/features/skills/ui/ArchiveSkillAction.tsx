@@ -16,9 +16,23 @@ function ArchiveIcon({ className }: { className: string }) {
   )
 }
 
+export interface ArchiveSkillActionProps {
+  skillId: string
+  skillName: string
+  /** Controlled mode: the dialog is opened from outside (a menu item) and the action draws no button of its own. */
+  open?: boolean
+  onOpenChange?: (open: boolean) => void
+}
+
 /** Square outline icon button (36 px, 44 px on mobile) that archives a skill after a confirmation. */
-export function ArchiveSkillAction({ skillId, skillName }: { skillId: string; skillName: string }) {
-  const [open, setOpen] = useState(false)
+export function ArchiveSkillAction({ skillId, skillName, open: controlledOpen, onOpenChange }: ArchiveSkillActionProps) {
+  const [innerOpen, setInnerOpen] = useState(false)
+  const controlled = controlledOpen !== undefined
+  const open = controlled ? controlledOpen : innerOpen
+  const setOpen = (next: boolean) => {
+    if (!controlled) setInnerOpen(next)
+    onOpenChange?.(next)
+  }
   const archive = useArchiveSkill()
   const label = `Архивировать навык «${skillName}»`
 
@@ -29,9 +43,11 @@ export function ArchiveSkillAction({ skillId, skillName }: { skillId: string; sk
 
   return (
     <>
-      <Button variant="outline" size="sm" className="size-11 shrink-0 px-0 sm:size-9" aria-label={label} title={label} onClick={() => setOpen(true)}>
-        <ArchiveIcon className="size-[18px]" />
-      </Button>
+      {controlled ? null : (
+        <Button variant="outline" size="sm" className="size-11 shrink-0 px-0 sm:size-9" aria-label={label} title={label} onClick={() => setOpen(true)}>
+          <ArchiveIcon className="size-[18px]" />
+        </Button>
+      )}
       <ConfirmDialog
         open={open}
         title={`Архивировать навык «${skillName}»?`}
