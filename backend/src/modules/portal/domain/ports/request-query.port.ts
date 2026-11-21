@@ -25,6 +25,15 @@ export interface RequestView {
     createdAt: Date;
 }
 
+/** Заявка, привязанная к навыку: для панели навыка у роли developer. */
+export interface LinkedRequestView {
+    id: string;
+    title: string;
+    /** ФИО по правилам employee-directory; без ФИО равно логину. */
+    author: { id: string; login: string; fullName: string };
+    createdAt: Date;
+}
+
 export abstract class RequestQuery {
     /** Только свои заявки, новые первыми. */
     abstract listByAuthor(authorId: string, page: PageRequest): Promise<Page<RequestView>>;
