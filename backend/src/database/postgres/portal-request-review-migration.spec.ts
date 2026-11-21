@@ -42,7 +42,7 @@ describe.skipIf(adminUrl === undefined)('035_portal_request_review migration', (
         const cols = [
             'author_id',
             'title',
-            'description',
+            'current_process',
             'frequency_count',
             'frequency_period',
             'minutes_per_run',
