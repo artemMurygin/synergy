@@ -1,11 +1,12 @@
 import { cleanup, render, screen, within } from '@testing-library/react'
-import { MemoryRouter, Route, Routes } from 'react-router'
+import userEvent from '@testing-library/user-event'
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useSessionStore } from '@/features/auth'
 import { catalogFixture } from '@/features/catalog/model/catalog.fixtures'
 import { emptyGuideFixture, guideFixture } from '@/features/guides/model/guides.fixtures'
 import type { Role } from '@/lib/schemas'
-import { createTestClient, json, queryWrapper, stubFetch } from '@/test/helpers'
+import { createTestClient, json, queryWrapper, skillFixture, stubFetch } from '@/test/helpers'
 import { AgentPage } from './AgentPage'
 
 function signIn(roles: Role[]) {
@@ -20,14 +21,23 @@ afterEach(() => {
 })
 
 function stubApi(guide: () => Response = () => json(guideFixture)) {
-  return stubFetch((call) => (call.path.endsWith('/guide') ? guide() : json(catalogFixture)))
+  return stubFetch((call) => {
+    if (call.path === '/portal/skills/s1') return json({ ...skillFixture, id: 's1', name: 'Сводка встречи', status: 'launched', nextStatuses: [], requests: null })
+    return call.path.endsWith('/guide') ? guide() : json(catalogFixture)
+  })
 }
 
-function renderPage(id: string) {
+function Loc() {
+  const l = useLocation()
+  return <output data-testid="loc">{l.pathname + l.search}</output>
+}
+
+function renderPage(id: string, search = '') {
   const Wrapper = queryWrapper(createTestClient())
   render(
     <Wrapper>
-      <MemoryRouter initialEntries={[`/catalog/agents/${id}`]}>
+      <MemoryRouter initialEntries={[`/catalog/agents/${id}${search}`]}>
+        <Loc />
         <Routes>
           <Route path="/catalog/agents/:id" element={<AgentPage />} />
           <Route path="/catalog" element={<p>catalog screen</p>} />
@@ -144,5 +154,27 @@ describe('AgentPage', () => {
     expect(await screen.findByText('Не удалось загрузить инструкцию')).toBeTruthy()
     expect(screen.getByText('Сводка встречи')).toBeTruthy()
     expect(screen.getByRole('heading', { name: 'Ассистент' })).toBeTruthy()
+  })
+
+  it('opens the skill panel over the agent card from a skill and closes it without reloading the catalog', async () => {
+    const { calls } = stubApi()
+    renderPage('a-assistant')
+    await userEvent.click(await screen.findByRole('link', { name: 'Сводка встречи' }))
+    expect(screen.getByTestId('loc').textContent).toBe('/catalog/agents/a-assistant?skill=s1')
+    const dialog = await screen.findByRole('dialog', { name: 'Сводка встречи' })
+    expect(screen.getByRole('heading', { name: 'Ассистент', level: 1 })).toBeTruthy()
+    const catalogCalls = () => calls.filter((c) => c.path.includes('catalog')).length
+    const before = catalogCalls()
+    await userEvent.keyboard('{Escape}')
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(screen.getByTestId('loc').textContent).toBe('/catalog/agents/a-assistant')
+    expect(catalogCalls()).toBe(before)
+    expect(dialog.isConnected).toBe(false)
+  })
+
+  it('opens the panel by a direct link', async () => {
+    stubApi()
+    renderPage('a-assistant', '?skill=s1')
+    expect(await screen.findByRole('dialog', { name: 'Сводка встречи' })).toBeTruthy()
   })
 })

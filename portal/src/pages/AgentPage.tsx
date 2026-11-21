@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button'
 import { AgentCard, ArchiveAgentAction, selectAgent } from '@/features/catalog'
 import { AgentGuideSection } from '@/features/guides'
 import { useSession } from '@/features/auth'
+import { SkillPanel, useSkillPanelParam } from '@/features/skills'
 import { NotFoundView } from './NotFoundView'
 import { useCatalog } from './use-catalog'
 
@@ -49,6 +50,7 @@ function LoadingState() {
 export function AgentPage() {
   const { id = '' } = useParams()
   const navigate = useNavigate()
+  const { hrefFor } = useSkillPanelParam()
   const query = useCatalog()
   const { roles } = useSession()
   const isDeveloper = roles.includes('developer')
@@ -87,6 +89,7 @@ export function AgentPage() {
       <BackLink />
       <AgentCard
         agent={agent}
+        skillHref={hrefFor}
         guide={<AgentGuideSection agentId={agent.id} canEdit={isDeveloper} />}
         actions={
           <div className="flex flex-col gap-3 min-[768px]:flex-row min-[768px]:items-center">
@@ -101,6 +104,7 @@ export function AgentPage() {
           </div>
         }
       />
+      <SkillPanel />
     </section>
   )
 }
