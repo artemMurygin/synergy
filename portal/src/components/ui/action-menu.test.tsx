@@ -123,4 +123,19 @@ describe('ActionMenu', () => {
     expect(cls).toContain('top-full')
     expect(cls).toContain('right-0')
   })
+
+  it('align start pins the menu to the left edge of the trigger', async () => {
+    setup({ align: 'start' })
+    await userEvent.click(screen.getByRole('button', { name: 'Ещё' }))
+    const cls = screen.getByRole('menu').className.split(' ')
+    expect(cls).toContain('left-0')
+    expect(cls).not.toContain('right-0')
+  })
+
+  it('align start-sm keeps the right edge on narrow screens and the left edge from sm', async () => {
+    setup({ align: 'start-sm' })
+    await userEvent.click(screen.getByRole('button', { name: 'Ещё' }))
+    const cls = screen.getByRole('menu').className.split(' ')
+    expect(cls).toEqual(expect.arrayContaining(['right-0', 'sm:right-auto', 'sm:left-0']))
+  })
 })

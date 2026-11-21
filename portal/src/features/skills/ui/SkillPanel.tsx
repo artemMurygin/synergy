@@ -247,6 +247,7 @@ export function SkillPanel() {
                 <ActionMenu
                   label={`Ещё действия с навыком «${skill.name}»`}
                   placement="top-end"
+                  align="start-sm"
                   className="size-11 sm:size-10 sm:rounded-lg"
                   items={[{ label: 'Архивировать', tone: 'danger', onSelect: () => setArchiveOpen(true) }]}
                 />

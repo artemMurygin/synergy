@@ -8,12 +8,14 @@ export interface ActionMenuProps {
   label: string
   items: readonly ActionMenuItem[]
   placement?: 'bottom-end' | 'top-end'
+  /** horizontal edge the menu is pinned to; `start-sm` — right edge on narrow screens, left edge from 640 px (trigger at the left of a footer) */
+  align?: 'end' | 'start' | 'start-sm'
   /** size is set by the consumer (36 in a row, 40 in a card / footer) */
   className?: string
 }
 
 /* Action Menu / Master: white panel r12, 1px border, shadow, padding 6, items 36px r8 */
-export function ActionMenu({ label, items, placement = 'bottom-end', className }: ActionMenuProps) {
+export function ActionMenu({ label, items, placement = 'bottom-end', align = 'end', className }: ActionMenuProps) {
   const [open, setOpen] = useState(false)
   const rootRef = useRef<HTMLDivElement>(null)
   const triggerRef = useRef<HTMLButtonElement>(null)
@@ -90,8 +92,9 @@ export function ActionMenu({ label, items, placement = 'bottom-end', className }
           role="menu"
           aria-label={label}
           className={cn(
-            'absolute right-0 z-50 flex min-w-[232px] flex-col gap-0.5 rounded-md border border-border bg-surface p-1.5 shadow-[0_8px_24px_#0000000f]',
-            placement === 'top-end' ? 'bottom-full mb-1.5' : 'top-full mt-1.5'
+            'absolute z-50 flex min-w-[232px] flex-col gap-0.5 rounded-md border border-border bg-surface p-1.5 shadow-[0_8px_24px_#0000000f]',
+            placement === 'top-end' ? 'bottom-full mb-1.5' : 'top-full mt-1.5',
+            align === 'start' ? 'left-0' : align === 'start-sm' ? 'right-0 sm:right-auto sm:left-0' : 'right-0'
           )}
         >
           {items.map((item, index) =>
