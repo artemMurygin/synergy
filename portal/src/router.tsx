@@ -1,7 +1,6 @@
 import { Navigate, Outlet, Route, Routes } from 'react-router'
 import { RequireAuth, RequireRole } from '@/features/auth'
-import { NavMenu } from '@/features/shell'
-import { AppLayout } from '@/layouts/AppLayout'
+import { AppLayout, NavMenu, useSidebarCollapsed } from '@/features/shell'
 import { AgentPage } from '@/pages/AgentPage'
 import { ArchivePage } from '@/pages/ArchivePage'
 import { CatalogPage } from '@/pages/CatalogPage'
@@ -24,7 +23,14 @@ import { RoadmapPage } from '@/pages/RoadmapPage'
 import { SkillsPage } from '@/pages/SkillsPage'
 
 function Shell() {
-  return <AppLayout header={<NavMenu />} body={<Outlet />} />
+  const [collapsed, setCollapsed] = useSidebarCollapsed()
+  return (
+    <AppLayout
+      nav={<NavMenu collapsed={collapsed} onToggleCollapsed={() => setCollapsed(!collapsed)} />}
+      navCollapsed={collapsed}
+      body={<Outlet />}
+    />
+  )
 }
 
 export function AppRoutes() {

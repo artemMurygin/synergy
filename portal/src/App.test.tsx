@@ -1,4 +1,5 @@
 import { cleanup, render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import App from './App'
 import { useSessionStore } from '@/features/auth'
@@ -183,5 +184,31 @@ describe('routing', () => {
       renderApp('/bugs/queue', null)
       expect(await screen.findByRole('heading', { name: 'Вход в портал' })).toBeTruthy()
     })
+  })
+})
+
+describe('sidebar', () => {
+  afterEach(() => localStorage.clear())
+
+  it('restores the collapsed state from localStorage on mount', async () => {
+    localStorage.setItem('portal.sidebar.collapsed', '1')
+    renderApp('/requests', employee)
+    expect(await screen.findByRole('button', { name: 'Развернуть меню' })).toBeTruthy()
+    expect((screen.getByRole('main').previousElementSibling as HTMLElement).className).toContain('lg:w-[72px]')
+  })
+
+  it('collapses from the keyboard and opens "Навыки" with Enter', async () => {
+    const user = userEvent.setup()
+    renderApp('/requests', developer)
+    const toggle = await screen.findByRole('button', { name: 'Свернуть меню' })
+    for (let i = 0; i < 20 && document.activeElement !== toggle; i++) await user.tab()
+    expect(document.activeElement).toBe(toggle)
+    await user.keyboard('{Enter}')
+    expect(await screen.findByRole('button', { name: 'Развернуть меню' })).toBeTruthy()
+    expect(localStorage.getItem('portal.sidebar.collapsed')).toBe('1')
+    const skills = screen.getByRole('link', { name: /Навыки/ })
+    for (let i = 0; i < 30 && document.activeElement !== skills; i++) await user.tab()
+    await user.keyboard('{Enter}')
+    expect(await screen.findByRole('heading', { name: 'Навыки' })).toBeTruthy()
   })
 })
