@@ -51,6 +51,8 @@ export interface ChunkProgram {
     readonly blockHeader?: HeaderCell;
     /** Программа уже есть в сводной таблице (строки дизайна): слияние значения не перезапишет (D7). */
     readonly existingProgramId?: string;
+    /** Пометки листа выше строки в её блоке («Набор закрыт», «ПО - …», регламент): контекст, не факультет. */
+    readonly notes?: readonly HeaderCell[];
     readonly cells: readonly InputCell[];
     readonly related: readonly RelatedRow[];
     /** Ячейки, скрытые как секреты (D9): переносить нельзя. */
@@ -122,11 +124,13 @@ function rowCells(
     headers: readonly string[],
     links: ReadonlyMap<string, string[]>,
     redacted: string[],
+    sideColumns: ReadonlySet<string> = new Set(),
 ): InputCell[] {
     const cells: InputCell[] = [];
     (sheet.rows[row - 1] ?? []).forEach((raw, c) => {
         if (clean(raw) === '') return;
         const column = columnLetter(c);
+        if (sideColumns.has(column)) return;
         const ref = cellRef(bookId, sheet.name, `${column}${row}`);
         if (isBlacklisted(ref) || hasSecret(raw)) {
             if (!redacted.includes(ref)) redacted.push(ref);
@@ -170,6 +174,16 @@ export function buildChunkInputs(options: ExtractInputOptions): ChunkInput[] {
         return headersOf.get(name) ?? [];
     };
 
+    const sideColumns = new Set(source.sideColumns ?? []);
+    const blockHeaderRows = new Set(skipped.filter((s) => s.kind === 'block-header').map((s) => s.row));
+    // шапка блока из нескольких строк подряд (форма над базой и сроком у МАП, МТИ, Дубая, Филиалов) склеивается
+    const headerRunOf = (last: number): number[] => {
+        const run = [last];
+        while (blockHeaderRows.has(run[0] - 1)) run.unshift(run[0] - 1);
+        return run;
+    };
+    const blockStartOf = (block: string): number => source.blocks?.find((b) => b.name === block)?.rows[0] ?? 1;
+
     const programs = manifest.programs.filter((p) => sameSheet(p.sheet, sheet.name));
     const linksOf = new Map(programs.map((p) => [p.row, linkPriceAll({ ...p, cells: sheet.rows[p.row - 1] ?? [] }, options.linkOptions)]));
     const idOfRow = new Map(programs.map((p) => [p.row, p.id]));
@@ -180,7 +194,7 @@ export function buildChunkInputs(options: ExtractInputOptions): ChunkInput[] {
         const blockHeader = above.filter((s) => s.kind === 'block-header').at(-1);
         const faculty = above.filter((s) => s.kind === 'faculty-header').at(-1);
         // у листов с блоками своя шапка блока важнее общей шапки листа
-        const blockHeaders = blockHeader ? columnHeaders(sheet, [blockHeader.row]) : [];
+        const blockHeaders = blockHeader ? columnHeaders(sheet, headerRunOf(blockHeader.row)) : [];
         const headers = topHeaders.map((h, c) => blockHeaders[c] || h);
         blockHeaders.forEach((h, c) => {
             headers[c] ||= h;
@@ -203,8 +217,22 @@ export function buildChunkInputs(options: ExtractInputOptions): ChunkInput[] {
                 cells: usable ? rowCells(bookId, target, result.targetRow!, relatedHeaders(target.name, target), links, redacted) : [],
             };
         });
+        // карточка продукта (ТФ): строки карточки — связанные строки того же листа
+        if (source.cardRows) {
+            const [from, to] = source.cardRows;
+            for (let r = from; r <= Math.min(to, sheet.rows.length); r += 1) {
+                if (r === p.row) continue;
+                const cells = rowCells(bookId, sheet, r, [], links, redacted);
+                if (cells.length > 0) related.push({ relation: 'card', via: 'карточка продукта', sheet: sheet.name, row: r, cells });
+            }
+        }
         const facultyHeader = faculty ? headerCellOf(bookId, sheet, faculty.row) : undefined;
         const blockHeaderCell = blockHeader ? headerCellOf(bookId, sheet, blockHeader.row) : undefined;
+        const blockStart = blockStartOf(p.block);
+        const notes = above
+            .filter((s) => s.kind === 'note' && s.row >= blockStart)
+            .map((s) => headerCellOf(bookId, sheet, s.row))
+            .filter((h): h is HeaderCell => h !== undefined);
         const existing = options.existing?.get(p.id);
         return {
             manifestId: p.id,
@@ -216,7 +244,8 @@ export function buildChunkInputs(options: ExtractInputOptions): ChunkInput[] {
             ...(blockHeader ? { blockHeaderRow: blockHeader.row } : {}),
             ...(blockHeaderCell ? { blockHeader: blockHeaderCell } : {}),
             ...(existing ? { existingProgramId: existing } : {}),
-            cells: rowCells(bookId, sheet, p.row, headers, links, redacted),
+            ...(notes.length > 0 ? { notes } : {}),
+            cells: rowCells(bookId, sheet, p.row, headers, links, redacted, sideColumns),
             related,
             redacted,
         };

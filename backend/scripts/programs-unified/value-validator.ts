@@ -19,6 +19,11 @@ export interface ValidationContext {
     readonly cellText: (ref: string) => string | undefined;
     /** Ссылки на ячейки заголовков факультета/блока (для `протянуто`). */
     readonly headerRefs: ReadonlySet<string>;
+    /**
+     * Заголовок колонки ячейки-источника (многоуровневый, как во входе). Срок прайса часто стоит только в заголовке
+     * («11 кл (ЕГЭ) 4 г 6 мес», «ПКО Очная 4 г»), а в ячейке — одна цена: такой срок подтверждается заголовком.
+     */
+    readonly headerText?: (ref: string) => string | undefined;
 }
 
 export type RejectCode =
@@ -124,6 +129,8 @@ function check(item: ExtractedValue, ctx: ValidationContext): Rejected | undefin
     }
     // срок в каноне подтверждается сроком ячейки в любом написании («4,6», «5 лет», «4 г 6 м»)
     if (duration && durationsIn(cell).includes(item.value)) return undefined;
+    // срок из заголовка колонки этой ячейки (в ячейке только цена)
+    if (duration && durationsIn(ctx.headerText?.(item.source) ?? '').includes(item.value)) return undefined;
     return normalizeText(cell).includes(normalizeText(item.value))
         ? undefined
         : reject('text-not-in-cell', `текста нет в ${item.source}`);

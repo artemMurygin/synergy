@@ -185,3 +185,38 @@ describe('validateChunk: прочерк = пусто', () => {
         expect(result.programs.find((p) => p.manifestId === 'ЦП!СПО!R7')?.values).toEqual([]);
     });
 });
+
+describe('validateChunk: срок из заголовка колонки', () => {
+    const withHeader: ChunkInput = {
+        ...input,
+        programs: [
+            {
+                ...input.programs[0],
+                existingProgramId: undefined,
+                cells: [
+                    { ref: 'ЦП!МТИ!H27', column: 'H', header: '11 кл (ЕГЭ) / иностр. граждане 4 г 6 мес', value: '159 500/\n90 000' },
+                    { ref: 'ЦП!МТИ!J27', column: 'J', header: 'ВО 3 г 6 мес', value: '159 500/\n90 000' },
+                ],
+            },
+        ],
+    };
+    const durationFields = [field('offer.distance.grade11.duration'), field('offer.distance.vo.duration')];
+
+    it('срок, которого нет в ячейке, но есть в заголовке её колонки, проходит как `разобрано`', () => {
+        const output: ChunkOutput = {
+            chunk: 1,
+            programs: [
+                {
+                    manifestId: 'ЦП!СПО!R7',
+                    values: [
+                        { fieldId: 'offer.distance.grade11.duration', value: '4 г 6 мес', source: 'ЦП!МТИ!H27', method: 'разобрано', note: 'в заголовке колонки' },
+                        { fieldId: 'offer.distance.vo.duration', value: '4 г 6 мес', source: 'ЦП!МТИ!J27', method: 'разобрано' },
+                    ],
+                },
+            ],
+        };
+        const result = validateChunk(withHeader, output, durationFields);
+        expect(result.programs[0].values.map((x) => x.fieldId)).toEqual(['offer.distance.grade11.duration']);
+        expect(result.rejected.map((r) => [r.fieldId, r.code])).toEqual([['offer.distance.vo.duration', 'text-not-in-cell']]);
+    });
+});

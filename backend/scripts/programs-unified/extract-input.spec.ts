@@ -138,3 +138,85 @@ describe('buildChunkInputs: перекрещённые ссылки на МБ (�
         expect(mb(1)).toMatchObject({ row: 3, crossedWith: 'ЦП!СПО!R7' });
     });
 });
+
+describe('buildChunkInputs: шапка блока из нескольких строк, пометки и боковые колонки', () => {
+    const sheetRows = [
+        row({ B: 'Бакалавриат', C: 'Бакалавриат', D: 'Бакалавриат', E: 'Бакалавриат' }), // 1
+        row({ B: 'Код направления', C: 'Направление', E: 'Формы обучения', F: 'Формы обучения' }), // 2
+        row({ B: 'Код направления', C: 'Направление', E: 'ПКО Очная 4 г', F: 'ДО 4 г 6 мес', M: 'Дополнительные платежи', N: 'Стоимость' }), // 3
+        row({ B: 'Набор закрыт', C: 'Набор закрыт', D: 'Набор закрыт', E: 'Набор закрыт' }), // 4: пометка
+        row({ B: '38.03.02', C: 'Менеджмент', D: 'ИП', E: '1080000', F: '180000', M: 'Рег. взнос', N: '600' }), // 5
+    ];
+    const dubaiBook: BookData = { id: 'ЦП', sheets: [{ name: 'Дубай', hidden: false, rows: sheetRows }] };
+    const dubai = { sheet: 'Дубай', nameColumns: ['C', 'D'], blocks: [{ name: 'бакалавриат', rows: [1, 10] as [number, number] }], sideColumns: ['M', 'N'] };
+
+    it('склеивает строки шапки блока подряд, передаёт пометки блока и не передаёт боковые колонки', () => {
+        const m = buildManifest([dubaiBook], [dubai], () => 1);
+        const [chunk] = buildChunkInputs({
+            loaded: { book: dubaiBook, meta: [], links: [], hyperlinks: [] },
+            source: dubai,
+            manifest: m,
+            linkOptions: { ...linkOptions, links: [], mbRows: [] },
+            batch: '09-dubai',
+            chunkSize: 15,
+        });
+        const [program] = chunk.programs;
+        expect(program.cells.map((c) => [c.column, c.header])).toEqual([
+            ['B', 'Код направления'],
+            ['C', 'Направление'],
+            ['D', ''],
+            ['E', 'Формы обучения / ПКО Очная 4 г'],
+            ['F', 'Формы обучения / ДО 4 г 6 мес'],
+        ]);
+        expect(program.notes).toEqual([{ ref: 'ЦП!Дубай!B4', row: 4, text: 'Набор закрыт' }]);
+        expect(program.facultyHeader).toEqual({ ref: 'ЦП!Дубай!B1', row: 1, text: 'Бакалавриат' });
+    });
+});
+
+describe('buildChunkInputs: лист-карточка продукта (книга «Театральный факультет»)', () => {
+    const cardBook: BookData = {
+        id: 'ТФ',
+        sheets: [
+            {
+                name: 'Колледж',
+                hidden: false,
+                rows: [
+                    row({ A: 'КОЛЛЕДЖ', B: 'КОЛЛЕДЖ', C: 'КОЛЛЕДЖ' }), // 1
+                    [], // 2
+                    row({ A: 'Информация по продукту', B: 'Информация по продукту', C: 'Информация по продукту' }), // 3
+                    row({ A: 'ID 317000191', B: '980 000 за год', C: '3 года 10 месяцев', E: 'По всем вопросам: Иванов' }), // 4
+                    [], // 5
+                    row({ A: 'Мастера действующие', F: 'Информация по процессу обучения' }), // 6
+                    row({ A: 'Петров Пётр', B: 'Мастер 1 курса', F: 'https://disk/up' }), // 7
+                ],
+            },
+        ],
+    };
+    const card = PRICE_SOURCES.find((s) => s.sheet === 'Колледж')!;
+
+    it('программа — только строка 4 с названием листа, остальные строки карточки — связанные `card`, контакт не передаётся', () => {
+        const m = buildManifest([cardBook], [card]);
+        expect(m.programs.map((p) => [p.row, p.title])).toEqual([[4, 'Театральный факультет · Колледж']]);
+        expect(m.skipped.filter((s) => s.kind === 'card').map((s) => s.row)).toEqual([6, 7]);
+        const [chunk] = buildChunkInputs({
+            loaded: { book: cardBook, meta: [], links: [], hyperlinks: [] },
+            source: card,
+            manifest: m,
+            linkOptions: { ...linkOptions, links: [], mbRows: [] },
+            batch: '11-tf-college',
+            chunkSize: 15,
+        });
+        const [program] = chunk.programs;
+        expect(program.cells.map((c) => c.value)).toEqual(['ID 317000191', '980 000 за год', '3 года 10 месяцев']);
+        expect(program.related.map((r) => [r.relation, r.row, r.cells.length])).toEqual([
+            ['card', 6, 2],
+            ['card', 7, 3],
+        ]);
+        expect(program.facultyHeader?.text).toBe('КОЛЛЕДЖ');
+    });
+
+    it('Международка: МБ связывается только у Тайского филиала (по ссылке), у Малайзии правила нет', () => {
+        const rule = PRICE_LINK_RULES.find((r) => r.sheet === 'Международка');
+        expect(rule).toMatchObject({ column: 'I', relation: 'methodical_base', targetSheet: 'МБ международка', rows: [[20, 60]] });
+    });
+});

@@ -13,7 +13,7 @@ export interface ManifestProgram {
     readonly title: string;
 }
 
-export type SkipKind = 'faculty-header' | 'block-header' | 'empty-row' | 'no-title' | 'outside-blocks';
+export type SkipKind = 'faculty-header' | 'note' | 'block-header' | 'empty-row' | 'no-title' | 'outside-blocks' | 'card';
 
 export interface ManifestSkip {
     readonly id: string;
@@ -93,6 +93,21 @@ function headerText(cells: readonly string[], nameColumns: readonly number[]): s
     return merged || filled.length >= 2 || leftmostBeforeName ? text : undefined;
 }
 
+/**
+ * Пометки и баннеры прайса, похожие на заголовок факультета (одно значение, растянутое по строке): регламент скидок,
+ * «Все цены …», «Программа Старт Up (на выбор) 1. … 2. …», «ПО - Профессиональное обучение …», «Набор закрыт».
+ * Факультетом они не становятся (иначе агенты протягивают баннер в «Факультет» и берут его источником «Вуза»).
+ */
+const NOTE_PATTERNS: readonly RegExp[] = [
+    /^программа\s+старт\s*up/i,
+    /^(регламент|реестр скидок|все цены|оплата производится|ставка при|презентации и уп|информация по продукту)/i,
+    /^по\s*[-–—]\s*профессиональное обучение/i,
+    /набор\S*\s(?:.*\s)?закрыт|закрыт\S*\s+набор/i,
+    /(?:^|\s)1\.\s.+\s2\.\s/,
+];
+
+export const isSheetNote = (text: string): boolean => NOTE_PATTERNS.some((pattern) => pattern.test(text));
+
 function blockOf(source: SheetSource, row: number): string | undefined {
     if (!source.blocks) return source.sheet;
     return source.blocks.find((block) => row >= block.rows[0] && row <= block.rows[1])?.name;
@@ -142,6 +157,10 @@ export function buildManifest(
                     continue;
                 }
                 const header = headerText(cells, nameColumns);
+                if (header !== undefined && isSheetNote(header)) {
+                    skipped.push({ ...base, kind: 'note', reason: `пометка листа, не факультет: ${header}` });
+                    continue;
+                }
                 if (header !== undefined) {
                     faculty = header;
                     skipped.push({ ...base, kind: 'faculty-header', reason: `заголовок факультета/блока: ${header}` });
@@ -155,10 +174,16 @@ export function buildManifest(
                     skipped.push({ ...base, kind: 'outside-blocks', reason: 'строка вне блоков листа' });
                     continue;
                 }
-                const title = nameColumns
-                    .map((c) => clean(cells[c]))
-                    .filter(Boolean)
-                    .join(' / ');
+                if (source.programRows && !source.programRows.includes(row)) {
+                    skipped.push({ ...base, kind: 'card', reason: 'строка карточки продукта (контекст), не программа' });
+                    continue;
+                }
+                const title =
+                    source.title ??
+                    nameColumns
+                        .map((c) => clean(cells[c]))
+                        .filter(Boolean)
+                        .join(' / ');
                 if (title === '') {
                     skipped.push({ ...base, kind: 'no-title', reason: 'нет названия программы' });
                     continue;

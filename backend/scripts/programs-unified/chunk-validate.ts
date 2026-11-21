@@ -90,12 +90,12 @@ export function validateChunk(
             continue;
         }
 
-        const cells = new Map<string, { value: string; hyperlinks: readonly string[] }>();
-        for (const c of [...program.cells, ...program.related.flatMap((r) => r.cells)]) cells.set(c.ref, { value: c.value, hyperlinks: c.hyperlinks ?? [] });
+        const cells = new Map<string, { value: string; header: string; hyperlinks: readonly string[] }>();
+        for (const c of [...program.cells, ...program.related.flatMap((r) => r.cells)]) cells.set(c.ref, { value: c.value, header: c.header, hyperlinks: c.hyperlinks ?? [] });
         const headerRefs = new Set<string>();
         if (program.facultyHeader) {
             headerRefs.add(program.facultyHeader.ref);
-            cells.set(program.facultyHeader.ref, { value: program.facultyHeader.text, hyperlinks: [] });
+            cells.set(program.facultyHeader.ref, { value: program.facultyHeader.text, header: '', hyperlinks: [] });
         }
 
         const candidates: { value: BatchValue; item: ExtractedValue }[] = [];
@@ -153,7 +153,7 @@ export function validateChunk(
 
         const result = validateValues(
             candidates.map((c) => c.item),
-            { cellText: (ref) => cells.get(ref)?.value, headerRefs },
+            { cellText: (ref) => cells.get(ref)?.value, headerRefs, headerText: (ref) => cells.get(ref)?.header },
         );
         const passed = new Set(result.passed.map((p) => p.item));
         for (const r of result.rejected) {

@@ -15,6 +15,17 @@ export interface SheetSource {
     readonly blocks?: readonly { readonly name: string; readonly rows: RowRange }[];
     /** Колонка факультета в строке программы (у МАП — A): заполняет `faculty` манифеста вместо заголовка выше. */
     readonly facultyColumn?: string;
+    /** Колонки боковых таблиц листа (не про программу): во вход агентов не попадают. */
+    readonly sideColumns?: readonly string[];
+    /**
+     * Лист-карточка продукта (книга «Театральный факультет»): программа — только эти строки, остальные строки
+     * карточки (мастера, учебный план, вопросы) — контекст `cardRows`, а не программы.
+     */
+    readonly programRows?: readonly number[];
+    /** Название программы, если его нет в колонках названия (карточка продукта: название — сам лист). */
+    readonly title?: string;
+    /** Строки карточки, которые агент получает как связанные (`related`, relation `card`). */
+    readonly cardRows?: RowRange;
 }
 
 /**
@@ -87,9 +98,11 @@ export const PRICE_SOURCES: readonly SheetSource[] = [
         ],
     },
     // Дубайский филиал: B — код, C — направление, D — профиль; MBA и доп. образование — вне справочника уровней.
+    // M–O — боковые таблицы листа: «Дополнительные платежи / Стоимость» (рег. взнос, виза, страховка) и вопросы.
     {
         sheet: 'Дубай',
         nameColumns: ['C', 'D'],
+        sideColumns: ['M', 'N', 'O'],
         blocks: [
             { name: 'бакалавриат', rows: [3, 15] },
             { name: 'магистратура', rows: [16, 27] },
@@ -97,6 +110,24 @@ export const PRICE_SOURCES: readonly SheetSource[] = [
             { name: 'дополнительное образование', rows: [33, 60] },
         ],
     },
+    // Международка: филиалы Малайзии (бакалавриат 1–12, магистратура 13–19) и Таиланда (бакалавриат 20–60).
+    // J–R — боковые таблицы: доп. платежи Малайзии, ссылки и инструкции Таиланда. МБ есть только у Таиланда.
+    {
+        sheet: 'Международка',
+        nameColumns: ['C', 'D'],
+        blocks: [
+            { name: 'Малазийский филиал · бакалавриат', rows: [1, 12] },
+            { name: 'Малазийский филиал · магистратура', rows: [13, 19] },
+            { name: 'Тайский филиал · бакалавриат', rows: [20, 60] },
+        ],
+        sideColumns: ['J', 'K', 'L', 'M', 'N', 'O', 'P', 'Q', 'R'],
+    },
+    // Книга «Театральный факультет» (ТФ): лист — карточка одного продукта. Строка 4 — ID, цена за год, срок;
+    // строки 6+ — мастера, учебный план, площадка, прослушивание, вопросы (контекст для content.*).
+    // В строке 4 правее срока — контакт ответственного («По всем вопросам …: ФИО»): во вход не передаётся.
+    { sheet: 'Колледж', nameColumns: [], programRows: [4], title: 'Театральный факультет · Колледж', cardRows: [5, 60], sideColumns: ['E', 'F', 'G'] },
+    { sheet: 'Специалитет', nameColumns: [], programRows: [4], title: 'Театральный факультет · Специалитет', cardRows: [5, 60], sideColumns: ['G', 'H', 'I', 'J'] },
+    { sheet: 'Магистратура', nameColumns: [], programRows: [4], title: 'Театральный факультет · Магистратура', cardRows: [5, 60], sideColumns: ['G', 'H', 'I', 'J'] },
 ];
 
 /** Первая строка данных листа; для листов без описания в SHEET_LAYOUTS — 1. */
@@ -125,6 +156,8 @@ export const MB_SHEETS: readonly MbSheet[] = [
     { sheet: 'МБ квалификация', titleColumn: 'B', firstDataRow: firstDataRowOf('МБ квалификация') },
     // «МБ ПО» без пробела: строки 1-2 — шапка, D — образовательная программа. «МБ ПО » с пробелом не учитывается (D11).
     { sheet: 'МБ ПО', titleColumn: 'D', firstDataRow: 3 },
+    // МБ Тайского филиала: строка 2 — шапка, B — название программы
+    { sheet: 'МБ международка', titleColumn: 'B', firstDataRow: 3 },
 ];
 
 /**
@@ -138,10 +171,14 @@ const CURRENT_LINK_COLUMNS: Readonly<Record<string, string>> = {
 };
 
 /** Правила связей «прайс -> МБ» для живой книги ЦП: `LINK_RELATIONS` с поправкой колонок. */
-export const PRICE_LINK_RULES: readonly LinkRelationRule[] = LINK_RELATIONS.map((rule) => {
-    const column = CURRENT_LINK_COLUMNS[`${rule.sheet}!${rule.relation}`];
-    return column === undefined ? rule : { ...rule, column };
-});
+export const PRICE_LINK_RULES: readonly LinkRelationRule[] = [
+    ...LINK_RELATIONS.map((rule) => {
+        const column = CURRENT_LINK_COLUMNS[`${rule.sheet}!${rule.relation}`];
+        return column === undefined ? rule : { ...rule, column };
+    }),
+    // Международка: МБ только у Тайского филиала (I24 -> МБ международка!3); у Малайзии МБ нет — по названию не связываем
+    { sheet: 'Международка', column: 'I', relation: 'methodical_base', targetSheet: 'МБ международка', rows: [[20, 60]] },
+];
 
 /** Лист «МБ ПО » с пробелом не учитывается (D11); «МБ ПО» без пробела — учитывается. */
 export const EXCLUDED_SHEET_NAMES: ReadonlySet<string> = new Set(['МБ ПО ']);
