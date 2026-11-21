@@ -37,9 +37,10 @@ export class RetentionPolicy {
         return Retention.expiring(addDays(now, this.settings.recordingDays));
     }
 
-    /** Для зависшего удержания срок считается от его конца. */
-    effectiveExpiry(retention: Retention): Date {
+    /** Для закреплённого — `null` (бессрочно); для зависшего удержания срок считается от его конца. */
+    effectiveExpiry(retention: Retention): Date | null {
         const { expiresAt, heldUntil } = retention;
+        if (retention.isPinned) return null;
         if (expiresAt !== null) return expiresAt;
         // Недостижимо: Retention гарантирует ровно одно заданное поле.
         if (heldUntil === null) throw new InvalidRetentionError('Retention has no dates');

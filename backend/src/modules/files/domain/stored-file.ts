@@ -1,11 +1,17 @@
 import { AggregateRoot } from '../../../shared/ddd';
-import { FileGoneError, InvalidStoredFileError } from './errors';
+import {
+    FileAlreadyPinnedError,
+    FileGoneError,
+    FileKindNotPinnableError,
+    FilePinnedError,
+    InvalidStoredFileError,
+} from './errors';
 import { FileDeletedEvent, type FileDeletionCause } from './events/file-deleted.event';
 import { FileUploadedEvent } from './events/file-uploaded.event';
 import type { FileKind } from './file-kind';
 import type { FileName } from './file-name';
 import type { MediaType } from './media-type';
-import type { Retention } from './retention';
+import { Retention } from './retention';
 import type { RetentionPolicy } from './retention-policy';
 
 export const STORED_FILE_STATUSES = ['active', 'deleted'] as const;
@@ -116,6 +122,11 @@ export class StoredFile extends AggregateRoot<StoredFileProps> {
         return this.props.deletedAt;
     }
 
+    /** Закреплён за сущностью: бессрочно, пока файл не удалён. */
+    get isPinned(): boolean {
+        return this.props.retention.pinnedAt !== null && this.props.status === 'active';
+    }
+
     isDeleted(): boolean {
         return this.props.status === 'deleted';
     }
@@ -140,13 +151,28 @@ export class StoredFile extends AggregateRoot<StoredFileProps> {
         this.touch();
     }
 
-    isExpired(now: Date, policy: RetentionPolicy): boolean {
-        if (this.isDeleted()) return false;
-        return policy.effectiveExpiry(this.props.retention).getTime() <= now.getTime();
+    pin(now: Date): void {
+        if (this.isDeleted()) throw new FileGoneError(this.id);
+        if (this.kind === 'recording') throw new FileKindNotPinnableError(this.kind);
+        if (this.isPinned) throw new FileAlreadyPinnedError(this.id);
+        this.props.retention = Retention.pinned(now);
+        this.touch();
     }
 
-    markDeleted(now: Date, cause: FileDeletionCause): void {
+    isExpired(now: Date, policy: RetentionPolicy): boolean {
+        if (this.isDeleted()) return false;
+        const expiry = policy.effectiveExpiry(this.props.retention);
+        return expiry !== null && expiry.getTime() <= now.getTime();
+    }
+
+    /** Закреплённый файл удаляется владельцем только через API сущности (`viaEntity`). */
+    markDeleted(
+        now: Date,
+        cause: FileDeletionCause,
+        { viaEntity = false }: { viaEntity?: boolean } = {},
+    ): void {
         if (this.isDeleted()) return;
+        if (cause === 'owner' && this.isPinned && !viaEntity) throw new FilePinnedError(this.id);
         this.props.status = 'deleted';
         this.props.deletedAt = now;
         this.touch();
@@ -178,8 +204,13 @@ export class StoredFile extends AggregateRoot<StoredFileProps> {
                 'deletedAt must be set exactly when status is deleted',
             );
         }
-        if (status === 'active' && this.kind === 'document' && retention.expiresAt === null) {
-            throw new InvalidStoredFileError('An active document must have an expiry');
+        if (
+            status === 'active' &&
+            (this.kind === 'document' || this.kind === 'image') &&
+            retention.expiresAt === null &&
+            !retention.isPinned
+        ) {
+            throw new InvalidStoredFileError('An active document must have an expiry or be pinned');
         }
     }
 }

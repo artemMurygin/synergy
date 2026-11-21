@@ -105,6 +105,7 @@ describe.skipIf(adminUrl === undefined)('SlonikRequestQuery.listLinkedToSkill', 
 
     beforeEach(async () => {
         await client.query('DELETE FROM portal_requests');
+        await client.query('DELETE FROM stored_file');
         await client.query('DELETE FROM portal_skills');
         await client.query('DELETE FROM portal_agents');
         await client.query('DELETE FROM auth_user_profiles');
@@ -142,5 +143,134 @@ describe.skipIf(adminUrl === undefined)('SlonikRequestQuery.listLinkedToSkill', 
         });
         expect(second.author).toEqual({ id: noName, login: 'bob', fullName: 'bob' });
         expect(first.createdAt).toBeInstanceOf(Date);
+    });
+
+    describe('вложения и поля анкеты v2', () => {
+        async function addFile(
+            ownerId: string,
+            name: string,
+            kind: 'document' | 'image',
+            mediaType: string,
+            size: number,
+        ): Promise<string> {
+            const id = randomUUID();
+            await client.query(
+                `INSERT INTO stored_file
+                   (id, owner_id, original_name, media_type, kind, size_bytes, storage_key,
+                    pinned_at, uploaded_at)
+                 VALUES ($1, $2, $3, $4, $5, $6, $7, now(), now())`,
+                [id, ownerId, name, mediaType, kind, size, `key-${id}`],
+            );
+            return id;
+        }
+
+        async function addV2Request(authorId: string, createdAtSec: number): Promise<string> {
+            const id = randomUUID();
+            await client.query(
+                `INSERT INTO portal_requests
+                   (id, author_id, title, current_process, desired_outcome, data_sources,
+                    company_benefit, prior_usage_used, prior_usage_details,
+                    frequency_count, frequency_period, minutes_per_run, people_count,
+                    decision, created_at)
+                 VALUES ($1, $2, 'v2', 'процесс', 'результат', 'источники', 'польза',
+                         true, 'пробовали', 1, 'day', 5, 1, 'new', $3)`,
+                [id, authorId, new Date(Date.UTC(2026, 0, 1, 0, 0, createdAtSec))],
+            );
+            return id;
+        }
+
+        async function attach(requestId: string, fileId: string, position: number): Promise<void> {
+            await client.query(
+                'INSERT INTO portal_request_attachments (request_id, file_id, position) VALUES ($1, $2, $3)',
+                [requestId, fileId, position],
+            );
+        }
+
+        it('старая заявка: поля v2 и priorUsage равны null, вложения пустые', async () => {
+            const author = await addUser('old');
+            const id = await addRequest(author, 'старая', 1, null);
+            const view = await query.findView(id);
+            expect(view).toMatchObject({
+                currentProcess: 'd',
+                desiredOutcome: null,
+                dataSources: null,
+                companyBenefit: null,
+                priorUsage: null,
+                attachments: [],
+            });
+        });
+
+        it('заявка v2: три вложения по position, kind и status удалённого файла', async () => {
+            const author = await addUser('v2');
+            const id = await addV2Request(author, 1);
+            const doc = await addFile(
+                author,
+                'a.xlsx',
+                'document',
+                'application/vnd.ms-excel',
+                100,
+            );
+            const img = await addFile(author, 'b.png', 'image', 'image/png', 200);
+            const gone = await addFile(author, 'c.pdf', 'document', 'application/pdf', 300);
+            await attach(id, gone, 2);
+            await attach(id, doc, 0);
+            await attach(id, img, 1);
+            await client.query(
+                `UPDATE stored_file SET status = 'deleted', deleted_at = now() WHERE id = $1`,
+                [gone],
+            );
+
+            const view = await query.findView(id);
+
+            expect(view).toMatchObject({
+                desiredOutcome: 'результат',
+                dataSources: 'источники',
+                companyBenefit: 'польза',
+                priorUsage: { used: true, details: 'пробовали' },
+            });
+            expect(view?.attachments).toEqual([
+                {
+                    fileId: doc,
+                    name: 'a.xlsx',
+                    mediaType: 'application/vnd.ms-excel',
+                    kind: 'document',
+                    sizeBytes: 100,
+                    status: 'active',
+                },
+                {
+                    fileId: img,
+                    name: 'b.png',
+                    mediaType: 'image/png',
+                    kind: 'image',
+                    sizeBytes: 200,
+                    status: 'active',
+                },
+                {
+                    fileId: gone,
+                    name: 'c.pdf',
+                    mediaType: 'application/pdf',
+                    kind: 'document',
+                    sizeBytes: 300,
+                    status: 'deleted',
+                },
+            ]);
+        });
+
+        it('«Мои заявки»: вложения каждой из двух заявок', async () => {
+            const author = await addUser('list');
+            const first = await addV2Request(author, 1);
+            const second = await addV2Request(author, 2);
+            const f1 = await addFile(author, 'one.pdf', 'document', 'application/pdf', 10);
+            const f2 = await addFile(author, 'two.png', 'image', 'image/png', 20);
+            await attach(first, f1, 0);
+            await attach(second, f2, 0);
+
+            const page = await query.listByAuthor(author, { limit: 10, page: 0 });
+
+            expect(page.items.map((r) => [r.id, r.attachments.map((a) => a.fileId)])).toEqual([
+                [second, [f2]],
+                [first, [f1]],
+            ]);
+        });
     });
 });

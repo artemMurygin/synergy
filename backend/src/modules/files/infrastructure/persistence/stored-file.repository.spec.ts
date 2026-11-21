@@ -30,6 +30,11 @@ function withDatabase(url: string, database: string): string {
 const DAY = 86_400_000;
 const T0 = new Date('2026-01-01T00:00:00.000Z');
 const at = (days: number): Date => new Date(T0.getTime() + days * DAY);
+const MIME = {
+    document: 'application/pdf',
+    recording: 'audio/mpeg',
+    image: 'image/png',
+} as const;
 const UPLOAD_LISTENER = 'testing.file-uploaded-listener';
 
 class SilentWakeUp extends OutboxWakeUpPort {
@@ -49,7 +54,7 @@ describe.skipIf(adminUrl === undefined)('StoredFileRepository', () => {
     let owner: string;
 
     function upload(
-        kind: 'document' | 'recording',
+        kind: 'document' | 'recording' | 'image',
         now: Date = T0,
         overrides: { storageKey?: string; name?: string } = {},
     ): StoredFile {
@@ -59,7 +64,7 @@ describe.skipIf(adminUrl === undefined)('StoredFileRepository', () => {
                 id,
                 ownerId: owner,
                 name: FileName.of(overrides.name ?? 'Отчёт за квартал.pdf'),
-                mediaType: MediaType.of(kind === 'document' ? 'application/pdf' : 'audio/mpeg'),
+                mediaType: MediaType.of(MIME[kind]),
                 sizeBytes: 3 * 1024 ** 3,
                 storageKey: overrides.storageKey ?? `files/${id}`,
                 now,
@@ -190,6 +195,63 @@ describe.skipIf(adminUrl === undefined)('StoredFileRepository', () => {
 
         it('returns null for an unknown id', async () => {
             expect(await files.findById(randomUUID())).toBeNull();
+        });
+    });
+
+    describe('pinned files', () => {
+        it('round-trips a pinned document and image with isPinned', async () => {
+            const document = upload('document');
+            const image = upload('image');
+            document.pin(at(1));
+            image.pin(at(2));
+
+            await files.save(document);
+            await files.save(image);
+            const loadedDocument = await files.findById(document.id);
+            const loadedImage = await files.findById(image.id);
+
+            expect(loadedDocument?.isPinned).toBe(true);
+            expect(loadedDocument?.retention.pinnedAt).toEqual(at(1));
+            expect(loadedDocument?.retention.expiresAt).toBeNull();
+            expect(loadedDocument?.retention.heldUntil).toBeNull();
+            expect(loadedImage?.isPinned).toBe(true);
+            expect(loadedImage?.retention.pinnedAt).toEqual(at(2));
+        });
+
+        it('saves the pin of an already stored file', async () => {
+            const file = upload('document');
+            await files.save(file);
+
+            file.pin(at(1));
+            await files.save(file);
+
+            expect((await files.findById(file.id))?.isPinned).toBe(true);
+        });
+
+        it('does not return a pinned file with an old created_at from findExpired', async () => {
+            const pinned = upload('document', T0);
+            pinned.pin(at(1));
+            const due = upload('document', T0);
+            await files.save(pinned);
+            await files.save(due);
+
+            const expired = await files.findExpired(at(1000), policy, 100, null);
+
+            expect(expired.map((f) => f.id)).toEqual([due.id]);
+        });
+
+        it('keeps pinned_at on a deleted pinned file', async () => {
+            const file = upload('document');
+            file.pin(at(1));
+            await files.save(file);
+
+            file.markDeleted(at(2), 'owner', { viaEntity: true });
+            await files.save(file);
+            const loaded = await files.findById(file.id);
+
+            expect(loaded?.status).toBe('deleted');
+            expect(loaded?.isPinned).toBe(false);
+            expect(loaded?.retention.pinnedAt).toEqual(at(1));
         });
     });
 

@@ -42,6 +42,21 @@ const viewRow = z.object({
     skill_status: z.string().nullable(),
     reject_reason: z.string().nullable(),
     created_at: z.number(),
+    desired_outcome: z.string().nullable(),
+    data_sources: z.string().nullable(),
+    company_benefit: z.string().nullable(),
+    prior_usage_used: z.boolean().nullable(),
+    prior_usage_details: z.string().nullable(),
+    attachments: z.array(
+        z.object({
+            fileId: z.string(),
+            name: z.string(),
+            mediaType: z.string(),
+            kind: z.enum(['document', 'image']),
+            sizeBytes: z.coerce.number(),
+            status: z.enum(['active', 'deleted']),
+        }),
+    ),
 });
 
 const linkedRow = z.object({
@@ -65,7 +80,18 @@ const SELECT_VIEW = sql.fragment`
            rp.middle_name AS reviewer_middle_name, r.effort_hours,
            ${millis('r.taken_at', 'taken_at')}, r.skill_id, s.name AS skill_name, s.description AS skill_description,
            s.status AS skill_status, r.reject_reason,
-           ${millis('r.created_at', 'created_at')}
+           ${millis('r.created_at', 'created_at')},
+           r.desired_outcome, r.data_sources, r.company_benefit,
+           r.prior_usage_used, r.prior_usage_details,
+           COALESCE((
+               SELECT json_agg(json_build_object(
+                          'fileId', f.id, 'name', f.original_name, 'mediaType', f.media_type,
+                          'kind', f.kind, 'sizeBytes', f.size_bytes, 'status', f.status
+                      ) ORDER BY a.position)
+                 FROM portal_request_attachments a
+                 JOIN stored_file f ON f.id = a.file_id
+                WHERE a.request_id = r.id
+           ), '[]'::json) AS attachments
     FROM portal_requests r
     JOIN auth_users u ON u.id = r.author_id
     LEFT JOIN auth_user_profiles p ON p.user_id = r.author_id
@@ -122,7 +148,15 @@ function toView(raw: unknown): RequestView {
             row.author_login,
         ),
         title: row.title,
-        description: row.current_process,
+        currentProcess: row.current_process,
+        desiredOutcome: row.desired_outcome,
+        dataSources: row.data_sources,
+        companyBenefit: row.company_benefit,
+        priorUsage:
+            row.prior_usage_used === null
+                ? null
+                : { used: row.prior_usage_used, details: row.prior_usage_details },
+        attachments: row.attachments,
         frequency: { count: frequency.count, period: frequency.period },
         minutesPerRun: row.minutes_per_run,
         peopleCount: row.people_count,

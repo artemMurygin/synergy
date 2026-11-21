@@ -2,6 +2,16 @@ import type { RequestStatus } from '../request-status-policy';
 import type { FrequencyPeriod } from '../frequency';
 import type { Page, PageRequest } from './page';
 
+/** Вложение заявки; статус берётся из файла (удалённый файл остаётся в списке). */
+export interface RequestAttachmentView {
+    fileId: string;
+    name: string;
+    mediaType: string;
+    kind: 'document' | 'image';
+    sizeBytes: number;
+    status: 'active' | 'deleted';
+}
+
 /** Read-модель заявки: читается через JOIN, статус для автора выводится политикой. */
 export interface RequestView {
     id: string;
@@ -10,7 +20,15 @@ export interface RequestView {
     /** Фамилия, имя, отчество автора; без ФИО (или без профиля) равно логину. */
     authorFullName: string;
     title: string;
-    description: string;
+    /** Описание текущего процесса (у старых заявок прежнее описание). */
+    currentProcess: string;
+    /** Поля анкеты v2: null у заявок, поданных до расширения анкеты. */
+    desiredOutcome: string | null;
+    dataSources: string | null;
+    companyBenefit: string | null;
+    priorUsage: { used: boolean; details: string | null } | null;
+    /** В порядке position; у заявки без вложений пустой массив. */
+    attachments: RequestAttachmentView[];
     frequency: { count: number; period: FrequencyPeriod };
     minutesPerRun: number;
     peopleCount: number;

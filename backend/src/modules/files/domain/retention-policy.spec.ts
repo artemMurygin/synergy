@@ -50,6 +50,10 @@ describe('RetentionPolicy', () => {
         );
     });
 
+    it('has no effective expiry for a pinned retention', () => {
+        expect(policy.effectiveExpiry(Retention.pinned(now))).toBeNull();
+    });
+
     it.each([
         ['documentDays', { documentDays: 0, recordingDays: 1, maxHoldDays: 7 }],
         ['recordingDays', { documentDays: 30, recordingDays: -1, maxHoldDays: 7 }],
