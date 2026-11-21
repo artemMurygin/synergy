@@ -111,11 +111,23 @@ export const DICTIONARY_COLUMNS = [
     'Источник в первоисточниках',
     'Целевая сущность (черновик)',
     'Вопросы эксперту',
+    // change programs-unified-table-extras (D12): лист сводной таблицы, к шапке которого относится строка; пусто — лист программ
+    'Целевой лист',
 ] as const;
 
+/** Индекс колонки «Целевой лист» в словаре. */
+export const DICTIONARY_TARGET_COLUMN = DICTIONARY_COLUMNS.indexOf('Целевой лист');
+
 /** Строка словаря для нового поля (D2). */
-export function dictionaryRow(field: DictionaryField, column: string, target = ''): string[] {
-    return [field.id, column, '—', field.group, field.subgroup, field.title, '—', field.meaning, field.type, field.example, '', '', field.source, target, ''];
+export function dictionaryRow(field: DictionaryField, column: string, target = '', targetSheet = ''): string[] {
+    const row = [field.id, column, '—', field.group, field.subgroup, field.title, '—', field.meaning, field.type, field.example, '', '', field.source, target, ''];
+    return targetSheet === '' ? row : [...row, targetSheet];
+}
+
+/** Строка словаря относится к листу `sheet`: колонка «Целевой лист» равна ему (пусто — лист программ). */
+export function isDictionaryRowOf(cells: readonly string[], sheet: string): boolean {
+    const target = (cells[DICTIONARY_TARGET_COLUMN] ?? '').trim();
+    return target === '' ? sheet === SUMMARY.programsSheet : target === sheet;
 }
 
 /** Поле для агентов извлечения (`fields.json`). */
@@ -139,11 +151,11 @@ export function fieldKind(type: string): 'number' | 'text' {
 }
 
 /** Поля по строке 4 листа программ, дополненные смыслом, типом, значениями и источниками из словаря. */
-export function fieldsOf(programs: SheetGrid, dictionary: SheetGrid): FieldInfo[] {
+export function fieldsOf(programs: SheetGrid, dictionary: SheetGrid, sheet: string = SUMMARY.programsSheet): FieldInfo[] {
     const byId = new Map<string, readonly string[]>();
     for (const row of dictionary.rows.slice(1)) {
         const cells = row.map((c) => c.value);
-        if (cells[0]) byId.set(cells[0].trim(), cells);
+        if (cells[0] && isDictionaryRowOf(cells, sheet)) byId.set(cells[0].trim(), cells);
     }
     return headerColumns(programs).map((c) => {
         const d = byId.get(c.id) ?? [];
@@ -164,18 +176,17 @@ export function fieldsOf(programs: SheetGrid, dictionary: SheetGrid): FieldInfo[
     });
 }
 
-const PROGRAM_ID = /^ПРГ-(\d+)$/;
-
-/** Номера `ПРГ-NNNN` в колонке ID программ: следующий свободный — после максимального. */
-export function maxProgramNumber(grid: SheetGrid, idColumn = 0, firstDataRow: number = SUMMARY.firstDataRow): number {
+/** Номера `<префикс>-NNNN` (по умолчанию `ПРГ`) в колонке ID: следующий свободный — после максимального. */
+export function maxProgramNumber(grid: SheetGrid, idColumn = 0, firstDataRow: number = SUMMARY.firstDataRow, prefix = 'ПРГ'): number {
+    const pattern = new RegExp(`^${prefix}-(\\d+)$`);
     let max = 0;
     for (let r = firstDataRow - 1; r < grid.rows.length; r++) {
-        const match = PROGRAM_ID.exec(grid.rows[r]?.[idColumn]?.value.trim() ?? '');
+        const match = pattern.exec(grid.rows[r]?.[idColumn]?.value.trim() ?? '');
         if (match) max = Math.max(max, Number(match[1]));
     }
     return max;
 }
 
-export function programId(n: number): string {
-    return `ПРГ-${String(n).padStart(4, '0')}`;
+export function programId(n: number, prefix = 'ПРГ'): string {
+    return `${prefix}-${String(n).padStart(4, '0')}`;
 }

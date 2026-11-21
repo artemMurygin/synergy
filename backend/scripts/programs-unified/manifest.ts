@@ -13,7 +13,7 @@ export interface ManifestProgram {
     readonly title: string;
 }
 
-export type SkipKind = 'faculty-header' | 'note' | 'block-header' | 'empty-row' | 'no-title' | 'outside-blocks' | 'card';
+export type SkipKind = 'faculty-header' | 'note' | 'block-header' | 'empty-row' | 'no-title' | 'outside-blocks' | 'card' | 'merged-repeat';
 
 export interface ManifestSkip {
     readonly id: string;
@@ -108,6 +108,23 @@ const NOTE_PATTERNS: readonly RegExp[] = [
 
 export const isSheetNote = (text: string): boolean => NOTE_PATTERNS.some((pattern) => pattern.test(text));
 
+/**
+ * Строка ниже на листе повторяет шапку листа (`source.headerRows`): не меньше двух непустых ячеек совпадают
+ * с заголовком своей колонки, и таких не меньше половины непустых — это шапка следующего блока («Продукт старт обучения | Категория слушателей …»).
+ */
+function repeatsHeader(cells: readonly string[], headerRows: readonly (readonly string[])[]): boolean {
+    let same = 0;
+    let filled = 0;
+    cells.forEach((cell, c) => {
+        const text = clean(cell);
+        if (text === '') return;
+        filled += 1;
+        if (headerRows.some((h) => clean(h[c]) === text)) same += 1;
+    });
+    // строка данных может совпасть с шапкой в паре колонок («Набор групп», «УП+Презентация»): нужна хотя бы половина ячеек
+    return same >= 2 && same * 2 >= filled;
+}
+
 function blockOf(source: SheetSource, row: number): string | undefined {
     if (!source.blocks) return source.sheet;
     return source.blocks.find((block) => row >= block.rows[0] && row <= block.rows[1])?.name;
@@ -141,9 +158,17 @@ export function buildManifest(
             const nameColumns = source.nameColumns.map(columnIndex);
             const facultyColumn = source.facultyColumn === undefined ? undefined : columnIndex(source.facultyColumn);
             const last = lastNonEmptyRow(sheet.rows);
+            const headerRows = (source.headerRows ?? []).map((r) => sheet.rows[r - 1] ?? []);
             let faculty = '';
             let currentBlock = '';
-            for (let row = firstDataRow(source.sheet); row <= last; row += 1) {
+            let previousTitle = '';
+            const titleOf = (cells: readonly string[]): string =>
+                source.title ??
+                nameColumns
+                    .map((c) => clean(cells[c]))
+                    .filter(Boolean)
+                    .join(' / ');
+            for (let row = source.firstDataRow ?? firstDataRow(source.sheet); row <= last; row += 1) {
                 const cells = sheet.rows[row - 1] ?? [];
                 const id = `${book.id}!${sheet.name}!R${row}`;
                 const base = { id, book: book.id, sheet: sheet.name, row };
@@ -152,13 +177,24 @@ export function buildManifest(
                     if (currentBlock !== '') faculty = '';
                     currentBlock = block;
                 }
-                if (isBlockHeader(cells)) {
+                // явная строка карточки-продукта (заглушка, карточка) — программа, даже если похожа на заголовок
+                if (source.programRows?.includes(row) && block !== undefined && cells.some((cell) => clean(cell) !== '')) {
+                    programs.push({ ...base, block, faculty, title: titleOf(cells) || `${sheet.name.trim()} · строка ${row}` });
+                    continue;
+                }
+                if (isBlockHeader(cells) || source.blockHeaderRows?.includes(row) || (headerRows.length > 0 && repeatsHeader(cells, headerRows))) {
                     skipped.push({ ...base, kind: 'block-header', reason: 'шапка блока (заголовки колонок)' });
                     continue;
                 }
                 const header = headerText(cells, nameColumns);
                 if (header !== undefined && isSheetNote(header)) {
                     skipped.push({ ...base, kind: 'note', reason: `пометка листа, не факультет: ${header}` });
+                    continue;
+                }
+                const distinct = [...new Set(cells.map(clean).filter(Boolean))];
+                if (header === undefined && source.singleCellHeaders && distinct.length === 1 && block !== undefined && !source.programRows) {
+                    faculty = distinct[0];
+                    skipped.push({ ...base, kind: 'faculty-header', reason: `заголовок раздела (одна ячейка): ${distinct[0]}` });
                     continue;
                 }
                 if (header !== undefined) {
@@ -178,16 +214,16 @@ export function buildManifest(
                     skipped.push({ ...base, kind: 'card', reason: 'строка карточки продукта (контекст), не программа' });
                     continue;
                 }
-                const title =
-                    source.title ??
-                    nameColumns
-                        .map((c) => clean(cells[c]))
-                        .filter(Boolean)
-                        .join(' / ');
+                const title = titleOf(cells);
                 if (title === '') {
                     skipped.push({ ...base, kind: 'no-title', reason: 'нет названия программы' });
                     continue;
                 }
+                if (source.mergedRepeat && title === previousTitle && distinct.every((text) => text === title)) {
+                    skipped.push({ ...base, kind: 'merged-repeat', reason: `продолжение объединённой ячейки записи выше: ${title}` });
+                    continue;
+                }
+                previousTitle = title;
                 // факультет в своей колонке той же строки (МАП, колонка A) важнее заголовка выше
                 const ownFaculty = facultyColumn === undefined ? '' : clean(cells[facultyColumn]);
                 programs.push({ ...base, block, faculty: ownFaculty || faculty, title });

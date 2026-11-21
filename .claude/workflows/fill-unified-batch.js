@@ -1,7 +1,7 @@
 export const meta = {
   name: 'fill-unified-batch',
   description: 'Пачка заполнения сводной таблицы программ (change programs-unified-table, D6–D10): подготовка CLI, извлечение агентами по чанкам, валидация, исправление, выборочная проверка, новые поля, слияние, сверка, покрытие',
-  whenToUse: 'Пачки 1+ (лист прайса ЦП + его МБ) и пачка 0 (происхождение дизайна). args: { batch: "01-spo", book: "cp", sheet: "СПО", mbSheet: "МБ СПО" | mbSheets: ["МБ БАК", "МБ ПО", "МБ квалификация"], write?: false, sampleRate?: 0.1, chunk?: 15 } или { batch: "00-design", write?: false }. Дозаполнение полей уже слитой пачки по существующим chunk-NN.input.json: { batch: "01-spo", fieldsOnly: ["org.name", "program.level"], write?: false }. Без write:true в Google ничего не пишется (merge/provenance-design в --dry-run, add-fields не запускается).',
+  whenToUse: 'Пачки 1+ (лист прайса ЦП + его МБ), пачки второго прогона 1б (change programs-unified-table-extras: target "courses" — лист «Курсы и ДПО (новая шапка)», ID КРС-NNNN; target "reference" — «Справочники (новая шапка)», СПР-NNNN) и пачка 0 (происхождение дизайна). args: { batch: "01-spo", book: "cp", sheet: "СПО", mbSheet: "МБ СПО" | mbSheets: ["МБ БАК", "МБ ПО", "МБ квалификация"], target?: "programs" | "courses" | "reference", write?: false, sampleRate?: 0.1, chunk?: 15 } или { batch: "00-design", write?: false }. Дозаполнение полей уже слитой пачки по существующим chunk-NN.input.json: { batch: "01-spo", fieldsOnly: ["org.name", "program.level"], write?: false }. Без write:true в Google ничего не пишется (merge/provenance-design в --dry-run, add-fields не запускается).',
   phases: [
     { title: 'Prepare', detail: 'CLI: header, manifest, link, extract-input -> список чанков', model: 'haiku' },
     { title: 'Extract', detail: 'агент на чанк: chunk-NN.output.json и предложения новых полей', model: 'sonnet' },
@@ -33,6 +33,17 @@ const MB_SHEETS = Array.isArray(A.mbSheets) ? A.mbSheets : A.mbSheet ? [A.mbShee
 const MB_SHEET = MB_SHEETS.map((s) => '«' + s + '»').join(', ')
 const SAMPLE_RATE = typeof A.sampleRate === 'number' ? A.sampleRate : 0.1
 const CHUNK = A.chunk || 15
+// Целевой лист сводной таблицы (D12 change programs-unified-table-extras): programs — лист программ (ПРГ), courses — курсы и ДПО (КРС), reference — справочники (СПР)
+const TARGETS = {
+  programs: { sheet: 'Программы (новая шапка)', idPrefix: 'ПРГ', record: 'программа с дипломом', recordPlural: 'программ' },
+  courses: { sheet: 'Курсы и ДПО (новая шапка)', idPrefix: 'КРС', record: 'продукт (курс, программа ДПО, MBA, пакет, школьный или детский продукт)', recordPlural: 'продуктов' },
+  reference: { sheet: 'Справочники (новая шапка)', idPrefix: 'СПР', record: 'запись справочника (ставка, скидка, способ оплаты, группа продуктов, партнёр, конкурент, мероприятие, внешний источник)', recordPlural: 'записей' },
+}
+const TARGET = A.target || 'programs'
+if (!TARGETS[TARGET]) throw new Error('args.target: programs | courses | reference')
+const T = TARGETS[TARGET]
+const EXTRAS = TARGET !== 'programs'
+if (EXTRAS && (BATCH === '00-design' || Array.isArray(A.fieldsOnly))) throw new Error('args.target courses|reference: только обычная пачка (без 00-design и fieldsOnly)')
 const FIELDS_ONLY = Array.isArray(A.fieldsOnly) ? A.fieldsOnly : null
 if (FIELDS_ONLY && (DESIGN || FIELDS_ONLY.length === 0 || !FIELDS_ONLY.every((f) => typeof f === 'string' && /^[a-z][\w.]*$/.test(f)))) {
   throw new Error('args.fieldsOnly: непустой массив ID полей, например ["org.name", "program.level"]; для пачки 0 не поддерживается')
@@ -44,6 +55,8 @@ const BACKEND = ROOT + '/backend'
 const DIR = BACKEND + '/src/modules/price-policy-rag/data/unified/batches/' + BATCH
 const CLI = 'cd "' + BACKEND + '" && npm run -s programs:unified --'
 const CHANGE = ROOT + '/openspec/changes/programs-unified-table'
+const CHANGE_1B = ROOT + '/openspec/changes/programs-unified-table-extras'
+const TARGET_FLAG = EXTRAS ? ' --target ' + TARGET : ''
 const DOMAINS = '`docs.google.com`, `*.googleusercontent.com`, `sheets.googleapis.com`, `oauth2.googleapis.com`, `www.googleapis.com`'
 const NET = 'Команды CLI ходят в Google ключом сервисного аккаунта (GOOGLE_SERVICE_ACCOUNT_KEY_FILE из backend/.env, содержимое ключа не выводи и не читай). Если песочница отклонит сеть, повтори команду с allowed_domains: ' + DOMAINS + '. Строку про `keyFilename` в выводе игнорируй.'
 const CHEAP = { model: 'haiku', effort: 'low' }
@@ -229,7 +242,35 @@ const DECISION_RULES = [
 ].join('\n')
 
 // ---------- правила извлечения ----------
-const EXTRACT_RULES = [
+// Правила второго прогона (change programs-unified-table-extras, D12–D14): продукты и справочники вместо программ с дипломом
+const EXTRA_RULES = [
+  'Правила второго прогона (design.md D12–D14 в ' + CHANGE_1B + '/design.md; общие решения D1–D11 — в ' + CHANGE + '/design.md):',
+  '- Запись — ' + T.record + '. Одна строка манифеста = одна запись в programs (поле manifestId), даже если запись похожа на соседнюю (один курс у нескольких специальностей, тариф × форма): либо values, либо dropReason (почему строка не запись).',
+  '- Начни с sourceHint входа: там держатель, смысл колонок и особенности листа. Заголовок колонки — header ячейки (многоуровневый: «ОПТИМА / Со скидкой / Новый клиент (5%)»).',
+  '- Держатель (`product.holder` / `ref.holder`): из колонки «Держатель…», если она есть (`скопировано`); иначе выведи из контекста — sourceHint, книга (book входа), лист, заголовок раздела над строкой (facultyHeader): method `выведено`, note «по книге «…», лист «…»», source — ячейка названия записи. Если контекст держателя не называет — не заполняй.',
+  '- Направление / раздел (`product.direction`, `ref.section`): колонка «Сфера»/«Направление»/«Факультет» (`скопировано`) или заголовок раздела над строкой (facultyHeader: method `протянуто`, source = facultyHeader.ref). Пометки листа (notes[]) — не раздел.',
+  '- Вид программы (`product.kind`) — как в ячейке или заголовке раздела (ПП, ПК, ДО, ПО, МВА, СПЦ, СПО, ДПО, лагерь); не придумывай свои названия.',
+  '- Срок (любое поле `*.duration*`) — сразу в каноне: «N г» | «N г M мес» | «M мес» | «N нед» | «N дн». «6 месяцев» -> «6 мес», «12 месяцев» -> «1 г», «24 месяца» -> «2 г», «2 года» -> «2 г», «3 дня» -> «3 дн», «2 недели» -> «2 нед», «1 мес.» -> «1 мес». method `разобрано`, note — исходный текст. Неоднозначное («Смотри шпаргалку», «7-14 дней», «2/4 мес 5 декабря», «уточнить») не переводи и не записывай — опиши в notes.',
+  '- Срок и часы в одной ячейке («3 месяца (72 часа)», «24 месяца (1800 часов)», «520 часов (6 месяцев)») — два значения из одной ячейки: срок в `product.duration`, часы в `product.hours`, оба `разобрано`. Часы (`*.hours*`) — только число («256 в т.ч. 16 часов практики» -> «256», note с исходным текстом).',
+  '- Стоимость — цифры как в ячейке, без нормализации и пересчёта: «228 900 ₽» -> «228 900», «130.000» -> «130.000», «р.20 000» -> «20 000», «от 120 000» -> «120 000» с note «от». Несколько цен в ячейке («189 000 / 75 600», «Для студентов …: 12 500 ₽. Стандартная стоимость: 25 000 ₽», «43 000 ( с июля будет 60 000)») — каждая в своё поле по смыслу (основная — в `product.price`, остальные — предложи поля), `разобрано`. Цены тарифов и скидочные цены по категориям — отдельные поля по тарифу: `offer.<тариф>.price_base`, `offer.<тариф>.price_<категория>`, `offer.<тариф>.hours` (тариф латиницей: basic, optima, premium, …).',
+  '- Валюта (`product.currency`) — только если знак или слово валюты есть в ячейке цены или её заголовке («₽», «руб.», «р.», «$», «AED»): значение как в источнике, method `разобрано`. Валюту «по умолчанию» не выводи.',
+  '- Процент из xlsx-выгрузки приходит долей («0.15», «0.03»): пиши как в ячейке («0.15») с note «доля = 15%» — пересчитанное «15%» валидатор не подтвердит.',
+  '- «-», «—», «–» и пустая ячейка — пусто: прочерк значением не пиши никогда (валидатор отклонит dash-placeholder). «+» в колонке-признаке (трудоустройство, стажировки) — значение «Да», method `выведено`, note «в ячейке «+»». Слово «нет» — значение.',
+  '- Ссылки и материалы (презентация, учебный план, лендинг, бриф, промо-урок, ссылка держателя): значение — текст ячейки ровно как есть, гиперссылку — в hyperlink (`скопировано`); если текст ячейки — сам URL, значение = URL. Имя файла или ссылку не выдумывай; ячейку с несколькими ссылками («Презентация Учебный план») переноси одной строкой с одной из её гиперссылок, остальное — в notes.',
+  '- related с relation `card` — строки карточки или общие строки листа (педагоги, FAQ, «Стоимость любого курса - 7 500 руб.»): источник для описаний и общих значений, method `по ссылке`, source — ячейка этой строки. related с relation `methodical_base` (МБ) — описание в content.* целиком, method `по ссылке`.',
+  '- Тексты описаний (описание, УТП, о программе, преподаватели, для кого, результат) переносятся целиком, без сокращений и пересказа.',
+  '- Не переносить: контакты сотрудников (ФИО ответственных, телефоны, почта, Telegram), логины и пароли, доступы к демо-курсам, внутренние инструкции по оформлению сделок.',
+  '- Поле без колонки в fields.json — предложение нового поля (D2) по образцу: `product.*` — паспорт продукта, `offer.<тариф|форма>.*` — цены/часы/сроки тарифа, `content.*` — описания (about, teachers, disciplines, careers, audience, result, extra), `ref.*` — поля справочника (например ref.rate.<форма>.<уровень>, ref.discount.period). group — существующая группа шапки («Продукт», «Стоимость и срок», «Материалы», «Справочник») или новая («Тариф: Оптима», «Описание»).',
+  '- Не заполняй ' + (TARGET === 'reference' ? '`ref.id`' : '`product.id`') + ', service.batch, service.review_status — их ставит слияние.',
+].join('\n')
+
+const EXTRACT_RULES = EXTRAS ? [
+  '- Каждое значение берётся только из ячейки входа; source — её адрес ровно как в поле ref входа. Ячейки, которых нет во входе, использовать нельзя. Ячейки из redacted (секреты) не использовать.',
+  '- method — одно из: `скопировано` (ячейка целиком), `разобрано` (часть ячейки), `протянуто` (заголовок раздела: source = facultyHeader.ref), `по ссылке` (ячейка related: card или МБ), `выведено` (значения нет в ячейке, выведено по смыслу: note обязательна, такое значение всегда смотрит эксперт).',
+  '- Гиперссылка: если у ячейки-источника есть hyperlinks и поле про материал/ссылку (тип «текст + ссылка»), положи одну из них в hyperlink (ровно строкой из входа).',
+  '- Поле, для которого нет колонки в fields.json, не выдумывай и не подставляй в чужое поле: добавь предложение в файл предложений (см. ниже) и можешь выдать значение с этим новым fieldId — оно пройдёт валидацию и будет записано, только если поле утвердят.',
+  EXTRA_RULES,
+].join('\n') : [
   'Правила (design.md D1–D3, D6, D9 в ' + CHANGE + '/design.md):',
   '- Одна программа манифеста = одна запись в programs. Каждая программа входа должна быть в ответе: либо values, либо dropReason (почему строка не программа или не переносится).',
   '- Каждое значение берётся только из ячейки входа; source — её адрес ровно как в поле ref входа (`ЦП!СПО!H29`). Ячейки, которых нет во входе, использовать нельзя. Ячейки из redacted (секреты) не использовать.',
@@ -247,7 +288,12 @@ const EXTRACT_RULES = [
   DECISION_RULES,
 ].join('\n')
 
-const OUTPUT_FORMAT = [
+const OUTPUT_FORMAT = EXTRAS ? [
+  'Формат ответа (JSON-файл, UTF-8):',
+  '{ "chunk": N, "programs": [ { "manifestId": "ДПО МТИ!Общий реестр!R4", "values": [ { "fieldId": "product.name", "value": "Безопасность строительства", "source": "ДПО МТИ!Общий реестр!B4", "method": "скопировано" }, { "fieldId": "product.duration", "value": "4 мес", "source": "ДПО МТИ!Общий реестр!W4", "method": "разобрано", "note": "в ячейке «4 месяца»" } ] }, { "manifestId": "ДПО МТИ!Общий реестр!R9", "dropReason": "..." } ] }',
+  'Поля note и hyperlink можно опускать, если пусты.',
+  'Формат предложений новых полей — массив: [ { "id": "offer.optima.price_base", "group": "Тариф: Оптима", "subgroup": "", "title": "Базовая стоимость", "meaning": "...", "type": "деньги", "source": "ДПО МТИ: Общий реестр!K (ОПТИМА / Базовая стоимость)", "example": "50000" } ]. id — латиница через точки по образцу fields.json; type — «текст», «деньги», «число», «срок», «текст + ссылка».',
+].join('\n') : [
   'Формат ответа (JSON-файл, UTF-8):',
   '{ "chunk": N, "programs": [ { "manifestId": "ЦП!СПО!R29", "values": [ { "fieldId": "offer.pko.grade9.price_first_year", "value": "310 000", "source": "ЦП!СПО!H29", "method": "разобрано", "note": "", "hyperlink": "" } ] }, { "manifestId": "ЦП!СПО!R40", "dropReason": "..." } ] }',
   'Поля note и hyperlink можно опускать, если пусты.',
@@ -374,10 +420,10 @@ if (FIELDS_ONLY) {
 // ---------- 1. Prepare ----------
 phase('Prepare')
 const prep = await agent([
-  'Подготовка пачки ' + BATCH + ' сводной таблицы программ: книга ' + BOOK + ', лист прайса «' + SHEET + '»' + (MB_SHEET ? ', МБ ' + MB_SHEET : '') + '.',
+  'Подготовка пачки ' + BATCH + ' сводной таблицы (целевой лист «' + T.sheet + '»): книга ' + BOOK + ', лист-источник «' + SHEET + '»' + (MB_SHEET ? ', МБ ' + MB_SHEET : '') + '.',
   NET,
   'Выполни по порядку (из каждой команды бери JSON-итог):',
-  '1. `' + CLI + ' header --batch ' + BATCH + '` -> fields (заодно пишет словарь эксперта dictionary-values.json).',
+  '1. `' + CLI + ' header --batch ' + BATCH + TARGET_FLAG + '` -> fields (заодно пишет словарь эксперта dictionary-values.json' + (EXTRAS ? '; пачка привязывается к листу «' + T.sheet + '», ID ' + T.idPrefix + '-NNNN; ошибка «уже привязана к целевому листу» — верни ok=false' : '') + ').',
   '2. `' + CLI + ' manifest --book ' + BOOK + ' --sheet ' + SHEET + '` -> программ в манифесте.',
   '3. `' + CLI + ' link --book ' + BOOK + ' --sheet ' + SHEET + '` -> кратко способы связи с МБ (summary.byRelation) в linkSummary.',
   '4. `' + CLI + ' extract-input --book ' + BOOK + ' --sheet ' + SHEET + ' --batch ' + BATCH + ' --chunk ' + CHUNK + '` -> programs, existing (как строки «manifestId -> ПРГ»).',
@@ -394,9 +440,11 @@ log('Манифест: ' + prep.programs + ' программ, чанков: ' +
 // ---------- 2. Extract ----------
 phase('Extract')
 const extracted = await parallel(CHUNKS.map((c) => () => agent([
-  'Ты извлекаешь значения программ из сырых ячеек прайса ЦП и МБ в поля сводной таблицы (пачка ' + BATCH + ', чанк ' + c.chunk + ' из ' + CHUNKS.length + ', программ: ' + c.programs + ').',
+  (EXTRAS
+    ? 'Ты извлекаешь значения из сырых ячеек листа-источника в поля листа «' + T.sheet + '» сводной таблицы; запись — ' + T.record + ' (пачка ' + BATCH + ', чанк ' + c.chunk + ' из ' + CHUNKS.length + ', записей: ' + c.programs + ').'
+    : 'Ты извлекаешь значения программ из сырых ячеек прайса ЦП и МБ в поля сводной таблицы (пачка ' + BATCH + ', чанк ' + c.chunk + ' из ' + CHUNKS.length + ', программ: ' + c.programs + ').'),
   'Вход: `' + chunkPath(c.chunk, 'input') + '` (book и sheet — книга и лист-источник; программы с ячейками строки прайса: ref, column, header (многоуровневый заголовок колонки), value, hyperlinks; related — строки МБ/квалификации по итогу связи; block — блок листа; facultyHeader — заголовок факультета выше; notes — пометки листа над строкой; blockHeader — шапка блока).',
-  'Словарь полей: `' + DIR + '/fields.json` (id, column, group, subgroup, title, meaning, type, values, source). Прочитай его целиком перед работой. Словарь эксперта для «Вуза» и «Уровня»: `' + DICTIONARY_FILE + '`.',
+  'Словарь полей: `' + DIR + '/fields.json` (id, column, group, subgroup, title, meaning, type, values, source). Прочитай его целиком перед работой.' + (EXTRAS ? ' Во входе есть target (целевой лист) и sourceHint (подсказка по листу-источнику) — прочитай sourceHint первым.' : ' Словарь эксперта для «Вуза» и «Уровня»: `' + DICTIONARY_FILE + '`.'),
   EXTRACT_RULES,
   OUTPUT_FORMAT,
   'Запиши ответ в `' + chunkPath(c.chunk, 'output') + '` (перезапиши, если есть). Предложения новых полей — в `' + chunkPath(c.chunk, 'new-fields.proposed') + '` (пустой массив [], если предложений нет).',
@@ -457,8 +505,10 @@ const reviews = (await parallel(quota.map((q) => () => agent([
   'Файлы: вход `' + chunkPath(q.chunk, 'input') + '`, прошедшие значения `' + chunkPath(q.chunk, 'validated') + '` (programs[].values), словарь `' + DIR + '/fields.json`.',
   'Что проверить:',
   '1. Выборку из ' + q.sample + ' программ чанка (выбери разнообразно: разные факультеты и формы обучения, хотя бы одну строку на каждую форму, встречающуюся в чанке; программы с existingProgramId можно брать). Для каждой — все значения.',
-  '2. Плюс во всех программах чанка: все значения с method `выведено`; все значения программ, у которых related[relation=methodical_base].via — `по названию (ссылка неверна)`, `по названиям` или `переопределение`, а также с related[].crossedWith (перекрещённые ссылки — каждую такую программу отметь хотя бы `сомнением` с пояснением, какую строку МБ взяли) (проверь, что строка МБ действительно про эту программу: название, квалификация, факультет).',
-  'Для каждого значения сверь по сырым ячейкам входа: значение есть в ячейке source; смысл колонки (header ячейки) соответствует полю (meaning/title в fields.json): форма, база, первый год / следующие годы, гарантия трудоустройства; тексты МБ перенесены целиком и из правильной строки МБ.',
+  '2. Плюс во всех программах чанка: все значения с method `выведено`; все значения программ, у которых related[relation=methodical_base].via — `по названию (ссылка неверна)`, `по названиям` или `переопределение`, или note связи «название не сверено» (правило trustLink), а также с related[].crossedWith (перекрещённые ссылки — каждую такую программу отметь хотя бы `сомнением` с пояснением, какую строку МБ взяли) (проверь, что строка МБ действительно про эту программу: название, квалификация, факультет).',
+  (EXTRAS
+    ? 'Для каждого значения сверь по сырым ячейкам входа: значение есть в ячейке source; смысл колонки (header ячейки) соответствует полю (meaning/title в fields.json): тариф, категория скидки, форма, срок против часов, базовая цена против скидочной; держатель и раздел соответствуют sourceHint и заголовку раздела; тексты перенесены целиком; контактов сотрудников и доступов нет.'
+    : 'Для каждого значения сверь по сырым ячейкам входа: значение есть в ячейке source; смысл колонки (header ячейки) соответствует полю (meaning/title в fields.json): форма, база, первый год / следующие годы, гарантия трудоустройства; тексты МБ перенесены целиком и из правильной строки МБ.'),
   'Запиши находки в `' + chunkPath(q.chunk, 'review') + '`: { "findings": [ { "manifestId": "...", "fieldId": "...", "verdict": "ошибка" | "сомнение" | "ок", "comment": "..." } ] }. `ошибка` — только подтверждённая по ячейкам (такое значение исключается из слияния); `сомнение` — уходит эксперту; `ок` можно не перечислять. Если ошибок нет — findings: [].',
   'Не правь output/validated, CLI не запускай, в Google не пиши.',
   'Верни chunk, sampledPrograms (manifestId), checkedValues, errors, doubts, notes.',
@@ -470,9 +520,9 @@ log('Проверка: ошибок ' + reviewErrors + ' (исключаются
 // ---------- 6. Fields ----------
 phase('Fields')
 const fields = await agent([
-  'Слияние предложений новых полей словаря (D2) для пачки ' + BATCH + '.',
+  'Слияние предложений новых полей словаря (D2) для пачки ' + BATCH + ' (целевой лист «' + T.sheet + '»; строки словаря этого листа — с колонкой «Целевой лист»).',
   'Предложения: все файлы `' + DIR + '/chunk-NN.new-fields.proposed.json`. Текущий словарь: `' + DIR + '/fields.json` (колонки сводной таблицы).',
-  'Слей предложения без дублей: одно поле на один смысл и источник; если смысл уже покрыт полем fields.json — отклони с причиной «есть поле <id>». Отклони поля с секретами и поля, не относящиеся к программе с дипломом. Проверь, что id — латиница через точки по образцу fields.json, group — существующая группа шапки (или новая группа, если поле не подходит ни к одной), title — короткий заголовок для строки 3.',
+  'Слей предложения без дублей: одно поле на один смысл и источник; если смысл уже покрыт полем fields.json — отклони с причиной «есть поле <id>». Отклони поля с секретами и контактами сотрудников и поля, не относящиеся к записи листа «' + T.sheet + '» (' + T.record + '). Проверь, что id — латиница через точки по образцу fields.json, group — существующая группа шапки (или новая группа, если поле не подходит ни к одной), title — короткий заголовок для строки 3.',
   'Запиши утверждённые в `' + DIR + '/new-fields.approved.json` — массив объектов ровно с полями: id, group, subgroup (пустая строка, если нет), title, meaning, type, source, example. Если утверждать нечего — запиши [].',
   'Если какое-то утверждённое поле получило другой id, чем в предложениях, поправь fieldId этих значений в `' + DIR + '/chunk-NN.output.json` и затем выполни `' + CLI + ' validate --batch ' + BATCH + '` (сеть не нужна).',
   WRITE
@@ -484,7 +534,7 @@ const fields = await agent([
 // ---------- 7. Merge ----------
 phase('Merge')
 const merge = await agent([
-  'Слияние пачки ' + BATCH + ' в сводную таблицу (D7, D8).',
+  'Слияние пачки ' + BATCH + ' в лист «' + T.sheet + '» сводной таблицы (D7, D8; новые ID — ' + T.idPrefix + '-NNNN, лист берётся из target.json пачки).',
   NET,
   WRITE
     ? '1. `' + CLI + ' merge --batch ' + BATCH + '` — запись строк и «Происхождения». Если команда сообщает, что пачка уже слита или лист изменился (ревизия), НЕ повторяй и не обходи: верни ok=false и error.\n2. `' + CLI + ' reconcile --batch ' + BATCH + '` (код 2 = есть расхождения; перенеси ok и число mismatches).\n3. `' + CLI + ' coverage --batch ' + BATCH + '` (код 2 = расхождение покрытия не 0).'
@@ -498,6 +548,9 @@ phase('Report')
 const extractedValues = extractedOk.reduce((n, e) => n + (e.values || 0), 0)
 const report = {
   batch: BATCH,
+  target: TARGET,
+  sheet: T.sheet,
+  idPrefix: T.idPrefix,
   write: WRITE,
   ok: !!(merge && merge.ok),
   programs: { manifest: prep.programs, existing: (prep.existing || []).length, chunks: CHUNKS.length },

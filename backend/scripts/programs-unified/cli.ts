@@ -14,6 +14,8 @@
  *   npm run programs:unified -- provenance-design [--batch 00-design] [--dry-run]
  *   npm run programs:unified -- service-columns [--dry-run]
  *   npm run programs:unified -- registry [--dry-run]   (лист «Реестр листов»: все листы книг-источников и статус переноса)
+ *   npm run programs:unified -- init-target --target courses|reference [--dry-run]   (целевой лист 1б: начальная шапка и словарь, D12)
+ *   npm run programs:unified -- header --batch 1b-01-dpo-mti --target courses   (привязка пачки к целевому листу: target.json)
  *   npm run programs:unified -- highlight --programs ПРГ-0579,ПРГ-0580 --color yellow [--dry-run]   (заливка строк программ, значения не меняются)
  */
 import { existsSync } from 'node:fs';
@@ -26,6 +28,7 @@ import {
     extractInputCommand,
     fixCommand,
     headerCommand,
+    initTargetCommand,
     linkOptionsOf,
     mergeCommand,
     mergeDeferredCommand,
@@ -46,6 +49,7 @@ import type { Manifest } from './manifest';
 import { crossedLinks, linkPriceAll, type MbLinkResult } from './price-mb-link';
 import { sameSheet } from './sheet-names';
 import { SUMMARY } from './summary-table';
+import { TARGET_KEYS } from './targets';
 
 const BACKEND_DIR = resolve(__dirname, '../..');
 const LINKS_FILE = resolve(BACKEND_DIR, 'src/modules/price-policy-rag/raw-data-liks-list.json');
@@ -56,6 +60,12 @@ export const BATCHES_DIR = resolve(BACKEND_DIR, 'src/modules/price-policy-rag/da
 export const BOOKS: Readonly<Record<string, { readonly key: string; readonly id: string }>> = {
     cp: { key: 'Основная таблица с данными по Среднему и высшему образованию и все организации которые его предоставляют', id: 'ЦП' },
     theatre: { key: 'Театральный факультет', id: 'ТФ' },
+    // change programs-unified-table-extras (1б)
+    academy: { key: 'Академия Синергия', id: 'Академия' },
+    dpo: { key: 'ДПО', id: 'ДПО' },
+    'dpo-mti': { key: 'ДПО МТИ', id: 'ДПО МТИ' },
+    short: { key: 'Реестр короткосрочных курсов', id: 'РКК' },
+    basta: { key: 'Школа музыки Басты', id: 'Баста' },
 };
 
 export const COMMANDS = [
@@ -73,6 +83,7 @@ export const COMMANDS = [
     'fix',
     'registry',
     'highlight',
+    'init-target',
 ] as const;
 export type Command = (typeof COMMANDS)[number];
 
@@ -95,11 +106,14 @@ export interface CliArgs {
     readonly programs?: string[];
     /** `highlight --color`: имя цвета из `HIGHLIGHT_COLORS`. */
     readonly color?: string;
+    /** `header|extract-input|init-target --target`: целевой лист сводной таблицы (D12). */
+    readonly target?: string;
 }
 
 const NEEDS_SHEET: readonly Command[] = ['manifest', 'link', 'extract-input'];
 const NEEDS_BATCH: readonly Command[] = ['header', 'extract-input', 'validate', 'coverage', 'merge', 'add-fields', 'reconcile', 'fix'];
-const ALLOWS_DRY_RUN: readonly Command[] = ['merge', 'add-fields', 'provenance-design', 'service-columns', 'fix', 'registry', 'highlight'];
+const ALLOWS_DRY_RUN: readonly Command[] = ['merge', 'add-fields', 'provenance-design', 'service-columns', 'fix', 'registry', 'highlight', 'init-target'];
+const ALLOWS_TARGET: readonly Command[] = ['header', 'extract-input', 'init-target'];
 
 export function parseArgs(argv: readonly string[]): CliArgs {
     const [command, ...rest] = argv;
@@ -157,6 +171,10 @@ export function parseArgs(argv: readonly string[]): CliArgs {
         color = options.get('color') ?? '';
         if (!HIGHLIGHT_COLORS[color]) throw new Error(`--color: ${Object.keys(HIGHLIGHT_COLORS).join(' | ')}`);
     }
+    const target = options.get('target');
+    if (target !== undefined && !ALLOWS_TARGET.includes(cmd)) throw new Error(`--target поддерживается только подкомандами ${ALLOWS_TARGET.join(', ')}`);
+    if (target !== undefined && !(TARGET_KEYS as readonly string[]).includes(target)) throw new Error(`--target: ${TARGET_KEYS.join(' | ')}`);
+    if (cmd === 'init-target' && (target === undefined || target === 'programs')) throw new Error('init-target: нужен --target courses | reference');
     let chunk: number | undefined;
     if (cmd === 'extract-input') {
         chunk = Number(options.get('chunk') ?? '15');
@@ -175,6 +193,7 @@ export function parseArgs(argv: readonly string[]): CliArgs {
         ...(file ? { file: resolve(file) } : {}),
         ...(programs ? { programs } : {}),
         ...(color ? { color } : {}),
+        ...(target ? { target } : {}),
     };
 }
 
@@ -255,7 +274,7 @@ async function loadSourceBooks(tokens: TokenProvider): Promise<SourceBook[]> {
 }
 
 async function runReport(args: CliArgs): Promise<{ file: string; report: object }> {
-    const source = sourceOf(args.sheet);
+    const source = sourceOf(args.sheet, args.book);
     const loaded = await loadBook(args.book);
     const scoped = scopedManifest(loaded, source);
     let report: object;
@@ -289,9 +308,13 @@ export async function run(args: CliArgs, deps: CommandDeps & { readonly highligh
             return { summary: { ...(report as { summary: object }).summary, file }, exitCode: 0 };
         }
         case 'header':
-            return { summary: await headerCommand(deps, { batch }), exitCode: 0 };
+            return { summary: await headerCommand(deps, { batch, ...(args.target ? { target: args.target } : {}) }), exitCode: 0 };
+        case 'init-target': {
+            const r = await initTargetCommand(deps, { target: args.target ?? '', dryRun });
+            return { summary: { ...r, writes: r.writes.map((w) => `${w.op} ${w.sheet}`) }, exitCode: 0 };
+        }
         case 'extract-input': {
-            const result = await extractInputCommand(deps, { book: args.book, sheet: args.sheet, batch, chunk: args.chunk ?? 15 });
+            const result = await extractInputCommand(deps, { book: args.book, sheet: args.sheet, batch, chunk: args.chunk ?? 15, ...(args.target ? { target: args.target } : {}) });
             return { summary: result, exitCode: 0 };
         }
         case 'validate': {
@@ -429,6 +452,7 @@ async function main(): Promise<void> {
         batchesDir: BATCHES_DIR,
         summary: summaryGateway,
         highlight: summaryGateway,
+        sheets: summaryGateway,
         loadBook,
         log: (line) => console.log(line),
         registry: {

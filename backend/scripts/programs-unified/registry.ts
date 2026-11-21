@@ -22,6 +22,7 @@ export const STATUSES = {
     inProgress: 'В работе',
     remaining: 'Осталось (этот change)',
     secondRun: 'Второй прогон (1б)',
+    skipped: 'Не переносим',
     hidden: 'Не переносим (скрытый)',
     excluded: 'Не переносим (МБ ПО с пробелом)',
     undecided: 'Не решено',
@@ -77,6 +78,8 @@ export interface BatchState {
     readonly merged: boolean;
     /** Агенты уже работали (есть `chunk-*.output.json`) или подготовлена шапка (`fields.json`). */
     readonly inProgress: boolean;
+    /** Есть ответы агентов извлечения (`chunk-*.output.json`): у пачек 1б подготовка входов (dry-run) работой не считается. */
+    readonly extracted?: boolean;
     /** Перенесено программ: `coverage.json` (transferred) или `merge.json` (assigned). */
     readonly transferred?: number;
 }
@@ -116,6 +119,7 @@ export async function readBatchStates(batchesDir: string): Promise<Map<string, B
         const merge = await readJson(join(dir, 'merge.json'));
         const coverage = await readJson(join(dir, 'coverage.json'));
         const merged = merge !== undefined && merge.dryRun === false;
+        const extracted = files.some((f) => /^chunk-\d+\.output\.json$/.test(f));
         const transferred = !merged
             ? undefined
             : Array.isArray(coverage?.transferred)
@@ -128,7 +132,8 @@ export async function readBatchStates(batchesDir: string): Promise<Map<string, B
             ...(typeof manifest?.sheet === 'string' ? { sheet: manifest.sheet } : {}),
             ...(Array.isArray(manifest?.programs) ? { manifestPrograms: manifest.programs.length } : {}),
             merged,
-            inProgress: files.some((f) => /^chunk-\d+\.output\.json$/.test(f)) || files.includes('fields.json'),
+            inProgress: extracted || files.includes('fields.json'),
+            extracted,
             ...(transferred === undefined ? {} : { transferred }),
         });
     }
@@ -139,9 +144,12 @@ export async function readBatchStates(batchesDir: string): Promise<Map<string, B
 export function statusOf(sheet: { readonly title: string; readonly hidden: boolean }, plan: PlanEntry | undefined, batches: ReadonlyMap<string, BatchState>): RegistryStatus {
     if (sheet.hidden) return STATUSES.hidden;
     if (EXCLUDED_SHEET_NAMES.has(sheet.title)) return STATUSES.excluded;
+    if (plan?.scope === 'skip') return STATUSES.skipped;
     if (plan?.batch) {
         const state = batches.get(plan.batch);
         if (state?.merged) return STATUSES.transferred;
+        // пачка второго прогона: header и extract-input (dry-run) — ещё не работа, «В работе» — когда есть ответы агентов
+        if (plan.scope === '1b') return state?.extracted ? STATUSES.inProgress : STATUSES.secondRun;
         if (state?.inProgress) return STATUSES.inProgress;
         return STATUSES.remaining;
     }
@@ -150,7 +158,7 @@ export function statusOf(sheet: { readonly title: string; readonly hidden: boole
 }
 
 export function defaultTransfer(status: RegistryStatus): TransferChoice {
-    if (status === STATUSES.hidden || status === STATUSES.excluded) return 'Нет';
+    if (status === STATUSES.hidden || status === STATUSES.excluded || status === STATUSES.skipped) return 'Нет';
     if (status === STATUSES.undecided) return 'Не решено';
     return 'Да';
 }

@@ -76,6 +76,9 @@ const EPSILON = 1e-9;
 /** Связи прайса, которые ищутся скриптом: МБ, «МБ квалификация» (qualification_project), «МБ ПО» (profession). */
 export const PRICE_RELATIONS = ['methodical_base', 'qualification_project', 'profession'] as const;
 
+/** Пометка связи по ссылке без сверки названия (правило `trustLink`): строку МБ проверяет эксперт. */
+export const TRUSTED_LINK_NOTE = 'название не сверено: строка МБ взята по ссылке (правило trustLink)';
+
 function inRows(rule: LinkRelationRule, row: number): boolean {
     return rule.rows === undefined || rule.rows.some(([from, to]) => row >= from && row <= to);
 }
@@ -195,6 +198,8 @@ export function linkPriceByRelation(row: PriceRow, options: MbLinkOptions, relat
         const around = pool.filter((r) => sameSheet(r.sheet, targetSheet) && Math.abs(r.row - item.targetRow) <= LINK_NEIGHBOURHOOD);
         const nearest = bestByName(price.title, target && !around.includes(target) ? [...around, target] : around, near);
         if (target && nearest === target) return found('по ссылке', target, { link });
+        // правило с trustLink (МВА -> «МБ МВА»: короткие названия МБ не сверяются): цель ссылки принимается с пометкой
+        if (target && !nearest && (rule as { trustLink?: boolean }).trustLink) return found('по ссылке', target, { link, note: TRUSTED_LINK_NOTE });
         const byName = nearest ?? bestByName(price.title, pool, near);
         if (byName) return found('по названию (ссылка неверна)', byName, { link });
         const fallback = relation === 'methodical_base' ? overrideOf(price, options.overrides) : undefined;

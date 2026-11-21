@@ -36,11 +36,13 @@ import {
     type SheetsGateway,
 } from './sheet-merge';
 import { sameSheet } from './sheet-names';
-import { EXCLUDED_SHEET_NAMES, PRICE_LINK_RULES, PRICE_SOURCES, type SheetSource } from './sources';
+import { EXCLUDED_SHEET_NAMES, EXTRA_SOURCES, PRICE_LINK_RULES, PRICE_SOURCES, type SheetSource } from './sources';
 import {
     DESIGN_BATCH,
+    DICTIONARY_TARGET_COLUMN,
     dictionaryRow,
     fieldsOf,
+    isDictionaryRowOf,
     headerColumns,
     layoutOf,
     maxProgramNumber,
@@ -50,6 +52,7 @@ import {
     type FieldInfo,
     type HeaderColumn,
 } from './summary-table';
+import { resolveBatchTarget, TARGETS, type Target } from './targets';
 import { cellRef, columnIndex, columnLetter } from './types';
 
 /** Операции над сводной таблицей. */
@@ -68,6 +71,8 @@ export interface CommandDeps {
     readonly log: (line: string) => void;
     /** Подкоманда `registry`: лист «Реестр листов» и книги-источники. */
     readonly registry?: RegistryDeps;
+    /** Подкоманда `init-target`: поиск и создание листа сводной таблицы. */
+    readonly sheets?: { sheetState(title: string): Promise<unknown>; addSheet(title: string): Promise<number> };
 }
 
 export interface Write {
@@ -153,10 +158,20 @@ const ORIGIN_HEADER = ['ID программы', 'ID поля', 'Значение
 
 // ---------- общее ----------
 
-export function sourceOf(sheet: string): SheetSource {
-    const source = PRICE_SOURCES.find((s) => sameSheet(s.sheet, sheet));
-    if (!source) throw new Error(`Лист «${sheet}» не описан в PRICE_SOURCES`);
+/**
+ * Лист-источник: сначала листы второго прогона книги (`EXTRA_SOURCES`), затем прайсы первого (`PRICE_SOURCES`).
+ * Пробелы по краям имени («ЦИ и Соло ») можно не указывать, если лист однозначен.
+ */
+export function sourceOf(sheet: string, book?: string): SheetSource {
+    const pool = [...(book === undefined ? Object.values(EXTRA_SOURCES).flat() : (EXTRA_SOURCES[book] ?? [])), ...PRICE_SOURCES];
+    const source = pool.find((s) => sameSheet(s.sheet, sheet)) ?? pool.find((s) => s.sheet.trim() === sheet.trim());
+    if (!source) throw new Error(`Лист «${sheet}» не описан в EXTRA_SOURCES${book ? `[${book}]` : ''} и PRICE_SOURCES`);
     return source;
+}
+
+/** Целевой лист пачки (`target.json`, D12); `requested` — из `--target`. */
+export function batchTarget(deps: CommandDeps, batch: string, requested?: string): Promise<Target> {
+    return resolveBatchTarget(batchDir(deps, batch), requested);
 }
 
 /** Манифест одного листа: в отчёт попадают только сведения о самом листе. */
@@ -205,44 +220,54 @@ export const DICTIONARY_VALUES_FILE = 'dictionary-values.json';
 
 export async function headerCommand(
     deps: CommandDeps,
-    args: { batch: string },
-): Promise<{ file: string; fields: number; dictionary: Record<string, string[]> }> {
-    const [programs, dictionary] = await Promise.all([deps.summary.readGrid(SUMMARY.programsSheet), deps.summary.readGrid(SUMMARY.dictionarySheet)]);
-    const fields = fieldsOf(programs, dictionary);
+    args: { batch: string; target?: string },
+): Promise<{ file: string; fields: number; dictionary: Record<string, string[]>; target: string; sheet: string; idPrefix: string }> {
     const dir = batchDir(deps, args.batch);
     await mkdir(dir, { recursive: true });
+    const target = await batchTarget(deps, args.batch, args.target);
+    const [programs, dictionary] = await Promise.all([deps.summary.readGrid(target.sheet), deps.summary.readGrid(SUMMARY.dictionarySheet)]);
+    const fields = fieldsOf(programs, dictionary, target.sheet);
+    if (!fields.some((f) => f.id === target.idFieldId)) throw new Error(`В строке ${SUMMARY.headerIdRow} листа «${target.sheet}» нет колонки ${target.idFieldId}: сначала init-target`);
     const file = join(dir, 'fields.json');
     await writeJson(file, fields);
-    const values = dictionaryValuesOf(programs, fields);
+    // справочники эксперта («Вуз», «Уровень») — только у листа программ
+    const values: DictionaryValues = target.key === 'programs' ? dictionaryValuesOf(programs, fields) : { fields: {}, combinations: [] };
     await writeJson(join(dir, DICTIONARY_VALUES_FILE), values);
-    return { file, fields: fields.length, dictionary: values.fields };
+    return { file, fields: fields.length, dictionary: values.fields, target: target.key, sheet: target.sheet, idPrefix: target.idPrefix };
 }
 
 // ---------- extract-input ----------
 
 export async function extractInputCommand(
     deps: CommandDeps,
-    args: { book: string; sheet: string; batch: string; chunk: number },
-): Promise<{ dir: string; chunks: number; programs: number; existing: Record<string, string> }> {
-    const source = sourceOf(args.sheet);
-    const [loaded, grid] = await Promise.all([deps.loadBook(args.book), deps.summary.readGrid(SUMMARY.programsSheet)]);
-    const manifest = scopedManifest(loaded, source);
-    // программы дизайна этого листа уже есть в таблице: слияние их не перезапишет (D7)
-    const designs = designProgramsOf(grid).filter((d) => {
-        const sheet = designSheetOf(d.org, d.level);
-        return sheet !== undefined && sameSheet(sheet, source.sheet);
-    });
-    const design = matchDesignPrograms(designs, manifest.programs, rowCellsOf(loaded));
-    const existing = new Map<string, string>(design.matches.map((m) => [m.manifestId, m.programId]));
-    const chunks = buildChunkInputs({ loaded, source, manifest, linkOptions: linkOptionsOf(loaded), batch: args.batch, chunkSize: args.chunk, existing });
-
+    args: { book: string; sheet: string; batch: string; chunk: number; target?: string },
+): Promise<{ dir: string; chunks: number; programs: number; existing: Record<string, string>; target: string }> {
+    const source = sourceOf(args.sheet, args.book);
     const dir = batchDir(deps, args.batch);
     await mkdir(dir, { recursive: true });
+    const target = await batchTarget(deps, args.batch, args.target);
+    const expected = source.target ?? 'programs';
+    if (target.key !== expected) throw new Error(`Лист «${source.sheet}» идёт в целевой лист «${TARGETS[expected].sheet}», а пачка ${args.batch} привязана к «${target.sheet}» (header --target ${expected})`);
+    const loaded = await deps.loadBook(args.book);
+    const manifest = scopedManifest(loaded, source);
+    // программы дизайна этого листа уже есть в таблице: слияние их не перезапишет (D7); у листов 1б дизайна нет
+    let design: DesignMatchResult = { matches: [], unmatched: [] };
+    if (target.key === 'programs') {
+        const grid = await deps.summary.readGrid(target.sheet);
+        const designs = designProgramsOf(grid).filter((d) => {
+            const sheet = designSheetOf(d.org, d.level);
+            return sheet !== undefined && sameSheet(sheet, source.sheet);
+        });
+        design = matchDesignPrograms(designs, manifest.programs, rowCellsOf(loaded));
+    }
+    const existing = new Map<string, string>(design.matches.map((m) => [m.manifestId, m.programId]));
+    const chunks = buildChunkInputs({ loaded, source, manifest, linkOptions: linkOptionsOf(loaded), batch: args.batch, chunkSize: args.chunk, existing, target: target.key });
+
     for (const n of await chunkNumbers(dir, 'input')) await rm(join(dir, chunkFile(n, 'input')));
-    await writeJson(join(dir, 'manifest.json'), { book: args.book, sheet: source.sheet, programs: manifest.programs, skipped: manifest.skipped, skippedSheets: manifest.skippedSheets });
+    await writeJson(join(dir, 'manifest.json'), { book: args.book, sheet: source.sheet, target: target.key, programs: manifest.programs, skipped: manifest.skipped, skippedSheets: manifest.skippedSheets });
     await writeJson(join(dir, 'design-map.json'), design);
     for (const chunk of chunks) await writeJson(join(dir, chunkFile(chunk.chunk, 'input')), chunk);
-    return { dir, chunks: chunks.length, programs: manifest.programs.length, existing: Object.fromEntries(existing) };
+    return { dir, chunks: chunks.length, programs: manifest.programs.length, existing: Object.fromEntries(existing), target: target.key };
 }
 
 // ---------- validate ----------
@@ -428,13 +453,15 @@ export async function mergeCommand(deps: CommandDeps, args: { batch: string; dry
     const missingValidated = inputs.filter((n) => !have.has(n));
     if (!args.dryRun && missingValidated.length > 0) throw new Error(`Нет chunk-NN.validated.json для чанков ${missingValidated.join(', ')}: сначала validate`);
 
-    const grid = await deps.summary.readGrid(SUMMARY.programsSheet);
-    if (isAlreadyMerged(grid, args.batch)) throw new Error(`Пачка ${args.batch} уже слита в лист программ: повторное слияние запрещено`);
+    const target = await batchTarget(deps, args.batch);
+    const grid = await deps.summary.readGrid(target.sheet);
+    if (isAlreadyMerged(grid, args.batch)) throw new Error(`Пачка ${args.batch} уже слита в лист «${target.sheet}»: повторное слияние запрещено`);
     const columns = new Set(headerColumns(grid).map((c) => c.id));
     const findings = await reviewFindings(dir);
     const errors = new Map(findings.filter((f) => f.verdict === 'ошибка').map((f) => [`${f.manifestId}\u0000${f.fieldId}`, f]));
 
-    let next = maxProgramNumber(grid);
+    const idColumn = headerColumns(grid).find((c) => c.id === target.idFieldId)?.index ?? 0;
+    let next = maxProgramNumber(grid, idColumn, SUMMARY.firstDataRow, target.idPrefix);
     const assigned: MergeAssignment[] = [];
     const programs: BatchProgram[] = [];
     const skippedUnknownField: MergeReport['skippedUnknownField'] = [];
@@ -454,7 +481,7 @@ export async function mergeCommand(deps: CommandDeps, args: { batch: string; dry
                 }
             }
             if (values.length === 0) continue;
-            const id = p.existingProgramId ?? programId(++next);
+            const id = p.existingProgramId ?? programId(++next, target.idPrefix);
             assigned.push({ manifestId: p.manifestId, programId: id, existing: p.existingProgramId !== undefined });
             programs.push({ programId: id, values });
         }
@@ -462,13 +489,13 @@ export async function mergeCommand(deps: CommandDeps, args: { batch: string; dry
 
     const gateway = new RecordingGateway(deps.summary, !args.dryRun);
     const result = await mergeBatch(gateway, programs, {
-        programsSheet: SUMMARY.programsSheet,
+        programsSheet: target.sheet,
         originSheet: SUMMARY.originSheet,
         batch: args.batch,
-        idFieldId: SUMMARY.idFieldId,
+        idFieldId: target.idFieldId,
         headerIdRow: SUMMARY.headerIdRow,
     });
-    const programWrite = gateway.writes.find((w) => w.op === 'appendRows' && w.sheet === SUMMARY.programsSheet);
+    const programWrite = gateway.writes.find((w) => w.op === 'appendRows' && w.sheet === target.sheet);
     const originWrite = gateway.writes.find((w) => w.op === 'appendRows' && w.sheet === SUMMARY.originSheet);
     const originRows = (originWrite?.detail.rows as string[][] | undefined) ?? [];
     const report: MergeReport = {
@@ -586,10 +613,11 @@ async function fillEmptyCells(
 ): Promise<{ report: DeferredReport; originRows: string[][] }> {
     const assigned = new Map(merge.assigned.map((a) => [a.manifestId, a]));
 
-    const grid = await deps.summary.readGrid(SUMMARY.programsSheet);
+    const target = await batchTarget(deps, batch);
+    const grid = await deps.summary.readGrid(target.sheet);
     const columns = new Map(headerColumns(grid).filter((c) => c.id !== '').map((c) => [c.id, c.index]));
-    const idColumn = columns.get(SUMMARY.idFieldId);
-    if (idColumn === undefined) throw new Error(`В строке ${SUMMARY.headerIdRow} нет колонки ${SUMMARY.idFieldId}`);
+    const idColumn = columns.get(target.idFieldId);
+    if (idColumn === undefined) throw new Error(`В строке ${SUMMARY.headerIdRow} нет колонки ${target.idFieldId}`);
     const rowOf = new Map<string, number>();
     for (let r = SUMMARY.firstDataRow - 1; r < grid.rows.length; r++) {
         const id = grid.rows[r][idColumn]?.value.trim();
@@ -654,9 +682,9 @@ async function fillEmptyCells(
     const gateway = new RecordingGateway(deps.summary, !dryRun);
     if (cells.length > 0) {
         // проверка ревизии прямо перед записью: ячейки адресуются по строкам, найденным при чтении
-        const fresh = await deps.summary.readGrid(SUMMARY.programsSheet);
-        if (revisionOf(fresh) !== revisionOf(grid)) throw new RevisionConflictError(SUMMARY.programsSheet);
-        await gateway.writeCells(SUMMARY.programsSheet, cells);
+        const fresh = await deps.summary.readGrid(target.sheet);
+        if (revisionOf(fresh) !== revisionOf(grid)) throw new RevisionConflictError(target.sheet);
+        await gateway.writeCells(target.sheet, cells);
     }
     if (originRows.length > 0) await gateway.appendRows(SUMMARY.originSheet, lastFilledRow(origin) + 1, originRows);
 
@@ -747,15 +775,16 @@ export async function fixCommand(deps: CommandDeps, args: { batch: string; file:
         seen.add(key);
     }
 
-    const grid = await deps.summary.readGrid(SUMMARY.programsSheet);
+    const target = await batchTarget(deps, args.batch);
+    const grid = await deps.summary.readGrid(target.sheet);
     const columns = new Map(headerColumns(grid).filter((c) => c.id !== '').map((c) => [c.id, c.index]));
-    const idColumn = columns.get(SUMMARY.idFieldId);
-    if (idColumn === undefined) throw new Error(`В строке ${SUMMARY.headerIdRow} нет колонки ${SUMMARY.idFieldId}`);
+    const idColumn = columns.get(target.idFieldId);
+    if (idColumn === undefined) throw new Error(`В строке ${SUMMARY.headerIdRow} нет колонки ${target.idFieldId}`);
     const rowOf = new Map<string, number>();
     for (let r = SUMMARY.firstDataRow - 1; r < grid.rows.length; r++) {
         const id = grid.rows[r][idColumn]?.value.trim();
         if (!id) continue;
-        if (rowOf.has(id)) throw new Error(`ID ${id} встречается в листе программ дважды: запись остановлена`);
+        if (rowOf.has(id)) throw new Error(`ID ${id} встречается в листе «${target.sheet}» дважды: запись остановлена`);
         rowOf.set(id, r + 1);
     }
     const origin = await deps.summary.readGrid(SUMMARY.originSheet);
@@ -812,9 +841,9 @@ export async function fixCommand(deps: CommandDeps, args: { batch: string; file:
 
     const gateway = new RecordingGateway(deps.summary, !args.dryRun);
     if (cells.length > 0) {
-        const fresh = await deps.summary.readGrid(SUMMARY.programsSheet);
-        if (revisionOf(fresh) !== revisionOf(grid)) throw new RevisionConflictError(SUMMARY.programsSheet);
-        await gateway.writeCells(SUMMARY.programsSheet, cells);
+        const fresh = await deps.summary.readGrid(target.sheet);
+        if (revisionOf(fresh) !== revisionOf(grid)) throw new RevisionConflictError(target.sheet);
+        await gateway.writeCells(target.sheet, cells);
     }
     if (originRows.length > 0) await gateway.appendRows(SUMMARY.originSheet, lastFilledRow(origin) + 1, originRows);
 
@@ -878,7 +907,7 @@ export async function addFieldsCommand(
 ): Promise<{ added: { id: string; column: string }[]; reused: string[]; writes: Write[] }> {
     const dir = batchDir(deps, args.batch);
     const approved = (await readJsonIfExists<DictionaryField[]>(join(dir, 'new-fields.approved.json'))) ?? [];
-    return insertDictionaryFields(deps, approved, args.dryRun);
+    return insertDictionaryFields(deps, approved, args.dryRun, await batchTarget(deps, args.batch));
 }
 
 /** Лист без указанных колонок (0-based): для разбора шапки без колонок-заготовок. */
@@ -909,8 +938,10 @@ async function insertDictionaryFields(
     deps: CommandDeps,
     fields: readonly DictionaryField[],
     dryRun: boolean,
+    target: Target = TARGETS.programs,
 ): Promise<{ added: { id: string; column: string }[]; reused: string[]; writes: Write[] }> {
-    const live = await deps.summary.readGrid(SUMMARY.programsSheet);
+    const sheet = target.sheet;
+    const live = await deps.summary.readGrid(sheet);
     const placeholders = placeholderColumns(live, headerColumns(live));
     const grid = withoutColumns(live, placeholders);
     const columns = headerColumns(grid);
@@ -934,28 +965,31 @@ async function insertDictionaryFields(
                 `Пустые колонки ${placeholders.map(columnLetter).join(', ')} не совпадают с планом вставки ${planned.map(columnLetter).join(', ')}: запись остановлена`,
             );
         }
-        await gateway.writeHeader(SUMMARY.programsSheet, buildHeader(finalLayout, [...dictionary, ...fresh]));
+        await gateway.writeHeader(sheet, buildHeader(finalLayout, [...dictionary, ...fresh]));
     } else if (dryRun) {
         // план без записи: те же вставки, что сделал бы applyFieldInsertion
         let current = [...layout];
         for (const f of fresh) {
             const nextLayout = insertFields(current, [f]);
-            await gateway.insertColumns(SUMMARY.programsSheet, nextLayout.findIndex((c) => c.id === f.id), 1);
+            await gateway.insertColumns(sheet, nextLayout.findIndex((c) => c.id === f.id), 1);
             current = nextLayout;
         }
-        await gateway.writeHeader(SUMMARY.programsSheet, buildHeader(current, [...dictionary, ...fresh]));
+        await gateway.writeHeader(sheet, buildHeader(current, [...dictionary, ...fresh]));
         finalLayout = current;
     } else {
-        finalLayout = await applyFieldInsertion(gateway, SUMMARY.programsSheet, layout, fresh, dictionary);
+        finalLayout = await applyFieldInsertion(gateway, sheet, layout, fresh, dictionary);
     }
     const letterOf = new Map(finalLayout.map((c, i) => [c.id, columnLetter(i)]));
 
     const dict = await deps.summary.readGrid(SUMMARY.dictionarySheet);
-    const known = new Set(dict.rows.slice(1).map((r) => r[0]?.value.trim() ?? ''));
-    const newRows = fresh.filter((f) => !known.has(f.id)).map((f) => dictionaryRow(f, letterOf.get(f.id) ?? ''));
+    // строки словаря своего целевого листа (D12): у разных листов могут быть одинаковые ID полей
+    const own = (r: readonly { value: string }[]): boolean => isDictionaryRowOf(r.map((c) => c.value), sheet);
+    const known = new Set(dict.rows.slice(1).filter(own).map((r) => r[0]?.value.trim() ?? ''));
+    const targetSheet = target.key === 'programs' ? '' : sheet;
+    const newRows = fresh.filter((f) => !known.has(f.id)).map((f) => dictionaryRow(f, letterOf.get(f.id) ?? '', '', targetSheet));
     const last = lastFilledRow(dict);
-    // буквы колонок существующих строк словаря сдвигаются вместе со вставкой
-    const letters = dict.rows.slice(1, last).map((r) => [letterOf.get(r[0]?.value.trim() ?? '') ?? r[1]?.value ?? '']);
+    // буквы колонок существующих строк словаря сдвигаются вместе со вставкой (только строки своего листа)
+    const letters = dict.rows.slice(1, last).map((r) => [(own(r) ? letterOf.get(r[0]?.value.trim() ?? '') : undefined) ?? r[1]?.value ?? '']);
     if (letters.some((l, i) => l[0] !== (dict.rows[i + 1]?.[1]?.value ?? ''))) await gateway.writeRange(SUMMARY.dictionarySheet, 2, 1, letters);
     if (newRows.length > 0) await gateway.appendRows(SUMMARY.dictionarySheet, last + 1, newRows);
     return { added: fresh.map((f) => ({ id: f.id, column: letterOf.get(f.id) ?? '' })), reused: placeholders.map(columnLetter), writes: gateway.writes };
@@ -1029,11 +1063,12 @@ export async function reconcileCommand(deps: CommandDeps, args: { batch: string 
     };
     const programs = merge.programs.map((p) => ({ programId: p.programId, values: withFixes(p.programId, existing.has(p.programId) ? [] : [...p.values, ...(extra.get(p.programId) ?? [])]) }));
     for (const programId of fixed.keys()) if (!programs.some((p) => p.programId === programId)) programs.push({ programId, values: withFixes(programId, []) });
-    const grid = await deps.summary.readGrid(SUMMARY.programsSheet);
+    const target = await batchTarget(deps, args.batch);
+    const grid = await deps.summary.readGrid(target.sheet);
     const report = reconcile(
         grid,
         programs.filter((p) => p.values.length > 0 || !existing.has(p.programId)),
-        { idFieldId: SUMMARY.idFieldId, headerIdRow: SUMMARY.headerIdRow },
+        { idFieldId: target.idFieldId, headerIdRow: SUMMARY.headerIdRow },
     );
     await writeJson(join(dir, 'reconcile.json'), report);
     return report;
@@ -1104,4 +1139,62 @@ export async function provenanceDesignCommand(deps: CommandDeps, args: { batch: 
     ];
     await writeFile(join(dir, args.dryRun ? 'provenance-design-plan.md' : 'provenance-design.md'), `${md.join('\n')}\n`);
     return report;
+}
+
+// ---------- init-target (D12) ----------
+
+export interface InitTargetReport {
+    readonly target: string;
+    readonly sheet: string;
+    readonly dryRun: boolean;
+    /** Лист создан (или будет создан в --dry-run). */
+    readonly created: boolean;
+    /** Шапка записана (лист был пуст). */
+    readonly headerWritten: boolean;
+    readonly fields: string[];
+    readonly dictionaryRows: number;
+    readonly writes: Write[];
+}
+
+/**
+ * Целевой лист второго прогона (D12): лист с начальной шапкой (паспорт записи, строки 1–4) и строки словаря
+ * с колонкой «Целевой лист». Уже заполненную шапку не трогает (повторный запуск ничего не пишет); остальные
+ * поля добавляет `add-fields` (D2). Лист программ и «Лист2» не трогаются.
+ */
+export async function initTargetCommand(deps: CommandDeps, args: { target: string; dryRun: boolean }): Promise<InitTargetReport> {
+    const target = TARGETS[args.target as keyof typeof TARGETS];
+    if (!target || target.key === 'programs') throw new Error('init-target: --target courses | reference');
+    if (!deps.sheets) throw new Error('init-target: не задан доступ к листам таблицы');
+    const gateway = new RecordingGateway(deps.summary, !args.dryRun);
+    const exists = (await deps.sheets.sheetState(target.sheet)) !== undefined;
+    if (!exists && !args.dryRun) await deps.sheets.addSheet(target.sheet);
+    const fields = target.initialFields;
+    const layout = fields.map((f) => ({ id: f.id, group: f.group }));
+    let headerWritten = false;
+    const grid: SheetGrid = exists ? await deps.summary.readGrid(target.sheet) : { rows: [] };
+    if (grid.rows.some((row) => row.some((c) => c.value.trim() !== ''))) {
+        const ids = headerColumns(grid).map((c) => c.id);
+        if (!ids.includes(target.idFieldId)) throw new Error(`Лист «${target.sheet}» не пуст, но в строке ${SUMMARY.headerIdRow} нет ${target.idFieldId}: запись остановлена`);
+    } else {
+        await gateway.writeHeader(target.sheet, buildHeader(layout, fields));
+        headerWritten = true;
+    }
+
+    const dict = await deps.summary.readGrid(SUMMARY.dictionarySheet);
+    if ((dict.rows[0]?.[DICTIONARY_TARGET_COLUMN]?.value ?? '').trim() === '') {
+        await gateway.writeRange(SUMMARY.dictionarySheet, 1, DICTIONARY_TARGET_COLUMN, [['Целевой лист']]);
+    }
+    const known = new Set(dict.rows.slice(1).filter((r) => isDictionaryRowOf(r.map((c) => c.value), target.sheet)).map((r) => r[0]?.value.trim() ?? ''));
+    const rows = fields.filter((f) => !known.has(f.id)).map((f) => dictionaryRow(f, columnLetter(layout.findIndex((c) => c.id === f.id)), '', target.sheet));
+    if (rows.length > 0) await gateway.appendRows(SUMMARY.dictionarySheet, lastFilledRow(dict) + 1, rows);
+    return {
+        target: target.key,
+        sheet: target.sheet,
+        dryRun: args.dryRun,
+        created: !exists,
+        headerWritten,
+        fields: fields.map((f) => f.id),
+        dictionaryRows: rows.length,
+        writes: gateway.writes,
+    };
 }

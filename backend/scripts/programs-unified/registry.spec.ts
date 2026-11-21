@@ -128,8 +128,8 @@ describe('readBatchStates', () => {
         await mkdir(join(dir, '11-tf'));
         await writeFile(join(dir, '11-tf', 'chunk-01.input.json'), '{}');
         const states = await readBatchStates(dir);
-        expect(states.get('01-spo')).toEqual({ id: '01-spo', sheet: 'СПО', manifestPrograms: 3, merged: true, inProgress: false, transferred: 2 });
-        expect(states.get('10-intl')).toMatchObject({ merged: false, inProgress: true });
+        expect(states.get('01-spo')).toEqual({ id: '01-spo', sheet: 'СПО', manifestPrograms: 3, merged: true, inProgress: false, extracted: false, transferred: 2 });
+        expect(states.get('10-intl')).toMatchObject({ merged: false, inProgress: true, extracted: true });
         expect(states.get('11-tf')).toMatchObject({ merged: false, inProgress: false });
     });
 });

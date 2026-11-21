@@ -65,6 +65,10 @@ export interface ChunkInput {
     readonly chunks: number;
     readonly book: string;
     readonly sheet: string;
+    /** Целевой лист сводной таблицы (D12), если не лист программ. */
+    readonly target?: string;
+    /** Подсказка по листу-источнику: держатель, смысл колонок (`SheetSource.hint`). */
+    readonly sourceHint?: string;
     readonly programs: readonly ChunkProgram[];
 }
 
@@ -77,6 +81,8 @@ export interface ExtractInputOptions {
     readonly chunkSize: number;
     /** manifestId -> ПРГ-NNNN существующей программы. */
     readonly existing?: ReadonlyMap<string, string>;
+    /** Ключ целевого листа (D12): попадает во вход агентов. */
+    readonly target?: string;
 }
 
 const clean = (text: string): string => text.replace(/[\s ]+/g, ' ').trim();
@@ -91,6 +97,13 @@ export function headerRowsOf(sheet: string): number[] {
     const rows = key === undefined ? undefined : SHEET_LAYOUTS[key]?.headerRows;
     if (rows) return [...rows];
     return Array.from({ length: Math.max(0, firstDataRowOf(sheet) - 1) }, (_, i) => i + 1);
+}
+
+/** Строки шапки листа-источника: явные `headerRows`, строки выше `firstDataRow` источника, иначе по `SHEET_LAYOUTS`. */
+export function sourceHeaderRows(source: SheetSource): number[] {
+    if (source.headerRows) return [...source.headerRows];
+    if (source.firstDataRow !== undefined) return Array.from({ length: Math.max(0, source.firstDataRow - 1) }, (_, i) => i + 1);
+    return headerRowsOf(source.sheet);
 }
 
 /** Многоуровневый заголовок колонки: различающиеся непустые значения строк шапки сверху вниз через « / ». */
@@ -166,7 +179,7 @@ export function buildChunkInputs(options: ExtractInputOptions): ChunkInput[] {
     if (!sheet) throw new Error(`Лист «${source.sheet}» не найден в книге ${loaded.book.id}`);
     const bookId = loaded.book.id;
     const links = hyperlinkIndex(loaded);
-    const topHeaders = columnHeaders(sheet, headerRowsOf(source.sheet));
+    const topHeaders = columnHeaders(sheet, sourceHeaderRows(source));
     const skipped = manifest.skipped.filter((s) => sameSheet(s.sheet, sheet.name));
     const headersOf = new Map<string, string[]>();
     const relatedHeaders = (name: string, target: SheetData): string[] => {
@@ -199,6 +212,9 @@ export function buildChunkInputs(options: ExtractInputOptions): ChunkInput[] {
         blockHeaders.forEach((h, c) => {
             headers[c] ||= h;
         });
+        // колонки с контактами сотрудников (по заголовку) не передаются (D9)
+        const programSide = new Set(sideColumns);
+        if (source.excludeHeaders) headers.forEach((h, c) => source.excludeHeaders?.test(h) && programSide.add(columnLetter(c)));
         const linkResults: readonly MbLinkResult[] = linksOf.get(p.row) ?? [];
         const related: RelatedRow[] = linkResults.map((result) => {
             const target = result.targetSheet === undefined ? undefined : sheetOf(loaded, result.targetSheet);
@@ -245,7 +261,7 @@ export function buildChunkInputs(options: ExtractInputOptions): ChunkInput[] {
             ...(blockHeaderCell ? { blockHeader: blockHeaderCell } : {}),
             ...(existing ? { existingProgramId: existing } : {}),
             ...(notes.length > 0 ? { notes } : {}),
-            cells: rowCells(bookId, sheet, p.row, headers, links, redacted, sideColumns),
+            cells: rowCells(bookId, sheet, p.row, headers, links, redacted, programSide),
             related,
             redacted,
         };
@@ -258,6 +274,8 @@ export function buildChunkInputs(options: ExtractInputOptions): ChunkInput[] {
         chunks: parts.length,
         book: bookId,
         sheet: sheet.name,
+        ...(options.target && options.target !== 'programs' ? { target: options.target } : {}),
+        ...(source.hint ? { sourceHint: source.hint } : {}),
         programs: part.map(toChunkProgram),
     }));
 }
