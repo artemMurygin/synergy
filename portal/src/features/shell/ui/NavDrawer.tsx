@@ -1,4 +1,4 @@
-import { useRef } from "react";
+import { useRef, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import { useModalBehavior } from "@/components/ui/use-modal-behavior";
 import { cn } from "@/lib/utils";
@@ -15,14 +15,16 @@ interface NavDrawerProps {
   user: NavUser;
   onLogout: () => void;
   id: string;
+  /** Receives focus on close when the opener was not focused (Safari does not focus buttons on click) */
+  menuButtonRef?: RefObject<HTMLElement | null>;
 }
 
 const FOCUS = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
 /** Nav Drawer: modal side panel (280px) over a full-page scrim, opened from the mobile top bar. */
-export function NavDrawer({ open, onClose, groups, queueCount, user, onLogout, id }: NavDrawerProps) {
+export function NavDrawer({ open, onClose, groups, queueCount, user, onLogout, id, menuButtonRef }: NavDrawerProps) {
   const panelRef = useRef<HTMLDivElement>(null);
-  useModalBehavior(panelRef, { open, onClose });
+  useModalBehavior(panelRef, { open, onClose, returnFocusFallback: menuButtonRef });
 
   if (!open) return null;
 

@@ -44,6 +44,7 @@ export function NavMenu({ collapsed, onToggleCollapsed }: NavMenuProps) {
         <MobileTopBar onOpenMenu={openDrawer} menuOpen={open} menuButtonRef={menuButtonRef} menuId={drawerId} />
         <NavDrawer
           id={drawerId}
+          menuButtonRef={menuButtonRef}
           open={open}
           onClose={closeDrawer}
           groups={groups}

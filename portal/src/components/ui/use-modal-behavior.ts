@@ -13,7 +13,7 @@ export interface ModalBehaviorOptions {
   dismissible?: boolean
   /** false: body scroll stays untouched */
   lockScroll?: boolean
-  /** Receives focus on close when the element active at open time is no longer in the DOM */
+  /** Receives focus on close when no element (other than body) was active at open time, or it is no longer in the DOM */
   returnFocusFallback?: FocusTarget
 }
 
@@ -32,7 +32,8 @@ export function useModalBehavior(
 
   useEffect(() => {
     if (!open) return
-    const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null
+    const active = document.activeElement
+    const opener = active instanceof HTMLElement && active !== document.body ? active : null
     const container = containerRef.current
     if (container) {
       const target = container.querySelector<HTMLElement>('[data-autofocus]') ?? container.querySelector<HTMLElement>(FIELDS) ?? container

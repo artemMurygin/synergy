@@ -1,4 +1,4 @@
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, useNavigate } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -147,6 +147,18 @@ describe("NavMenu", () => {
     await userEvent.click(screen.getByRole("button", { name: "Выйти" }));
     await vi.waitFor(() => expect(useSessionStore.getState().status).toBe("signedOut"));
     expect(calls[0]).toMatchObject({ method: "POST", path: "/auth/logout" });
+  });
+
+  it("returns focus to the Меню button after Esc even when the click did not focus it (Safari)", () => {
+    stubFetch(() => json(queuePage));
+    renderMenu(employee);
+    const button = screen.getByRole("button", { name: "Меню" });
+    expect(document.activeElement).toBe(document.body);
+    fireEvent.click(button);
+    expect(screen.getByRole("dialog", { name: "Меню" })).toBeTruthy();
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(screen.queryByRole("dialog", { name: "Меню" })).toBeNull();
+    expect(document.activeElement).toBe(button);
   });
 
   it("opens the drawer with the Меню button and closes it after a navigation", async () => {
