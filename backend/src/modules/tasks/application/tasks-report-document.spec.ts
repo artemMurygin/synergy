@@ -47,6 +47,7 @@ class CapturingStore extends GeneratedDocumentStorePort {
             uploadedAt: POSTED_AT,
             expiresAt: null,
             deletedAt: null,
+            pinned: false,
         });
     });
 }

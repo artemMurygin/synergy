@@ -21,10 +21,39 @@ export function pageSchema<T extends z.ZodType>(item: T) {
   })
 }
 
+export const requestAttachmentSchema = z.object({
+  fileId: z.string(),
+  name: z.string(),
+  mediaType: z.string(),
+  kind: z.enum(['document', 'image']),
+  sizeBytes: z.number().int(),
+  status: z.enum(['active', 'deleted'])
+})
+export type RequestAttachment = z.infer<typeof requestAttachmentSchema>
+
+/** One-time link to download an attachment of a request. */
+export const downloadLinkSchema = z.object({ url: z.string(), expiresAt: z.string() })
+export type DownloadLink = z.infer<typeof downloadLinkSchema>
+
+/** Answer of `POST /files`; extra fields of the backend are ignored. */
+export const storedFileSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  mediaType: z.string(),
+  kind: z.enum(['recording', 'document', 'image']),
+  sizeBytes: z.number().int()
+})
+export type StoredFile = z.infer<typeof storedFileSchema>
+
 export const requestSchema = z.object({
   id: z.string(),
   title: z.string(),
-  description: z.string(),
+  currentProcess: z.string(),
+  desiredOutcome: z.string().nullable(),
+  dataSources: z.string().nullable(),
+  companyBenefit: z.string().nullable(),
+  priorUsage: z.object({ used: z.boolean(), details: z.string().nullable() }).nullable(),
+  attachments: z.array(requestAttachmentSchema),
   frequency: z.object({ count: z.number().int(), period: frequencyPeriodSchema }),
   minutesPerRun: z.number().int(),
   peopleCount: z.number().int(),

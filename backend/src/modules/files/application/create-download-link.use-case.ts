@@ -3,13 +3,11 @@ import { FileGoneError } from '../domain/errors';
 import { DownloadTokenPort } from '../domain/ports/download-token.port';
 import { FilesSettingsPort } from '../domain/ports/files-settings.port';
 import { StoredFileRepositoryPort } from '../domain/ports/stored-file-repository.port';
+import { buildDownloadLink, type DownloadLink } from './download-link';
 import { findOwnedFile } from './find-owned-file';
 import type { FileOfOwnerInput } from './get-file.use-case';
 
-export interface DownloadLink {
-    url: string;
-    expiresAt: Date;
-}
+export type { DownloadLink } from './download-link';
 
 /** 404 для чужого, 410 для удалённого. */
 @Injectable()
@@ -23,10 +21,6 @@ export class CreateDownloadLinkUseCase {
     async execute({ ownerId, fileId }: FileOfOwnerInput): Promise<DownloadLink> {
         const file = await findOwnedFile(this.files, ownerId, fileId);
         if (file.isDeleted()) throw new FileGoneError(file.id);
-        const { token, expiresAt } = this.tokens.sign(file.id, this.settings.downloadLinkTtlSec);
-        return {
-            url: `/files/${encodeURIComponent(file.id)}/content?token=${encodeURIComponent(token)}`,
-            expiresAt,
-        };
+        return buildDownloadLink(this.tokens, file.id, this.settings.downloadLinkTtlSec);
     }
 }

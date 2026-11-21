@@ -1,9 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { useSessionStore } from '@/features/auth'
 import { acceptRequest, takeRequest, type AcceptBody } from '@/features/decision/model/decision.api'
-import { requestSchema } from '@/lib/schemas'
+import { downloadLinkSchema, requestSchema } from '@/lib/schemas'
 import { json, stubFetch } from '@/test/helpers'
 import acceptBodies from './contract/accept-bodies.json'
+import requestAttachmentLink from './contract/request-attachment-link-response.json'
 import requestResponses from './contract/request-responses.json'
 
 // The fixtures are verified against the real backend in
@@ -19,6 +20,25 @@ describe('backend contract', () => {
       expect(parsed.data).toEqual(response)
     }
   )
+
+  it('an old request has null v2 fields and no attachments', () => {
+    for (const item of requestResponses.filter((r) => !r.name.startsWith('v2'))) {
+      const parsed = requestSchema.parse(item.response)
+      expect(parsed.desiredOutcome).toBeNull()
+      expect(parsed.priorUsage).toBeNull()
+      expect(parsed.attachments).toEqual([])
+    }
+  })
+
+  it('parses the v2 request with attachments of both kinds', () => {
+    const v2 = requestSchema.parse(requestResponses.find((r) => r.name.startsWith('v2'))?.response)
+    expect(v2.attachments.map((a) => a.kind)).toEqual(['document', 'image', 'document'])
+    expect(v2.attachments[2]?.status).toBe('deleted')
+  })
+
+  it('downloadLinkSchema parses the attachment link response', () => {
+    expect(downloadLinkSchema.safeParse(requestAttachmentLink).success).toBe(true)
+  })
 
   it('keeps reviewer, takenAt and effortHours in parsed responses', () => {
     const taken = requestResponses.find((item) => item.name === 'under_review')?.response

@@ -21,6 +21,7 @@ function view(id: string): StoredFileView {
         uploadedAt: new Date(),
         expiresAt: null,
         deletedAt: null,
+        pinned: false,
     };
 }
 

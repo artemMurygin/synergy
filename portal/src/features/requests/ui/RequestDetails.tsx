@@ -384,10 +384,10 @@ export function RequestDetails({ request, decision, comments }: RequestDetailsPr
             className="order-3 flex flex-col gap-3.5 rounded-lg border border-border bg-surface p-5 min-[900px]:order-none min-[900px]:gap-[18px] min-[900px]:p-6"
           >
             <h2 id="request-process" className="text-[13px] font-bold leading-[15px] text-ink">
-              Описание процесса
+              Как сейчас
             </h2>
             <p className="whitespace-pre-wrap break-words text-sm leading-[1.5] text-ink-80 min-[900px]:text-[15px] min-[900px]:leading-[1.55]">
-              {request.description}
+              {request.currentProcess}
             </p>
             <dl className="grid grid-cols-2 gap-2.5 min-[900px]:grid-cols-4 min-[900px]:gap-3">
               <Fact label="как часто" value={`${String(frequency.count)} / ${PERIOD_FULL[frequency.period]}`} />

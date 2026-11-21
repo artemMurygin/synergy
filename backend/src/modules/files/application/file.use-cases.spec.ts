@@ -1,6 +1,11 @@
 import { Readable } from 'node:stream';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { FileGoneError, FileTooLargeError, UnsupportedMediaTypeError } from '../domain/errors';
+import {
+    FileGoneError,
+    FilePinnedError,
+    FileTooLargeError,
+    UnsupportedMediaTypeError,
+} from '../domain/errors';
 import { FileDeletedEvent } from '../domain/events/file-deleted.event';
 import { FileUploadedEvent } from '../domain/events/file-uploaded.event';
 import type { StoredFile } from '../domain/stored-file';
@@ -405,6 +410,19 @@ describe('files use cases', () => {
             if (!(event instanceof FileDeletedEvent)) return;
             expect(event.cause).toBe('owner');
             expect(events.publishedInTransaction).toEqual([true]);
+        });
+
+        it('refuses to delete a pinned file and keeps the object', async () => {
+            const file = await seed();
+            file.pin(NOW);
+            storage.delete.mockClear();
+
+            await expect(
+                deleteFile.execute({ ownerId: OWNER, fileId: file.id }),
+            ).rejects.toBeInstanceOf(FilePinnedError);
+            expect(storage.delete).not.toHaveBeenCalled();
+            expect(storage.objects.has(file.storageKey)).toBe(true);
+            expect(files.byId.get(file.id)?.status).toBe('active');
         });
 
         it('keeps the file active when deleting the object fails', async () => {

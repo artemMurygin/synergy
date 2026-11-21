@@ -5,6 +5,9 @@ import { PinoLogger } from 'nestjs-pino';
 import { describe, expect, it, vi } from 'vitest';
 import { DomainEventRegistry } from '../../shared/outbox/application/domain-event-registry';
 import { findErrorStatus } from '../../shared/http/error-status.registry';
+import { CreateDownloadLinkForProcessingUseCase } from './application/create-download-link-for-processing.use-case';
+import { DeletePinnedFileUseCase } from './application/delete-pinned-file.use-case';
+import { PinFilesUseCase } from './application/pin-files.use-case';
 import { GetFileUseCase } from './application/get-file.use-case';
 import { HoldFileUseCase } from './application/hold-file.use-case';
 import { OpenFileForProcessingUseCase } from './application/open-file-for-processing.use-case';
@@ -35,7 +38,7 @@ describe('FilesModule', () => {
     it('exports only the use cases meant for other modules', () => {
         const exported: unknown = Reflect.getMetadata(MODULE_METADATA.EXPORTS, FilesModule);
 
-        expect(exported).toHaveLength(6);
+        expect(exported).toHaveLength(9);
         expect(exported).toEqual(
             expect.arrayContaining([
                 OpenFileForProcessingUseCase,
@@ -44,6 +47,9 @@ describe('FilesModule', () => {
                 StoreGeneratedFileUseCase,
                 FindOwnedFilesUseCase,
                 GetFileUseCase,
+                PinFilesUseCase,
+                DeletePinnedFileUseCase,
+                CreateDownloadLinkForProcessingUseCase,
             ]),
         );
     });
@@ -71,6 +77,9 @@ describe('FilesModule', () => {
         expect(findErrorStatus('FILE_UNSUPPORTED_MEDIA_TYPE')).toBe(
             HttpStatus.UNSUPPORTED_MEDIA_TYPE,
         );
+        expect(findErrorStatus('FILE_PINNED')).toBe(HttpStatus.CONFLICT);
+        expect(findErrorStatus('FILE_ALREADY_PINNED')).toBe(HttpStatus.CONFLICT);
+        expect(findErrorStatus('FILE_KIND_NOT_PINNABLE')).toBe(HttpStatus.BAD_REQUEST);
         expect(findErrorStatus('FILE_DOWNLOAD_LINKS_UNAVAILABLE')).toBe(
             HttpStatus.SERVICE_UNAVAILABLE,
         );

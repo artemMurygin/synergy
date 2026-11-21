@@ -55,6 +55,7 @@ function document(id: string, name: string): StoredFileView {
         uploadedAt: new Date('2026-11-12T10:00:00Z'),
         expiresAt: new Date('2026-12-12T10:00:00Z'),
         deletedAt: null,
+        pinned: false,
     };
 }
 

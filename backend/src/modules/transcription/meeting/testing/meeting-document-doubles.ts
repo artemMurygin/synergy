@@ -86,6 +86,7 @@ export function storeGeneratedFileDouble(): StoreGeneratedFileDouble {
             uploadedAt: new Date('2026-11-12T10:00:00Z'),
             expiresAt: new Date('2026-12-12T10:00:00Z'),
             deletedAt: null,
+            pinned: false,
         };
         return Promise.resolve(view);
     });

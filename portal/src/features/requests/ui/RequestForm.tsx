@@ -14,7 +14,18 @@ const PERIODS = [
   { value: 'month', label: 'в месяц', genitive: 'в месяц', perMonth: 1 }
 ] as const
 
-const EMPTY: RequestFormValues = { title: '', description: '', count: '', period: 'week', minutesPerRun: '', peopleCount: '' }
+const EMPTY: RequestFormValues = { title: '',
+  currentProcess: '',
+  desiredOutcome: '',
+  dataSources: '',
+  companyBenefit: '',
+  count: '',
+  period: 'week',
+  minutesPerRun: '',
+  peopleCount: '',
+  priorUsage: '',
+  priorUsageDetails: ''
+}
 
 const STEPS = [
   { title: 'Разработчик рассмотрит заявку', note: 'Обычно 2–3 рабочих дня' },
@@ -98,7 +109,7 @@ export function RequestForm({ onSubmitted, onCancel }: { onSubmitted: (request: 
   const [errors, setErrors] = useState<RequestFormErrors>({})
   const submit = useSubmitRequest()
 
-  const set = (field: keyof RequestFormValues) => (value: string) => setValues((v) => ({ ...v, [field]: value }))
+  const set = (field: keyof RequestFormValues) => (value: string) => setValues((v) => ({ ...v, [field]: value }) as RequestFormValues)
   const savings = estimateSavings(values)
   const errorCount = Object.keys(errors).length
 
@@ -157,12 +168,26 @@ export function RequestForm({ onSubmitted, onCancel }: { onSubmitted: (request: 
         ) : null}
         <Input label="Название" value={values.title} error={errors.title} onChange={(e) => set('title')(e.target.value)} />
         <Textarea
-          label="Описание процесса"
-          hint="как это делается сейчас"
+          label="Как сейчас"
+          hint="как процесс устроен сейчас, по шагам"
           className="h-[132px] min-[640px]:h-[120px]"
-          value={values.description}
-          error={errors.description}
-          onChange={(e) => set('description')(e.target.value)}
+          value={values.currentProcess}
+          error={errors.currentProcess}
+          onChange={(e) => set('currentProcess')(e.target.value)}
+        />
+        <Textarea
+          label="Как хотелось бы"
+          hint="какой результат нужен в итоге"
+          value={values.desiredOutcome}
+          error={errors.desiredOutcome}
+          onChange={(e) => set('desiredOutcome')(e.target.value)}
+        />
+        <Textarea
+          label="Источники данных"
+          hint="откуда агент возьмёт данные"
+          value={values.dataSources}
+          error={errors.dataSources}
+          onChange={(e) => set('dataSources')(e.target.value)}
         />
         <fieldset className="flex flex-col gap-2">
           <legend className="mb-2 text-[13px] font-semibold text-ink">Как часто</legend>
@@ -217,6 +242,50 @@ export function RequestForm({ onSubmitted, onCancel }: { onSubmitted: (request: 
             onChange={(e) => set('peopleCount')(e.target.value)}
           />
         </div>
+        {/* Interim controls: the full questionnaire (chips, attachments) is built in group 12. */}
+        <Textarea
+          label="Выгода для компании"
+          hint="что изменится, кроме сэкономленных часов"
+          value={values.companyBenefit}
+          error={errors.companyBenefit}
+          onChange={(e) => set('companyBenefit')(e.target.value)}
+        />
+        <fieldset className="flex flex-col gap-2">
+          <legend className="mb-2 text-[13px] font-semibold text-ink">
+            Пользовались ли раньше похожим решением или было ли оно уже где-то реализовано?
+          </legend>
+          <div role="radiogroup" aria-label="Прежний опыт" className="flex gap-2">
+            {(['yes', 'no'] as const).map((answer) => (
+              <label
+                key={answer}
+                className={cn(
+                  'flex h-11 cursor-pointer items-center justify-center rounded-pill border border-border-strong bg-surface px-[18px] text-sm font-medium text-ink has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring',
+                  values.priorUsage === answer && 'border-ink bg-ink text-surface'
+                )}
+              >
+                <input
+                  type="radio"
+                  name="priorUsage"
+                  className="sr-only"
+                  value={answer}
+                  checked={values.priorUsage === answer}
+                  onChange={() => set('priorUsage')(answer)}
+                />
+                {answer === 'yes' ? 'Да' : 'Нет'}
+              </label>
+            ))}
+          </div>
+          {errors.priorUsage ? <FieldError id="prior-usage-error">{errors.priorUsage}</FieldError> : null}
+        </fieldset>
+        {values.priorUsage === 'yes' ? (
+          <Textarea
+            label="Где и что"
+            hint="где видели и что оно умело"
+            value={values.priorUsageDetails}
+            error={errors.priorUsageDetails}
+            onChange={(e) => set('priorUsageDetails')(e.target.value)}
+          />
+        ) : null}
         <div className="flex flex-col gap-3 pt-1 min-[640px]:flex-row min-[640px]:items-center min-[640px]:pt-2">
           <p className="hidden min-w-0 flex-1 items-center gap-1.5 text-xs text-ink-60 min-[640px]:flex">
             <Icon className="size-3.5 text-ink-40">

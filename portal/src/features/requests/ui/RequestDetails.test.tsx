@@ -132,7 +132,7 @@ describe('RequestDetails', () => {
       </MemoryRouter>
     )
     const slot = screen.getByTestId('comments-slot')
-    const process = screen.getByRole('heading', { name: 'Описание процесса' }).closest('section')!
+    const process = screen.getByRole('heading', { name: 'Как сейчас' }).closest('section')!
     const history = screen.getByRole('heading', { name: 'История' }).closest('section')!
     const main = slot.parentElement!.parentElement!
     expect(main.contains(process)).toBe(true)

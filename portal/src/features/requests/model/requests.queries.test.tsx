@@ -52,7 +52,12 @@ describe('requestQuery', () => {
 describe('useSubmitRequest', () => {
   const body = {
     title: 'Акты',
-    description: 'д',
+    currentProcess: 'д',
+    desiredOutcome: 'р',
+    dataSources: 'и',
+    companyBenefit: 'в',
+    priorUsage: { used: false },
+    attachmentFileIds: [],
     frequency: { count: 1, period: 'day' as const },
     minutesPerRun: 5,
     peopleCount: 1

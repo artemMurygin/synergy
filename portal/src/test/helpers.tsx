@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import type { ReactElement, ReactNode } from 'react'
 import { vi } from 'vitest'
-import type { SkillStatus } from '@/lib/schemas'
+import type { RequestAttachment, SkillStatus } from '@/lib/schemas'
 
 export function json(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
@@ -45,7 +45,12 @@ export function stubFetch(handler: (call: FetchCall) => Response | Promise<Respo
 export const requestFixture = {
   id: '3f0c2d9e-7a31-4c55-9a52-1f6d8b0e4a11',
   title: 'Сверка актов',
-  description: 'Сверяю акты вручную',
+  currentProcess: 'Сверяю акты вручную',
+  desiredOutcome: null,
+  dataSources: null,
+  companyBenefit: null,
+  priorUsage: null,
+  attachments: [] as RequestAttachment[],
   frequency: { count: 5, period: 'week' as const },
   minutesPerRun: 20,
   peopleCount: 3,

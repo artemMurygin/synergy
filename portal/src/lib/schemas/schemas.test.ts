@@ -3,6 +3,8 @@ import { z } from 'zod'
 import {
   agentSchema,
   archiveSchema,
+  downloadLinkSchema,
+  storedFileSchema,
   catalogSchema,
   pageSchema,
   profileSchema,
@@ -16,7 +18,12 @@ import {
 const request = {
   id: 'r1',
   title: 'Сверка актов',
-  description: 'Сверяю акты вручную',
+  currentProcess: 'Сверяю акты вручную',
+  desiredOutcome: null,
+  dataSources: null,
+  companyBenefit: null,
+  priorUsage: null,
+  attachments: [],
   frequency: { count: 5, period: 'week' },
   minutesPerRun: 20,
   peopleCount: 3,
@@ -29,6 +36,43 @@ const request = {
   skill: null,
   createdAt: '2026-01-01T00:00:00.000Z'
 }
+
+describe('requestSchema (form v2)', () => {
+  const attachment = { fileId: 'f1', name: 'акты.xlsx', mediaType: 'application/vnd.ms-excel', kind: 'document', sizeBytes: 10, status: 'active' }
+
+  it('parses v2 fields and attachments', () => {
+    const parsed = requestSchema.parse({
+      ...request,
+      desiredOutcome: 'Результат',
+      dataSources: '1С',
+      companyBenefit: 'Выгода',
+      priorUsage: { used: true, details: 'Макросы' },
+      attachments: [attachment, { ...attachment, fileId: 'f2', kind: 'image', status: 'deleted' }]
+    })
+    expect(parsed.priorUsage).toEqual({ used: true, details: 'Макросы' })
+    expect(parsed.attachments).toHaveLength(2)
+  })
+
+  it('rejects a response with description instead of currentProcess', () => {
+    const { currentProcess: _c, ...rest } = request
+    expect(requestSchema.safeParse({ ...rest, description: 'Сверяю' }).success).toBe(false)
+  })
+
+  it('rejects an attachment of kind recording', () => {
+    expect(requestSchema.safeParse({ ...request, attachments: [{ ...attachment, kind: 'recording' }] }).success).toBe(false)
+  })
+})
+
+describe('downloadLinkSchema and storedFileSchema', () => {
+  it('parses a download link', () => {
+    expect(downloadLinkSchema.parse({ url: 'http://x/y', expiresAt: '2026-01-01T00:00:00.000Z' }).url).toBe('http://x/y')
+  })
+
+  it('parses a stored file and tolerates extra fields', () => {
+    const parsed = storedFileSchema.parse({ id: 'f1', name: 'a.png', mediaType: 'image/png', kind: 'image', sizeBytes: 5, status: 'active', extra: 1 })
+    expect(parsed.kind).toBe('image')
+  })
+})
 
 describe('requestSchema', () => {
   it('parses a new request without reviewer', () => {
@@ -133,7 +177,12 @@ describe('request status with rework', () => {
     const request = {
       id: 'r1',
       title: 't',
-      description: '',
+      currentProcess: '',
+      desiredOutcome: null,
+      dataSources: null,
+      companyBenefit: null,
+      priorUsage: null,
+      attachments: [],
       frequency: { count: 1, period: 'day' },
       minutesPerRun: 1,
       peopleCount: 1,
