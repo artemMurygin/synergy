@@ -78,7 +78,7 @@ export function useContainerWidth() {
   return { ref, width }
 }
 
-const chipClass =
+export const chipClass =
   'inline-flex h-9 items-center whitespace-nowrap rounded-pill border px-[17px] font-sans text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2'
 
 function Icon({ className, children }: { className: string; children: React.ReactNode }) {
@@ -90,7 +90,7 @@ function Icon({ className, children }: { className: string; children: React.Reac
 }
 
 /* Order of the chips and tiles in the design: "Доработка" sits between "Тестируется" and "Запущено" */
-const STATUS_ORDER: SkillStatus[] = ['planned', 'in_dev', 'testing', 'rework', 'launched']
+export const STATUS_ORDER: SkillStatus[] = ['planned', 'in_dev', 'testing', 'rework', 'launched']
 
 const TILES: { status: SkillStatus; label: string; note: string; value: string }[] = [
   { status: 'planned', label: 'Запланировано', note: 'ждут старта', value: 'text-ink-80' },
@@ -100,7 +100,7 @@ const TILES: { status: SkillStatus; label: string; note: string; value: string }
   { status: 'launched', label: 'Запущено', note: 'уже работают', value: 'text-success' }
 ]
 
-function SummaryTiles({ counts }: { counts: SkillCounts }) {
+export function SummaryTiles({ counts }: { counts: SkillCounts }) {
   return (
     <ul aria-label="Сводка по статусам" className="grid grid-cols-2 gap-4 min-[900px]:grid-cols-5">
       {TILES.map((tile) => (
