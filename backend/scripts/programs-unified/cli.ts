@@ -13,11 +13,12 @@
  *   npm run programs:unified -- fix --batch 01-spo --file fixes.json [--dry-run]   (точечные правки по проверке, с «Происхождением» и reconcile)
  *   npm run programs:unified -- provenance-design [--batch 00-design] [--dry-run]
  *   npm run programs:unified -- service-columns [--dry-run]
+ *   npm run programs:unified -- registry [--dry-run]   (лист «Реестр листов»: все листы книг-источников и статус переноса)
  */
 import { existsSync } from 'node:fs';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
-import { loadBookByUrl, type LoadedBook } from './book-loader';
+import { loadBookByUrl, spreadsheetIdOf, type LoadedBook } from './book-loader';
 import {
     addFieldsCommand,
     coverageCommand,
@@ -36,8 +37,9 @@ import {
     validateCommand,
     type CommandDeps,
 } from './commands';
-import { serviceAccountTokenProvider } from './google-auth';
+import { serviceAccountTokenProvider, type TokenProvider } from './google-auth';
 import { GoogleSheetsGateway } from './google-sheets-gateway';
+import { countByStatus, fetchSourceBook, REGISTRY_SHEET, registryCommand, STATUSES, type SourceBook } from './registry';
 import type { Manifest } from './manifest';
 import { crossedLinks, linkPriceAll, type MbLinkResult } from './price-mb-link';
 import { sameSheet } from './sheet-names';
@@ -67,6 +69,7 @@ export const COMMANDS = [
     'provenance-design',
     'service-columns',
     'fix',
+    'registry',
 ] as const;
 export type Command = (typeof COMMANDS)[number];
 
@@ -89,7 +92,7 @@ export interface CliArgs {
 
 const NEEDS_SHEET: readonly Command[] = ['manifest', 'link', 'extract-input'];
 const NEEDS_BATCH: readonly Command[] = ['header', 'extract-input', 'validate', 'coverage', 'merge', 'add-fields', 'reconcile', 'fix'];
-const ALLOWS_DRY_RUN: readonly Command[] = ['merge', 'add-fields', 'provenance-design', 'service-columns', 'fix'];
+const ALLOWS_DRY_RUN: readonly Command[] = ['merge', 'add-fields', 'provenance-design', 'service-columns', 'fix', 'registry'];
 
 export function parseArgs(argv: readonly string[]): CliArgs {
     const [command, ...rest] = argv;
@@ -221,6 +224,18 @@ async function loadBook(bookKey: string): Promise<LoadedBook> {
     return loadBookByUrl(book.id, url, serviceAccountTokenProvider(process.env.GOOGLE_SERVICE_ACCOUNT_KEY_FILE, BACKEND_DIR));
 }
 
+/** Все книги из `raw-data-liks-list.json` в порядке файла: листы (и скрытые) со значениями. */
+async function loadSourceBooks(tokens: TokenProvider): Promise<SourceBook[]> {
+    const urls = JSON.parse(await readFile(LINKS_FILE, 'utf8')) as Record<string, string>;
+    const books: SourceBook[] = [];
+    for (const [name, url] of Object.entries(urls)) {
+        const id = spreadsheetIdOf(url);
+        if (!id) throw new Error(`Не ссылка на Google-таблицу: ${url}`);
+        books.push(await fetchSourceBook(name, id, tokens));
+    }
+    return books;
+}
+
 async function runReport(args: CliArgs): Promise<{ file: string; report: object }> {
     const source = sourceOf(args.sheet);
     const loaded = await loadBook(args.book);
@@ -329,6 +344,29 @@ export async function run(args: CliArgs, deps: CommandDeps): Promise<{ summary: 
             summary.reconcile = { ok: rec.ok, mismatches: rec.mismatches.length, missingPrograms: rec.missingPrograms, expectedHyperlinks: rec.expectedHyperlinks, actualHyperlinks: rec.actualHyperlinks };
             return { summary, exitCode: rec.ok ? 0 : 2 };
         }
+        case 'registry': {
+            if (!deps.registry) throw new Error('registry: не заданы зависимости реестра');
+            const r = await registryCommand(deps.registry, { dryRun });
+            const byBook: Record<string, number> = {};
+            for (const row of r.rows) byBook[row.book] = (byBook[row.book] ?? 0) + 1;
+            await mkdir(DRY_RUN_DIR, { recursive: true });
+            const file = resolve(DRY_RUN_DIR, 'registry.json');
+            await writeFile(file, `${JSON.stringify({ rows: r.rows, warnings: r.warnings }, null, 2)}\n`);
+            const summary = {
+                dryRun,
+                sheet: REGISTRY_SHEET,
+                created: r.created,
+                sheets: r.rows.length,
+                byBook,
+                byStatus: countByStatus(r.rows),
+                transferredPrograms: r.rows.reduce((sum, row) => sum + (row.transferred ?? 0), 0),
+                undecided: r.rows.filter((row) => row.status === STATUSES.undecided).map((row) => `${row.book.slice(0, 40)} / ${row.title}`),
+                preservedUserValues: r.preserved,
+                warnings: r.warnings,
+                file,
+            };
+            return { summary, exitCode: 0 };
+        }
         case 'service-columns': {
             const r = await serviceColumnsCommand(deps, { dryRun });
             return { summary: { dryRun, added: r.added, designRows: r.designRows, writes: r.writes.map((w) => `${w.op} ${w.sheet}`) }, exitCode: 0 };
@@ -362,11 +400,18 @@ async function main(): Promise<void> {
     const envFile = resolve(BACKEND_DIR, '.env');
     if (existsSync(envFile)) process.loadEnvFile(envFile);
     const args = parseArgs(process.argv.slice(2));
+    const tokens = serviceAccountTokenProvider(process.env.GOOGLE_SERVICE_ACCOUNT_KEY_FILE, BACKEND_DIR);
+    const summaryGateway = new GoogleSheetsGateway(SUMMARY.spreadsheetId, tokens);
     const deps: CommandDeps = {
         batchesDir: BATCHES_DIR,
-        summary: new GoogleSheetsGateway(SUMMARY.spreadsheetId, serviceAccountTokenProvider(process.env.GOOGLE_SERVICE_ACCOUNT_KEY_FILE, BACKEND_DIR)),
+        summary: summaryGateway,
         loadBook,
         log: (line) => console.log(line),
+        registry: {
+            gateway: summaryGateway,
+            batchesDir: BATCHES_DIR,
+            loadBooks: () => loadSourceBooks(tokens),
+        },
     };
     const { summary, exitCode } = await run(args, deps);
     console.log(JSON.stringify(summary, null, 2));

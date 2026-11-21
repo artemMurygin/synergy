@@ -16,6 +16,7 @@ import { applyFieldInsertion, buildHeader, insertFields, type DictionaryField, t
 import { buildManifest, type Manifest, type ManifestProgram } from './manifest';
 import { mbRowsOf, type MbLinkOptions } from './price-mb-link';
 import { reconcile, type ReconcileReport } from './reconcile';
+import type { RegistryDeps } from './registry';
 import {
     BATCH_COLUMN,
     DIVERGES_NOTE,
@@ -65,6 +66,8 @@ export interface CommandDeps {
     /** Книга по короткому имени (`cp`) из `raw-data-liks-list.json`. */
     readonly loadBook: (book: string) => Promise<LoadedBook>;
     readonly log: (line: string) => void;
+    /** Подкоманда `registry`: лист «Реестр листов» и книги-источники. */
+    readonly registry?: RegistryDeps;
 }
 
 export interface Write {

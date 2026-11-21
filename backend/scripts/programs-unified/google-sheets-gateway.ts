@@ -1,4 +1,5 @@
 import type { TokenProvider } from './google-auth';
+import { argSeparatorOf, type ArgSeparator, type RegistryGateway, type RegistrySheetState } from './registry';
 import { splitMergesAtFrozen, type Header, type HeaderGateway } from './header';
 import type { CellLink, CellWrite, SheetGrid, SheetsGateway } from './sheet-merge';
 
@@ -43,7 +44,7 @@ function growRequests(props: SheetProps, rows: number, columns: number): unknown
  * REST-реализация `SheetsGateway` (Sheets API v4). Токен — сервисного аккаунта (`GOOGLE_SERVICE_ACCOUNT_KEY_FILE`).
  * Запись значений и гиперссылок — одним `batchUpdate`, чтобы при ошибке не осталось строк без ссылок.
  */
-export class GoogleSheetsGateway implements SheetsGateway, HeaderGateway {
+export class GoogleSheetsGateway implements SheetsGateway, HeaderGateway, RegistryGateway {
     constructor(
         private readonly spreadsheetId: string,
         private readonly tokens: TokenProvider,
@@ -207,5 +208,32 @@ export class GoogleSheetsGateway implements SheetsGateway, HeaderGateway {
                 },
             })),
         ]);
+    }
+
+    /** Лист по имени для реестра: id, число правил условного форматирования, есть ли автофильтр. */
+    async sheetState(title: string): Promise<RegistrySheetState | undefined> {
+        const fields = 'sheets(properties(sheetId,title),conditionalFormats(ranges(sheetId)),basicFilter(range(sheetId)))';
+        const meta = await this.call(`?fields=${encodeURIComponent(fields)}`);
+        const sheet = (meta.sheets ?? []).find((s: any) => s.properties?.title === title);
+        if (sheet?.properties?.sheetId === undefined) return undefined;
+        return {
+            sheetId: sheet.properties.sheetId,
+            conditionalFormatCount: (sheet.conditionalFormats ?? []).length,
+            hasBasicFilter: sheet.basicFilter !== undefined,
+        };
+    }
+
+    async addSheet(title: string): Promise<number> {
+        const reply = await this.call(':batchUpdate', { method: 'POST', body: JSON.stringify({ requests: [{ addSheet: { properties: { title } } }] }) });
+        return reply.replies[0].addSheet.properties.sheetId;
+    }
+
+    async argSeparator(): Promise<ArgSeparator> {
+        const meta = await this.call(`?fields=${encodeURIComponent('properties.locale')}`);
+        return argSeparatorOf(meta.properties?.locale);
+    }
+
+    async applyRequests(requests: readonly unknown[]): Promise<void> {
+        await this.batchUpdate(requests);
     }
 }
