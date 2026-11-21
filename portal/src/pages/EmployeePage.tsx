@@ -113,7 +113,7 @@ export function EmployeePage() {
   const location = useLocation()
 
   return (
-    <section className="flex flex-col gap-4">
+    <section className="flex w-full max-w-[1200px] flex-col gap-4">
       {query.notFound ? null : (
         <Link to="/admin/employees" className="flex min-h-11 items-center gap-1.5 self-start text-[13px] leading-4 font-semibold text-ink-60 hover:text-ink">
           <BackIcon />

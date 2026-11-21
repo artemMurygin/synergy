@@ -27,7 +27,7 @@ export interface RequestListProps {
   showReviewer?: boolean
 }
 
-const COLUMNS = 'min-[768px]:grid-cols-[minmax(0,1fr)_220px_110px_100px_150px_20px]'
+const COLUMNS = '@min-[900px]:grid-cols-[minmax(0,1fr)_220px_110px_100px_150px_20px]'
 const CARD = 'overflow-hidden rounded-lg border border-border bg-surface'
 const HEAD_CELL = 'text-[11px] font-bold uppercase tracking-[0.6px] text-ink-60'
 
@@ -68,12 +68,12 @@ function SearchIcon() {
 
 function TableHead({ narrow = false }: { narrow?: boolean }) {
   const cols = narrow
-    ? 'min-[768px]:grid-cols-[minmax(0,1fr)_180px_90px_90px_130px]'
+    ? '@min-[900px]:grid-cols-[minmax(0,1fr)_180px_90px_90px_130px]'
     : COLUMNS
   return (
     <div
       aria-hidden="true"
-      className={cn('hidden gap-4 border-y border-border bg-surface-alt px-5 py-2.5 min-[768px]:grid', cols, narrow && 'border-t-0')}
+      className={cn('hidden gap-4 border-y border-border bg-surface-alt px-5 py-2.5 @min-[900px]:grid', cols, narrow && 'border-t-0')}
     >
       <span className={HEAD_CELL}>Заявка</span>
       <span className={HEAD_CELL}>Навык</span>
@@ -103,15 +103,15 @@ function LoadingState() {
         {rows.map(([a, b], i) => (
           <div
             key={i}
-            className="flex h-[60px] items-center gap-4 border-b border-border px-5 last:border-b-0 min-[768px]:grid min-[768px]:grid-cols-[minmax(0,1fr)_180px_90px_90px_130px]"
+            className="flex h-[60px] items-center gap-4 border-b border-border px-5 last:border-b-0 @min-[900px]:grid @min-[900px]:grid-cols-[minmax(0,1fr)_180px_90px_90px_130px]"
           >
             <div className="flex min-w-0 flex-1 flex-col gap-2">
               <Skeleton className={cn('h-3 max-w-full', a)} />
               <Skeleton className={cn('h-2 max-w-full', b)} />
             </div>
-            <Skeleton className="hidden h-2.5 w-[140px] min-[768px]:block" />
-            <Skeleton className="hidden h-2.5 w-[60px] min-[768px]:block" />
-            <Skeleton className="hidden h-2.5 w-[70px] min-[768px]:block" />
+            <Skeleton className="hidden h-2.5 w-[140px] @min-[900px]:block" />
+            <Skeleton className="hidden h-2.5 w-[60px] @min-[900px]:block" />
+            <Skeleton className="hidden h-2.5 w-[70px] @min-[900px]:block" />
             <Skeleton className="h-6 w-[110px]" />
           </div>
         ))}
@@ -155,7 +155,7 @@ function ErrorState({ error, onRetry }: { error: Error; onRetry: () => void }) {
         {[0, 1].map((i) => (
           <div key={i} aria-hidden="true" className="flex items-center gap-4 py-2 opacity-50">
             <Skeleton className="h-3 flex-1" />
-            <Skeleton className="hidden h-2.5 w-[90px] min-[768px]:block" />
+            <Skeleton className="hidden h-2.5 w-[90px] @min-[900px]:block" />
             <Skeleton className="h-6 w-[110px]" />
           </div>
         ))}
@@ -232,17 +232,17 @@ function RequestRow({ request, showReviewer }: { request: IdeaRequest; showRevie
         to={`/requests/${request.id}`}
         className={cn(
           'grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2.5 px-4 py-3.5 hover:bg-surface-alt focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring',
-          'min-[768px]:h-[68px] min-[768px]:gap-x-4 min-[768px]:px-5 min-[768px]:py-0',
+          '@min-[900px]:h-[68px] @min-[900px]:gap-x-4 @min-[900px]:px-5 @min-[900px]:py-0',
           COLUMNS
         )}
       >
         <span className="flex min-w-0 flex-col gap-[3px]">
-          <span className="text-[15px] font-semibold leading-[1.3] text-ink [overflow-wrap:anywhere] min-[768px]:leading-[normal]">
+          <span className="text-[15px] font-semibold leading-[1.3] text-ink [overflow-wrap:anywhere] @min-[900px]:leading-[normal]">
             {request.title}
           </span>
           <span className="text-xs text-ink-60">{formatMeta(request)}</span>
         </span>
-        <span className="hidden min-w-0 flex-col gap-[3px] min-[768px]:flex">
+        <span className="hidden min-w-0 flex-col gap-[3px] @min-[900px]:flex">
           {skill ? (
             <span className="truncate text-[13px] font-medium text-ink">{skill.name}</span>
           ) : (
@@ -250,19 +250,19 @@ function RequestRow({ request, showReviewer }: { request: IdeaRequest; showRevie
           )}
         </span>
         <span
-          className={cn('hidden text-sm font-semibold min-[768px]:block', code === 'rejected' ? 'text-ink-40' : 'text-ink')}
+          className={cn('hidden text-sm font-semibold @min-[900px]:block', code === 'rejected' ? 'text-ink-40' : 'text-ink')}
         >
           ≈ {formatHours(hours)} ч
         </span>
-        <time dateTime={request.createdAt} className="hidden text-[13px] text-ink-60 min-[768px]:block">
+        <time dateTime={request.createdAt} className="hidden text-[13px] text-ink-60 @min-[900px]:block">
           {formatDate(request.createdAt)}
         </time>
-        <span className="row-start-2 flex min-w-0 flex-col items-start gap-1 justify-self-start min-[768px]:row-auto">
+        <span className="row-start-2 flex min-w-0 flex-col items-start gap-1 justify-self-start @min-[900px]:row-auto">
           <RequestStatusBadge status={code} />
           {reviewerNote ? <span className="max-w-full truncate text-xs text-ink-60">{reviewerNote}</span> : null}
         </span>
-        <Chevron className="col-start-2 row-start-1 size-[18px] min-[768px]:col-auto min-[768px]:row-auto min-[768px]:size-5" />
-        <span className="col-start-2 row-start-2 text-xs text-ink-60 min-[768px]:hidden">
+        <Chevron className="col-start-2 row-start-1 size-[18px] @min-[900px]:col-auto @min-[900px]:row-auto @min-[900px]:size-5" />
+        <span className="col-start-2 row-start-2 text-xs text-ink-60 @min-[900px]:hidden">
           ≈ {formatHours(hours)} ч/мес · {formatShortDate(request.createdAt)}
         </span>
       </Link>
@@ -270,7 +270,16 @@ function RequestRow({ request, showReviewer }: { request: IdeaRequest; showRevie
   )
 }
 
-export function RequestList({ items, isLoading, error, onRetry, total, showReviewer = false }: RequestListProps) {
+/** The list switches to the table layout by its own width, not the window's: the sidebar narrows the content column. */
+export function RequestList(props: RequestListProps) {
+  return (
+    <div className="@container">
+      <RequestListBody {...props} />
+    </div>
+  )
+}
+
+function RequestListBody({ items, isLoading, error, onRetry, total, showReviewer = false }: RequestListProps) {
   const [filter, setFilter] = useState<RequestFilter>('all')
   const [query, setQuery] = useState('')
 
@@ -295,10 +304,10 @@ export function RequestList({ items, isLoading, error, onRetry, total, showRevie
   }
 
   return (
-    <div className="flex flex-col gap-4 min-[768px]:gap-0">
-      <div className="flex flex-col gap-4 min-[768px]:gap-0 min-[768px]:overflow-hidden min-[768px]:rounded-lg min-[768px]:border min-[768px]:border-border min-[768px]:bg-surface">
-        <div className="flex flex-col gap-4 min-[768px]:flex-row min-[768px]:items-center min-[768px]:gap-2 min-[768px]:px-5 min-[768px]:py-4">
-          <div role="group" aria-label="Фильтр по статусу" className="flex gap-2 overflow-x-auto max-[767px]:[scrollbar-width:none] min-[768px]:overflow-visible">
+    <div className="flex flex-col gap-4 @min-[900px]:gap-0">
+      <div className="flex flex-col gap-4 @min-[900px]:gap-0 @min-[900px]:overflow-hidden @min-[900px]:rounded-lg @min-[900px]:border @min-[900px]:border-border @min-[900px]:bg-surface">
+        <div className="flex flex-col gap-4 @min-[900px]:flex-row @min-[900px]:items-center @min-[900px]:gap-2 @min-[900px]:px-5 @min-[900px]:py-4">
+          <div role="group" aria-label="Фильтр по статусу" className="flex gap-2 overflow-x-auto @max-[899px]:[scrollbar-width:none] @min-[900px]:overflow-visible">
             {FILTERS.map(({ id, label }) => (
               <button
                 key={id}
@@ -308,7 +317,7 @@ export function RequestList({ items, isLoading, error, onRetry, total, showRevie
                 className={cn(
                   'inline-flex h-9 shrink-0 items-center whitespace-nowrap rounded-pill border px-[18px] text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
                   mobileOrder[id],
-                  'min-[768px]:order-none',
+                  '@min-[900px]:order-none',
                   filter === id ? 'border-ink bg-ink text-white' : 'border-border-strong bg-surface text-ink'
                 )}
               >
@@ -316,8 +325,8 @@ export function RequestList({ items, isLoading, error, onRetry, total, showRevie
               </button>
             ))}
           </div>
-          <div className="hidden min-[768px]:block min-[768px]:flex-1" />
-          <label className="hidden h-10 w-[260px] items-center gap-2.5 rounded-md border border-border-strong bg-surface px-4 min-[768px]:flex">
+          <div className="hidden @min-[900px]:block @min-[900px]:flex-1" />
+          <label className="hidden h-10 w-[260px] items-center gap-2.5 rounded-md border border-border-strong bg-surface px-4 @min-[900px]:flex">
             <SearchIcon />
             <input
               type="search"
@@ -330,7 +339,7 @@ export function RequestList({ items, isLoading, error, onRetry, total, showRevie
           </label>
         </div>
         <TableHead />
-        <ul className={cn(CARD, 'min-[768px]:rounded-none min-[768px]:border-0')}>
+        <ul className={cn(CARD, '@min-[900px]:rounded-none @min-[900px]:border-0')}>
           {visible.map((request) => (
             <RequestRow key={request.id} request={request} showReviewer={showReviewer} />
           ))}
@@ -338,7 +347,7 @@ export function RequestList({ items, isLoading, error, onRetry, total, showRevie
         {visible.length === 0 ? (
           <p className="px-5 py-6 text-center text-sm text-ink-60">Ничего не найдено</p>
         ) : null}
-        <div className="hidden items-center justify-between px-5 py-3 text-xs text-ink-60 min-[768px]:flex">
+        <div className="hidden items-center justify-between px-5 py-3 text-xs text-ink-60 @min-[900px]:flex">
           <span>
             Показано {visible.length} из {total ?? items.length}
           </span>
