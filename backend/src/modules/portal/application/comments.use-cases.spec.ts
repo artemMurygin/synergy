@@ -1,3 +1,4 @@
+import { type SubmitRequestUseCase } from './submit-request.use-case';
 import { describe, expect, it } from 'vitest';
 import { ArgumentInvalidError } from '../../../shared/errors';
 import { RequestCommentPostedEvent } from '../contracts/request-comment-posted.event';
@@ -12,9 +13,13 @@ import { EditCommentUseCase } from './edit-comment.use-case';
 import { ListCommentsUseCase } from './list-comments.use-case';
 import { PostCommentUseCase } from './post-comment.use-case';
 import { RejectRequestUseCase } from './reject-request.use-case';
-import { SubmitRequestUseCase } from './submit-request.use-case';
 import { TakeRequestUseCase } from './take-request.use-case';
-import { createPortalFixture, type PortalFixture } from './test-doubles';
+import {
+    createPortalFixture,
+    type PortalFixture,
+    newSubmitRequest,
+    submitFields,
+} from './test-doubles';
 
 interface Setup extends PortalFixture {
     list: ListCommentsUseCase;
@@ -40,7 +45,7 @@ function setup(): Setup {
             fx.events,
         ),
         edit: new EditCommentUseCase(fx.requests, fx.comments, fx.commentQuery, fx.clock),
-        submit: new SubmitRequestUseCase(fx.requests, fx.requestQuery, fx.clock),
+        submit: newSubmitRequest(fx),
         take: new TakeRequestUseCase(
             fx.requests,
             fx.requestQuery,
@@ -76,7 +81,7 @@ async function newRequest(s: Setup): Promise<string> {
     const view = await s.submit.execute({
         authorId: 'author',
         title: 'Заявка',
-        description: 'Описание',
+        ...submitFields(),
         frequency: { count: 1, period: 'day' },
         minutesPerRun: 10,
         peopleCount: 1,

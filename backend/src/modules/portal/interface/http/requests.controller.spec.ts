@@ -13,6 +13,10 @@ import {
     ProductNotFoundError,
     RequestAlreadyDecidedError,
     RequestAlreadyTakenError,
+    RequestAttachmentGoneError,
+    RequestAttachmentInUseError,
+    RequestAttachmentKindNotAllowedError,
+    RequestAttachmentNotFoundError,
     RequestNotFoundError,
     RequestNotTakenError,
     SkillNotFoundError,
@@ -22,6 +26,7 @@ import { type HttpFixture, startHttpFixture, USER_ID } from './testing/http-fixt
 
 const REQUEST_ID = '5f1c2d3e-4a5b-4c6d-8e7f-9a0b1c2d3e4f';
 const SKILL_ID = '6f1c2d3e-4a5b-4c6d-8e7f-9a0b1c2d3e4f';
+const FILE_ID = '9f1c2d3e-4a5b-4c6d-8e7f-9a0b1c2d3e4f';
 const AGENT_ID = '7f1c2d3e-4a5b-4c6d-8e7f-9a0b1c2d3e4f';
 
 const submit = { execute: vi.fn() };
@@ -59,7 +64,12 @@ const view: RequestView = {
 
 const validBody = {
     title: ' Сверка актов ',
-    description: 'Сверяю вручную',
+    currentProcess: 'Сверяю вручную',
+    desiredOutcome: 'Сверка идёт сама',
+    dataSources: '1С',
+    companyBenefit: 'Экономия времени',
+    priorUsage: { used: true, details: 'Пробовали ChatGPT' },
+    attachmentFileIds: [FILE_ID],
     frequency: { count: 5, period: 'week' },
     minutesPerRun: 20,
     peopleCount: 3,
@@ -113,10 +123,7 @@ describe('RequestsController', () => {
 
     describe('POST /portal/requests', () => {
         it('creates a request for the token user and answers 201 with the response shape', async () => {
-            const response = await call('POST', '/portal/requests', {
-                ...validBody,
-                authorId: 'someone-else',
-            });
+            const response = await call('POST', '/portal/requests', validBody);
 
             expect(response.status).toBe(201);
             expect(await response.json()).toEqual({
@@ -143,7 +150,12 @@ describe('RequestsController', () => {
             expect(submit.execute).toHaveBeenCalledWith({
                 authorId: USER_ID,
                 title: 'Сверка актов',
-                description: 'Сверяю вручную',
+                currentProcess: 'Сверяю вручную',
+                desiredOutcome: 'Сверка идёт сама',
+                dataSources: '1С',
+                companyBenefit: 'Экономия времени',
+                priorUsage: { used: true, details: 'Пробовали ChatGPT' },
+                attachmentFileIds: [FILE_ID],
                 frequency: { count: 5, period: 'week' },
                 minutesPerRun: 20,
                 peopleCount: 3,
@@ -152,7 +164,14 @@ describe('RequestsController', () => {
 
         it.each([
             ['blank title', { title: '   ' }],
-            ['missing description', { description: undefined }],
+            ['missing currentProcess', { currentProcess: undefined }],
+            ['author in body (strict)', { authorId: 'someone-else' }],
+            ['old format with description', { description: 'Сверяю вручную' }],
+            ['prior usage yes without details', { priorUsage: { used: true } }],
+            ['prior usage no with details', { priorUsage: { used: false, details: 'x' } }],
+            ['missing prior usage', { priorUsage: undefined }],
+            ['non-uuid file', { attachmentFileIds: ['abc'] }],
+            ['duplicate files', { attachmentFileIds: [FILE_ID, FILE_ID] }],
             ['zero count', { frequency: { count: 0, period: 'week' } }],
             ['fractional count', { frequency: { count: 1.5, period: 'week' } }],
             ['unknown period', { frequency: { count: 1, period: 'year' } }],
@@ -163,6 +182,24 @@ describe('RequestsController', () => {
             const response = await call('POST', '/portal/requests', { ...validBody, ...patch });
             expect(response.status).toBe(400);
             expect(submit.execute).not.toHaveBeenCalled();
+        });
+
+        it.each([
+            [new RequestAttachmentNotFoundError(FILE_ID), 404, 'PORTAL_ATTACHMENT_NOT_FOUND'],
+            [new RequestAttachmentGoneError(FILE_ID), 410, 'PORTAL_ATTACHMENT_GONE'],
+            [
+                new RequestAttachmentKindNotAllowedError(FILE_ID),
+                400,
+                'PORTAL_ATTACHMENT_KIND_NOT_ALLOWED',
+            ],
+            [new RequestAttachmentInUseError(FILE_ID), 409, 'PORTAL_ATTACHMENT_IN_USE'],
+        ])('maps %s to %i', async (error, status, code) => {
+            submit.execute.mockRejectedValueOnce(error);
+
+            const response = await call('POST', '/portal/requests', validBody);
+
+            expect(response.status).toBe(status);
+            expect(await response.json()).toMatchObject({ code });
         });
 
         it('answers 401 without a token', async () => {

@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { ArgumentInvalidError } from '../../../shared/errors';
-import { RequestNotFoundError } from '../domain/errors';
+import {
+    RequestAttachmentGoneError,
+    RequestAttachmentInUseError,
+    RequestNotFoundError,
+} from '../domain/errors';
 import { GetRequestUseCase } from './get-request.use-case';
 import { ListMyRequestsUseCase } from './list-my-requests.use-case';
 import { SubmitRequestUseCase, type SubmitRequestInput } from './submit-request.use-case';
@@ -16,7 +20,13 @@ function setup(): Setup {
     const fx = createPortalFixture();
     return {
         ...fx,
-        submit: new SubmitRequestUseCase(fx.requests, fx.requestQuery, fx.clock),
+        submit: new SubmitRequestUseCase(
+            fx.requests,
+            fx.requestQuery,
+            fx.attachmentFiles,
+            fx.transactions,
+            fx.clock,
+        ),
         listMine: new ListMyRequestsUseCase(fx.requestQuery),
         get: new GetRequestUseCase(fx.requestQuery),
     };
@@ -25,7 +35,12 @@ function setup(): Setup {
 const valid: SubmitRequestInput = {
     authorId: 'user-1',
     title: '  Сводка по сделкам ',
-    description: 'Каждый понедельник собираю сводку вручную',
+    currentProcess: 'Каждый понедельник собираю сводку вручную',
+    desiredOutcome: 'Сводка собирается сама',
+    dataSources: 'CRM',
+    companyBenefit: 'Экономия времени',
+    priorUsage: { used: false },
+    attachmentFileIds: [],
     frequency: { count: 1, period: 'week' },
     minutesPerRun: 45,
     peopleCount: 3,
@@ -46,7 +61,10 @@ describe('SubmitRequestUseCase', () => {
 
     it.each([
         ['пустое название', { title: '   ' }],
-        ['пустое описание', { description: ' ' }],
+        ['пустое описание процесса', { currentProcess: ' ' }],
+        ['«да» без уточнения', { priorUsage: { used: true } }],
+        ['«нет» с уточнением', { priorUsage: { used: false, details: 'x' } }],
+        ['повтор вложения', { attachmentFileIds: ['f1', 'f1'] }],
         ['частота не целая', { frequency: { count: 1.5, period: 'week' } }],
         ['неизвестный период', { frequency: { count: 1, period: 'year' } }],
         ['минуты не больше нуля', { minutesPerRun: 0 }],
@@ -59,6 +77,69 @@ describe('SubmitRequestUseCase', () => {
         );
 
         expect(requests.byId.size).toBe(0);
+    });
+});
+
+describe('SubmitRequestUseCase: анкета и вложения', () => {
+    it('сохраняет анкету v2 и вложения, возвращает их в ответе', async () => {
+        const { submit } = setup();
+
+        const view = await submit.execute({
+            ...valid,
+            priorUsage: { used: true, details: 'Пробовали' },
+            attachmentFileIds: ['f1', 'f2'],
+        });
+
+        expect(view).toMatchObject({
+            currentProcess: valid.currentProcess,
+            desiredOutcome: valid.desiredOutcome,
+            dataSources: 'CRM',
+            companyBenefit: 'Экономия времени',
+            priorUsage: { used: true, details: 'Пробовали' },
+        });
+        expect(view.attachments.map((a) => a.fileId)).toEqual(['f1', 'f2']);
+    });
+
+    it('закрепляет файлы автора до сохранения заявки, в одной транзакции', async () => {
+        const { submit, attachmentFiles, requests, transactions } = setup();
+
+        await submit.execute({ ...valid, attachmentFileIds: ['f1', 'f2'] });
+
+        expect(attachmentFiles.pinCalls).toEqual([{ ownerId: 'user-1', fileIds: ['f1', 'f2'] }]);
+        expect(requests.log).toEqual(['pin', 'save']);
+        expect(transactions.commits).toBe(1);
+    });
+
+    it('без файлов pin не вызывается', async () => {
+        const { submit, attachmentFiles, requests } = setup();
+
+        await submit.execute(valid);
+
+        expect(attachmentFiles.pinCalls).toEqual([]);
+        expect(requests.byId.size).toBe(1);
+    });
+
+    it('ошибка pin: заявка не сохранена', async () => {
+        const { submit, attachmentFiles, requests } = setup();
+        attachmentFiles.pinError = new RequestAttachmentGoneError('f1');
+
+        await expect(
+            submit.execute({ ...valid, attachmentFileIds: ['f1'] }),
+        ).rejects.toBeInstanceOf(RequestAttachmentGoneError);
+
+        expect(requests.byId.size).toBe(0);
+        expect(requests.log).toEqual(['pin']);
+    });
+
+    it('ошибка save откатывает закрепление', async () => {
+        const { submit, attachmentFiles, requests } = setup();
+        requests.save = () => Promise.reject(new RequestAttachmentInUseError('f1'));
+
+        await expect(
+            submit.execute({ ...valid, attachmentFileIds: ['f1'] }),
+        ).rejects.toBeInstanceOf(RequestAttachmentInUseError);
+
+        expect(attachmentFiles.pinned.size).toBe(0);
     });
 });
 

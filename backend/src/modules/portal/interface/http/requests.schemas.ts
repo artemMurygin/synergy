@@ -2,6 +2,9 @@ import { z } from 'zod';
 import { paginationQuerySchema } from '../../../../shared/http/pagination.schema';
 import { MAX_CATALOG_NAME_LENGTH } from '../../domain/catalog-name';
 import { MAX_EFFORT_HOURS } from '../../domain/effort-hours';
+import { MAX_DETAIL_TEXT_LENGTH } from '../../domain/detail-text';
+import { MAX_PROCESS_TEXT_LENGTH } from '../../domain/process-text';
+import { MAX_REQUEST_ATTACHMENTS } from '../../domain/request-attachments';
 import { MAX_REJECT_REASON_LENGTH } from '../../domain/reject-reason';
 import { MAX_REQUEST_TITLE_LENGTH } from '../../domain/request-title';
 import { MAX_SKILL_NAME_LENGTH } from '../../domain/skill-name';
@@ -13,12 +16,34 @@ const MAX_NUMBER = 1_000_000;
 
 const positiveInt = z.number().int().min(1).max(MAX_NUMBER);
 
-export const submitRequestSchema = z.object({
+const processText = z.string().trim().min(1).max(MAX_PROCESS_TEXT_LENGTH);
+const detailText = z.string().trim().min(1).max(MAX_DETAIL_TEXT_LENGTH);
+
+/** «Да» требует уточнения, «нет» его запрещает (то же правило, что в `PriorUsage`). */
+const priorUsageSchema = z
+    .strictObject({ used: z.boolean(), details: detailText.optional() })
+    .refine((value) => value.used === (value.details !== undefined), {
+        message: 'details are required when used and forbidden otherwise',
+        path: ['details'],
+    });
+
+export const submitRequestSchema = z.strictObject({
     title: z.string().trim().min(1).max(MAX_REQUEST_TITLE_LENGTH),
-    description: z.string().trim().min(1).max(MAX_DESCRIPTION_LENGTH),
+    currentProcess: processText,
+    desiredOutcome: processText,
+    dataSources: detailText,
+    companyBenefit: detailText,
+    priorUsage: priorUsageSchema,
     frequency: z.object({ count: positiveInt, period: z.enum(FREQUENCY_PERIODS) }),
     minutesPerRun: positiveInt,
     peopleCount: positiveInt,
+    attachmentFileIds: z
+        .array(z.uuid())
+        .max(MAX_REQUEST_ATTACHMENTS)
+        .refine((ids) => new Set(ids).size === ids.length, {
+            message: 'Attachments must be unique',
+        })
+        .optional(),
 });
 export type SubmitRequestBody = z.infer<typeof submitRequestSchema>;
 

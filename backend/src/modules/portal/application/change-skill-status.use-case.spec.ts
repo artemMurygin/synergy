@@ -14,7 +14,7 @@ import { Skill } from '../domain/skill';
 import { SkillName } from '../domain/skill-name';
 import type { SkillStatus } from '../domain/skill-status';
 import { ChangeSkillStatusUseCase } from './change-skill-status.use-case';
-import { createPortalFixture, type PortalFixture } from './test-doubles';
+import { createPortalFixture, sampleIdeaFields, type PortalFixture } from './test-doubles';
 import { EffortHours } from '../domain/effort-hours';
 
 interface Setup extends PortalFixture {
@@ -55,7 +55,7 @@ async function setup(initial: SkillStatus = 'planned'): Promise<Setup> {
             id,
             authorId,
             title: RequestTitle.of(`Заявка ${id}`),
-            description: 'D',
+            ...sampleIdeaFields(),
             frequency: Frequency.of(1, 'day'),
             minutesPerRun: 1,
             peopleCount: 1,

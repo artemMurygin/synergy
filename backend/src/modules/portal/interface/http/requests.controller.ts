@@ -77,7 +77,12 @@ export class RequestsController {
         const view = await this.submitRequest.execute({
             authorId: userOf(user).id,
             title: body.title,
-            description: body.description,
+            currentProcess: body.currentProcess,
+            desiredOutcome: body.desiredOutcome,
+            dataSources: body.dataSources,
+            companyBenefit: body.companyBenefit,
+            priorUsage: body.priorUsage,
+            attachmentFileIds: body.attachmentFileIds,
             frequency: body.frequency,
             minutesPerRun: body.minutesPerRun,
             peopleCount: body.peopleCount,

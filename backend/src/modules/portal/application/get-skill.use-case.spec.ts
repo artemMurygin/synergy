@@ -8,7 +8,7 @@ import { Skill } from '../domain/skill';
 import { SkillName } from '../domain/skill-name';
 import { GetSkillUseCase } from './get-skill.use-case';
 import type { Agent } from '../domain/agent';
-import { createPortalFixture, type PortalFixture } from './test-doubles';
+import { createPortalFixture, sampleIdeaFields, type PortalFixture } from './test-doubles';
 
 interface Setup extends PortalFixture {
     agent: Agent;
@@ -35,7 +35,7 @@ async function setup(): Promise<Setup> {
             id,
             authorId: 'u',
             title: RequestTitle.of(`Заявка ${id}`),
-            description: 'D',
+            ...sampleIdeaFields(),
             frequency: Frequency.of(1, 'day'),
             minutesPerRun: 1,
             peopleCount: 1,

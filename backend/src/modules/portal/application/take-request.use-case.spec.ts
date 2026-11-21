@@ -6,9 +6,13 @@ import {
     RequestNotFoundError,
 } from '../domain/errors';
 import type { RequestView } from './request-view';
-import { SubmitRequestUseCase } from './submit-request.use-case';
 import { TakeRequestUseCase } from './take-request.use-case';
-import { createPortalFixture, type PortalFixture } from './test-doubles';
+import {
+    createPortalFixture,
+    type PortalFixture,
+    newSubmitRequest,
+    submitFields,
+} from './test-doubles';
 
 interface Setup extends PortalFixture {
     take: TakeRequestUseCase;
@@ -17,7 +21,7 @@ interface Setup extends PortalFixture {
 
 async function setup(): Promise<Setup> {
     const fx = createPortalFixture();
-    const submit = new SubmitRequestUseCase(fx.requests, fx.requestQuery, fx.clock);
+    const submit = newSubmitRequest(fx);
     const take = new TakeRequestUseCase(
         fx.requests,
         fx.requestQuery,
@@ -28,7 +32,7 @@ async function setup(): Promise<Setup> {
     const request = await submit.execute({
         authorId: 'user-1',
         title: 'Моя заявка',
-        description: 'Описание',
+        ...submitFields(),
         frequency: { count: 1, period: 'day' },
         minutesPerRun: 10,
         peopleCount: 1,

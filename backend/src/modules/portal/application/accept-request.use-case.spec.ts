@@ -1,3 +1,4 @@
+import { type SubmitRequestUseCase } from './submit-request.use-case';
 import { describe, expect, it, vi } from 'vitest';
 import { ArgumentInvalidError } from '../../../shared/errors';
 import { RequestAcceptedEvent } from '../contracts/request-accepted.event';
@@ -18,9 +19,15 @@ import { Skill } from '../domain/skill';
 import { SkillName } from '../domain/skill-name';
 import { AcceptRequestUseCase, type AcceptTarget } from './accept-request.use-case';
 import type { RequestView } from './request-view';
-import { SubmitRequestUseCase, type SubmitRequestInput } from './submit-request.use-case';
+import { type SubmitRequestInput } from './submit-request.use-case';
 import { TakeRequestUseCase } from './take-request.use-case';
-import { InMemoryCatalogRepository, createPortalFixture, type PortalFixture } from './test-doubles';
+import {
+    InMemoryCatalogRepository,
+    createPortalFixture,
+    type PortalFixture,
+    newSubmitRequest,
+    submitFields,
+} from './test-doubles';
 
 interface Setup extends PortalFixture {
     agent: Agent;
@@ -36,7 +43,7 @@ async function setup(): Promise<Setup> {
     const fx = createPortalFixture();
     fx.catalog.addProduct('control-center', 'Control Center');
     const agent = fx.catalog.addAgent('control-center', 'tasks', 'Задачи');
-    const submit = new SubmitRequestUseCase(fx.requests, fx.requestQuery, fx.clock);
+    const submit = newSubmitRequest(fx);
     const take = new TakeRequestUseCase(
         fx.requests,
         fx.requestQuery,
@@ -55,7 +62,7 @@ async function setup(): Promise<Setup> {
     );
     const draft = {
         title: 'Заявка',
-        description: 'Описание',
+        ...submitFields(),
         frequency: { count: 1, period: 'day' },
         minutesPerRun: 10,
         peopleCount: 1,
@@ -318,7 +325,8 @@ describe('AcceptRequestUseCase: new_skill', () => {
         expect(skills.byId.size).toBe(2);
         expect(view.skill?.name).toBe('Новый навык');
         expect(view.status.code).toBe('planned');
-        expect(transactions.commits).toBe(2);
+        // Подача заявки, затем принятие вместе с созданием навыка.
+        expect(transactions.commits).toBe(3);
         expect(events.published).toHaveLength(1);
     });
 
@@ -592,7 +600,7 @@ describe('AcceptRequestUseCase: new_agent', () => {
             const fx = createPortalFixture();
             const catalog = new FlakyCatalog();
             catalog.addProduct('p', 'Продукт');
-            const submit = new SubmitRequestUseCase(fx.requests, fx.requestQuery, fx.clock);
+            const submit = newSubmitRequest(fx);
             const take = new TakeRequestUseCase(
                 fx.requests,
                 fx.requestQuery,
@@ -612,7 +620,7 @@ describe('AcceptRequestUseCase: new_agent', () => {
             const request = await submit.execute({
                 authorId: 'user-1',
                 title: 'Заявка',
-                description: 'Описание',
+                ...submitFields(),
                 frequency: { count: 1, period: 'day' },
                 minutesPerRun: 10,
                 peopleCount: 1,
