@@ -24,7 +24,7 @@ export class RetentionPolicy {
     }
 
     initial(kind: FileKind, now: Date): Retention {
-        return kind === 'document'
+        return kind === 'document' || kind === 'image'
             ? Retention.expiring(addDays(now, this.settings.documentDays))
             : this.held(now);
     }

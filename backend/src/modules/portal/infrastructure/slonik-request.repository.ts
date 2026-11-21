@@ -20,7 +20,7 @@ const requestRow = z.object({
     id: z.string(),
     author_id: z.string(),
     title: z.string(),
-    description: z.string(),
+    current_process: z.string(),
     frequency_count: z.number(),
     frequency_period: z.string(),
     minutes_per_run: z.number(),
@@ -39,7 +39,7 @@ const requestRow = z.object({
 const snapshotRow = z.object({ id: z.string(), author_id: z.string(), title: z.string() });
 
 const COLUMNS = sql.fragment`
-    id, author_id, title, description, frequency_count, frequency_period, minutes_per_run,
+    id, author_id, title, current_process, frequency_count, frequency_period, minutes_per_run,
     people_count, decision, reviewer_id, effort_hours, skill_id, reject_reason, decided_by,
     ${millis('taken_at', 'taken_at')}, ${millis('decided_at', 'decided_at')}, ${millis('created_at', 'created_at')}`;
 
@@ -84,7 +84,7 @@ function toRequest(raw: unknown): IdeaRequest {
         id: row.id,
         authorId: row.author_id,
         title: RequestTitle.of(row.title),
-        description: row.description,
+        description: row.current_process,
         frequency: Frequency.of(row.frequency_count, row.frequency_period),
         minutesPerRun: row.minutes_per_run,
         peopleCount: row.people_count,
@@ -110,7 +110,7 @@ export class SlonikRequestRepository extends RequestRepository {
             }
             await executor.query(sql.unsafe`
                 INSERT INTO portal_requests
-                    (id, author_id, title, description, frequency_count, frequency_period,
+                    (id, author_id, title, current_process, frequency_count, frequency_period,
                      minutes_per_run, people_count, decision, created_at)
                 VALUES (${request.id}, ${request.authorId}, ${request.title.value},
                         ${request.description}, ${request.frequency.count},

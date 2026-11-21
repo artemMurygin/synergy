@@ -61,6 +61,7 @@
 | `S3_FORCE_PATH_STYLE` | `true` | Path-style адреса (нужно для MinIO) |
 | `FILES_MAX_RECORDING_MB` | `1024` | Лимит записи |
 | `FILES_MAX_DOCUMENT_MB` | `50` | Лимит документа |
+| `FILES_MAX_IMAGE_MB` | `20` | Лимит изображения (png, jpeg, webp) |
 | `FILES_DOCUMENT_RETENTION_DAYS` | `30` | Срок документа |
 | `FILES_RECORDING_RETENTION_DAYS` | `1` | Срок записи после расшифровки |
 | `FILES_MAX_HOLD_DAYS` | `7` | Максимум удержания записи |

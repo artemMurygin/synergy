@@ -89,7 +89,7 @@ describe.skipIf(adminUrl === undefined)('SlonikSkillQuery', () => {
         const accepted = decision === 'accepted';
         await client.query(
             `INSERT INTO portal_requests
-               (author_id, title, description, frequency_count, frequency_period,
+               (author_id, title, current_process, frequency_count, frequency_period,
                 minutes_per_run, people_count, decision, skill_id, reviewer_id, taken_at, reject_reason)
              VALUES ($1, 't', 'd', 1, 'day', 5, 1, $2, $3, $4, now(), $5)`,
             [userId, decision, accepted ? skillId : null, userId, accepted ? null : 'нет'],

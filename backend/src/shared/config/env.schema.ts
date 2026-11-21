@@ -166,6 +166,7 @@ export const envSchema = z
 
         FILES_MAX_RECORDING_MB: positiveInt(1024),
         FILES_MAX_DOCUMENT_MB: positiveInt(50),
+        FILES_MAX_IMAGE_MB: positiveInt(20),
         FILES_DOCUMENT_RETENTION_DAYS: positiveInt(30),
         FILES_RECORDING_RETENTION_DAYS: positiveInt(1),
         FILES_MAX_HOLD_DAYS: positiveInt(7),

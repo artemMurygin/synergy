@@ -86,7 +86,7 @@ describe.skipIf(adminUrl === undefined)('SlonikRequestQuery.listLinkedToSkill', 
         const accepted = skillId !== null;
         await client.query(
             `INSERT INTO portal_requests
-               (id, author_id, title, description, frequency_count, frequency_period,
+               (id, author_id, title, current_process, frequency_count, frequency_period,
                 minutes_per_run, people_count, decision, skill_id, reviewer_id, taken_at,
                 reject_reason, created_at)
              VALUES ($1, $2, $3, 'd', 1, 'day', 5, 1, $4, $5, $2, now(), $6, $7)`,

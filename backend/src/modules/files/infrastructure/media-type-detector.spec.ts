@@ -71,6 +71,26 @@ const exeSample = (): Buffer => withPadding(Buffer.from('MZ\x90\x00\x03\x00', 'l
 
 const cfbSample = (): Buffer => withPadding([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1], 512);
 
+const pngSample = (): Buffer =>
+    withPadding([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0x0d, 0x49, 0x48, 0x44, 0x52]);
+
+const jpegSample = (): Buffer =>
+    withPadding([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46, 0x00, 0x01]);
+
+function webpSample(): Buffer {
+    const buf = Buffer.alloc(64);
+    buf.write('RIFF', 0, 'latin1');
+    buf.writeUInt32LE(56, 4);
+    buf.write('WEBP', 8, 'latin1');
+    buf.write('VP8 ', 12, 'latin1');
+    return buf;
+}
+
+const svgSample = (): Buffer =>
+    Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"><rect/></svg>', 'utf8');
+
+const gifSample = (): Buffer => withPadding(Buffer.from('GIF89a\x01\x00\x01\x00', 'latin1'));
+
 const head = (file: Buffer): Buffer => file.subarray(0, HEAD_BYTES);
 
 describe('MediaTypeDetector', () => {
@@ -118,6 +138,27 @@ describe('MediaTypeDetector', () => {
             zip.file('readme.md', '# hi');
             const archive = await zip.generateAsync({ type: 'nodebuffer' });
             await expectUnsupported(detector.detect(head(archive), 'report.xlsx'));
+        });
+    });
+
+    describe('изображения', () => {
+        it.each<[string, () => Buffer, string, string]>([
+            ['png', pngSample, 'a.png', 'image/png'],
+            ['jpeg', jpegSample, 'a.jpg', 'image/jpeg'],
+            ['webp', webpSample, 'a.webp', 'image/webp'],
+            ['jpeg с расширением .png', jpegSample, 'photo.png', 'image/jpeg'],
+        ])('распознаёт %s', async (_name, build, fileName, mime) => {
+            const type = await detector.detect(head(build()), fileName);
+            expect(type.mime).toBe(mime);
+            expect(type.kind).toBe('image');
+        });
+
+        it('svg — 415', async () => {
+            await expectUnsupported(detector.detect(head(svgSample()), 'a.svg'));
+        });
+
+        it('gif — 415', async () => {
+            await expectUnsupported(detector.detect(head(gifSample()), 'a.gif'));
         });
     });
 

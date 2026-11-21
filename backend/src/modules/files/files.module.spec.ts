@@ -99,12 +99,14 @@ describe('FilesSettings', () => {
             new ConfigService({
                 FILES_MAX_RECORDING_MB: 1024,
                 FILES_MAX_DOCUMENT_MB: 50,
+                FILES_MAX_IMAGE_MB: 20,
                 FILES_DOWNLOAD_LINK_TTL_SEC: 300,
             }),
         );
 
         expect(settings.maxRecordingBytes).toBe(1024 * 1024 * 1024);
         expect(settings.maxDocumentBytes).toBe(50 * 1024 * 1024);
+        expect(settings.maxImageBytes).toBe(20 * 1024 * 1024);
         expect(settings.downloadLinkTtlSec).toBe(300);
     });
 });

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { ApiError, toApiError, unavailableError } from './errors'
+import { ApiError, apiErrorFrom, toApiError, unavailableError } from './errors'
 
 const json = (status: number, body: unknown) =>
   new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
@@ -48,5 +48,35 @@ describe('unavailableError', () => {
     expect(error.kind).toBe('unavailable')
     expect(error.status).toBeNull()
     expect(error).toBeInstanceOf(ApiError)
+  })
+})
+
+describe('apiErrorFrom', () => {
+  it('reads kind, message and code from a JSON body', () => {
+    const error = apiErrorFrom(409, JSON.stringify({ message: 'занято', code: 'PORTAL_ATTACHMENT_IN_USE' }))
+    expect(error).toBeInstanceOf(ApiError)
+    expect(error).toMatchObject({ kind: 'conflict', status: 409, message: 'занято', code: 'PORTAL_ATTACHMENT_IN_USE' })
+  })
+
+  it('joins an array of messages', () => {
+    expect(apiErrorFrom(400, JSON.stringify({ message: ['a', 'b'] })).message).toBe('a; b')
+  })
+
+  it('falls back to the status line without a body', () => {
+    const error = apiErrorFrom(404, '')
+    expect(error).toMatchObject({ kind: 'not_found', message: 'Сервер ответил ошибкой 404', code: null })
+  })
+
+  it('falls back to the status line for a non-JSON body', () => {
+    const error = apiErrorFrom(400, 'boom')
+    expect(error).toMatchObject({ kind: 'bad_request', message: 'Сервер ответил ошибкой 400' })
+  })
+
+  it('keeps 413 and 415 distinguishable by status', () => {
+    const tooBig = apiErrorFrom(413, '{}')
+    const unsupported = apiErrorFrom(415, '{}')
+    expect(tooBig.status).toBe(413)
+    expect(unsupported.status).toBe(415)
+    expect(tooBig.kind).toBe('unexpected')
   })
 })

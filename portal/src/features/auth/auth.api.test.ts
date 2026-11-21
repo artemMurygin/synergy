@@ -1,7 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { z } from 'zod'
 import { ApiError } from '@/lib/errors'
 import {
   authorizedRequest,
+  authorizedUpload,
   changePassword,
   fetchProfile,
   login,
@@ -168,5 +170,39 @@ describe('auth api', () => {
     )
     await expect(authorizedRequest('/portal/requests')).rejects.toMatchObject({ kind: 'unauthorized' })
     expect(useSessionStore.getState()).toMatchObject({ status: 'signedOut', accessToken: null })
+  })
+
+  it('authorizedUpload refreshes once on TOKEN_EXPIRED and repeats the upload with the new token', async () => {
+    useSessionStore.getState().signIn('stale', { ...profile, roles: [] })
+    stubFetch((url) => (path(url) === '/auth/refresh' ? json(tokens('fresh')) : json({})))
+    const sent: { token: string | undefined; xhr: FakeUploadXhr }[] = []
+    class FakeUploadXhr {
+      headers: Record<string, string> = {}
+      upload = {}
+      status = 0
+      responseText = ''
+      onload: (() => void) | null = null
+      onerror: (() => void) | null = null
+      onabort: (() => void) | null = null
+      withCredentials = false
+      open() {}
+      setRequestHeader(n: string, v: string) {
+        this.headers[n] = v
+      }
+      send() {
+        sent.push({ token: this.headers.Authorization, xhr: this })
+        const first = sent.length === 1
+        queueMicrotask(() => {
+          this.status = first ? 401 : 201
+          this.responseText = JSON.stringify(first ? { code: 'TOKEN_EXPIRED', message: 'old' } : { id: 'f1' })
+          this.onload?.()
+        })
+      }
+      abort() {}
+    }
+    vi.stubGlobal('XMLHttpRequest', FakeUploadXhr)
+    const result = await authorizedUpload('/files', new FormData(), { schema: z.object({ id: z.string() }) })
+    expect(result).toEqual({ id: 'f1' })
+    expect(sent.map((s) => s.token)).toEqual(['Bearer stale', 'Bearer fresh'])
   })
 })

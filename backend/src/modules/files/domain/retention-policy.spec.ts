@@ -14,6 +14,13 @@ describe('RetentionPolicy', () => {
         expect(retention.heldUntil).toBeNull();
     });
 
+    it('keeps an image like a document: 30 days from upload', () => {
+        const retention = policy.initial('image', now);
+
+        expect(retention.expiresAt).toEqual(new Date('2026-03-31T09:00:00.000Z'));
+        expect(retention.heldUntil).toBeNull();
+    });
+
     it('holds a recording for 7 days without an expiry', () => {
         const retention = policy.initial('recording', now);
 

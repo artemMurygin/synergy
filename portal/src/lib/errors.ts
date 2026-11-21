@@ -40,21 +40,32 @@ export function unexpectedResponseError(): ApiError {
   return new ApiError('unexpected', 'Сервер вернул ответ в неожиданном формате')
 }
 
-/** Converts a non-2xx response into an ApiError. */
-export async function toApiError(response: Response): Promise<ApiError> {
-  let message = `Сервер ответил ошибкой ${String(response.status)}`
+/** Builds an ApiError from an HTTP status and the raw (possibly JSON) body text; shared by fetch and XHR callers. */
+export function apiErrorFrom(status: number, body: string | null | undefined): ApiError {
+  let message = `Сервер ответил ошибкой ${String(status)}`
   let code: string | null = null
   try {
-    const body: unknown = await response.json()
-    if (typeof body === 'object' && body !== null) {
-      const raw = (body as { message?: unknown }).message
+    const parsed: unknown = JSON.parse(body ?? '')
+    if (typeof parsed === 'object' && parsed !== null) {
+      const raw = (parsed as { message?: unknown }).message
       if (typeof raw === 'string') message = raw
       else if (Array.isArray(raw) && raw.every((m) => typeof m === 'string')) message = raw.join('; ')
-      const rawCode = (body as { code?: unknown }).code
+      const rawCode = (parsed as { code?: unknown }).code
       if (typeof rawCode === 'string') code = rawCode
     }
   } catch {
-    // the body is not JSON; the status line stays
+    // the body is empty or not JSON; the status line stays
   }
-  return new ApiError(KIND_BY_STATUS[response.status] ?? 'unexpected', message, response.status, code)
+  return new ApiError(KIND_BY_STATUS[status] ?? 'unexpected', message, status, code)
+}
+
+/** Converts a non-2xx response into an ApiError. */
+export async function toApiError(response: Response): Promise<ApiError> {
+  let text = ''
+  try {
+    text = await response.text()
+  } catch {
+    // an unreadable body leaves the status line
+  }
+  return apiErrorFrom(response.status, text)
 }

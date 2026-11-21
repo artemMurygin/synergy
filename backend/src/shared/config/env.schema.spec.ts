@@ -438,6 +438,7 @@ describe('validateEnv file storage settings', () => {
 
         expect(env.FILES_MAX_RECORDING_MB).toBe(1024);
         expect(env.FILES_MAX_DOCUMENT_MB).toBe(50);
+        expect(env.FILES_MAX_IMAGE_MB).toBe(20);
         expect(env.FILES_DOCUMENT_RETENTION_DAYS).toBe(30);
         expect(env.FILES_RECORDING_RETENTION_DAYS).toBe(1);
         expect(env.FILES_MAX_HOLD_DAYS).toBe(7);
@@ -465,6 +466,8 @@ describe('validateEnv file storage settings', () => {
         ['S3_ENDPOINT', 'not a url'],
         ['S3_FORCE_PATH_STYLE', 'yes'],
         ['FILES_MAX_RECORDING_MB', '0'],
+        ['FILES_MAX_IMAGE_MB', '0'],
+        ['FILES_MAX_IMAGE_MB', 'abc'],
         ['FILES_RECORDING_RETENTION_DAYS', '1.5'],
         ['FILES_DOWNLOAD_LINK_TTL_SEC', '-1'],
     ])('rejects %s=%s', (name, value) => {
