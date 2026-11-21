@@ -25,6 +25,8 @@ import { ReportBugUseCase } from './application/report-bug.use-case';
 import { ListCommentsUseCase } from './application/list-comments.use-case';
 import { ListMyRequestsUseCase } from './application/list-my-requests.use-case';
 import { ListQueueUseCase } from './application/list-queue.use-case';
+import { GetSkillUseCase } from './application/get-skill.use-case';
+import { ListSkillsByAgentUseCase } from './application/list-skills-by-agent.use-case';
 import { ListSkillsUseCase } from './application/list-skills.use-case';
 import { PostCommentUseCase } from './application/post-comment.use-case';
 import { RejectRequestUseCase } from './application/reject-request.use-case';
@@ -98,6 +100,8 @@ import { registerPortalErrorStatuses } from './interface/portal-error-status';
         ListAgentsUseCase,
         CreateSkillUseCase,
         ListSkillsUseCase,
+        ListSkillsByAgentUseCase,
+        GetSkillUseCase,
         ChangeSkillStatusUseCase,
         ArchiveSkillUseCase,
         ArchiveAgentUseCase,
