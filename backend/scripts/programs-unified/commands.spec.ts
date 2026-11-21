@@ -20,6 +20,7 @@ import {
     type CommandDeps,
     type SummaryGateway,
 } from './commands';
+import { ORG_NAMES, PROGRAM_LEVELS } from './design-match';
 import type { Header } from './header';
 import type { CellLink, CellWrite, GridCell, SheetGrid } from './sheet-merge';
 import type { FieldInfo } from './summary-table';
@@ -86,7 +87,7 @@ function programsGrid(withService = true): SheetGrid {
     const ids = withService ? IDS : IDS.slice(0, -2);
     const groups = ['Паспорт', '', '', '', '', '', '', '', 'Цены', 'Описание (МБ)', '', 'Служебные', ''].slice(0, ids.length);
     const titles = ids.map((id) => id.split('.').at(-1) ?? id);
-    const design = ['ПРГ-0001', 'Синергия', 'Колледж', 'Дизайн', '', '', '54.02.01', 'Дизайнер', '300 000', 'текст МБ', 'МБ СПО!2', 'design-expert', 'проверено экспертом'];
+    const design = ['ПРГ-0001', 'Синергия', 'СПО', 'Дизайн', '', '', '54.02.01', 'Дизайнер', '300 000', 'текст МБ', 'МБ СПО!2', 'design-expert', 'проверено экспертом'];
     return toGrid([groups, ids.map(() => ''), titles, ids, withService ? design : design.slice(0, -2)]);
 }
 
@@ -208,8 +209,8 @@ describe('header', () => {
         const fields = await read<FieldInfo[]>('fields.json');
         expect(result.fields).toBe(IDS.length);
         expect(fields.find((f) => f.id === 'offer.price')).toMatchObject({ column: 'I', kind: 'number', meaning: 'смысл offer.price', group: 'Цены' });
-        expect(result.dictionary).toEqual({ 'org.name': ['Синергия'], 'program.level': ['Колледж'] });
-        expect(await read('dictionary-values.json')).toMatchObject({ combinations: [{ org: 'Синергия', level: 'Колледж', sheet: 'СПО', programs: ['ПРГ-0001'] }] });
+        expect(result.dictionary).toEqual({ 'org.name': [...ORG_NAMES], 'program.level': [...PROGRAM_LEVELS] });
+        expect(await read('dictionary-values.json')).toMatchObject({ combinations: [{ org: 'Синергия', level: 'СПО', sheet: 'СПО', programs: ['ПРГ-0001'] }] });
     });
 });
 
@@ -498,6 +499,18 @@ describe('fix (точечные правки по проверке)', () => {
         expect(summary.writes).toBe(writesBefore);
     });
 
+    it('пустое значение с expect очищает ячейку (прочерк = пусто), «Происхождение» и reconcile учитывают пустое', async () => {
+        await merged();
+        const clear = { programId: 'ПРГ-0001', fieldId: 'program.qualification', value: '', expect: 'Дизайнер', source: 'ЦП!СПО!D29', method: 'разобрано', note: 'прочерк = пусто по решению пользователя' };
+        const file = await fixFile('fixes-dash-empty.json', [clear]);
+        const report = await fixCommand(deps, { batch: '01-spo', file, dryRun: false });
+        expect(report.written).toMatchObject([{ programId: 'ПРГ-0001', fieldId: 'program.qualification', actual: 'Дизайнер', value: '' }]);
+        expect(cell(SHEET, 5, 'program.qualification')).toBe('');
+        expect(summary.grids['Происхождение'].map((r) => r.map((c) => c.value))).toContainEqual(['ПРГ-0001', 'program.qualification', '', 'ЦП!СПО!D29', 'разобрано', clear.note, '01-spo']);
+        expect((await reconcileCommand(deps, { batch: '01-spo' })).ok).toBe(true);
+        expect((await fixCommand(deps, { batch: '01-spo', file, dryRun: false })).alreadyWritten).toHaveLength(1);
+    });
+
     it('файл правок без обязательных полей или с повтором — ошибка', async () => {
         await merged();
         await expect(fixCommand(deps, { batch: '01-spo', file: await fixFile('a.json', [{ programId: 'ПРГ-0002' }]), dryRun: true })).rejects.toThrow(/fieldId/);
@@ -510,7 +523,7 @@ describe('validate|merge --supplement (дозаполнение «Вуза» и 
     const FIELDS = ['org.name', 'program.level'];
     const derived = (fieldId: string, value: string): object => ({ fieldId, value, source: 'ЦП!СПО!B28', method: 'выведено', note: 'по листу-источнику ЦП!СПО (факультет «ФАКУЛЬТЕТ ДИЗАЙНА м. Сокол»)' });
 
-    async function mergedWithSupplement(level = 'Колледж'): Promise<void> {
+    async function mergedWithSupplement(level = 'СПО'): Promise<void> {
         await preparedBatch();
         await validateCommand(deps, { batch: '01-spo' });
         await mergeCommand(deps, { batch: '01-spo', dryRun: false });
@@ -527,7 +540,7 @@ describe('validate|merge --supplement (дозаполнение «Вуза» и 
     }
 
     it('validate --supplement: только дозаполняемые поля новых программ и значения словаря эксперта', async () => {
-        await mergedWithSupplement('СПО');
+        await mergedWithSupplement('Колледж'); // старое написание уровня — вне справочника
         const result = await validateCommand(deps, { batch: '01-spo', supplement: { fields: FIELDS } });
         expect(result).toMatchObject({ validated: 1, missingOutputs: [], passed: 1, rejected: 3, missingPrograms: [], fields: FIELDS });
         const validated = await read<{ rejected: { manifestId: string; fieldId: string; code: string }[] }>('chunk-01.supplement.validated.json');
@@ -557,11 +570,11 @@ describe('validate|merge --supplement (дозаполнение «Вуза» и 
         const report = await mergeSupplementCommand(deps, { batch: '01-spo', dryRun: false });
         expect(report.originRows).toBe(2);
         expect(cell(SHEET, 6, 'org.name')).toBe('Синергия');
-        expect(cell(SHEET, 6, 'program.level')).toBe('Колледж');
+        expect(cell(SHEET, 6, 'program.level')).toBe('СПО');
         expect(cell(SHEET, 5, 'org.name')).toBe('Синергия'); // строка дизайна как была
         const origin = summary.grids['Происхождение'].map((r) => r.map((c) => c.value));
         expect(origin.length).toBe(originBefore + 2);
-        expect(origin).toContainEqual(['ПРГ-0002', 'program.level', 'Колледж', 'ЦП!СПО!B28', 'выведено', 'по листу-источнику ЦП!СПО (факультет «ФАКУЛЬТЕТ ДИЗАЙНА м. Сокол»)', '01-spo']);
+        expect(origin).toContainEqual(['ПРГ-0002', 'program.level', 'СПО', 'ЦП!СПО!B28', 'выведено', 'по листу-источнику ЦП!СПО (факультет «ФАКУЛЬТЕТ ДИЗАЙНА м. Сокол»)', '01-spo']);
         expect((await reconcileCommand(deps, { batch: '01-spo' })).ok).toBe(true);
 
         const again = await mergeSupplementCommand(deps, { batch: '01-spo', dryRun: false });
@@ -577,7 +590,7 @@ describe('validate|merge --supplement (дозаполнение «Вуза» и 
         const column = summary.grids[SHEET][3].findIndex((c) => c.value === 'program.level');
         summary.grids[SHEET][5][column] = { value: 'Бак' };
         const report = await mergeSupplementCommand(deps, { batch: '01-spo', dryRun: false });
-        expect(report.nonEmpty).toMatchObject([{ programId: 'ПРГ-0002', fieldId: 'program.level', actual: 'Бак', value: 'Колледж' }]);
+        expect(report.nonEmpty).toMatchObject([{ programId: 'ПРГ-0002', fieldId: 'program.level', actual: 'Бак', value: 'СПО' }]);
         expect(cell(SHEET, 6, 'program.level')).toBe('Бак');
         expect(report.written.map((w) => w.fieldId)).toEqual(['org.name']);
     });

@@ -13,6 +13,8 @@ export interface SheetSource {
     readonly nameColumns: readonly string[];
     /** Блоки листа по строкам (колледж / бакалавриат / магистратура). Без блоков весь лист — один блок. */
     readonly blocks?: readonly { readonly name: string; readonly rows: RowRange }[];
+    /** Колонка факультета в строке программы (у МАП — A): заполняет `faculty` манифеста вместо заголовка выше. */
+    readonly facultyColumn?: string;
 }
 
 /**
@@ -44,6 +46,7 @@ export const PRICE_SOURCES: readonly SheetSource[] = [
     {
         sheet: 'МАП',
         nameColumns: ['D', 'E'],
+        facultyColumn: 'A',
         blocks: [
             { name: 'колледж', rows: [7, 26] },
             { name: 'бакалавриат', rows: [27, 65] },
@@ -51,7 +54,49 @@ export const PRICE_SOURCES: readonly SheetSource[] = [
             { name: 'аспирантура', rows: [80, 100] },
         ],
     },
-    { sheet: 'ЮФУБГИСПИГ', nameColumns: ['B'] },
+    // Вузы-партнёры: блок = вуз и уровень по заголовкам листа (строки 1, 35, 48, 75 — вуз; 2, 24, 36, 49, 69, 76, 85 — уровень).
+    {
+        sheet: 'ЮФУБГИСПИГ',
+        // C — название программы (у ЮФУ отличается от направления в B; у БГИ, СПИГ, ВИВТ B и C объединены)
+        nameColumns: ['C'],
+        blocks: [
+            { name: 'БГИ · колледж', rows: [1, 23] },
+            { name: 'БГИ · бакалавриат', rows: [24, 34] },
+            { name: 'СПИГ · бакалавриат', rows: [35, 47] },
+            { name: 'ЮФУ · бакалавриат', rows: [48, 68] },
+            { name: 'ЮФУ · магистратура', rows: [69, 74] },
+            { name: 'ВИВТ · колледж', rows: [75, 84] },
+            { name: 'ВИВТ · бакалавриат', rows: [85, 130] },
+        ],
+    },
+    // Филиалы: блок = филиал и уровень по заголовкам (строки 3–4, 15, 21–22, 34, 39, 49, 61, 68, 75, 82).
+    {
+        sheet: 'Филиалы',
+        nameColumns: ['C', 'D'],
+        blocks: [
+            { name: 'Омский филиал · колледж', rows: [3, 14] },
+            { name: 'Омский филиал · бакалавриат', rows: [15, 20] },
+            { name: 'Карачаево-Черкесский филиал · высшее образование', rows: [21, 33] },
+            { name: 'Карачаево-Черкесский филиал · аспирантура', rows: [34, 38] },
+            { name: 'Цифровой колледж Якутск · колледж', rows: [39, 48] },
+            { name: 'Колледж цифровых профессий Мурманск · колледж', rows: [49, 60] },
+            { name: 'Академия Синергия Барнаул · колледж', rows: [61, 67] },
+            { name: 'Академия Синергия Воронеж · колледж', rows: [68, 74] },
+            { name: 'Академия Синергия Самара · колледж', rows: [75, 81] },
+            { name: 'Академия Синергия Челябинск · колледж', rows: [82, 120] },
+        ],
+    },
+    // Дубайский филиал: B — код, C — направление, D — профиль; MBA и доп. образование — вне справочника уровней.
+    {
+        sheet: 'Дубай',
+        nameColumns: ['C', 'D'],
+        blocks: [
+            { name: 'бакалавриат', rows: [3, 15] },
+            { name: 'магистратура', rows: [16, 27] },
+            { name: 'MBA', rows: [28, 32] },
+            { name: 'дополнительное образование', rows: [33, 60] },
+        ],
+    },
 ];
 
 /** Первая строка данных листа; для листов без описания в SHEET_LAYOUTS — 1. */
@@ -67,7 +112,7 @@ export interface MbSheet {
     readonly firstDataRow: number;
 }
 
-/** Колонки названий МБ: C у МБ СПО/БАК/МАГ/АСП/МТИ (в МБ БАК «Направление  Профиль: X»), B у МБ МАП. */
+/** Колонки названий МБ: C у МБ СПО/БАК/МАГ/АСП/МТИ/ЮФУБГИСПИГ (в МБ БАК «Направление  Профиль: X»), B у МБ МАП. */
 export const MB_SHEETS: readonly MbSheet[] = [
     { sheet: 'МБ СПО', titleColumn: 'C', firstDataRow: firstDataRowOf('МБ СПО') },
     { sheet: 'МБ БАК', titleColumn: 'C', firstDataRow: firstDataRowOf('МБ БАК') },
@@ -75,7 +120,8 @@ export const MB_SHEETS: readonly MbSheet[] = [
     { sheet: 'МБ АСП', titleColumn: 'C', firstDataRow: firstDataRowOf('МБ АСП') },
     { sheet: 'МБ МТИ', titleColumn: 'C', firstDataRow: firstDataRowOf('МБ МТИ') },
     { sheet: 'МБ МАП', titleColumn: 'B', firstDataRow: firstDataRowOf('МБ МАП') },
-    { sheet: 'МБ ЮФУБГИСПИГ', titleColumn: 'B', firstDataRow: firstDataRowOf('МБ ЮФУБГИСПИГ') },
+    // в оригинале на 20.11: A — «ЦП», B — вуз и уровень («БГИ СПО»), C — название программы
+    { sheet: 'МБ ЮФУБГИСПИГ', titleColumn: 'C', firstDataRow: firstDataRowOf('МБ ЮФУБГИСПИГ') },
     { sheet: 'МБ квалификация', titleColumn: 'B', firstDataRow: firstDataRowOf('МБ квалификация') },
     // «МБ ПО» без пробела: строки 1-2 — шапка, D — образовательная программа. «МБ ПО » с пробелом не учитывается (D11).
     { sheet: 'МБ ПО', titleColumn: 'D', firstDataRow: 3 },

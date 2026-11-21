@@ -164,3 +164,24 @@ describe('validateChunk: словарь эксперта', () => {
         expect(result.rejected).toEqual([expect.objectContaining({ fieldId: 'program.level', code: 'not-in-dictionary' })]);
     });
 });
+
+describe('validateChunk: прочерк = пусто', () => {
+    it('«-», «—», «–» значением не пишутся ни одним способом', () => {
+        const output: ChunkOutput = {
+            chunk: 1,
+            programs: [
+                {
+                    manifestId: 'ЦП!СПО!R7',
+                    values: [
+                        { fieldId: 'price', value: '-', source: 'ЦП!СПО!H7', method: 'скопировано' },
+                        { fieldId: 'duration', value: ' — ', source: '', method: 'выведено', note: 'x' },
+                        { fieldId: 'faculty', value: '–', source: 'ЦП!СПО!B6', method: 'протянуто' },
+                    ],
+                },
+            ],
+        };
+        const result = validateChunk(input, output, fields);
+        expect(result.rejected.map((r) => r.code)).toEqual(['dash-placeholder', 'dash-placeholder', 'dash-placeholder']);
+        expect(result.programs.find((p) => p.manifestId === 'ЦП!СПО!R7')?.values).toEqual([]);
+    });
+});

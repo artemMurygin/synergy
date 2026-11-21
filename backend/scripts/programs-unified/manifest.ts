@@ -52,7 +52,8 @@ function sheetByName(book: BookData, name: string): SheetData | undefined {
  * обучения», «Срок», «Стоимость», «МБ»), и ни одного кода направления. Ячейки данных вида «МБ ВО» или
  * «Стоимость 290 000» шапкой не считаются.
  */
-const BLOCK_HEADER_CELL = /^(направлени[ея]( программы| подготовки)?|форма обучения|срок( обучения)?|стоимость( обучения)?|мб)$/i;
+const BLOCK_HEADER_CELL =
+    /^(направлени[ея]( программы| подготовки)?|название программы|код направления|господдержка|специальность|профиль|наименование образовательной программы|вступительные испытания|форма обучения|формы обучения|срок( обучения)?|стоимость( обучения)?|мб)$/i;
 const ANY_DIRECTION_CODE = /\d{2}\.\d{2}\.\d{2}/;
 function isBlockHeader(cells: readonly string[]): boolean {
     if (cells.some((cell) => ANY_DIRECTION_CODE.test(cell))) return false;
@@ -66,16 +67,30 @@ function lastNonEmptyRow(rows: readonly (readonly string[])[]): number {
     return 0;
 }
 
-/** Заголовок факультета/блока: одно уникальное значение левее колонок названия (или повторённое слиянием). */
+/** Сколько раз заголовок, растянутый слиянием, должен повториться, чтобы строку с боковой пометкой считать заголовком. */
+const MERGED_HEADER_MIN = 4;
+
+/**
+ * Заголовок факультета/блока: одно уникальное значение левее колонок названия (или повторённое слиянием). Строка,
+ * где одно значение растянуто слиянием (не меньше 4 ячеек и вдвое больше остальных, либо все значения строки растянуты слиянием) и рядом одна-две пометки
+ * («ОБЩЕЖИТИЕ …», «На всех филиалах …» у Филиалов, «- набор на 02.2027» у Дубая), — тоже заголовок.
+ */
 function headerText(cells: readonly string[], nameColumns: readonly number[]): string | undefined {
     const filled = cells.map((cell, index) => ({ index, text: clean(cell) })).filter((c) => c.text);
     if (filled.length === 0) return undefined;
-    const distinct = new Set(filled.map((c) => c.text));
-    if (distinct.size !== 1) return undefined;
-    const text = filled[0].text;
+    const counts = new Map<string, number>();
+    for (const c of filled) counts.set(c.text, (counts.get(c.text) ?? 0) + 1);
+    const [top, topCount] = [...counts.entries()].sort((a, b) => b[1] - a[1])[0];
+    const merged =
+        counts.size <= 3 &&
+        topCount >= MERGED_HEADER_MIN &&
+        (topCount >= 2 * (filled.length - topCount) || [...counts.values()].every((n) => n >= 2)) &&
+        filled.some((c) => c.text === top && c.index < Math.min(...nameColumns));
+    if (counts.size !== 1 && !merged) return undefined;
+    const text = merged ? top : filled[0].text;
     if (DIRECTION_CODE.test(text) || !/\p{L}{3,}/u.test(text)) return undefined;
     const leftmostBeforeName = filled[0].index < Math.min(...nameColumns);
-    return filled.length >= 2 || leftmostBeforeName ? text : undefined;
+    return merged || filled.length >= 2 || leftmostBeforeName ? text : undefined;
 }
 
 function blockOf(source: SheetSource, row: number): string | undefined {
@@ -109,6 +124,7 @@ export function buildManifest(
             const sheet = sheetByName(book, source.sheet);
             if (!sheet || sheet.hidden || EXCLUDED_SHEET_NAMES.has(sheet.name)) continue;
             const nameColumns = source.nameColumns.map(columnIndex);
+            const facultyColumn = source.facultyColumn === undefined ? undefined : columnIndex(source.facultyColumn);
             const last = lastNonEmptyRow(sheet.rows);
             let faculty = '';
             let currentBlock = '';
@@ -147,7 +163,9 @@ export function buildManifest(
                     skipped.push({ ...base, kind: 'no-title', reason: 'нет названия программы' });
                     continue;
                 }
-                programs.push({ ...base, block, faculty, title });
+                // факультет в своей колонке той же строки (МАП, колонка A) важнее заголовка выше
+                const ownFaculty = facultyColumn === undefined ? '' : clean(cells[facultyColumn]);
+                programs.push({ ...base, block, faculty: ownFaculty || faculty, title });
             }
         }
     }

@@ -1,7 +1,7 @@
 import type { ChunkInput } from './extract-input';
 import type { BatchValue } from './sheet-merge';
 import type { FieldInfo } from './summary-table';
-import { validateValues, type ExtractedValue, type ExtractMethod } from './value-validator';
+import { isDashPlaceholder, validateValues, type ExtractedValue, type ExtractMethod } from './value-validator';
 
 /** Ответ агента извлечения: `chunk-NN.output.json`. */
 export interface ChunkOutput {
@@ -102,6 +102,10 @@ export function validateChunk(
         const fieldsSeen = new Set<string>();
         for (const v of out.values ?? []) {
             if (v.value.trim() === '') continue;
+            if (isDashPlaceholder(v.value)) {
+                reject(v, 'dash-placeholder', 'прочерк = пусто (решение пользователя): поле не заполняется');
+                continue;
+            }
             if (RESERVED_FIELDS.has(v.fieldId)) {
                 reject(v, 'reserved-field', `поле ${v.fieldId} ставит слияние, а не агент`);
                 continue;

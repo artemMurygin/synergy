@@ -1,3 +1,5 @@
+import { durationsIn, isCanonicalDuration, isDurationField } from './duration';
+
 export type ExtractMethod = 'скопировано' | 'разобрано' | 'протянуто' | 'по ссылке' | 'выведено';
 
 export interface ExtractedValue {
@@ -26,7 +28,15 @@ export type RejectCode =
     | 'not-header-source'
     | 'derived-without-note'
     | 'secret-blacklisted-cell'
-    | 'secret-pattern';
+    | 'secret-pattern'
+    | 'duration-not-canonical';
+
+/**
+ * Прочерки-заглушки: «-» в ячейке и пустая ячейка — одно и то же (решение пользователя 21.11), агенты их значением
+ * не пишут (отказ `dash-placeholder` в `validateChunk`). Происхождение дизайна (пачка 0) сверяет «-» по-прежнему.
+ */
+export const DASH_PLACEHOLDERS: ReadonlySet<string> = new Set(['-', '—', '–']);
+export const isDashPlaceholder = (value: string): boolean => DASH_PLACEHOLDERS.has(value.trim());
 
 export interface Passed {
     readonly item: ExtractedValue;
@@ -90,6 +100,10 @@ function check(item: ExtractedValue, ctx: ValidationContext): Rejected | undefin
         return reject('secret-blacklisted-cell', `ячейка ${item.source} в чёрном списке секретов`);
     }
     if (hasSecret(item.value)) return reject('secret-pattern', 'значение похоже на логин/пароль/платёжную ссылку');
+    const duration = isDurationField(item.field);
+    if (duration && !isCanonicalDuration(item.value)) {
+        return reject('duration-not-canonical', `срок «${item.value}» не в каноне «N г» | «N г M мес» | «M мес»`);
+    }
 
     if (item.method === 'выведено') {
         return item.note?.trim() ? undefined : reject('derived-without-note', 'у выведенного значения нет примечания');
@@ -108,6 +122,8 @@ function check(item: ExtractedValue, ctx: ValidationContext): Rejected | undefin
         const found = wanted !== '' && numbersOf(cell).includes(wanted);
         return found ? undefined : reject('number-not-in-cell', `цифр ${wanted || item.value} нет в ${item.source}`);
     }
+    // срок в каноне подтверждается сроком ячейки в любом написании («4,6», «5 лет», «4 г 6 м»)
+    if (duration && durationsIn(cell).includes(item.value)) return undefined;
     return normalizeText(cell).includes(normalizeText(item.value))
         ? undefined
         : reject('text-not-in-cell', `текста нет в ${item.source}`);

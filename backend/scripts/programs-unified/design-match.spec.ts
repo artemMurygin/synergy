@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { designProgramsOf, designSheetOf, dictionaryValuesOf, matchDesignPrograms, type DesignProgram } from './design-match';
+import { designProgramsOf, designSheetOf, dictionaryValuesOf, matchDesignPrograms, ORG_NAMES, type DesignProgram } from './design-match';
 import type { ManifestProgram } from './manifest';
 import type { SheetGrid } from './sheet-merge';
 
@@ -92,30 +92,31 @@ describe('designProgramsOf', () => {
 });
 
 describe('dictionaryValuesOf', () => {
-    it('берёт значения справочников и сочетания «Вуз / Уровень» только из строк дизайна', () => {
-        const ids = ['program.id', 'org.name', 'program.level', 'service.batch', 'service.review_status'];
+    it('«Вуз» и «Уровень» — из утверждённых справочников, прочие справочники и сочетания «Вуз / Уровень» — из строк дизайна', () => {
+        const ids = ['program.id', 'org.name', 'program.level', 'program.form', 'service.batch', 'service.review_status'];
         const grid: SheetGrid = {
             rows: [
-                ['Паспорт', '', '', 'Служебные', ''],
-                ['', '', '', '', ''],
+                ['Паспорт', '', '', '', 'Служебные', ''],
+                ['', '', '', '', '', ''],
                 ids,
                 ids,
-                ['ПРГ-0001', 'Синергия', 'Колледж', 'design-expert', 'проверено экспертом'],
-                ['ПРГ-0002', 'Синергия', 'Колледж', 'design-expert', 'проверено экспертом'],
-                ['ПРГ-0003', 'МТИ', 'БАК', '', ''],
-                ['ПРГ-0004', 'Синергия ', 'колледж спо', '01-spo', 'черновик'],
+                ['ПРГ-0001', 'Синергия', 'СПО', 'Очная', 'design-expert', 'проверено экспертом'],
+                ['ПРГ-0002', 'Синергия', 'СПО', 'Очная', 'design-expert', 'проверено экспертом'],
+                ['ПРГ-0003', 'МТИ', 'БАК', 'Заочная', '', ''],
+                ['ПРГ-0004', 'Синергия ', 'колледж спо', 'Дистант', '01-spo', 'черновик'],
             ].map((r) => r.map((value) => ({ value }))),
         };
         const fields = [
             { id: 'org.name', type: 'справочник' },
             { id: 'program.level', type: 'справочник' },
+            { id: 'program.form', type: 'справочник' },
             { id: 'service.review_status', type: 'справочник' },
             { id: 'program.id', type: 'ПРГ-NNNN' },
         ];
         expect(dictionaryValuesOf(grid, fields)).toEqual({
-            fields: { 'org.name': ['Синергия', 'МТИ'], 'program.level': ['Колледж', 'БАК'] },
+            fields: { 'org.name': [...ORG_NAMES], 'program.level': ['СПО', 'БАК', 'СПЦ', 'МАГ', 'АСП', 'ОРД'], 'program.form': ['Очная', 'Заочная'] },
             combinations: [
-                { org: 'Синергия', level: 'Колледж', sheet: 'СПО', programs: ['ПРГ-0001', 'ПРГ-0002'] },
+                { org: 'Синергия', level: 'СПО', sheet: 'СПО', programs: ['ПРГ-0001', 'ПРГ-0002'] },
                 { org: 'МТИ', level: 'БАК', sheet: 'МТИ', programs: ['ПРГ-0003'] },
             ],
         });

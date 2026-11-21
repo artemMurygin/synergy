@@ -152,16 +152,49 @@ export function matchDesignPrograms(
     return { matches, unmatched };
 }
 
+/** Единый справочник уровней `program.level` (решение пользователя 21.11): заменяет «Колледж», «Бак» и т.п. */
+export const PROGRAM_LEVELS = ['СПО', 'БАК', 'СПЦ', 'МАГ', 'АСП', 'ОРД'] as const;
+
+/**
+ * Справочник вузов `org.name`: вузы дизайна и вузы/филиалы из заголовков листов и блоков ЦП (пачки 05–09).
+ * Лист/блок -> вуз: МТИ, МАП; ЮФУ/БГИ/СПИГ — БГИ, СПИГ, ЮФУ, ВИВТ; Филиалы — по заголовку филиала; Дубай — «Синергия Дубай».
+ */
+export const ORG_NAMES = [
+    'Синергия',
+    'МТИ',
+    'МАП',
+    'БГИ',
+    'СПИГ',
+    'ЮФУ',
+    'ВИВТ',
+    'Синергия Омск',
+    'Синергия Черкесск',
+    'Цифровой колледж Синергия Якутск',
+    'Колледж цифровых профессий Синергия Мурманск',
+    'Академия Синергия Барнаул',
+    'Академия Синергия Воронеж',
+    'Академия Синергия Самара',
+    'Академия Синергия Челябинск',
+    'Синергия Дубай',
+] as const;
+
+/** Справочники с утверждённым списком значений: берутся отсюда, а не из строк дизайна (валидатор отклоняет старые написания). */
+export const CANONICAL_DICTIONARY: Readonly<Record<string, readonly string[]>> = {
+    'program.level': PROGRAM_LEVELS,
+    'org.name': ORG_NAMES,
+};
+
 /** Словарь эксперта для полей-справочников: фактические значения строк дизайна (`dictionary-values.json`). */
 export interface DictionaryValues {
-    /** Поле -> допустимые значения (ровно как в строках дизайна, без новых написаний). */
+    /** Поле -> допустимые значения (`CANONICAL_DICTIONARY` или ровно как в строках дизайна, без новых написаний). */
     readonly fields: Record<string, string[]>;
     /** Сочетания «Вуз / Уровень» строк дизайна с листом прайса ЦП, откуда такие программы. */
     readonly combinations: { org: string; level: string; sheet: string; programs: string[] }[];
 }
 
 /**
- * Допустимые значения справочников (тип поля `справочник`, кроме служебных) по строкам дизайна: агенты извлечения
+ * Допустимые значения справочников (тип поля `справочник`, кроме служебных): утверждённые списки
+ * `CANONICAL_DICTIONARY`, для остальных — значения строк дизайна: агенты извлечения
  * выводят «Вуз» и «Уровень» из контекста строки и берут написание только отсюда, валидатор отклоняет остальное.
  */
 export function dictionaryValuesOf(grid: SheetGrid, fields: readonly { id: string; type: string }[]): DictionaryValues {
@@ -169,6 +202,11 @@ export function dictionaryValuesOf(grid: SheetGrid, fields: readonly { id: strin
     const ids = fields.filter((f) => /справочник/i.test(f.type) && !f.id.startsWith('service.')).map((f) => f.id);
     const values: Record<string, string[]> = {};
     for (const id of ids) {
+        const canonical = CANONICAL_DICTIONARY[id];
+        if (canonical) {
+            values[id] = [...canonical];
+            continue;
+        }
         const seen: string[] = [];
         for (const d of designs) {
             const v = (d.values[id] ?? '').trim();

@@ -93,3 +93,27 @@ describe('validateValues: узкие пробелы в разрядах', () => 
         expect(validateValues([v({ value: '290000' })], local).passed).toHaveLength(1);
     });
 });
+
+describe('validateValues: сроки в каноне (решения пользователя 21.11)', () => {
+    const durationCells: Record<string, string> = { 'ЦП!БАК/СПЦ!S115': '4,6', 'ЦП!СПО!H7': '400 000/ 345 000\n3 г 10 мес', 'ЦП!МАП!E9': '5 лет' };
+    const dctx: ValidationContext = { cellText: (ref) => durationCells[ref], headerRefs: new Set() };
+    const d = (over: Partial<ExtractedValue>): ExtractedValue => v({ field: 'offer.distance.grade11.duration', kind: 'text', ...over });
+
+    it('срок в каноне подтверждается ячейкой в любом написании; не в каноне — отказ', () => {
+        const r = validateValues(
+            [
+                d({ value: '4 г 6 мес', source: 'ЦП!БАК/СПЦ!S115' }),
+                d({ value: '3 г 10 мес', source: 'ЦП!СПО!H7' }),
+                d({ value: '5 г', source: 'ЦП!МАП!E9' }),
+                d({ value: '5 лет', source: 'ЦП!МАП!E9' }),
+                d({ value: '4 г', source: 'ЦП!МАП!E9' }),
+            ],
+            dctx,
+        );
+        expect(r.passed.map((p) => p.item.value)).toEqual(['4 г 6 мес', '3 г 10 мес', '5 г']);
+        expect(r.rejected.map((x) => [x.item.value, x.code])).toEqual([
+            ['5 лет', 'duration-not-canonical'],
+            ['4 г', 'text-not-in-cell'],
+        ]);
+    });
+});
