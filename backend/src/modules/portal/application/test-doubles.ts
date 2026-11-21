@@ -53,7 +53,11 @@ import { CommentRepository } from '../domain/ports/comment-repository.port';
 import { Clock } from '../domain/ports/clock.port';
 import type { RequestComment } from '../domain/request-comment';
 import type { Page, PageRequest } from '../domain/ports/page';
-import { RequestQuery, type RequestView } from '../domain/ports/request-query.port';
+import {
+    RequestQuery,
+    type LinkedRequestView,
+    type RequestView,
+} from '../domain/ports/request-query.port';
 import { RequestRepository } from '../domain/ports/request-repository.port';
 import { SkillQuery, type SkillView } from '../domain/ports/skill-query.port';
 import { SkillRepository } from '../domain/ports/skill-repository.port';
@@ -692,6 +696,29 @@ export class InMemoryRequestQuery extends RequestQuery {
         const request = this.requests.byId.get(id);
         return Promise.resolve(request === undefined ? null : this.toView(request));
     }
+
+    listLinkedToSkill(skillId: string): Promise<LinkedRequestView[]> {
+        const linked = [...this.requests.byId.values()]
+            .filter(
+                (request) =>
+                    request.decision.kind === 'accepted' && request.decision.skillId === skillId,
+            )
+            .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
+            .map((request): LinkedRequestView => {
+                const login = this.logins.get(request.authorId) ?? request.authorId;
+                return {
+                    id: request.id,
+                    title: request.title.value,
+                    author: {
+                        id: request.authorId,
+                        login,
+                        fullName: formatFullName(this.profiles.get(request.authorId) ?? {}, login),
+                    },
+                    createdAt: request.createdAt,
+                };
+            });
+        return Promise.resolve(linked);
+    }
 }
 
 export class InMemorySkillQuery extends SkillQuery {
@@ -747,6 +774,36 @@ export class InMemorySkillQuery extends SkillQuery {
     findView(id: string): Promise<SkillView | null> {
         const skill = this.skills.byId.get(id);
         return Promise.resolve(skill === undefined ? null : this.toView(skill));
+    }
+
+    findVisibleView(id: string): Promise<SkillView | null> {
+        const skill = this.skills.byId.get(id);
+        return Promise.resolve(
+            skill === undefined || !this.isVisible(skill) ? null : this.toView(skill),
+        );
+    }
+
+    listAll(): Promise<SkillView[]> {
+        const order: SkillStatus[] = ['planned', 'in_dev', 'testing', 'rework', 'launched'];
+        const views = [...this.skills.byId.values()]
+            .filter((skill) => this.isVisible(skill))
+            .map((skill) => this.toView(skill))
+            .filter((view): view is SkillView => view !== null)
+            .sort(
+                (a, b) =>
+                    (a.agent.name < b.agent.name ? -1 : a.agent.name > b.agent.name ? 1 : 0) ||
+                    order.indexOf(a.status) - order.indexOf(b.status) ||
+                    b.statusChangedAt.getTime() - a.statusChangedAt.getTime() ||
+                    (a.id < b.id ? 1 : a.id > b.id ? -1 : 0),
+            );
+        return Promise.resolve(views);
+    }
+
+    /** Условие видимости как в SlonikSkillQuery: ни навык, ни его агент не в архиве. */
+    private isVisible(skill: Skill): boolean {
+        return (
+            skill.archivedAt === null && this.catalog.agents.get(skill.agentId)?.archivedAt === null
+        );
     }
 }
 

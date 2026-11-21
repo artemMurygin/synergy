@@ -5,7 +5,11 @@ import { formatFullName } from '../../../shared/people/full-name';
 import { TransactionRunnerPort } from '../../../database/postgres/transaction-runner.port';
 import { Frequency } from '../domain/frequency';
 import type { Page, PageRequest } from '../domain/ports/page';
-import { RequestQuery, type RequestView } from '../domain/ports/request-query.port';
+import {
+    RequestQuery,
+    type LinkedRequestView,
+    type RequestView,
+} from '../domain/ports/request-query.port';
 import { RequestDecision } from '../domain/request-decision';
 import { RequestStatusPolicy } from '../domain/request-status-policy';
 import { SkillStatus } from '../domain/skill-status';
@@ -37,6 +41,17 @@ const viewRow = z.object({
     skill_description: z.string().nullable(),
     skill_status: z.string().nullable(),
     reject_reason: z.string().nullable(),
+    created_at: z.number(),
+});
+
+const linkedRow = z.object({
+    id: z.string(),
+    title: z.string(),
+    author_id: z.string(),
+    author_login: z.string(),
+    author_last_name: z.string().nullable(),
+    author_first_name: z.string().nullable(),
+    author_middle_name: z.string().nullable(),
     created_at: z.number(),
 });
 
@@ -164,6 +179,36 @@ export class SlonikRequestQuery extends RequestQuery {
         const row = await this.transactions.executor().maybeOne(sql.unsafe`
             ${SELECT_VIEW} WHERE r.id = ${id}`);
         return row === null ? null : toView(row);
+    }
+
+    async listLinkedToSkill(skillId: string): Promise<LinkedRequestView[]> {
+        const rows = await this.transactions.executor().any(sql.type(linkedRow)`
+            SELECT r.id, r.title, r.author_id, u.login AS author_login,
+                   p.last_name AS author_last_name, p.first_name AS author_first_name,
+                   p.middle_name AS author_middle_name,
+                   ${millis('r.created_at', 'created_at')}
+              FROM portal_requests r
+              JOIN auth_users u ON u.id = r.author_id
+              LEFT JOIN auth_user_profiles p ON p.user_id = r.author_id
+             WHERE r.skill_id = ${skillId} AND r.decision = 'accepted'
+             ORDER BY r.created_at DESC, r.id DESC`);
+        return rows.map((row) => ({
+            id: row.id,
+            title: row.title,
+            author: {
+                id: row.author_id,
+                login: row.author_login,
+                fullName: formatFullName(
+                    {
+                        lastName: row.author_last_name,
+                        firstName: row.author_first_name,
+                        middleName: row.author_middle_name,
+                    },
+                    row.author_login,
+                ),
+            },
+            createdAt: new Date(row.created_at),
+        }));
     }
 
     private async list(

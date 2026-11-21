@@ -40,4 +40,6 @@ export abstract class RequestQuery {
     /** Очередь: `new` и `under_review`, старые первыми, с общим числом. */
     abstract listPending(page: PageRequest): Promise<Page<RequestView>>;
     abstract findView(id: string): Promise<RequestView | null>;
+    /** Принятые заявки, привязанные к навыку, новые первыми, без пагинации. */
+    abstract listLinkedToSkill(skillId: string): Promise<LinkedRequestView[]>;
 }

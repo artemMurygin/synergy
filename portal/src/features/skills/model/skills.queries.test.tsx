@@ -3,7 +3,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useSessionStore } from '@/features/auth'
 import { agentFixture, createTestClient, json, page, queryWrapper, skillFixture, stubFetch } from '@/test/helpers'
 import { agentsQuery } from './catalog.queries'
-import { skillsQuery } from './skills.queries'
+import { ApiError } from '@/lib/errors'
+import employeeDetail from '@/test/contract/skill-detail-employee-response.json'
+import byAgent from '@/test/contract/skills-by-agent-response.json'
+import { skillDetailQuery, skillsByAgentQuery, skillsQuery } from './skills.queries'
 import { useChangeSkillStatus } from './use-change-skill-status'
 
 beforeEach(() => {
@@ -23,6 +26,37 @@ describe('skillsQuery', () => {
     const data = await createTestClient().fetchQuery(skillsQuery('planned', 0))
     expect(data.items).toHaveLength(1)
     expect(new URLSearchParams(calls[0]?.search).get('status')).toBe('planned')
+  })
+})
+
+describe('skillDetailQuery', () => {
+  it('key is nested in the skills key and differs by id', () => {
+    expect(skillDetailQuery('s1').queryKey).toEqual(['skills', 'detail', 's1'])
+    expect(skillDetailQuery('s1').queryKey).not.toEqual(skillDetailQuery('s2').queryKey)
+  })
+
+  it('does not retry 404 and 400, retries others up to a limit', () => {
+    const retry = skillDetailQuery('s1').retry as (count: number, error: unknown) => boolean
+    expect(retry(0, new ApiError('not_found', 'x', 404))).toBe(false)
+    expect(retry(0, new ApiError('bad_request', 'x', 400))).toBe(false)
+    expect(retry(0, new ApiError('unexpected', 'x', 500))).toBe(true)
+    expect(retry(5, new ApiError('unexpected', 'x', 500))).toBe(false)
+  })
+
+  it('loads the detail', async () => {
+    const { calls } = stubFetch(() => json(employeeDetail))
+    const data = await createTestClient().fetchQuery(skillDetailQuery('s1'))
+    expect(calls[0]?.path).toBe('/portal/skills/s1')
+    expect(data.requests).toBeNull()
+  })
+})
+
+describe('skillsByAgentQuery', () => {
+  it('has the by-agent key under the skills key and loads groups', async () => {
+    expect(skillsByAgentQuery().queryKey).toEqual(['skills', 'by-agent'])
+    stubFetch(() => json(byAgent))
+    const data = await createTestClient().fetchQuery(skillsByAgentQuery())
+    expect(data.groups.length).toBeGreaterThan(0)
   })
 })
 

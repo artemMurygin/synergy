@@ -23,4 +23,8 @@ export abstract class SkillQuery {
     abstract list(filter: { status?: SkillStatus }, page: PageRequest): Promise<Page<SkillView>>;
     /** По id, включая архивный навык и навык архивного агента (ответ archive/restore). */
     abstract findView(id: string): Promise<SkillView | null>;
+    /** По id только видимый: без архивного навыка и навыка архивного агента. */
+    abstract findVisibleView(id: string): Promise<SkillView | null>;
+    /** Все видимые навыки без пагинации: агент по имени, затем статус по жизненному циклу, смена статуса (новые первыми). */
+    abstract listAll(): Promise<SkillView[]>;
 }

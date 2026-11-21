@@ -64,6 +64,28 @@ export const skillSchema = z.object({
 })
 export type Skill = z.infer<typeof skillSchema>
 
+export const linkedRequestSchema = z.object({
+  id: z.string(),
+  title: z.string(),
+  author: z.object({ id: z.string(), login: z.string(), fullName: z.string() }),
+  createdAt: z.string().datetime()
+})
+export type LinkedRequest = z.infer<typeof linkedRequestSchema>
+
+/** `requests` is null for non-developers; the portal renders by `requests !== null`. */
+export const skillDetailSchema = skillSchema.extend({ requests: z.array(linkedRequestSchema).nullable() })
+export type SkillDetail = z.infer<typeof skillDetailSchema>
+
+export const skillAgentGroupSchema = z.object({
+  agent: z.object({ id: z.string(), name: z.string() }),
+  products: z.array(productRefSchema),
+  skills: z.array(skillSchema)
+})
+export type SkillAgentGroup = z.infer<typeof skillAgentGroupSchema>
+
+export const skillsByAgentSchema = z.object({ groups: z.array(skillAgentGroupSchema), total: z.number().int() })
+export type SkillsByAgent = z.infer<typeof skillsByAgentSchema>
+
 export const agentStatusCodeSchema = z.enum(['working', 'in_development'])
 export type AgentStatusCode = z.infer<typeof agentStatusCodeSchema>
 
