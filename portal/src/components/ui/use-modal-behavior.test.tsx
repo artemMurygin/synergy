@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import { cleanup, render, screen } from '@testing-library/react'
+import { act, cleanup, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { useModalBehavior } from './use-modal-behavior'
@@ -151,5 +151,64 @@ describe('useModalBehavior', () => {
     await user.click(screen.getByText('opener'))
     await user.click(screen.getByText('remove-and-close'))
     expect(document.activeElement).toBe(screen.getByText('fallback'))
+  })
+
+  describe('layer stack', () => {
+    function Layer({ name, open, onClose }: { name: string; open: boolean; onClose: () => void }) {
+      const ref = useRef<HTMLDivElement>(null)
+      useModalBehavior(ref, { open, onClose })
+      return open ? (
+        <div ref={ref} tabIndex={-1} data-testid={name}>
+          <button>{name}-first</button>
+          <button>{name}-last</button>
+        </div>
+      ) : null
+    }
+    function Stack({ onCloseA, onCloseB }: { onCloseA: () => void; onCloseB: () => void }) {
+      const [a, setA] = useState(true)
+      const [b, setB] = useState(false)
+      return (
+        <div>
+          <Layer name="a" open={a} onClose={() => { onCloseA(); setA(false) }} />
+          <button onClick={() => setB(true)}>open-b</button>
+          <Layer name="b" open={b} onClose={() => { onCloseB(); setB(false) }} />
+        </div>
+      )
+    }
+
+    it('Escape closes only the topmost layer', async () => {
+      const onCloseA = vi.fn()
+      const onCloseB = vi.fn()
+      const user = userEvent.setup()
+      render(<Stack onCloseA={onCloseA} onCloseB={onCloseB} />)
+      act(() => screen.getByText('open-b').click())
+      await user.keyboard('{Escape}')
+      expect(onCloseB).toHaveBeenCalledTimes(1)
+      expect(onCloseA).not.toHaveBeenCalled()
+      await user.keyboard('{Escape}')
+      expect(onCloseA).toHaveBeenCalledTimes(1)
+    })
+
+    it('Tab cycles only inside the topmost layer', async () => {
+      const user = userEvent.setup()
+      render(<Stack onCloseA={() => {}} onCloseB={() => {}} />)
+      act(() => screen.getByText('open-b').click())
+      expect(screen.getByTestId('b').contains(document.activeElement)).toBe(true)
+      await user.tab()
+      await user.tab()
+      await user.tab()
+      expect(screen.getByTestId('b').contains(document.activeElement)).toBe(true)
+    })
+
+    it('keeps body scroll locked until the last layer closes', async () => {
+      document.body.style.overflow = ''
+      const user = userEvent.setup()
+      render(<Stack onCloseA={() => {}} onCloseB={() => {}} />)
+      act(() => screen.getByText('open-b').click())
+      await user.keyboard('{Escape}')
+      expect(document.body.style.overflow).toBe('hidden')
+      await user.keyboard('{Escape}')
+      expect(document.body.style.overflow).toBe('')
+    })
   })
 })

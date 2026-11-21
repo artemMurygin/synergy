@@ -1,13 +1,13 @@
-import { Link } from 'react-router'
+import { Link, type To } from 'react-router'
 import { Badge } from '@/components/ui/badge'
 import { cn } from '@/lib/utils'
 import { SKILL_BADGE_CLASS, SKILL_STATUS_LABEL } from '@/lib/status-labels'
 import type { RoadmapGroup, RoadmapSkill } from '../model/roadmap'
 
-function RoadmapCard({ skill }: { skill: RoadmapSkill }) {
+function RoadmapCard({ skill, skillHref }: { skill: RoadmapSkill; skillHref?: (id: string) => To }) {
   return (
     <Link
-      to={`/catalog/agents/${encodeURIComponent(skill.agent.id)}`}
+      to={skillHref ? skillHref(skill.id) : `/catalog/agents/${encodeURIComponent(skill.agent.id)}`}
       className="flex min-w-0 flex-col gap-1.5 rounded-md border border-border bg-surface px-3.5 py-3 transition-colors hover:border-border-strong focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
     >
       <span className="text-sm font-semibold leading-[1.3] text-ink">{skill.name}</span>
@@ -40,8 +40,8 @@ function EmptyGroup() {
   )
 }
 
-/** Skills in status groups: five columns on desktop, vertical groups (no horizontal scroll) on narrow screens. */
-export function RoadmapBoard({ groups }: { groups: RoadmapGroup[] }) {
+/** Skills in status groups: five columns on desktop, vertical groups (no horizontal scroll) on narrow screens. A card links to `skillHref(id)` (the skill panel); without it - to the agent page. */
+export function RoadmapBoard({ groups, skillHref }: { groups: RoadmapGroup[]; skillHref?: (id: string) => To }) {
   return (
     <div className="grid grid-cols-1 gap-5 min-[1024px]:grid-cols-5 min-[1024px]:items-start min-[1024px]:gap-4">
       {groups.map((group) => {
@@ -66,7 +66,7 @@ export function RoadmapBoard({ groups }: { groups: RoadmapGroup[] }) {
             {group.skills.length === 0 ? (
               <EmptyGroup />
             ) : (
-              group.skills.map((skill) => <RoadmapCard key={skill.id} skill={skill} />)
+              group.skills.map((skill) => <RoadmapCard key={skill.id} skill={skill} skillHref={skillHref} />)
             )}
           </section>
         )

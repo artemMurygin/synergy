@@ -4,6 +4,9 @@ export const FOCUSABLE =
   'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
 const FIELDS = 'input:not([disabled]), select:not([disabled]), textarea:not([disabled])'
 
+/* Stack of open layers (Sheet, Dialog, ConfirmDialog): only the topmost reacts to Esc and Tab. */
+const layerStack: symbol[] = []
+
 type FocusTarget = RefObject<HTMLElement | null> | (() => HTMLElement | null)
 
 export interface ModalBehaviorOptions {
@@ -32,6 +35,8 @@ export function useModalBehavior(
 
   useEffect(() => {
     if (!open) return
+    const token = Symbol('modal-layer')
+    layerStack.push(token)
     const active = document.activeElement
     const opener = active instanceof HTMLElement && active !== document.body ? active : null
     const container = containerRef.current
@@ -40,6 +45,7 @@ export function useModalBehavior(
       target.focus()
     }
     const onKeyDown = (event: KeyboardEvent) => {
+      if (layerStack[layerStack.length - 1] !== token) return
       if (event.key === 'Escape') {
         if (dismissibleRef.current) {
           event.stopPropagation()
@@ -71,6 +77,8 @@ export function useModalBehavior(
     document.addEventListener('keydown', onKeyDown)
     return () => {
       document.removeEventListener('keydown', onKeyDown)
+      const at = layerStack.indexOf(token)
+      if (at >= 0) layerStack.splice(at, 1)
       if (opener && opener.isConnected) {
         opener.focus()
         return
