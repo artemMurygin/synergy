@@ -18,6 +18,7 @@ import {
     InMemoryTransactionRunner,
     NOW,
     RecordingEventPublisher,
+    silentLogger,
     testRetentionPolicy,
 } from './test-doubles';
 
@@ -89,6 +90,20 @@ describe('pinned files use cases', () => {
             expect(files.lockedInTransaction).toEqual([true, true]);
         });
 
+        it('locks the rows in sorted id order whatever the input order', async () => {
+            const first = seed('application/pdf');
+            const second = seed('application/pdf');
+            const third = seed('image/png');
+
+            const views = await transactions.run(() =>
+                pin.execute({ ownerId: OWNER, fileIds: [third.id, first.id, second.id] }),
+            );
+
+            const locked = files.findByIdForUpdate.mock.calls.map(([id]) => id);
+            expect(locked).toEqual([first.id, second.id, third.id]);
+            expect(views.map((view) => view.id)).toEqual([third.id, first.id, second.id]);
+        });
+
         it('saves nothing when the second file is foreign', async () => {
             const own = seed('application/pdf');
             const foreign = seed('application/pdf', STRANGER);
@@ -152,7 +167,14 @@ describe('pinned files use cases', () => {
         let remove: DeletePinnedFileUseCase;
 
         beforeEach(() => {
-            remove = new DeletePinnedFileUseCase(files, storage, clock, transactions, events);
+            remove = new DeletePinnedFileUseCase(
+                files,
+                storage,
+                clock,
+                transactions,
+                events,
+                silentLogger(),
+            );
         });
 
         function seedPinned(): StoredFile {
@@ -205,15 +227,46 @@ describe('pinned files use cases', () => {
             expect(storage.delete).not.toHaveBeenCalled();
         });
 
-        it('propagates a storage failure and keeps the file active', async () => {
+        it('deletes the object only after the commit', async () => {
+            const file = seedPinned();
+            let deletedInTransaction: boolean | null = null;
+            storage.delete.mockImplementationOnce((key: string) => {
+                deletedInTransaction = transactions.isInTransaction();
+                storage.objects.delete(key);
+                return Promise.resolve();
+            });
+
+            await remove.execute({ ownerId: OWNER, fileId: file.id });
+
+            expect(deletedInTransaction).toBe(false);
+            expect(storage.objects.has(file.storageKey)).toBe(false);
+        });
+
+        it('keeps the object when the outer transaction rolls back', async () => {
+            const file = seedPinned();
+
+            await expect(
+                transactions.run(async () => {
+                    await remove.execute({ ownerId: OWNER, fileId: file.id });
+                    throw new Error('entity save failed');
+                }),
+            ).rejects.toThrow('entity save failed');
+
+            expect(storage.delete).not.toHaveBeenCalled();
+            expect(storage.objects.has(file.storageKey)).toBe(true);
+        });
+
+        it('keeps the file deleted when the storage fails after the commit', async () => {
             const file = seedPinned();
             storage.delete.mockRejectedValueOnce(new Error('s3 down'));
 
-            await expect(remove.execute({ ownerId: OWNER, fileId: file.id })).rejects.toThrow(
-                's3 down',
+            await expect(remove.execute({ ownerId: OWNER, fileId: file.id })).resolves.toBe(
+                undefined,
             );
-            expect(files.byId.get(file.id)?.status).toBe('active');
-            expect(files.save).not.toHaveBeenCalled();
+            await Promise.resolve();
+
+            expect(storage.delete).toHaveBeenCalledWith(file.storageKey);
+            expect(files.byId.get(file.id)?.status).toBe('deleted');
         });
     });
 

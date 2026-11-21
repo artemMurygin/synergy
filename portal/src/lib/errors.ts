@@ -22,13 +22,22 @@ export class ApiError extends Error {
   readonly status: number | null
   /** The `code` field of the error body, null when absent. */
   readonly code: string | null
+  /** The `fileId` field of a file error body (the file at fault), null when absent. */
+  readonly fileId: string | null
 
-  constructor(kind: ApiErrorKind, message: string, status: number | null = null, code: string | null = null) {
+  constructor(
+    kind: ApiErrorKind,
+    message: string,
+    status: number | null = null,
+    code: string | null = null,
+    fileId: string | null = null
+  ) {
     super(message)
     this.name = 'ApiError'
     this.kind = kind
     this.status = status
     this.code = code
+    this.fileId = fileId
   }
 }
 
@@ -44,6 +53,7 @@ export function unexpectedResponseError(): ApiError {
 export function apiErrorFrom(status: number, body: string | null | undefined): ApiError {
   let message = `Сервер ответил ошибкой ${String(status)}`
   let code: string | null = null
+  let fileId: string | null = null
   try {
     const parsed: unknown = JSON.parse(body ?? '')
     if (typeof parsed === 'object' && parsed !== null) {
@@ -52,11 +62,13 @@ export function apiErrorFrom(status: number, body: string | null | undefined): A
       else if (Array.isArray(raw) && raw.every((m) => typeof m === 'string')) message = raw.join('; ')
       const rawCode = (parsed as { code?: unknown }).code
       if (typeof rawCode === 'string') code = rawCode
+      const rawFileId = (parsed as { fileId?: unknown }).fileId
+      if (typeof rawFileId === 'string') fileId = rawFileId
     }
   } catch {
     // the body is empty or not JSON; the status line stays
   }
-  return new ApiError(KIND_BY_STATUS[status] ?? 'unexpected', message, status, code)
+  return new ApiError(KIND_BY_STATUS[status] ?? 'unexpected', message, status, code, fileId)
 }
 
 /** Converts a non-2xx response into an ApiError. */

@@ -596,6 +596,21 @@ describe.skipIf(adminUrl === undefined)('Slonik portal repositories', () => {
             expect(await requests.findById(second.id)).toBeNull();
         });
 
+        it('занятый файл среди нескольких: в ошибке ровно его fileId', async () => {
+            const [free, taken, other] = [
+                await insertFile(),
+                await insertFile(),
+                await insertFile(),
+            ];
+            await requests.save(makeRequest(alice, ++seq, [taken]));
+            const second = makeRequest(alice, ++seq, [free, taken, other]);
+
+            await expect(requests.save(second)).rejects.toMatchObject({
+                code: 'PORTAL_ATTACHMENT_IN_USE',
+                fileId: taken,
+            });
+        });
+
         it('removeAttachment убирает одну строку, порядок остальных прежний', async () => {
             const [f1, f2, f3] = [await insertFile(), await insertFile(), await insertFile()];
             const request = makeRequest(alice, ++seq, [f1, f2, f3]);

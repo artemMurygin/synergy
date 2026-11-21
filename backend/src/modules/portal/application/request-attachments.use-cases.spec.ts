@@ -158,6 +158,16 @@ describe('DeleteRequestAttachmentUseCase', () => {
         );
     });
 
+    it('связь уже удалена параллельным запросом: 404, файл не трогается', async () => {
+        seed(fx);
+        // Снимок агрегата устарел: вложение в нём есть, а строки связи уже нет.
+        fx.requests.removed.push({ requestId: REQUEST, fileId: FILE });
+        await expect(
+            fx.remove.execute({ actorId: AUTHOR, roles: [], requestId: REQUEST, fileId: FILE }),
+        ).rejects.toMatchObject({ code: 'PORTAL_ATTACHMENT_NOT_FOUND', fileId: FILE });
+        expect(fx.attachmentFiles.deleteCalls).toEqual([]);
+    });
+
     it('ошибка хранилища откатывает удаление связи', async () => {
         seed(fx);
         fx.attachmentFiles.deleteError = new Error('s3 down');

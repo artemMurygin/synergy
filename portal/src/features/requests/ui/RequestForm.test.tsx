@@ -199,8 +199,8 @@ describe('RequestForm', () => {
   it('marks the file when the server answers 409 and keeps the form and the other files', async () => {
     uploadFile
       .mockResolvedValueOnce({ id: 'file-1', name: 'a.png', mediaType: 'image/png', kind: 'image', sizeBytes: 1 })
-      .mockResolvedValueOnce({ id: '22222222-2222-4222-8222-222222222222', name: 'b.png', mediaType: 'image/png', kind: 'image', sizeBytes: 1 })
-    stubFetch(() => json({ message: 'Attachment file 22222222-2222-4222-8222-222222222222 is already in use', code: 'PORTAL_ATTACHMENT_IN_USE' }, 409))
+      .mockResolvedValueOnce({ id: 'file-2', name: 'b.png', mediaType: 'image/png', kind: 'image', sizeBytes: 1 })
+    stubFetch(() => json({ message: 'Attachment is already in use', code: 'PORTAL_ATTACHMENT_IN_USE', fileId: 'file-2' }, 409))
     const onSubmitted = renderForm()
     const user = userEvent.setup()
     await fill(user)

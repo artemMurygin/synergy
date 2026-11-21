@@ -5,6 +5,12 @@ import {
     RequestAlreadyTakenError,
     RequestNotFoundError,
 } from '../domain/errors';
+import { Frequency } from '../domain/frequency';
+import { IdeaRequest } from '../domain/idea-request';
+import { ProcessText } from '../domain/process-text';
+import { RequestAttachments } from '../domain/request-attachments';
+import { RequestDecision } from '../domain/request-decision';
+import { RequestTitle } from '../domain/request-title';
 import type { RequestView } from './request-view';
 import { TakeRequestUseCase } from './take-request.use-case';
 import {
@@ -38,6 +44,24 @@ async function setup(): Promise<Setup> {
         peopleCount: 1,
     });
     return { ...fx, take, request };
+}
+
+/** Заявка, поданная до анкеты v2: `details = null`, вложений нет. */
+function legacyRequest(id: string, now: Date): IdeaRequest {
+    return IdeaRequest.restore({
+        id,
+        authorId: 'user-1',
+        title: RequestTitle.of('Старая заявка'),
+        currentProcess: ProcessText.of('Прежнее описание'),
+        details: null,
+        attachments: RequestAttachments.empty(),
+        frequency: Frequency.of(1, 'week'),
+        minutesPerRun: 10,
+        peopleCount: 2,
+        decision: RequestDecision.new(),
+        createdAt: now,
+        updatedAt: now,
+    });
 }
 
 describe('TakeRequestUseCase', () => {
@@ -93,5 +117,17 @@ describe('TakeRequestUseCase', () => {
         ).rejects.toBeInstanceOf(RequestNotFoundError);
 
         expect(events.published).toHaveLength(0);
+    });
+
+    it('старую заявку (details = null) можно взять в работу', async () => {
+        const { take, requests, clock } = await setup();
+        await requests.save(legacyRequest('legacy-1', clock.now()));
+
+        const view = await take.execute({ requestId: 'legacy-1', reviewerId: 'dev-1' });
+
+        expect(view.status.code).toBe('under_review');
+        expect(view.desiredOutcome).toBeNull();
+        expect(view.priorUsage).toBeNull();
+        expect(requests.byId.get('legacy-1')?.details).toBeNull();
     });
 });

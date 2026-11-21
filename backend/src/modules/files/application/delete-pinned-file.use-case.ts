@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { PinoLogger } from 'nestjs-pino';
 import { TransactionRunnerPort } from '../../../database/postgres/transaction-runner.port';
 import { DomainEventPublisherPort } from '../../../shared/ddd';
 import { FilesClockPort } from '../domain/ports/clock.port';
@@ -7,7 +8,12 @@ import { StoredFileRepositoryPort } from '../domain/ports/stored-file-repository
 import { FileNotFoundError } from './errors';
 import type { FileOfOwnerInput } from './get-file.use-case';
 
-/** Удаление закреплённого файла по команде сущности-владельца (как DeleteFileUseCase, но viaEntity). */
+/**
+ * Удаление закреплённого файла по команде сущности-владельца (как DeleteFileUseCase, но viaEntity).
+ * Работает в транзакции вызывающего; объект в хранилище удаляется только после её коммита:
+ * при откате (в том числе внешней транзакции сущности) объект остаётся. Сбой хранилища после
+ * коммита логируется, запись уже `deleted`.
+ */
 @Injectable()
 export class DeletePinnedFileUseCase {
     constructor(
@@ -16,7 +22,10 @@ export class DeletePinnedFileUseCase {
         private readonly clock: FilesClockPort,
         private readonly transactions: TransactionRunnerPort,
         private readonly events: DomainEventPublisherPort,
-    ) {}
+        private readonly logger: PinoLogger,
+    ) {
+        this.logger.setContext(DeletePinnedFileUseCase.name);
+    }
 
     async execute({ ownerId, fileId }: FileOfOwnerInput): Promise<void> {
         await this.transactions.run(async () => {
@@ -25,10 +34,15 @@ export class DeletePinnedFileUseCase {
                 throw new FileNotFoundError(fileId);
             }
             if (file.isDeleted()) return;
-            await this.storage.delete(file.storageKey);
             file.markDeleted(this.clock.now(), 'owner', { viaEntity: true });
             await this.files.save(file);
             await this.events.publish(file.pullDomainEvents());
+            const { storageKey } = file;
+            this.transactions.afterCommit(() => {
+                this.storage.delete(storageKey).catch((error: unknown) => {
+                    this.logger.error({ fileId, err: error }, 'Pinned file object delete failed');
+                });
+            });
         });
     }
 }

@@ -193,50 +193,54 @@ export class SlonikRequestRepository extends RequestRepository {
         throw new RequestAlreadyDecidedError(request.id);
     }
 
-    /** Заявка и её вложения вставляются атомарно; занятый другой заявкой файл — InUse. */
+    /**
+     * Заявка и её вложения вставляются атомарно; занятый другой заявкой файл — InUse
+     * с id именно этого файла: вложения вставляются по одному.
+     */
     private async insert(request: IdeaRequest): Promise<void> {
         const details = request.details;
         await this.transactions.run(async () => {
             const executor = this.transactions.executor();
-            try {
-                const result = await executor.query(sql.unsafe`
-                    INSERT INTO portal_requests
-                        (id, author_id, title, current_process, desired_outcome, data_sources,
-                         company_benefit, prior_usage_used, prior_usage_details, frequency_count,
-                         frequency_period, minutes_per_run, people_count, decision, created_at)
-                    VALUES (${request.id}, ${request.authorId}, ${request.title.value},
-                            ${request.currentProcess.value},
-                            ${details?.desiredOutcome.value ?? null},
-                            ${details?.dataSources.value ?? null},
-                            ${details?.companyBenefit.value ?? null},
-                            ${details?.priorUsage.used ?? null},
-                            ${details?.priorUsage.details?.value ?? null},
-                            ${request.frequency.count}, ${request.frequency.period},
-                            ${request.minutesPerRun}, ${request.peopleCount}, 'new',
-                            ${sql.timestamp(request.createdAt)})
-                    ON CONFLICT (id) DO NOTHING`);
-                if (result.rowCount === 0) return;
-                for (const [position, fileId] of request.attachments.fileIds.entries()) {
+            const result = await executor.query(sql.unsafe`
+                INSERT INTO portal_requests
+                    (id, author_id, title, current_process, desired_outcome, data_sources,
+                     company_benefit, prior_usage_used, prior_usage_details, frequency_count,
+                     frequency_period, minutes_per_run, people_count, decision, created_at)
+                VALUES (${request.id}, ${request.authorId}, ${request.title.value},
+                        ${request.currentProcess.value},
+                        ${details?.desiredOutcome.value ?? null},
+                        ${details?.dataSources.value ?? null},
+                        ${details?.companyBenefit.value ?? null},
+                        ${details?.priorUsage.used ?? null},
+                        ${details?.priorUsage.details?.value ?? null},
+                        ${request.frequency.count}, ${request.frequency.period},
+                        ${request.minutesPerRun}, ${request.peopleCount}, 'new',
+                        ${sql.timestamp(request.createdAt)})
+                ON CONFLICT (id) DO NOTHING`);
+            if (result.rowCount === 0) return;
+            for (const [position, fileId] of request.attachments.fileIds.entries()) {
+                try {
                     await executor.query(sql.unsafe`
                         INSERT INTO portal_request_attachments (request_id, file_id, position)
                         VALUES (${request.id}, ${fileId}, ${position})`);
+                } catch (error) {
+                    if (
+                        error instanceof UniqueIntegrityConstraintViolationError &&
+                        error.constraint === ATTACHMENT_FILE_KEY
+                    ) {
+                        throw new RequestAttachmentInUseError(fileId);
+                    }
+                    throw error;
                 }
-            } catch (error) {
-                if (
-                    error instanceof UniqueIntegrityConstraintViolationError &&
-                    error.constraint === ATTACHMENT_FILE_KEY
-                ) {
-                    throw new RequestAttachmentInUseError(request.attachments.fileIds.join(','));
-                }
-                throw error;
             }
         });
     }
 
-    async removeAttachment(requestId: string, fileId: string): Promise<void> {
-        await this.transactions.executor().query(sql.unsafe`
+    async removeAttachment(requestId: string, fileId: string): Promise<boolean> {
+        const result = await this.transactions.executor().query(sql.unsafe`
             DELETE FROM portal_request_attachments
             WHERE request_id = ${requestId} AND file_id = ${fileId}`);
+        return result.rowCount > 0;
     }
 
     async findById(id: string): Promise<IdeaRequest | null> {

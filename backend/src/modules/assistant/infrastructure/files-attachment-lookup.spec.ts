@@ -59,6 +59,23 @@ describe('FilesAttachmentLookup', () => {
         expect((error as ChatAttachmentExpiredError).fileId).toBe('f8');
     });
 
+    // Временное поведение до change `chat-image-attachments`: изображения в чат не прикрепляются.
+    it('rejects an image file with ChatAttachmentNotFoundError carrying its id', async () => {
+        const image: StoredFileView = {
+            ...view('img-1'),
+            name: 'схема.png',
+            mediaType: 'image/png',
+            kind: 'image',
+            awaitingProcessing: false,
+        };
+        const execute = vi.fn(() => Promise.resolve([view('f1'), image]));
+        const error = await lookup(execute)
+            .findOwned('u-1', ['f1', 'img-1'])
+            .catch((e: unknown) => e);
+        expect(error).toBeInstanceOf(ChatAttachmentNotFoundError);
+        expect((error as ChatAttachmentNotFoundError).fileId).toBe('img-1');
+    });
+
     it('passes other errors through', async () => {
         const boom = new Error('db down');
         await expect(lookup(() => Promise.reject(boom)).findOwned('u', ['f'])).rejects.toBe(boom);

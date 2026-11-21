@@ -13,7 +13,6 @@ import { useSubmitRequest } from '../model/use-submit-request'
 import { AttachmentPicker } from './AttachmentPicker'
 import { PriorUsageField } from './PriorUsageField'
 
-const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi
 const TEXTAREA = 'min-h-[100px] field-sizing-content min-[640px]:min-h-0 min-[640px]:field-sizing-fixed'
 
 const PERIODS = [
@@ -142,9 +141,8 @@ export function RequestForm({ onSubmitted, onCancel }: { onSubmitted: (request: 
       onError: (error) => {
         const failure = submitNotice(error)
         if (!failure) return
-        // the server names the culprit file by id in its message
-        const ids = error.message.match(UUID) ?? []
-        for (const fileId of ids) attachments.markUnavailable(fileId, failure.fileMessage)
+        // the server names the culprit file in the fileId field of the error body
+        if (error.fileId) attachments.markUnavailable(error.fileId, failure.fileMessage)
       }
     })
   }

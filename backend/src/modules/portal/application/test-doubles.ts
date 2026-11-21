@@ -293,12 +293,17 @@ export class InMemoryRequestRepository extends RequestRepository implements Tran
         return Promise.resolve(this.byId.get(id) ?? null);
     }
 
-    removeAttachment(requestId: string, fileId: string): Promise<void> {
+    removeAttachment(requestId: string, fileId: string): Promise<boolean> {
         const stored = this.byId.get(requestId);
         if (stored === undefined) return Promise.reject(new RequestNotFoundError(requestId));
         this.log.push('removeAttachment');
+        // Как DELETE ... WHERE: уже удалённая связь — 0 строк.
+        const already = this.removed.some(
+            (item) => item.requestId === requestId && item.fileId === fileId,
+        );
+        if (already) return Promise.resolve(false);
         this.removed.push({ requestId, fileId });
-        return Promise.resolve();
+        return Promise.resolve(true);
     }
 
     /** Удалённые связи «заявка - файл»: агрегат в памяти общий, поэтому фиксируем отдельно. */

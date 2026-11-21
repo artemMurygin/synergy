@@ -1,8 +1,20 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import type { ArgumentsHost } from '@nestjs/common';
+import type { HttpAdapterHost } from '@nestjs/core';
+import type { PinoLogger } from 'nestjs-pino';
 import { describe, expect, it } from 'vitest';
+import type { BaseError } from '../../../../shared/errors';
+import { HttpExceptionFilter } from '../../../../shared/http/http-exception.filter';
 import type { CommentView } from '../../application/comment-view';
 import type { RequestView } from '../../application/request-view';
+import {
+    RequestAttachmentGoneError,
+    RequestAttachmentInUseError,
+    RequestAttachmentKindNotAllowedError,
+    RequestAttachmentNotFoundError,
+} from '../../domain/errors';
+import { registerPortalErrorStatuses } from '../portal-error-status';
 import { CommentListResponse } from './comments.responses';
 import { acceptRequestSchema } from './requests.schemas';
 import { AttachmentLinkResponse, RequestResponse } from './requests.responses';
@@ -14,6 +26,7 @@ const RESPONSES_FILE = resolve(CONTRACT_DIR, 'request-responses.json');
 const COMMENTS_FILE = resolve(CONTRACT_DIR, 'comment-responses.json');
 const LINK_FILE = resolve(CONTRACT_DIR, 'request-attachment-link-response.json');
 const BODIES_FILE = resolve(CONTRACT_DIR, 'accept-bodies.json');
+const ATTACHMENT_ERRORS_FILE = resolve(CONTRACT_DIR, 'request-attachment-error-responses.json');
 
 const AUTHOR = { id: 'a1', login: 'anna', fullName: 'Иванова Анна' };
 const REVIEWER = { id: 'd1', login: 'petrov', fullName: 'Петров Пётр' };
@@ -207,6 +220,72 @@ describe('AttachmentLinkResponse contract fixture', () => {
             url: 'https://api.example.com/files/f1/content?token=abc',
             expiresAt: '2026-11-06T10:05:00.000Z',
         });
+    });
+});
+
+/** Тело ошибки так, как его отдаёт настоящий HttpExceptionFilter. */
+function errorBody(error: BaseError): unknown {
+    let body: unknown;
+    const adapterHost = {
+        httpAdapter: {
+            reply: (_response: unknown, payload: unknown) => {
+                body = payload;
+            },
+            setHeader: () => undefined,
+        },
+    } as unknown as HttpAdapterHost;
+    const logger = { setContext: () => undefined, debug: () => undefined } as unknown as PinoLogger;
+    const host = {
+        switchToHttp: () => ({ getResponse: () => ({}) }),
+    } as unknown as ArgumentsHost;
+    new HttpExceptionFilter(adapterHost, logger).catch(error, host);
+    return JSON.parse(JSON.stringify(body)) as unknown;
+}
+
+describe('attachment error contract fixture', () => {
+    registerPortalErrorStatuses();
+    const FILE_ID = '7f1c2d3e-4a5b-4c6d-8e7f-9a0b1c2d3e4f';
+    const actual = (
+        [
+            ['not found', new RequestAttachmentNotFoundError(FILE_ID)],
+            ['gone', new RequestAttachmentGoneError(FILE_ID)],
+            ['kind not allowed', new RequestAttachmentKindNotAllowedError(FILE_ID)],
+            ['in use', new RequestAttachmentInUseError(FILE_ID)],
+        ] as const
+    ).map(([name, error]) => ({ name, response: errorBody(error) }));
+
+    if (process.env.UPDATE_CONTRACT === '1') {
+        writeFileSync(ATTACHMENT_ERRORS_FILE, `${JSON.stringify(actual, null, 2)}\n`);
+    }
+
+    it('portal fixture equals the real error bodies', () => {
+        expect(existsSync(ATTACHMENT_ERRORS_FILE)).toBe(true);
+        expect(JSON.parse(readFileSync(ATTACHMENT_ERRORS_FILE, 'utf8'))).toEqual(actual);
+    });
+
+    it('every attachment error names exactly one file in fileId', () => {
+        expect(actual.map((item) => item.response)).toEqual([
+            expect.objectContaining({
+                statusCode: 404,
+                code: 'PORTAL_ATTACHMENT_NOT_FOUND',
+                fileId: FILE_ID,
+            }),
+            expect.objectContaining({
+                statusCode: 410,
+                code: 'PORTAL_ATTACHMENT_GONE',
+                fileId: FILE_ID,
+            }),
+            expect.objectContaining({
+                statusCode: 400,
+                code: 'PORTAL_ATTACHMENT_KIND_NOT_ALLOWED',
+                fileId: FILE_ID,
+            }),
+            expect.objectContaining({
+                statusCode: 409,
+                code: 'PORTAL_ATTACHMENT_IN_USE',
+                fileId: FILE_ID,
+            }),
+        ]);
     });
 });
 

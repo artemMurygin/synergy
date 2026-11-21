@@ -212,7 +212,7 @@ describe('RequestsController', () => {
             const response = await call('POST', '/portal/requests', validBody);
 
             expect(response.status).toBe(status);
-            expect(await response.json()).toMatchObject({ code });
+            expect(await response.json()).toMatchObject({ code, fileId: FILE_ID });
         });
 
         it('answers 401 without a token', async () => {

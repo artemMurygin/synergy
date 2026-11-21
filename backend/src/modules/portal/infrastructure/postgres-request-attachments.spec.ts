@@ -3,7 +3,7 @@ import type { Readable } from 'node:stream';
 import { PinoLogger } from 'nestjs-pino';
 import { Client } from 'pg';
 import { createPool, type DatabasePool } from 'slonik';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { migrate } from '../../../database/postgres/migrator';
 import { TransactionRunner } from '../../../database/postgres/transaction-runner';
 import { DomainEventPublisherPort } from '../../../shared/ddd';
@@ -194,6 +194,7 @@ describe.skipIf(adminUrl === undefined)('Вложения заявки: атом
                 filesClock,
                 transactions,
                 new SilentEvents(),
+                new PinoLogger({ pinoHttp: { level: 'silent' } }),
             ),
             new CreateDownloadLinkForProcessingUseCase(files, new FakeTokens(), settings),
         );
@@ -255,6 +256,9 @@ describe.skipIf(adminUrl === undefined)('Вложения заявки: атом
         await expect(
             submit.execute({ ...body, authorId: alice, attachmentFileIds: [second, first] }),
         ).rejects.toBeInstanceOf(RequestAttachmentInUseError);
+        await expect(
+            submit.execute({ ...body, authorId: alice, attachmentFileIds: [second, first] }),
+        ).rejects.toMatchObject({ fileId: first });
         expect(await count('portal_requests')).toBe(1);
         expect((await fileRow(second))?.pinned_at).toBeNull();
     });
@@ -294,18 +298,52 @@ describe.skipIf(adminUrl === undefined)('Вложения заявки: атом
         );
     });
 
-    it('ошибка storage.delete оставляет вложение и активный закреплённый файл', async () => {
+    it('объект в хранилище удаляется только после коммита: откат оставляет и объект, и вложение', async () => {
         const doc = await insertFile(alice);
         const view = await submit.execute({ ...body, authorId: alice, attachmentFileIds: [doc] });
-        storage.deleteError = new Error('s3 down');
 
         await expect(
-            remove.execute({ actorId: alice, roles: [], requestId: view.id, fileId: doc }),
-        ).rejects.toThrow('s3 down');
+            transactions.run(async () => {
+                await remove.execute({
+                    actorId: alice,
+                    roles: [],
+                    requestId: view.id,
+                    fileId: doc,
+                });
+                throw new Error('rollback');
+            }),
+        ).rejects.toThrow('rollback');
 
+        expect(storage.deleted).toEqual([]);
         expect(await count('portal_request_attachments')).toBe(1);
         const row = await fileRow(doc);
         expect(row?.status).toBe('active');
         expect(row?.pinned_at).not.toBeNull();
+    });
+
+    it('сбой storage.delete после коммита: вложение удалено, файл deleted', async () => {
+        const doc = await insertFile(alice);
+        const view = await submit.execute({ ...body, authorId: alice, attachmentFileIds: [doc] });
+        storage.deleteError = new Error('s3 down');
+
+        await remove.execute({ actorId: alice, roles: [], requestId: view.id, fileId: doc });
+
+        expect(await count('portal_request_attachments')).toBe(0);
+        expect((await fileRow(doc))?.status).toBe('deleted');
+    });
+
+    it('повторное удаление по устаревшему снимку заявки (гонка) даёт 404', async () => {
+        const doc = await insertFile(alice);
+        const view = await submit.execute({ ...body, authorId: alice, attachmentFileIds: [doc] });
+        // Второй запрос прочитал заявку до коммита первого: вложение в снимке ещё есть.
+        const stale = await requests.findById(view.id);
+        const input = { actorId: alice, roles: [], requestId: view.id, fileId: doc };
+        await remove.execute(input);
+        const findById = vi.spyOn(requests, 'findById').mockResolvedValueOnce(stale);
+
+        await expect(remove.execute(input)).rejects.toBeInstanceOf(RequestAttachmentNotFoundError);
+
+        findById.mockRestore();
+        expect(storage.deleted).toHaveLength(1);
     });
 });

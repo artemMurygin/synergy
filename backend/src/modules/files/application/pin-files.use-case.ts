@@ -1,5 +1,4 @@
 import { Injectable } from '@nestjs/common';
-import { FileAlreadyPinnedError, FileGoneError, FileKindNotPinnableError } from '../domain/errors';
 import { FilesClockPort } from '../domain/ports/clock.port';
 import { StoredFileRepositoryPort } from '../domain/ports/stored-file-repository.port';
 import type { StoredFile } from '../domain/stored-file';
@@ -13,8 +12,10 @@ export interface PinFilesInput {
 
 /**
  * Закрепляет файлы за сущностью. Работает в транзакции вызывающего: собственную не открывает,
- * чтобы закрепление и сохранение сущности откатывались вместе. Сначала проверка всех файлов,
- * потом сохранение: при первой ошибке не сохраняется ни один.
+ * чтобы закрепление и сохранение сущности откатывались вместе. Строки блокируются в порядке
+ * id (не в порядке клиента), чтобы параллельные закрепления не взаимоблокировались. Сначала
+ * все файлы закрепляются в памяти (правила — в `StoredFile.pin`), потом сохраняются: при
+ * первой ошибке не сохраняется ни один. Ответ — в порядке входа.
  */
 @Injectable()
 export class PinFilesUseCase {
@@ -25,18 +26,24 @@ export class PinFilesUseCase {
 
     async execute({ ownerId, fileIds }: PinFilesInput): Promise<StoredFileView[]> {
         const now = this.clock.now();
-        const locked: StoredFile[] = [];
-        for (const fileId of fileIds) {
-            const file = assertOwned(await this.files.findByIdForUpdate(fileId), ownerId, fileId);
-            if (file.isDeleted()) throw new FileGoneError(file.id);
-            if (file.kind === 'recording') throw new FileKindNotPinnableError(file.kind);
-            if (file.isPinned) throw new FileAlreadyPinnedError(file.id);
-            locked.push(file);
+        const order = fileIds
+            .map((fileId, index) => ({ fileId, index }))
+            .sort((left, right) => compareIds(left.fileId, right.fileId));
+        const locked = new Array<StoredFile>(fileIds.length);
+        for (const { fileId, index } of order) {
+            locked[index] = assertOwned(
+                await this.files.findByIdForUpdate(fileId),
+                ownerId,
+                fileId,
+            );
         }
-        for (const file of locked) {
-            file.pin(now);
-            await this.files.save(file);
-        }
+        for (const file of locked) file.pin(now);
+        for (const file of locked) await this.files.save(file);
         return locked.map(toStoredFileView);
     }
+}
+
+function compareIds(left: string, right: string): number {
+    if (left === right) return 0;
+    return left < right ? -1 : 1;
 }

@@ -1,4 +1,6 @@
-import { useCallback, useState } from 'react'
+import { useMutation } from '@tanstack/react-query'
+import { useCallback } from 'react'
+import type { ApiError } from '@/lib/errors'
 import { requestAttachmentLink } from './requests.api'
 import { downloadAttachmentError, type DownloadFailure } from './requests.errors'
 
@@ -13,32 +15,45 @@ export interface UseDownloadAttachment {
   pendingFileId: string | null
 }
 
+interface DownloadVariables {
+  fileId: string
+  name: string
+}
+
+function follow(url: string) {
+  const anchor = document.createElement('a')
+  anchor.href = url
+  anchor.rel = 'noopener'
+  anchor.style.display = 'none'
+  document.body.appendChild(anchor)
+  anchor.click()
+  anchor.remove()
+}
+
 /** Downloads an attachment of a request: asks for a short-lived link and follows it with a hidden anchor. */
 export function useDownloadAttachment(requestId: string): UseDownloadAttachment {
-  const [error, setError] = useState<AttachmentDownloadError | null>(null)
-  const [pendingFileId, setPendingFileId] = useState<string | null>(null)
+  const mutation = useMutation<void, ApiError, DownloadVariables>({
+    mutationFn: async ({ fileId }) => {
+      const link = await requestAttachmentLink(requestId, fileId)
+      follow(link.url)
+    }
+  })
+  const { mutateAsync } = mutation
 
   const download = useCallback(
-    async (fileId: string, name = 'файл') => {
-      setError(null)
-      setPendingFileId(fileId)
-      try {
-        const link = await requestAttachmentLink(requestId, fileId)
-        const anchor = document.createElement('a')
-        anchor.href = link.url
-        anchor.rel = 'noopener'
-        anchor.style.display = 'none'
-        document.body.appendChild(anchor)
-        anchor.click()
-        anchor.remove()
-      } catch (caught) {
-        setError({ fileId, ...downloadAttachmentError(caught, name) })
-      } finally {
-        setPendingFileId(null)
-      }
-    },
-    [requestId]
+    (fileId: string, name = 'файл') =>
+      mutateAsync({ fileId, name }).then(
+        () => undefined,
+        () => undefined
+      ),
+    [mutateAsync]
   )
 
-  return { download, error, pendingFileId }
+  return {
+    download,
+    error: mutation.isError
+      ? { fileId: mutation.variables.fileId, ...downloadAttachmentError(mutation.error, mutation.variables.name) }
+      : null,
+    pendingFileId: mutation.isPending ? mutation.variables.fileId : null
+  }
 }

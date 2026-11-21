@@ -63,7 +63,7 @@ describe('RequestAttachmentFiles', () => {
     it.each([
         [new FileNotFoundError('f1'), RequestAttachmentNotFoundError],
         [new FileGoneError('f1'), RequestAttachmentGoneError],
-        [new FileKindNotPinnableError('recording'), RequestAttachmentKindNotAllowedError],
+        [new FileKindNotPinnableError('f1', 'recording'), RequestAttachmentKindNotAllowedError],
         [new FileAlreadyPinnedError('f1'), RequestAttachmentInUseError],
     ])('pin переводит %s', async (error, expected) => {
         const { files } = adapter({ pin: reject(error) });
@@ -73,6 +73,14 @@ describe('RequestAttachmentFiles', () => {
     it('pin сохраняет fileId в переведённой ошибке', async () => {
         const { files } = adapter({ pin: reject(new FileGoneError('f9')) });
         await expect(files.pin('u1', ['f9'])).rejects.toMatchObject({ fileId: 'f9' });
+    });
+
+    it.each([
+        ['KindNotAllowed', new FileKindNotPinnableError('f2', 'recording')],
+        ['InUse', new FileAlreadyPinnedError('f2')],
+    ])('pin кладёт в %s ровно один fileId виновного файла', async (_name, error) => {
+        const { files } = adapter({ pin: reject(error) });
+        await expect(files.pin('u1', ['f1', 'f2', 'f3'])).rejects.toMatchObject({ fileId: 'f2' });
     });
 
     it('pin пробрасывает прочие ошибки как есть', async () => {

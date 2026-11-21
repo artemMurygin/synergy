@@ -56,7 +56,10 @@ export class FileAlreadyPinnedError extends BaseError {
 export class FileKindNotPinnableError extends BaseError {
     readonly code = FileErrorCode.FileKindNotPinnable;
 
-    constructor(readonly kind: string) {
-        super(`A file of kind ${kind} cannot be pinned`);
+    constructor(
+        readonly fileId: string,
+        readonly kind: string,
+    ) {
+        super(`File ${fileId} of kind ${kind} cannot be pinned`);
     }
 }

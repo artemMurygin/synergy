@@ -1,4 +1,4 @@
-import { act, renderHook } from '@testing-library/react'
+import { act, renderHook, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiError } from '@/lib/errors'
 import { createTestClient, queryWrapper } from '@/test/helpers'
@@ -28,36 +28,36 @@ describe('useDownloadAttachment', () => {
     const link = deferred<{ url: string; expiresAt: string }>()
     api.requestAttachmentLink.mockReturnValue(link.promise)
     const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined)
-    const { result } = renderHook(() => useDownloadAttachment(REQUEST_ID))
+    const { result } = renderHook(() => useDownloadAttachment(REQUEST_ID), { wrapper: queryWrapper(createTestClient()) })
     let done!: Promise<void>
     act(() => {
       done = result.current.download('f1')
     })
-    expect(result.current.pendingFileId).toBe('f1')
+    await waitFor(() => expect(result.current.pendingFileId).toBe('f1'))
     await act(async () => {
       link.resolve({ url: 'https://api.test/files/f1/content?token=t', expiresAt: 'x' })
       await done
     })
     expect(api.requestAttachmentLink).toHaveBeenCalledWith(REQUEST_ID, 'f1')
     expect(click).toHaveBeenCalledTimes(1)
-    expect(result.current.pendingFileId).toBeNull()
+    await waitFor(() => expect(result.current.pendingFileId).toBeNull())
     expect(result.current.error).toBeNull()
     click.mockRestore()
   })
 
   it('reports 410 as a deleted file of that fileId', async () => {
     api.requestAttachmentLink.mockRejectedValue(new ApiError('unexpected', 'gone', 410))
-    const { result } = renderHook(() => useDownloadAttachment(REQUEST_ID))
+    const { result } = renderHook(() => useDownloadAttachment(REQUEST_ID), { wrapper: queryWrapper(createTestClient()) })
     await act(() => result.current.download('f1', 'a.pdf'))
-    expect(result.current.error).toMatchObject({ fileId: 'f1', kind: 'deleted' })
+    await waitFor(() => expect(result.current.error).toMatchObject({ fileId: 'f1', kind: 'deleted' }))
     expect(result.current.pendingFileId).toBeNull()
   })
 
   it('reports another error as a failure with the file name', async () => {
     api.requestAttachmentLink.mockRejectedValue(new ApiError('unavailable', 'x'))
-    const { result } = renderHook(() => useDownloadAttachment(REQUEST_ID))
+    const { result } = renderHook(() => useDownloadAttachment(REQUEST_ID), { wrapper: queryWrapper(createTestClient()) })
     await act(() => result.current.download('f1', 'a.pdf'))
-    expect(result.current.error).toMatchObject({ fileId: 'f1', kind: 'failed', message: 'Не удалось скачать «a.pdf»' })
+    await waitFor(() => expect(result.current.error).toMatchObject({ fileId: 'f1', kind: 'failed', message: 'Не удалось скачать «a.pdf»' }))
   })
 })
 
@@ -72,7 +72,7 @@ describe('useDeleteRequestAttachment', () => {
     act(() => {
       done = result.current.remove('f1', 'a.pdf')
     })
-    expect(result.current.pendingFileId).toBe('f1')
+    await waitFor(() => expect(result.current.pendingFileId).toBe('f1'))
     await act(async () => {
       request.resolve()
       expect(await done).toBe(true)
@@ -80,7 +80,7 @@ describe('useDeleteRequestAttachment', () => {
     expect(api.deleteRequestAttachment).toHaveBeenCalledWith(REQUEST_ID, 'f1')
     expect(invalidate).toHaveBeenCalledWith({ queryKey: requestQuery(REQUEST_ID).queryKey })
     expect(invalidate).toHaveBeenCalledWith({ queryKey: MY_REQUESTS_KEY })
-    expect(result.current.pendingFileId).toBeNull()
+    await waitFor(() => expect(result.current.pendingFileId).toBeNull())
     expect(result.current.error).toBeNull()
   })
 
@@ -92,8 +92,8 @@ describe('useDeleteRequestAttachment', () => {
     await act(async () => {
       expect(await result.current.remove('f1', 'a.pdf')).toBe(false)
     })
+    await waitFor(() => expect(result.current.error?.title).toContain('a.pdf'))
     expect(invalidate).not.toHaveBeenCalled()
     expect(result.current.pendingFileId).toBeNull()
-    expect(result.current.error?.title).toContain('a.pdf')
   })
 })

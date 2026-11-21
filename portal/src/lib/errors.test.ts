@@ -58,6 +58,16 @@ describe('apiErrorFrom', () => {
     expect(error).toMatchObject({ kind: 'conflict', status: 409, message: 'занято', code: 'PORTAL_ATTACHMENT_IN_USE' })
   })
 
+  it('reads the fileId of a file error', () => {
+    const error = apiErrorFrom(409, JSON.stringify({ message: 'занято', code: 'PORTAL_ATTACHMENT_IN_USE', fileId: 'f-1' }))
+    expect(error.fileId).toBe('f-1')
+  })
+
+  it('has a null fileId when the body has none', () => {
+    expect(apiErrorFrom(409, JSON.stringify({ message: 'занято' })).fileId).toBeNull()
+    expect(apiErrorFrom(404, '').fileId).toBeNull()
+  })
+
   it('joins an array of messages', () => {
     expect(apiErrorFrom(400, JSON.stringify({ message: ['a', 'b'] })).message).toBe('a; b')
   })

@@ -48,7 +48,7 @@
 | `requests.schemas.ts` / `requests.responses.ts` (existing) | interface | `submitRequestSchema` (strict, новые поля, `attachmentFileIds` ≤10 уникальных uuid, `priorUsage` с правилом `details`), `RequestResponse` с новыми полями, новый `AttachmentLinkResponse` (`{ url, expiresAt }`) |
 | `portal-error-status.ts` (existing, `portal/interface/portal-error-status.ts`) | interface | `PORTAL_ATTACHMENT_NOT_FOUND` → 404, `PORTAL_ATTACHMENT_GONE` → 410, `PORTAL_ATTACHMENT_KIND_NOT_ALLOWED` → 400, `PORTAL_ATTACHMENT_IN_USE` → 409, `PORTAL_ATTACHMENT_NOT_OWNED` → 403 |
 | `PinFilesUseCase` (new, `files/application/pin-files.use-case.ts`, экспорт модуля) | application | Под `findByIdForUpdate` проверяет каждый файл (свой, `active`, `document` или `image`, не закреплён) и закрепляет; работает в ambient-транзакции вызывающего; при первой ошибке бросает, не сохранив ни одного файла |
-| `DeletePinnedFileUseCase` (new, `files/application/delete-pinned-file.use-case.ts`, экспорт модуля) | application | Удаление закреплённого файла по решению сущности в её ambient-транзакции: `findByIdForUpdate` → свой и закреплённый (иначе `FileNotFoundError`) → удалён → выход → `storage.delete` → `markDeleted(now, 'owner', { viaEntity: true })` → `save` → `file.deleted` |
+| `DeletePinnedFileUseCase` (new, `files/application/delete-pinned-file.use-case.ts`, экспорт модуля) | application | Удаление закреплённого файла по решению сущности в её ambient-транзакции: `findByIdForUpdate` → свой и закреплённый (иначе `FileNotFoundError`) → удалён → выход → `markDeleted(now, 'owner', { viaEntity: true })` → `save` → `file.deleted` → `storage.delete` после коммита (`afterCommit`) |
 | `CreateDownloadLinkForProcessingUseCase` (new, `files/application/create-download-link-for-processing.use-case.ts`, экспорт модуля) | application | Ссылка `/files/:id/content?token=…` без проверки владельца, только для закреплённого файла; 404 / 410 / 503 |
 | `CreateDownloadLinkUseCase` (existing) | application | Формирование URL выносится в общую функцию (`application/download-link.ts`), чтобы оба use case'а давали одинаковую ссылку |
 | `DeleteFileUseCase` (existing) | application | Закреплённый файл → `FilePinnedError` (409), файл не меняется |
@@ -78,7 +78,7 @@
 | `RequestQuery.findView` / `listByAuthor` / `listPending` | без изменений | `RequestView` с новыми полями и `attachments: RequestAttachmentView[]` | `RequestAttachmentView { fileId, name, mediaType, sizeBytes, status }` |
 | `RequestsController.createAttachmentLink` | `user`, `id: uuid`, `fileId: uuid` | `AttachmentLinkResponse` | `POST /portal/requests/:id/attachments/:fileId/download-link`, 200 |
 | `RequestsController.deleteAttachment` | `user`, `id: uuid`, `fileId: uuid` | `void` | `DELETE /portal/requests/:id/attachments/:fileId`, 204 |
-| `DeleteRequestAttachmentUseCase.execute` | `{ actorId, roles, requestId, fileId }` | `Promise<void>` | 404 (нет заявки / нет доступа / файл не из заявки), 403 (не автор); ошибка хранилища — 500 с откатом транзакции |
+| `DeleteRequestAttachmentUseCase.execute` | `{ actorId, roles, requestId, fileId }` | `Promise<void>` | 404 (нет заявки / нет доступа / файл не из заявки / связь уже удалена параллельным запросом), 403 (не автор); объект S3 удаляется после коммита, его сбой только логируется |
 | `IdeaRequest.removeAttachment` | `actorId: string, fileId: string` | `void` | `RequestAttachmentNotOwnedError` / `RequestAttachmentNotFoundError` |
 | `RequestAttachments.without` | `fileId: string` | `RequestAttachments` | Без указанного файла, порядок остальных сохраняется |
 | `RequestRepository.removeAttachment` | `requestId: string, fileId: string` | `Promise<void>` | DELETE строки `portal_request_attachments` в текущей транзакции |
@@ -174,7 +174,7 @@ Miro link: `не создано (Miro MCP не авторизован)`
 
 Удаление файла: `FilesController.delete` → `DeleteFileUseCase` → `findByIdForUpdate` → закреплён → `FilePinnedError` → 409, объект в S3 не трогается.
 
-Удаление вложения: `RequestsController.deleteAttachment` → `ParseUUIDPipe` → `DeleteRequestAttachmentUseCase.execute` → `RequestRepository.findById` (нет → 404) → `RequestAccessPolicy.canView` (нет → 404) → `IdeaRequest.removeAttachment` (не автор → 403, файла нет во вложениях → 404) → `transactions.run`: `RequestRepository.removeAttachment` → `RequestAttachmentFilesPort.delete` → `DeletePinnedFileUseCase` (`findByIdForUpdate` → `storage.delete` → `markDeleted` → `save` → `file.deleted`) → 204. Ошибка любой части откатывает удаление связи.
+Удаление вложения: `RequestsController.deleteAttachment` → `ParseUUIDPipe` → `DeleteRequestAttachmentUseCase.execute` → `RequestRepository.findById` (нет → 404) → `RequestAccessPolicy.canView` (нет → 404) → `IdeaRequest.removeAttachment` (не автор → 403, файла нет во вложениях → 404) → `transactions.run`: `RequestRepository.removeAttachment` (0 строк → 404) → `RequestAttachmentFilesPort.delete` → `DeletePinnedFileUseCase` (`findByIdForUpdate` → `markDeleted` → `save` → `file.deleted`) → коммит → `storage.delete` (`afterCommit`) → 204. Ошибка любой части до коммита откатывает удаление связи, объект в S3 остаётся.
 
 ---
 

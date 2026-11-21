@@ -38,7 +38,7 @@ export class RequestAttachmentFiles extends RequestAttachmentFilesPort {
         try {
             await this.pinFiles.execute({ ownerId, fileIds });
         } catch (error) {
-            throw translate(error, fileIds.join(','));
+            throw translate(error);
         }
     }
 
@@ -47,7 +47,7 @@ export class RequestAttachmentFiles extends RequestAttachmentFilesPort {
             const { url, expiresAt } = await this.createLink.execute({ fileId });
             return { url, expiresAt };
         } catch (error) {
-            throw translate(error, fileId);
+            throw translate(error);
         }
     }
 
@@ -55,17 +55,17 @@ export class RequestAttachmentFiles extends RequestAttachmentFilesPort {
         try {
             await this.deletePinnedFile.execute({ ownerId, fileId });
         } catch (error) {
-            throw translate(error, fileId);
+            throw translate(error);
         }
     }
 }
 
-/** `subject` — файлы операции: у `FileKindNotPinnableError` своего идентификатора файла нет. */
-function translate(error: unknown, subject: string): unknown {
+/** Каждая переведённая ошибка называет ровно один виновный файл. */
+function translate(error: unknown): unknown {
     if (error instanceof FileNotFoundError) return new RequestAttachmentNotFoundError(error.fileId);
     if (error instanceof FileGoneError) return new RequestAttachmentGoneError(error.fileId);
     if (error instanceof FileKindNotPinnableError) {
-        return new RequestAttachmentKindNotAllowedError(subject);
+        return new RequestAttachmentKindNotAllowedError(error.fileId);
     }
     if (error instanceof FileAlreadyPinnedError) {
         return new RequestAttachmentInUseError(error.fileId);

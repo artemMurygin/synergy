@@ -1,5 +1,6 @@
-import { useQueryClient } from '@tanstack/react-query'
-import { useCallback, useState } from 'react'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useCallback } from 'react'
+import type { ApiError } from '@/lib/errors'
 import { deleteRequestAttachment } from './requests.api'
 import { deleteAttachmentError } from './requests.errors'
 import { MY_REQUESTS_KEY, requestQuery } from './requests.queries'
@@ -11,32 +12,37 @@ export interface UseDeleteRequestAttachment {
   pendingFileId: string | null
 }
 
+interface DeleteAttachmentVariables {
+  fileId: string
+  name: string
+}
+
 /** Deletes an attachment of a request (author only); refreshes the request and the list on success. */
 export function useDeleteRequestAttachment(requestId: string): UseDeleteRequestAttachment {
   const client = useQueryClient()
-  const [error, setError] = useState<UseDeleteRequestAttachment['error']>(null)
-  const [pendingFileId, setPendingFileId] = useState<string | null>(null)
-
-  const remove = useCallback(
-    async (fileId: string, name = 'файл') => {
-      setError(null)
-      setPendingFileId(fileId)
-      try {
-        await deleteRequestAttachment(requestId, fileId)
-      } catch {
-        setError(deleteAttachmentError(name))
-        setPendingFileId(null)
-        return false
-      }
-      await Promise.all([
+  const mutation = useMutation<void, ApiError, DeleteAttachmentVariables>({
+    mutationFn: ({ fileId }) => deleteRequestAttachment(requestId, fileId),
+    // the row stays "pending" until the refreshed request arrives
+    onSuccess: () =>
+      Promise.all([
         client.invalidateQueries({ queryKey: requestQuery(requestId).queryKey }),
         client.invalidateQueries({ queryKey: MY_REQUESTS_KEY })
       ])
-      setPendingFileId(null)
-      return true
-    },
-    [client, requestId]
+  })
+  const { mutateAsync } = mutation
+
+  const remove = useCallback(
+    (fileId: string, name = 'файл') =>
+      mutateAsync({ fileId, name }).then(
+        () => true,
+        () => false
+      ),
+    [mutateAsync]
   )
 
-  return { remove, error, pendingFileId }
+  return {
+    remove,
+    error: mutation.isError ? deleteAttachmentError(mutation.variables.name) : null,
+    pendingFileId: mutation.isPending ? mutation.variables.fileId : null
+  }
 }

@@ -15,6 +15,12 @@ import {
     SkillNotFoundError,
     SlugTakenError,
 } from '../domain/errors';
+import { Frequency } from '../domain/frequency';
+import { IdeaRequest } from '../domain/idea-request';
+import { ProcessText } from '../domain/process-text';
+import { RequestAttachments } from '../domain/request-attachments';
+import { RequestDecision } from '../domain/request-decision';
+import { RequestTitle } from '../domain/request-title';
 import { Skill } from '../domain/skill';
 import { SkillName } from '../domain/skill-name';
 import { AcceptRequestUseCase, type AcceptTarget } from './accept-request.use-case';
@@ -79,6 +85,24 @@ async function setup(): Promise<Setup> {
     });
     await fx.skills.save(skill);
     return { ...fx, agent, accept, submit, take, draft, request, skill };
+}
+
+/** Заявка, поданная до анкеты v2: `details = null`, вложений нет. */
+function legacyRequest(id: string, now: Date): IdeaRequest {
+    return IdeaRequest.restore({
+        id,
+        authorId: 'user-1',
+        title: RequestTitle.of('Старая заявка'),
+        currentProcess: ProcessText.of('Прежнее описание'),
+        details: null,
+        attachments: RequestAttachments.empty(),
+        frequency: Frequency.of(1, 'week'),
+        minutesPerRun: 10,
+        peopleCount: 2,
+        decision: RequestDecision.new(),
+        createdAt: now,
+        updatedAt: now,
+    });
 }
 
 const existing = (skillId: string): AcceptTarget => ({ kind: 'existing_skill', skillId });
@@ -303,6 +327,29 @@ describe('AcceptRequestUseCase: existing_skill', () => {
 
             expect(catalog.sharedIds).toEqual([agent.id]);
         });
+    });
+});
+
+describe('AcceptRequestUseCase: решение по старой заявке', () => {
+    it('старую заявку (details = null) можно взять в работу и принять', async () => {
+        const { accept, take, skill, requests, clock } = await setup();
+        await requests.save(legacyRequest('legacy-1', clock.now()));
+        await take.execute({ requestId: 'legacy-1', reviewerId: 'dev-1' });
+
+        const view = await accept.execute({
+            requestId: 'legacy-1',
+            decidedBy: 'dev-1',
+            effortHours: 8,
+            target: existing(skill.id),
+        });
+
+        expect(view.status).toEqual({ code: 'planned', label: 'Запланировано' });
+        expect(view.skill?.id).toBe(skill.id);
+        expect(view.desiredOutcome).toBeNull();
+        expect(view.attachments).toEqual([]);
+        const stored = requests.byId.get('legacy-1');
+        expect(stored?.details).toBeNull();
+        expect(stored?.decision).toMatchObject({ kind: 'accepted', skillId: skill.id });
     });
 });
 

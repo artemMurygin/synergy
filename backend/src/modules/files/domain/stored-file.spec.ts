@@ -286,6 +286,9 @@ describe('StoredFile.pin', () => {
         expect(() => {
             file.pin(at(1));
         }).toThrow(FileKindNotPinnableError);
+        expect(() => {
+            file.pin(at(1));
+        }).toThrow(expect.objectContaining({ fileId: file.id, kind: 'recording' }));
         expect(file.isPinned).toBe(false);
     });
 
@@ -318,7 +321,7 @@ describe('StoredFile.pin', () => {
     it('exposes error codes', () => {
         expect(new FilePinnedError('f').code).toBe('FILE_PINNED');
         expect(new FileAlreadyPinnedError('f').code).toBe('FILE_ALREADY_PINNED');
-        expect(new FileKindNotPinnableError('recording').code).toBe('FILE_KIND_NOT_PINNABLE');
+        expect(new FileKindNotPinnableError('f', 'recording').code).toBe('FILE_KIND_NOT_PINNABLE');
     });
 });
 

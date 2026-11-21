@@ -1,9 +1,11 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { useSessionStore } from '@/features/auth'
 import { acceptRequest, takeRequest, type AcceptBody } from '@/features/decision/model/decision.api'
+import { apiErrorFrom } from '@/lib/errors'
 import { downloadLinkSchema, requestSchema } from '@/lib/schemas'
 import { json, stubFetch } from '@/test/helpers'
 import acceptBodies from './contract/accept-bodies.json'
+import requestAttachmentErrors from './contract/request-attachment-error-responses.json'
 import requestAttachmentLink from './contract/request-attachment-link-response.json'
 import requestResponses from './contract/request-responses.json'
 
@@ -39,6 +41,16 @@ describe('backend contract', () => {
   it('downloadLinkSchema parses the attachment link response', () => {
     expect(downloadLinkSchema.safeParse(requestAttachmentLink).success).toBe(true)
   })
+
+  it.each(requestAttachmentErrors.map((item) => [item.name, item.response] as const))(
+    'ApiError reads code and fileId of the attachment error: %s',
+    (_name, response) => {
+      const error = apiErrorFrom(response.statusCode, JSON.stringify(response))
+      expect(error.status).toBe(response.statusCode)
+      expect(error.code).toBe(response.code)
+      expect(error.fileId).toBe(response.fileId)
+    }
+  )
 
   it('keeps reviewer, takenAt and effortHours in parsed responses', () => {
     const taken = requestResponses.find((item) => item.name === 'under_review')?.response

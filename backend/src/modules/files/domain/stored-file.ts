@@ -153,7 +153,7 @@ export class StoredFile extends AggregateRoot<StoredFileProps> {
 
     pin(now: Date): void {
         if (this.isDeleted()) throw new FileGoneError(this.id);
-        if (this.kind === 'recording') throw new FileKindNotPinnableError(this.kind);
+        if (this.kind === 'recording') throw new FileKindNotPinnableError(this.id, this.kind);
         if (this.isPinned) throw new FileAlreadyPinnedError(this.id);
         this.props.retention = Retention.pinned(now);
         this.touch();
