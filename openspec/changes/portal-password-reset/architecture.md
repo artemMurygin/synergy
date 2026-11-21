@@ -2,7 +2,12 @@
 
 ## Scope
 
-Бэкенд-модуль `backend/src/modules/auth`: новый агрегат `PasswordResetRequest`, публичная подача запроса с ограничением частоты, административные список, отклонение и сброс пароля, правка увольнения, новый `auth/contracts` с событием. Модуль `notifications`: тип `password-reset.requested`, цель `employee`, правило и подписчик. В `shared/logger` добавляется путь редактирования. Портал `portal/src`: публичная страница запроса, ссылка на экране входа, блок запросов, плашка и сброс в фиче `employees`, счётчик у пункта «Сотрудники» боковой панели (`features/shell` после change `portal-sidebar-navigation`). Модуль `telegram` код не меняет: для неизвестной цели он отправляет сообщение без ссылки (`infrastructure/telegram/messenger.channel.ts`).
+- Новый общий модуль `backend/src/shared/mail`: порт отправки писем, SMTP-адаптер на nodemailer, адаптер «отправка выключена», настройки.
+- Бэкенд-модуль `backend/src/modules/auth`: агрегат `PasswordRecovery` (разовый пароль), публичный запрос восстановления с ограничением частоты, подписчик outbox, который выдаёт разовый пароль и отправляет письмо, вход по разовому паролю, аннулирование разового пароля при смене и сбросе, сброс пароля администратором, обязательный email в профиле, новый `auth/contracts` с событием.
+- `shared/logger`: пути редактирования.
+- `backend/docker-compose.yml`, `.env.example`: Mailpit и переменные `SMTP_*`.
+- Портал `portal/src`: публичная страница восстановления, ссылка на экране входа; в фиче `employees` — обязательный email, пометка «Нет почты», сброс пароля в блоке «Доступ».
+- Модули `notifications` и `telegram`, а также клиенты control-center и manager-helper не меняются.
 
 ---
 
@@ -11,86 +16,93 @@
 ### Entities
 | Name | Status (new/existing) | Aggregate root? | Ключевые поля | Назначение |
 |---|---|---|---|---|
-| `PasswordResetRequest` (`auth/domain/password-reset-request.ts`) | new | да | `id`, `userId`, `status`, `comment: PasswordResetComment \| null`, `createdAt`, `lastRequestedAt`, `closedAt \| null`, `closedBy \| null` | Запрос сотрудника на сброс пароля и его жизненный цикл |
-| `User` (`auth/domain/user.ts`) | existing, меняется | да | `passwordHash`, `mustChangePassword`, `passwordChangedAt`, `isActive` | Новый метод `resetToTemporaryPassword` |
+| `PasswordRecovery` (`auth/domain/password-recovery.ts`) | new | да | `userId` (id), `requestedAt`, `passwordHash: PasswordHash \| null`, `issuedAt \| null`, `expiresAt \| null`, `consumedAt \| null` | Последний запрос восстановления и разовый пароль сотрудника: интервал между письмами, срок действия, погашение |
+| `User` (`auth/domain/user.ts`) | existing, меняется | да | `passwordHash`, `mustChangePassword`, `passwordChangedAt`, `isActive` | Новые методы `adoptRecoveryPassword`, `resetToTemporaryPassword` |
+| `EmployeeProfile` (`auth/domain/employee-profile.ts`) | existing, меняется | да | `email: Email \| undefined` | Email обязателен при создании и после правки |
 | `AuthSession` (`auth/domain/auth-session.ts`) | existing, без изменений | да | `userId`, `revokedAt` | Отзывается целиком через `AuthSessionRepository.revokeAllForUser` |
-| `Notification` (`notifications/domain/notification.ts`) | existing, без изменений | да | `type`, `target` | Получает новый тип и цель через правило |
 
 ### Aggregates
 | Aggregate | Root entity | Входит в состав (entities/VO) | Инварианты, которые защищает |
 |---|---|---|---|
-| PasswordResetRequest | `PasswordResetRequest` | `PasswordResetRequestStatus`, `PasswordResetComment` | Закрыть (`complete`/`reject`/`cancel`) и обновить (`touch`) можно только открытый запрос, иначе `PasswordResetRequestClosedError`. `closedBy` задан для `completed`/`rejected` и `null` для `cancelled`. Один открытый запрос на сотрудника: частичный уникальный индекс в БД, use-case блокирует открытый запрос `FOR UPDATE` |
-| User | `User` | `PasswordHash`, `Login` | Сброс на временный пароль всегда ставит `mustChangePassword = true` и обновляет `passwordChangedAt` |
+| PasswordRecovery | `PasswordRecovery` | `PasswordHash` | Одна запись на пользователя (PK `user_id`). Новый запрос принимается только по истечении интервала после `requestedAt`. `issue` перезаписывает хэш, срок и сбрасывает `consumedAt` (новый пароль заменяет прежний). Действующий = выдан, не погашен, `expiresAt > now`. `consume` и `revoke` делают пароль недействующим |
+| User | `User` | `PasswordHash`, `Login` | `adoptRecoveryPassword` и `resetToTemporaryPassword` всегда ставят `mustChangePassword = true` и обновляют `passwordChangedAt` |
+| EmployeeProfile | `EmployeeProfile` | `Email`, `PersonName` | При создании email задан. После `update` email задан; пустое значение в патче отклоняется |
 
 ### Value Objects
 | Name | Поля | Почему VO (immutable/self-validating) |
 |---|---|---|
-| `PasswordResetRequestStatus` (`auth/domain/password-reset-request-status.ts`, new) | `'open' \| 'completed' \| 'rejected' \| 'cancelled'` | Закрытое множество, разбор из строки БД, единственное место списка статусов |
-| `PasswordResetComment` (`auth/domain/password-reset-comment.ts`, new) | `value: string` | Самопроверка: trim, ≤500 символов (`PASSWORD_RESET_COMMENT_MAX_LENGTH`), пустая строка → `null` через `PasswordResetComment.fromOptional` |
-| `Login` (existing) | `value` | Невалидный формат при подаче запроса трактуется как неизвестный логин |
-| `PasswordHash` (existing) | `value` | Без изменений |
-| `NotificationTarget` (existing, меняется) | `type`, `id` | В `NOTIFICATION_TARGET_TYPES` добавляется `employee` |
+| `Email` (existing, меняется) | `value` | `Email.optional` остаётся для чтения старых профилей; новые создание и правка используют `Email.of` (обязательный) |
+| `RecoveryIdentifier` (new, `auth/domain/recovery-identifier.ts`) | `raw: string`, `asLogin(): Login \| null`, `asEmail(): Email \| null` | Разбор «логин или email» в одном месте: trim, ≤254, невалидный формат → `null` (без исключений, ради анти-перечисления) |
+| `PasswordRecoveryPolicy` (new, `auth/domain/password-recovery-policy.ts`) | `ttlMs`, `cooldownMs`, `maxRequestAgeMs` | Значения из настроек, проверка на положительность; используется агрегатом и подписчиком |
+| `Login`, `PasswordHash` (existing) | `value` | Без изменений |
 
 ### Services
 | Service | Слой (application/domain/infrastructure) | Ответственность |
 |---|---|---|
-| `SubmitPasswordResetRequestUseCase` (new, `auth/application/submit-password-reset-request.use-case.ts`) | application | Подача запроса: поиск активного сотрудника, создание или `touch` в транзакции, публикация события только при создании, никаких ошибок домена наружу |
-| `ListOpenPasswordResetRequestsUseCase` (new, `auth/application/list-open-password-reset-requests.use-case.ts`) | application | Страница открытых запросов с данными сотрудника, фильтр `employeeId` |
-| `RejectPasswordResetRequestUseCase` (new, `auth/application/reject-password-reset-request.use-case.ts`) | application | Отклонение открытого запроса администратором |
-| `ResetEmployeePasswordUseCase` (new, `auth/application/reset-employee-password.use-case.ts`) | application | Запрет самосброса, генерация и хэш пароля до транзакции; в транзакции отзыв сессий, `resetToTemporaryPassword`, закрытие открытого запроса; структурный лог без пароля |
-| `DismissEmployeeUseCase` (existing, меняется) | application | После `setActive(false)` внутри `guard.run` отменяет открытый запрос |
-| `LoginThrottler` (existing, меняется) | application | Необязательное пространство ключей адреса (`ip` по умолчанию, `reset-ip` для сброса); поведение входа не меняется |
+| `RequestPasswordRecoveryUseCase` (new, `auth/application/request-password-recovery.use-case.ts`) | application | Поиск активного сотрудника с email по логину, затем по email. Если почта выключена — выход. В транзакции: `findByUserIdForUpdate` → `request(now)` → `save` + `publish(PasswordRecoveryRequestedEvent)`. Ошибок домена наружу нет |
+| `SendRecoveryPasswordSubscriber` (new, `auth/application/send-recovery-password.subscriber.ts`) | application | `isTransactional = false`. Проверки (активен, есть email, почта включена, запрос не старше 1 ч и последний). Генерация и хэш пароля → `issue` → `save` → `renderPasswordRecoveryMail` → `MailSenderPort.send`. `MailPermanentError` → `PermanentDeliveryError` |
+| `AuthEventSubscriptions` (new, `auth/application/auth-event-subscriptions.ts`) | application | `DomainEventRegistry.subscribe(PASSWORD_RECOVERY_REQUESTED_EVENT_TYPE, subscriber)` |
+| `renderPasswordRecoveryMail` (new, `auth/application/password-recovery-mail.ts`) | application (чистая функция) | Тема, текст и HTML письма на русском; срок в МСК |
+| `LoginUseCase` (existing, меняется) | application | Если постоянный пароль не подошёл — проверка действующего разового. Если подошёл, в транзакции: отзыв сессий → `adoptRecoveryPassword` → `consume` |
+| `ChangePasswordUseCase` (existing, меняется) | application | + `PasswordRecoveryRepositoryPort.revokeForUser(userId)` в транзакции смены |
+| `ResetEmployeePasswordUseCase` (new, `auth/application/reset-employee-password.use-case.ts`) | application | Запрет самосброса, генерация и хэш до транзакции; в транзакции отзыв сессий, `resetToTemporaryPassword`, `revokeForUser`; структурный лог без пароля |
+| `CreateEmployeeUseCase` / `ProvisionEmployee` / `UpdateEmployeeProfileUseCase` (existing, меняются) | application | Обязательный email через `EmployeeProfile` |
+| `LoginThrottler` (existing, меняется) | application | Необязательное пространство ключей адреса (`ip` по умолчанию, `recovery-ip` для восстановления) |
 | `PasswordGenerator` / `PasswordHasher` (existing ports) | domain port / infrastructure | Переиспользуются как в `ProvisionEmployee` |
-| `PasswordResetRequestRepositoryPort` (new, `auth/domain/ports/password-reset-request-repository.port.ts`) / `PasswordResetRequestRepository` (`auth/infrastructure/password-reset-request.repository.ts`) | domain port / infrastructure | Чтение с блокировкой и сохранение агрегата; нарушение уникального индекса при вставке → `PasswordResetRequestAlreadyOpenError` |
-| `PasswordResetRequestQueryPort` (new, `auth/domain/ports/password-reset-request-query.port.ts`) / `PasswordResetRequestQuery` (`auth/infrastructure/password-reset-request.query.ts`) | domain port / infrastructure | Read-модель `PasswordResetRequestView` (запрос + ФИО, логин, отдел сотрудника) одним запросом с `JOIN`, пагинация |
-| `UserRepository`, `AuthSessionRepository`, `EmployeeQuery` (existing) | port / infrastructure | Без изменений сигнатур; `UserRepository.save` сохраняет новый хэш и флаг |
-| `PasswordResetThrottlerGuard` (new, `auth/interface/http/password-reset-throttler.guard.ts`) | interface | `LoginThrottler.acquire` с subject `reset:login:<login>` и пространством `reset-ip`; `release` не вызывается |
-| `AuthController` (existing, меняется) | interface | `POST /auth/password-reset-requests` (`@Public()`, `@HttpCode(202)`, guard выше) |
-| `AdminPasswordResetRequestsController` (new, `auth/interface/http/admin-password-reset-requests.controller.ts`) | interface | `@Roles('admin')`: `GET /admin/password-reset-requests`, `POST /admin/password-reset-requests/:id/reject` |
-| `AdminEmployeesController` (existing, меняется) | interface | `POST /admin/employees/:id/reset-password` (`@CurrentUser` → `actorId`) |
-| `auth-error-status.ts` (existing, меняется) | interface | Новые коды → 404/409 |
-| `PasswordResetRequestedEvent` (new, `auth/contracts/password-reset-requested.event.ts`) + `registerAuthEvents` (new, `auth/contracts/register-auth-events.ts`) | contracts | Событие `auth.password_reset_requested` `{ requestId, userId, requestedAt }`; регистрация в `DomainEventRegistry` из `AuthModule` по образцу `registerPortalEvents` |
-| `PasswordResetRequestedRule` (new, `notifications/domain/password-reset-requested.rule.ts`) | domain | Черновики `password-reset.requested` для админов, кроме самого сотрудника; заголовок и текст без комментария |
-| `PasswordResetRequestedSubscriber` (new, `notifications/application/password-reset-requested.subscriber.ts`) | application | Имя, логин и получатели через `UserDirectoryPort`, затем `CreateNotificationsUseCase.execute(event.id, drafts)`; регистрация в `notification-event-subscriptions.ts` |
-| `UserDirectoryPort` / `UserDirectory` (existing, меняется) | domain port / infrastructure | Новый `listActiveAdminIds()` по образцу `listActiveDeveloperIds` |
+| `PasswordRecoveryRepositoryPort` (new, `auth/domain/ports/password-recovery-repository.port.ts`) / `PasswordRecoveryRepository` (`auth/infrastructure/password-recovery.repository.ts`) | domain port / infrastructure | Чтение (с блокировкой и без), upsert, `revokeForUser`; конфликт PK при вставке → `PasswordRecoveryAlreadyExistsError` (внутренняя) |
+| `UserProfileRepository` (existing, меняется) | port / infrastructure | + `findUserIdByEmail(email)` (без учёта регистра) |
+| `AuthSettings` (existing, меняется) | port / infrastructure | + `passwordRecoveryTtlMs`, `passwordRecoveryCooldownMs` |
+| `PasswordRecoveryThrottlerGuard` (new, `auth/interface/http/password-recovery-throttler.guard.ts`) | interface | `LoginThrottler.acquire(recoverySubject(identifier), ip, 'recovery-ip')`, без `release` |
+| `AuthController` (existing, меняется) | interface | `POST /auth/password-recovery` (`@Public()`, `@HttpCode(202)`, guard выше) |
+| `AdminEmployeesController` (existing, меняется) | interface | `POST /admin/employees/:id/reset-password` (`@CurrentUser` → `actorId`); схемы создания и правки — email обязателен |
+| `auth-error-status.ts` (existing, меняется) | interface | `EMPLOYEE_DISMISSED`, `OWN_PASSWORD_RESET_FORBIDDEN` → 409, `EMAIL_REQUIRED` → 400 |
+| `PasswordRecoveryRequestedEvent` (new, `auth/contracts/password-recovery-requested.event.ts`) + `registerAuthEvents` (new, `auth/contracts/register-auth-events.ts`) | contracts | Событие `auth.password_recovery_requested` `{ userId, requestedAt }`, без пароля; регистрация из `AuthModule` |
+| `MailSenderPort` (new, `shared/mail/mail-sender.port.ts`) | port | `isEnabled()`, `send(MailMessage)`; ошибки `MailTemporaryError`, `MailPermanentError` (`shared/mail/mail-errors.ts`) |
+| `SmtpMailSender` (new, `shared/mail/infrastructure/smtp-mail-sender.ts`) | infrastructure | nodemailer-транспорт, `logger: false`, классификация ошибок, лог `purpose` + `maskEmail(to)` + `messageId` |
+| `DisabledMailSender` (new, `shared/mail/infrastructure/disabled-mail-sender.ts`) | infrastructure | `isEnabled() = false`, warn на каждое письмо |
+| `MailSettings` / `MailModule` (new, `shared/mail/mail.settings.ts`, `shared/mail/mail.module.ts`) | infrastructure | Чтение `SMTP_*`/`MAIL_FROM` из `env.schema.ts`, выбор адаптера, предупреждение при старте |
+| `maskEmail` (new, `shared/mail/mask-email.ts`) | shared | `ivanov@corp.ru` → `i***@corp.ru` |
 
-Новые ошибки в `auth/domain/errors.ts` (коды в `AuthErrorCode`): `PasswordResetRequestNotFoundError` (`PASSWORD_RESET_REQUEST_NOT_FOUND`, 404), `PasswordResetRequestClosedError` (`PASSWORD_RESET_REQUEST_CLOSED`, 409), `EmployeeDismissedError` (`EMPLOYEE_DISMISSED`, 409), `OwnPasswordResetForbiddenError` (`OWN_PASSWORD_RESET_FORBIDDEN`, 409), внутренняя `PasswordResetRequestAlreadyOpenError` (наружу не выходит, ловится в `SubmitPasswordResetRequestUseCase`).
+Новые ошибки в `auth/domain/errors.ts` (коды в `AuthErrorCode`): `EmployeeDismissedError` (`EMPLOYEE_DISMISSED`, 409), `OwnPasswordResetForbiddenError` (`OWN_PASSWORD_RESET_FORBIDDEN`, 409), `EmailRequiredError` (`EMAIL_REQUIRED`, 400), внутренняя `PasswordRecoveryAlreadyExistsError` (наружу не выходит, ловится в `RequestPasswordRecoveryUseCase`).
 
-Имена портов нового кода — с суффиксом `Port`, адаптеры — без технологии (правило `code-style.md`), поэтому они отличаются от `PasswordResetRequestRepository` в design.md D1 и от старых портов модуля (`UserRepository`, `EmployeeQuery`), которые этот change не переименовывает. Валидация входа — существующим механизмом модуля (Zod-схемы в `auth.schemas.ts` / `admin.schemas.ts` + `ZodValidationPipe`); перевод модуля на `class-validator` вне scope.
+Имена портов нового кода — с суффиксом `Port`, адаптеры — без технологии в имени, кроме `SmtpMailSender`: там технология и есть суть адаптера, рядом появится альтернативный `GraphMailSender`. Старые порты модуля (`UserRepository`, `UserProfileRepository`) change не переименовывает. Валидация входа — существующим механизмом модуля (Zod-схемы в `auth.schemas.ts` / `admin.schemas.ts` + `ZodValidationPipe`).
 
-БД: миграция `db/migrations/<NNN>_auth_password_reset_requests.sql`, где `NNN` — следующий свободный номер на момент реализации (`ls db/migrations | tail -1`; сейчас последняя — `043`, параллельный change `portal-idea-form-v2` тоже заводит миграцию, поэтому `042` из design.md не используется). Таблица `auth_password_reset_requests`, `UNIQUE (user_id) WHERE status = 'open'`, индекс `(status, created_at)`. `shared/logger/log-redact-paths.ts`: + `*.temporaryPassword`.
+БД: миграция `db/migrations/<NNN>_auth_password_recoveries.sql`, где `NNN` — следующий свободный номер на момент реализации (сейчас последняя — `043`). Таблица `auth_password_recoveries (user_id uuid primary key references auth_users(id) on delete cascade, requested_at timestamptz not null, password_hash text, issued_at timestamptz, expires_at timestamptz, consumed_at timestamptz)`. Дополнительные индексы не нужны. `shared/logger/log-redact-paths.ts`: + `*.temporaryPassword`, `*.oneTimePassword`, `*.smtpPassword`. `env.schema.ts`: `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASSWORD`, `MAIL_FROM`, `PASSWORD_RECOVERY_TTL_MINUTES`, `PASSWORD_RECOVERY_COOLDOWN_SECONDS`.
 
 ### Method Signatures (ключевые, по каждому сервису)
 | Service.Method | Params | Returns | Краткое описание |
 |---|---|---|---|
-| `PasswordResetRequest.open` | `{ id, userId, comment: PasswordResetComment \| null, now: Date }` | `PasswordResetRequest` | Новый запрос в статусе `open`, `createdAt = lastRequestedAt = now` |
-| `PasswordResetRequest.restore` | `PasswordResetRequestProps` | `PasswordResetRequest` | Восстановление из БД |
-| `PasswordResetRequest.touch` | `comment: PasswordResetComment \| null, now: Date` | `void` | Повторный запрос: `lastRequestedAt = now`, комментарий заменяется, если передан непустой |
-| `PasswordResetRequest.complete` / `.reject` | `adminId: string, now: Date` | `void` | Закрытие администратором; не `open` → `PasswordResetRequestClosedError` |
-| `PasswordResetRequest.cancel` | `now: Date` | `void` | Закрытие при увольнении, `closedBy = null` |
-| `PasswordResetComment.fromOptional` | `raw: string \| undefined` | `PasswordResetComment \| null` | trim, пусто → `null`, >500 → `ArgumentInvalidError` |
+| `PasswordRecovery.start` | `{ userId, now: Date }` | `PasswordRecovery` | Первая запись, `requestedAt = now` |
+| `PasswordRecovery.restore` | `PasswordRecoveryProps` | `PasswordRecovery` | Восстановление из БД |
+| `PasswordRecovery.request` | `now: Date, policy: PasswordRecoveryPolicy` | `boolean` | `false`, если `now - requestedAt < cooldown`; иначе `requestedAt = now`, `true` |
+| `PasswordRecovery.issue` | `hash: PasswordHash, now: Date, policy` | `void` | `passwordHash`, `issuedAt = now`, `expiresAt = now + ttl`, `consumedAt = null` |
+| `PasswordRecovery.isActive` | `now: Date` | `boolean` | Хэш есть, `consumedAt = null`, `expiresAt > now` |
+| `PasswordRecovery.consume` | `now: Date` | `void` | `consumedAt = now` |
+| `PasswordRecovery.isLatestRequest` | `requestedAt: Date` | `boolean` | Проверка в подписчике, что событие относится к последнему запросу |
+| `User.adoptRecoveryPassword` | `hash: PasswordHash, now: Date` | `void` | Хэш разового становится постоянным, `mustChangePassword = true`, `passwordChangedAt = now` |
 | `User.resetToTemporaryPassword` | `hash: PasswordHash, now: Date` | `void` | Новый хэш, `mustChangePassword = true`, `passwordChangedAt = now` |
-| `SubmitPasswordResetRequestUseCase.execute` | `{ login: string, comment?: string }` | `void` | Неизвестный, невалидный или уволенный логин → выход без записи; иначе транзакция: `findOpenByUserIdForUpdate` → `touch` или `open` + `save` + `events.publish([PasswordResetRequestedEvent])`; `PasswordResetRequestAlreadyOpenError` → повторное чтение и `touch` без события |
-| `ListOpenPasswordResetRequestsUseCase.execute` | `{ limit: number, page: number, employeeId?: string }` | `{ items: PasswordResetRequestView[]; total: number }` | Только открытые, по `created_at` |
-| `RejectPasswordResetRequestUseCase.execute` | `{ actorId: string, requestId: string }` | `PasswordResetRequestView` | 404 / 409 |
-| `ResetEmployeePasswordUseCase.execute` | `{ actorId: string, userId: string }` | `{ employee: EmployeeView; temporaryPassword: string }` | `actorId === userId` → 409; нет сотрудника → 404; уволен → 409; иначе транзакция «сессии → пользователь → запрос» |
-| `DismissEmployeeUseCase.execute` (existing) | `userId: string` | `EmployeeView` | + `findOpenByUserIdForUpdate` → `cancel(now)` → `save` |
-| `LoginThrottler.acquire` (existing, меняется) | `subject: string, ip: string, ipKeySpace?: string` | `Promise<void>` | Ключи `[subject, '<ipKeySpace>:<ip>']`, по умолчанию `ip`; `RateLimitedError(retryAfterSeconds)` |
-| `passwordResetSubject` (new, `auth/application/login-throttler.ts`) | `login: string` | `string` | `reset:login:<trim+lowercase>` |
-| `PasswordResetRequestRepositoryPort.findOpenByUserIdForUpdate` | `userId: string` | `PasswordResetRequest \| null` | `FOR UPDATE` |
-| `PasswordResetRequestRepositoryPort.findByIdForUpdate` | `id: string` | `PasswordResetRequest \| null` | `FOR UPDATE` |
-| `PasswordResetRequestRepositoryPort.save` | `request: PasswordResetRequest` | `void` | Вставка или обновление по `id`; конфликт уникального индекса → `PasswordResetRequestAlreadyOpenError` |
-| `PasswordResetRequestQueryPort.listOpen` | `{ limit, offset, employeeId? }` | `{ items: PasswordResetRequestView[]; total: number }` | Read-модель для списка |
-| `PasswordResetRequestQueryPort.findById` | `id: string` | `PasswordResetRequestView \| null` | Ответ отклонения |
-| `UserDirectoryPort.listActiveAdminIds` (new) | — | `string[]` | Активные пользователи с ролью `admin` |
-| `PasswordResetRequestedRule.apply` | `event: PasswordResetRequestedEvent, employee: { fullName, login }, adminIds: string[]` | `NotificationDraft[]` | Цель `{ type: 'employee', id: userId }`, сотрудник исключён из получателей |
-| `PasswordResetRequestedSubscriber.handle` | `event: DomainEvent` | `void` | Неизвестный сотрудник → `NotificationActorNotFoundError`; пустой список → выход |
+| `EmployeeProfile.create` | `{ ..., email: string }` | `EmployeeProfile` | `Email.of`, пусто → ошибка валидации |
+| `EmployeeProfile.update` | `patch` | `EmployeeProfile` | Пустой email → ошибка валидации; итог без email → `EmailRequiredError` |
+| `RecoveryIdentifier.parse` | `raw: string` | `RecoveryIdentifier` | `asLogin()` / `asEmail()` без исключений |
+| `RequestPasswordRecoveryUseCase.execute` | `{ identifier: string }` | `void` | Неизвестный, уволенный, без email или почта выключена → выход. Иначе транзакция: `findByUserIdForUpdate` → `start` или `request` → `save` + `events.publish` (только если запрос принят) |
+| `SendRecoveryPasswordSubscriber.handle` | `event: DomainEvent` | `void` | Проверки → `generate` → `hash` → `issue` → `save` → `send`; `MailTemporaryError` пробрасывается (повтор), `MailPermanentError` → `PermanentDeliveryError` |
+| `renderPasswordRecoveryMail` | `{ firstName: string, login: string, password: string, expiresAt: Date }` | `{ subject, text, html }` | Шаблон на русском |
+| `LoginUseCase.execute` (existing) | `rawLogin, password` | `TokenPair` | + ветка разового пароля (D5 design.md) |
+| `ChangePasswordUseCase.execute` (existing) | без изменений | без изменений | + `recoveries.revokeForUser(userId)` |
+| `ResetEmployeePasswordUseCase.execute` | `{ actorId: string, userId: string }` | `{ employee: EmployeeView; temporaryPassword: string }` | `actorId === userId` → 409; нет сотрудника → 404; уволен → 409; иначе транзакция «сессии → пользователь → разовый пароль» |
+| `LoginThrottler.acquire` (existing, меняется) | `subject: string, ip: string, ipKeySpace?: string` | `Promise<void>` | Ключи `[subject, '<ipKeySpace>:<ip>']`, по умолчанию `ip` |
+| `recoverySubject` (new, `auth/application/login-throttler.ts`) | `identifier: string` | `string` | `recovery:<trim+lowercase>` |
+| `PasswordRecoveryRepositoryPort.findByUserId` / `findByUserIdForUpdate` | `userId: string` | `PasswordRecovery \| null` | Без блокировки (вход, подписчик) / `FOR UPDATE` (запрос) |
+| `PasswordRecoveryRepositoryPort.save` | `recovery: PasswordRecovery` | `void` | Upsert по `user_id`; конфликт при вставке новой записи → `PasswordRecoveryAlreadyExistsError` |
+| `PasswordRecoveryRepositoryPort.revokeForUser` | `userId: string` | `void` | `password_hash = null` (если строка есть) |
+| `UserProfileRepository.findUserIdByEmail` (new) | `email: Email` | `string \| null` | `lower(email) = $1` |
+| `MailSenderPort.isEnabled` | — | `boolean` | Настроен ли транспорт |
+| `MailSenderPort.send` | `{ to, subject, text, html?, purpose }` | `Promise<{ messageId: string }>` | `MailTemporaryError` / `MailPermanentError` |
 
-HTTP-контракты (ответы — response-маппер в `users.responses.ts`):
-- `POST /auth/password-reset-requests` `{ login, comment? }` → `202 { status: 'accepted' }`, `429` + `Retry-After`.
-- `GET /admin/password-reset-requests?limit&page&employeeId` → `{ items: PasswordResetRequestResponse[], total, limit, page }`, где элемент — `{ id, employee: { id, login, fullName, departmentName }, comment, createdAt, lastRequestedAt }`.
-- `POST /admin/password-reset-requests/:id/reject` → `200 PasswordResetRequestResponse` (со `status`, `closedAt`).
-- `POST /admin/employees/:id/reset-password` → `200 { employee: EmployeeResponse, temporaryPassword }` (форма ответа создания).
+HTTP-контракты:
+- `POST /auth/password-recovery` `{ identifier }` → `202 { status: 'accepted' }`, `429` + `Retry-After`, `400` при пустом или слишком длинном значении. Валидация формы на 400 не раскрывает существование учётной записи.
+- `POST /admin/employees/:id/reset-password` → `200 { employee: EmployeeResponse, temporaryPassword }` (форма ответа создания), `404`, `409 EMPLOYEE_DISMISSED | OWN_PASSWORD_RESET_FORBIDDEN`.
+- `POST /admin/employees` — `email` обязателен (400). `PATCH /admin/employees/:id` — пустой `email` → 400; итог без email → `400 EMAIL_REQUIRED`.
 
 ---
 
@@ -99,48 +111,44 @@ HTTP-контракты (ответы — response-маппер в `users.respon
 ### Pages
 | Page | Route | Структура (ui / +model / +mediator) | Назначение |
 |---|---|---|---|
-| `ForgotPasswordPage` (new, `pages/ForgotPasswordPage.tsx`) | `/forgot-password` (публичный, рядом с `/login`; вошедший пользователь перенаправляется как на `LoginPage`) | ui + `useRequestPasswordReset` из `features/auth` | Форма «логин + комментарий», подтверждение, ошибки 429 / сеть |
+| `ForgotPasswordPage` (new, `pages/ForgotPasswordPage.tsx`) | `/forgot-password` (публичный, рядом с `/login`; вошедший пользователь перенаправляется так же, как с `LoginPage`) | ui + `useRequestPasswordRecovery` из `features/auth` | Поле «Логин или email», одинаковый экран успеха, ошибки 429 / сеть |
 | `LoginPage` (existing, меняется) | `/login` | ui | Ссылка «Забыли пароль?» с введённым логином в `state` |
-| `EmployeesPage` (existing, меняется) | `/admin/employees` | ui + `use-employees.ts` | Над таблицей — `PasswordResetRequestsBlock` |
-| `EmployeePage` (existing, меняется) | `/admin/employees/:id` | ui + `use-employee.ts` | Плашка `PasswordResetRequestBanner` при открытом запросе, `ResetPasswordAction` (скрыто для своей карточки и уволенного), `TemporaryPasswordDialog` после сброса |
-| `EmployeeCreatePage` (existing, без изменений логики) | `/admin/employees/new` | ui | Продолжает использовать `TemporaryPasswordDialog` |
-| `Shell` в `router.tsx` (existing, меняется) | — | композиция | Для `admin` выполняет `useQuery({ ...openPasswordResetRequestsCountQuery(), enabled: isAdmin })` и передаёт число в навигацию shell пропсом |
+| `ChangePasswordPage` (existing, без изменений) | — | — | Срабатывает после входа по разовому паролю (`mustChangePassword = true`) |
+| `EmployeesPage` (existing, меняется) | `/admin/employees` | ui + `use-employees.ts` | Пометка `MissingEmailBadge` у сотрудников без email |
+| `EmployeePage` (existing, меняется) | `/admin/employees/:id` | ui + `use-employee.ts` | Обязательный email в форме профиля; в блоке «Доступ» предупреждение «Нет рабочей почты», `ResetPasswordAction` (скрыт для своей карточки и уволенного), `TemporaryPasswordDialog` после сброса |
+| `EmployeeCreatePage` (existing, меняется) | `/admin/employees/new` | ui | Email обязателен (схема формы), пояснение у поля; `TemporaryPasswordDialog` вынесен в фичу |
 
 ### Features (переиспользуемые модули с бизнес-логикой)
 | Feature | Статус (new/existing) | Публичный API (index.ts) | model/ (хуки, api.ts) | Назначение |
 |---|---|---|---|---|
-| `auth` | existing | + `useRequestPasswordReset`, тип `PasswordResetRequestInput` | `model/password-reset.api.ts` (`requestPasswordReset` — запрос без токена), `model/use-request-password-reset.ts`; в `auth.api.ts` — чтение `Retry-After` в `AuthError` (`retryAfterSeconds?`) | Публичная подача запроса |
-| `employees` | existing | + `PASSWORD_RESET_REQUESTS_KEY`, `openPasswordResetRequestsQuery`, `openPasswordResetRequestsCountQuery`, `useResetPassword`, `useRejectPasswordResetRequest`, `PasswordResetRequestsBlock`, `PasswordResetRequestBanner`, `ResetPasswordAction`, тип `PasswordResetRequest` | `password-reset.api.ts`, `password-reset.queries.ts`, `password-reset.schema.ts`, `password-reset.errors.ts`, `use-reset-password.ts`, `use-reject-password-reset-request.ts` | Список, отклонение, сброс, однократный показ пароля |
-| `shell` | existing (после `portal-sidebar-navigation`) | композиция навигации получает проп `counts?: { employees?: number }` | — | Счётчик у пункта «Сотрудники» (развёрнутая панель, свёрнутая — метка на иконке, drawer); число входит в доступное имя ссылки. `shell` не импортирует `employees` |
+| `auth` | existing | + `useRequestPasswordRecovery`, тип `PasswordRecoveryInput` | `model/password-recovery.api.ts` (`requestPasswordRecovery` — запрос без токена), `model/use-request-password-recovery.ts`; в `auth.api.ts` — чтение `Retry-After` в `AuthError` (`retryAfterSeconds?`) | Публичный запрос восстановления |
+| `employees` | existing | + `useResetPassword`, `ResetPasswordAction`, `TemporaryPasswordDialog`, `MissingEmailBadge`, `NoEmailAccessNotice`, тип `ResetPasswordResult` | `password-reset.api.ts`, `password-reset.errors.ts`, `use-reset-password.ts`; правка `employee.schema.ts` (email обязателен в формах создания и правки, `EMAIL_REQUIRED` → ошибка поля) | Обязательный email, пометка «Нет почты», сброс пароля |
+| `shell` | existing | без изменений | — | Бейджа у «Сотрудников» нет |
 
 ### UI-компоненты (page-local и shared)
 | Component | Расположение (features/<f>/ui · components/ui · pages) | Props (основные) | Назначение |
 |---|---|---|---|
-| `ForgotPasswordForm` | `pages/ForgotPasswordPage.tsx` (page-local) | `initialLogin`, `onSubmit`, `isPending`, `error` | Поля логина и комментария, счётчик символов, отправка |
-| `PasswordResetRequestsBlock` | `features/employees/ui` | — (сам берёт `openPasswordResetRequestsQuery`) | Список открытых запросов: сотрудник, комментарий, время; «Открыть карточку», «Отклонить»; пусто → блок не рендерится; ошибка → сообщение, таблица работает |
-| `PasswordResetRequestBanner` | `features/employees/ui` | `employeeId` | Плашка с комментарием и «Отклонить»; без открытого запроса не рендерится |
+| `ForgotPasswordForm` | `pages/ForgotPasswordPage.tsx` (page-local) | `initialIdentifier`, `onSubmit`, `isPending`, `error`, `retryAfterSeconds?` | Поле «Логин или email», отправка, блокировка на время `Retry-After` |
+| `ForgotPasswordSuccess` | `pages/ForgotPasswordPage.tsx` (page-local) | — | Одинаковый текст успеха и «Вернуться ко входу» |
+| `MissingEmailBadge` | `features/employees/ui` | — | Бейдж «Нет почты» с подсказкой |
+| `NoEmailAccessNotice` | `features/employees/ui` | — | Предупреждение в блоке «Доступ» |
 | `ResetPasswordAction` | `features/employees/ui` | `employee`, `onReset: (result: ResetPasswordResult) => void` | Кнопка и `ConfirmDialog`, ошибки 409 (`EMPLOYEE_DISMISSED`, `OWN_PASSWORD_RESET_FORBIDDEN`) |
-| `TemporaryPasswordDialog` (existing) | `features/employees/ui` | `login`, `password`, `onClose` (+ `title?` для текста «Пароль сброшен») | Однократный показ пароля с копированием |
-| `CountBadge` (existing / из `portal-sidebar-navigation`) | `features/shell/ui` | `count` | Переиспользуется для «Сотрудников» |
-| `Alert`, `Badge`, `Button`, `ConfirmDialog`, `Dialog` (existing) | `components/ui` | — | Новых компонентов UI Kit нет |
+| `TemporaryPasswordDialog` (existing, выносится) | `features/employees/ui` | `login`, `password`, `onClose`, `title?` («Сотрудник создан» / «Пароль сброшен») | Однократный показ пароля с копированием |
+| `Alert`, `Badge`, `Button`, `ConfirmDialog`, `Dialog`, `Field` (existing) | `components/ui` | — | Новых компонентов UI Kit нет |
 
 ### Hooks (model)
 | Hook | Расположение | Тип (state-хук / query options factory) | Возвращает |
 |---|---|---|---|
-| `useRequestPasswordReset()` | `features/auth/model/use-request-password-reset.ts` | мутация | `mutate({ login, comment? })`; ошибка `AuthError` с кодом `RATE_LIMITED` (+ `retryAfterSeconds`) / `UNAVAILABLE` |
-| `openPasswordResetRequestsQuery({ employeeId?, page? })` | `features/employees/model/password-reset.queries.ts` | query options factory | `PasswordResetRequestsPage`, `refetchOnWindowFocus: true` |
-| `openPasswordResetRequestsCountQuery()` | `features/employees/model/password-reset.queries.ts` | query options factory (`limit: 1`, `select: total`) | `number` |
-| `useRejectPasswordResetRequest()` | `features/employees/model/use-reject-password-reset-request.ts` | мутация | инвалидирует `PASSWORD_RESET_REQUESTS_KEY`; 409 `PASSWORD_RESET_REQUEST_CLOSED` → сообщение и обновление списка |
-| `useResetPassword(employeeId)` | `features/employees/model/use-reset-password.ts` | мутация | `{ employee, temporaryPassword }`; инвалидирует `PASSWORD_RESET_REQUESTS_KEY` и карточку (`refresh-employee.ts`) |
+| `useRequestPasswordRecovery()` | `features/auth/model/use-request-password-recovery.ts` | мутация | `mutate({ identifier })`; ошибка `AuthError` с кодом `RATE_LIMITED` (+ `retryAfterSeconds`) / `UNAVAILABLE` |
+| `useResetPassword(employeeId)` | `features/employees/model/use-reset-password.ts` | мутация | `{ employee, temporaryPassword }`; инвалидирует карточку (`refresh-employee.ts`); 409 → `ApiError` с кодом |
 
 ### Паттерны, которые нужно учесть при проектировании
-- [ ] Публичный API фичи только через `index.ts` (реэкспорт корневого UI-компонента)
-- [ ] Запросы к backend — через query options factory в `model/*.queries.ts` (`queryOptions({...})`), не голыми async-функциями
-- [ ] Ошибки API нормализуются через `ApiError` (`src/lib/errors.ts`); коды `PASSWORD_RESET_REQUEST_CLOSED`, `EMPLOYEE_DISMISSED`, `OWN_PASSWORD_RESET_FORBIDDEN` различаются по `code` в `password-reset.errors.ts`; публичный запрос — через `AuthError` фичи `auth`
-- [ ] Для страницы с несколькими stateful-виджетами — `mediator/`-компонент без условного рендера (не нужен: блок и плашка сами берут свой запрос, страница только размещает их)
-- [ ] Layout/контейнерные компоненты принимают именованные слоты: `AppLayout` со слотами `nav`/`body` из `portal-sidebar-navigation` не меняется, счётчик передаётся пропсом навигации
-- [ ] Разделение `isInitialLoad` / `isRefreshing`: обновление списка запросов (фокус окна, инвалидация) не скрывает уже отрисованный блок
-- [ ] Новые общие компоненты — в UI Kit приложения; здесь новых нет, цвета плашки и бейджа — токенами
+- [x] Публичный API фичи только через `index.ts` (реэкспорт корневого UI-компонента)
+- [x] Запросы к backend — через query options factory в `model/*.queries.ts` (`queryOptions({...})`), не голыми async-функциями (новых запросов на чтение нет, только мутации)
+- [x] Ошибки API нормализуются через `ApiError` (`src/lib/errors.ts`); коды `EMPLOYEE_DISMISSED`, `OWN_PASSWORD_RESET_FORBIDDEN`, `EMAIL_REQUIRED` различаются по `code`; публичный запрос — через `AuthError` фичи `auth`
+- [x] `mediator/`-компонент для страницы с несколькими stateful-виджетами не нужен: сброс — локальное действие в блоке «Доступ»
+- [x] Layout/контейнерные компоненты не меняются
+- [x] Новые общие компоненты — в UI Kit приложения; здесь новых нет, цвета пометки «Нет почты» и предупреждения — токенами
 
 ---
 
@@ -151,29 +159,63 @@ Miro MCP в этой сессии не авторизован, поэтому д
 ### 1. Domain Entity Interaction
 Miro link: `не создана`
 
-`User 1—0..1 PasswordResetRequest(open)` и `User 1—* PasswordResetRequest(закрытые)` по `userId`; `closedBy` ссылается на `User` администратора. `PasswordResetRequest` содержит VO `PasswordResetRequestStatus` и `PasswordResetComment`. `User 1—* AuthSession`: сброс отзывает все. Сброс меняет `User` (через `resetToTemporaryPassword`), `AuthSession` (отзыв) и `PasswordResetRequest` (`complete`) в одной транзакции; увольнение — `User.isActive`, `AuthSession`, `PasswordResetRequest.cancel`. `PasswordResetRequestedEvent` — факт создания запроса, источник `Notification(type password-reset.requested, target employee:userId)`.
+- `User 1—0..1 PasswordRecovery` по `userId` (PK = FK, каскадное удаление). `PasswordRecovery` хранит `PasswordHash` разового пароля и сроки.
+- `User 1—0..1 EmployeeProfile`: `Email` профиля — адрес письма и второй ключ поиска при запросе.
+- `User 1—* AuthSession`.
+- Запрос восстановления меняет только `PasswordRecovery.requestedAt` и порождает `PasswordRecoveryRequestedEvent`. Подписчик меняет `PasswordRecovery` (`issue`).
+- Вход по разовому паролю в одной транзакции меняет `AuthSession` (отзыв всех), `User` (`adoptRecoveryPassword`) и `PasswordRecovery` (`consume`).
+- Смена пароля меняет `User` и `AuthSession` (прочие) и делает `PasswordRecovery.revoke`. Сброс администратором меняет `AuthSession` (все), `User` (`resetToTemporaryPassword`) и делает `PasswordRecovery.revoke`.
 
 ### 2. External Modules Interaction
 Miro link: `не создана`
 
-Портал (SPA, без токена) → `POST /auth/password-reset-requests` → `auth` (Redis-счётчики через `LoginAttemptStore`, Postgres) → outbox (`PasswordResetRequestedEvent`, синхронно в транзакции) → `notifications` (`PasswordResetRequestedSubscriber`, асинхронно; `UserDirectoryPort` читает `auth_users`/роли) → каналы: realtime (control-center, manager-helper) и `telegram` (`MessengerChannel`, сообщение без ссылки и без комментария). Портал (admin) → `GET|POST /admin/password-reset-requests…`, `POST /admin/employees/:id/reset-password` → `auth`. Внутри портала: `router.tsx/Shell` → `employees` (`openPasswordResetRequestsCountQuery`) → проп `counts` → `shell`; `pages` → `employees`, `auth`.
+- Портал (SPA, без токена) → `POST /auth/password-recovery` → `auth`:
+  - Redis-счётчики через `LoginAttemptStore`;
+  - Postgres: `auth_users`, профили, `auth_password_recoveries`;
+  - outbox: `PasswordRecoveryRequestedEvent`, синхронно в транзакции.
+- Outbox relay (асинхронно, с повторами) → `auth/SendRecoveryPasswordSubscriber` → `shared/mail/MailSenderPort` → `SmtpMailSender` (nodemailer) → почтовый сервер: Exchange / Outlook в проде, Mailpit в разработке → ящик сотрудника.
+- Сотрудник → портал `/login` → `POST /auth/login` → `auth/LoginUseCase` (ветка разового пароля) → `ChangePasswordPage` → `POST /auth/change-password`.
+- Портал (admin) → `POST /admin/employees/:id/reset-password`, `POST|PATCH /admin/employees` (обязательный email) → `auth`.
+- Внутри портала: `pages` → `features/auth`, `features/employees`. `notifications`, `telegram`, control-center и manager-helper не участвуют.
 
 ### 3. Layer Interaction — от Controller до Response
 Miro link: `не создана`
 
-Подача: `PasswordResetThrottlerGuard` (`LoginThrottler.acquire(reset:login:<login>, ip, 'reset-ip')`, превышение → `RateLimitedError` → 429 + `Retry-After`) → `AuthController.requestPasswordReset` (Zod) → `SubmitPasswordResetRequestUseCase` → `UserRepository.findByLogin` → (неизвестный/уволенный → выход) → `tx.run`: `PasswordResetRequestRepositoryPort.findOpenByUserIdForUpdate` → `touch` | `open` → `save` (конфликт → повторное чтение + `touch`) → `DomainEventPublisherPort.publish` (только при создании) → `202 { status: 'accepted' }`.
+**Запрос.**
+1. `PasswordRecoveryThrottlerGuard`: `LoginThrottler.acquire(recovery:<id>, ip, 'recovery-ip')`; превышение → `RateLimitedError` → 429 + `Retry-After`.
+2. `AuthController.requestPasswordRecovery` (Zod) → `RequestPasswordRecoveryUseCase` → `RecoveryIdentifier.parse` → `UserRepository.findByLogin` → (не найден) `UserProfileRepository.findUserIdByEmail` → `UserRepository.findById` → `UserProfileRepository.findByUserId`.
+3. Выход, если пользователь не найден, неактивен, у него нет email или `!MailSenderPort.isEnabled()` (warn).
+4. `tx.run`: `PasswordRecoveryRepositoryPort.findByUserIdForUpdate` → `start` | `request` (в интервале → выход) → `save` (конфликт → перечитать с блокировкой) → `DomainEventPublisherPort.publish`.
+5. Ответ `202 { status: 'accepted' }`.
 
-Сброс: `AdminEmployeesController.resetPassword` (`@Roles('admin')`, `@CurrentUser`) → `ResetEmployeePasswordUseCase`: `actorId === userId` → `OwnPasswordResetForbiddenError`; `PasswordGenerator.generate` + `PasswordHasher.hash` → `tx.run`: `UserRepository.findById` (нет → `EmployeeNotFoundError` 404, `!isActive` → `EmployeeDismissedError` 409) → `AuthSessionRepository.revokeAllForUser` → `user.resetToTemporaryPassword` → `UserRepository.save` → `findOpenByUserIdForUpdate` → `complete(actorId)` → `save` → лог `password reset by admin` → `EmployeeQuery.findById` → `200 { employee, temporaryPassword }`.
+**Отправка.**
+1. `OutboxRelay` → `SendRecoveryPasswordSubscriber.handle`: `UserRepository.findById`, `UserProfileRepository.findByUserId`, `PasswordRecoveryRepositoryPort.findByUserId`; проверки (активен, email, почта включена, `isLatestRequest`, возраст ≤ 1 ч).
+2. `PasswordGenerator.generate` → `PasswordHasher.hash` → `recovery.issue` → `save` → `renderPasswordRecoveryMail` → `MailSenderPort.send`.
+3. Успех → доставка отмечена. `MailTemporaryError` → повтор по `RetryPolicy`. `MailPermanentError` → `PermanentDeliveryError`.
 
-Отклонение: `AdminPasswordResetRequestsController.reject` → `RejectPasswordResetRequestUseCase` → `tx.run`: `findByIdForUpdate` (нет → 404) → `reject(actorId)` (закрыт → 409) → `save` → `PasswordResetRequestQueryPort.findById` → `200`. Ошибки маппит `auth-error-status.ts`.
+**Вход по разовому паролю.**
+1. `AuthController.login` (`LoginThrottlerGuard`) → `LoginUseCase`: `findByLogin` → `hasher.verify(passwordHash)` (неуспех) → `PasswordRecoveryRepositoryPort.findByUserId` → `isActive` → `hasher.verify(recovery.passwordHash)`.
+2. `tx.run`: `AuthSessionRepository.revokeAllForUser` → `user.adoptRecoveryPassword` → `UserRepository.save` → `recovery.consume` → `save`.
+3. Новая `AuthSession` → `AccessTokenService.sign({ mcp: true })` → `200 { access, expiresIn, mustChangePassword: true }`.
+
+**Сброс администратором.**
+1. `AdminEmployeesController.resetPassword` (`@Roles('admin')`, `@CurrentUser`) → `ResetEmployeePasswordUseCase`: `actorId === userId` → `OwnPasswordResetForbiddenError`.
+2. `PasswordGenerator.generate` + `PasswordHasher.hash` → `tx.run`: `UserRepository.findById` (нет → `EmployeeNotFoundError` 404, `!isActive` → `EmployeeDismissedError` 409) → `AuthSessionRepository.revokeAllForUser` → `user.resetToTemporaryPassword` → `UserRepository.save` → `PasswordRecoveryRepositoryPort.revokeForUser`.
+3. Лог `password reset by admin` → `EmployeeQuery.findById` → `200 { employee, temporaryPassword }`.
+4. Ошибки маппит `auth-error-status.ts`.
 
 ---
 
 ## Confirmation Checklist
-- [ ] Названия entity/aggregate/VO согласованы
-- [ ] Названия и сигнатуры ключевых методов сервисов согласованы (в том числе порты с суффиксом `Port` вместо `PasswordResetRequestRepository` из design.md)
-- [ ] Слои (pages/features/components), структура model/ui и паттерны фронта согласованы (счётчик «Сотрудников» — проп `counts` навигации shell из `Shell` в `router.tsx`)
-- [ ] Диаграммы взаимодействия отражают ожидаемую реализацию; нужны ли диаграммы в Miro (Miro MCP не авторизован, сейчас текстовое описание)
-- [ ] Запрет администратору сбрасывать пароль самому себе (409 `OWN_PASSWORD_RESET_FORBIDDEN`, действие скрыто в своей карточке) — подтвердить
-- [ ] Уведомление администраторам о запросе уходит и в Telegram (без пароля и комментария, без ссылки) — подтвердить
-- [ ] Пользователь подтвердил переход к tasks.md
+- [x] Названия entity/aggregate/VO согласованы (`PasswordRecovery`, `RecoveryIdentifier`, `PasswordRecoveryPolicy`)
+- [x] Названия и сигнатуры ключевых методов сервисов согласованы (в том числе `MailSenderPort` в `shared/mail` и подписчик в `auth/application`)
+- [x] Разовый пароль хранится отдельно и не блокирует прежний; вход по нему делает его постоянным, ставит `mustChangePassword` и отзывает все сессии; срок 1 ч, интервал между письмами 2 мин
+- [x] Пароль генерируется в подписчике outbox (не хранится в открытом виде нигде), повторная попытка выдаёт новый пароль
+- [x] Обязательный email: старые записи без email остаются, правка профиля требует email (400 `EMAIL_REQUIRED`); пометка «Нет почты» в списке и в блоке «Доступ»
+- [x] Без SMTP: тот же 202, предупреждения в журнале при старте и на каждый пропуск; Mailpit в `backend/docker-compose.yml`
+- [x] Запрет администратору сбрасывать пароль самому себе (409 `OWN_PASSWORD_RESET_FORBIDDEN`, кнопка скрыта в своей карточке и у уволенного)
+- [x] Слои (pages/features/components), структура model/ui и паттерны фронта согласованы
+- [x] Диаграммы взаимодействия отражают ожидаемую реализацию; нужны ли диаграммы в Miro (Miro MCP не авторизован, сейчас текстовое описание)
+- [x] Open Questions по Exchange решены пользователем: универсальный SMTP-адаптер, рабочий ящик пользователя, без ссылки в письме; тип Exchange уточняется у IT при развёртывании
+- [x] `ui-design.md` переработан по списку выше
+- [x] Пользователь подтвердил переход к tasks.md
