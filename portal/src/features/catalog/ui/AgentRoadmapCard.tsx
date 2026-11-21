@@ -9,7 +9,7 @@ import { AgentStatusBadge } from './AgentStatusBadge'
 const SVG = { 'aria-hidden': true, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 2, strokeLinecap: 'round', strokeLinejoin: 'round' } as const
 
 /** Agent as a card for narrow containers: progress, summary by status, expandable list of skills (links). */
-export function AgentRoadmapCard({ group, skillHref }: { group: AgentRoadmapGroup; skillHref: (id: string) => To }) {
+export function AgentRoadmapCard({ group, skillHref, linkState }: { group: AgentRoadmapGroup; skillHref: (id: string) => To; linkState?: unknown }) {
   const [open, setOpen] = useState(false)
   const listId = useId()
   const filled = ROADMAP_ORDER.filter((s) => group.skillsByStatus[s].length > 0)
@@ -29,14 +29,9 @@ export function AgentRoadmapCard({ group, skillHref }: { group: AgentRoadmapGrou
           </div>
           <AgentStatusBadge status={group.status} />
         </div>
-        {group.total === 0 ? (
-          <p className="text-xs text-ink-60">Навыков пока нет</p>
-        ) : (
-          <>
-            <AgentProgress launched={group.launched} total={group.total} />
-            <p className="text-xs text-ink-60">{summary}</p>
-          </>
-        )}
+        {group.total === 0 ? <p className="text-xs text-ink-60">Навыков пока нет</p> : null}
+        <AgentProgress launched={group.launched} total={group.total} />
+        {group.total > 0 ? <p className="text-xs text-ink-60">{summary}</p> : null}
       </div>
       {group.total > 0 ? (
         <>
@@ -63,6 +58,7 @@ export function AgentRoadmapCard({ group, skillHref }: { group: AgentRoadmapGrou
                       <Link
                         key={skill.id}
                         to={skillHref(skill.id)}
+                        state={linkState}
                         className="flex min-h-11 items-center justify-between gap-2 px-4 text-sm font-medium text-ink hover:bg-surface-alt focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
                       >
                         <span className="min-w-0 truncate">{skill.name}</span>

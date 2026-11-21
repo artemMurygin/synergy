@@ -6,6 +6,9 @@ const FIELDS = 'input:not([disabled]), select:not([disabled]), textarea:not([dis
 
 /* Stack of open layers (Sheet, Dialog, ConfirmDialog): only the topmost reacts to Esc and Tab. */
 const layerStack: symbol[] = []
+/* Scroll lock is shared: the original overflow is restored only when the last lock is released, in any unmount order. */
+let scrollLocks = 0
+let savedOverflow = ''
 
 type FocusTarget = RefObject<HTMLElement | null> | (() => HTMLElement | null)
 
@@ -91,10 +94,12 @@ export function useModalBehavior(
 
   useEffect(() => {
     if (!open || !lockScroll) return
-    const previous = document.body.style.overflow
+    if (scrollLocks === 0) savedOverflow = document.body.style.overflow
+    scrollLocks += 1
     document.body.style.overflow = 'hidden'
     return () => {
-      document.body.style.overflow = previous
+      scrollLocks -= 1
+      if (scrollLocks === 0) document.body.style.overflow = savedOverflow
     }
   }, [open, lockScroll])
 }

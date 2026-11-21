@@ -4,9 +4,10 @@ import { cn } from '@/lib/utils'
 import { SKILL_BADGE_CLASS, SKILL_STATUS_LABEL } from '@/lib/status-labels'
 import type { RoadmapGroup, RoadmapSkill } from '../model/roadmap'
 
-function RoadmapCard({ skill, skillHref }: { skill: RoadmapSkill; skillHref?: (id: string) => To }) {
+function RoadmapCard({ skill, skillHref, linkState }: { skill: RoadmapSkill; skillHref?: (id: string) => To; linkState?: unknown }) {
   return (
     <Link
+      state={skillHref ? linkState : undefined}
       to={skillHref ? skillHref(skill.id) : `/catalog/agents/${encodeURIComponent(skill.agent.id)}`}
       className="flex min-w-0 flex-col gap-1.5 rounded-md border border-border bg-surface px-3.5 py-3 transition-colors hover:border-border-strong focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
     >
@@ -41,7 +42,7 @@ function EmptyGroup() {
 }
 
 /** Skills in status groups: five columns on desktop, vertical groups (no horizontal scroll) on narrow screens. A card links to `skillHref(id)` (the skill panel); without it - to the agent page. */
-export function RoadmapBoard({ groups, skillHref }: { groups: RoadmapGroup[]; skillHref?: (id: string) => To }) {
+export function RoadmapBoard({ groups, skillHref, linkState }: { groups: RoadmapGroup[]; skillHref?: (id: string) => To; linkState?: unknown }) {
   return (
     <div className="grid grid-cols-1 gap-5 min-[1024px]:grid-cols-5 min-[1024px]:items-start min-[1024px]:gap-4">
       {groups.map((group) => {
@@ -66,7 +67,7 @@ export function RoadmapBoard({ groups, skillHref }: { groups: RoadmapGroup[]; sk
             {group.skills.length === 0 ? (
               <EmptyGroup />
             ) : (
-              group.skills.map((skill) => <RoadmapCard key={skill.id} skill={skill} skillHref={skillHref} />)
+              group.skills.map((skill) => <RoadmapCard key={skill.id} skill={skill} skillHref={skillHref} linkState={linkState} />)
             )}
           </section>
         )

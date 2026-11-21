@@ -49,13 +49,13 @@ describe('AgentLanesBoard', () => {
     expect(link.closest('[data-status]')?.getAttribute('data-status')).toBe('launched')
   })
 
-  it('shows "Навыков пока нет" and no progress for an agent without skills', () => {
+  it('shows "Навыков пока нет" and "Запущено 0 из 0" for an agent without skills', () => {
     const base = groupByAgent(catalogFixture)[0]!
     const empty = { ...base, agent: { id: 'a-e', name: 'Пустой' }, total: 0, launched: 0, skillsByStatus: { planned: [], in_dev: [], testing: [], rework: [], launched: [] } }
     const { lanes } = setup([empty])
     const lane = within(lanes).getByRole('region', { name: 'Пустой' })
     expect(within(lane).getByText('Навыков пока нет')).toBeTruthy()
-    expect(within(lane).queryByRole('progressbar')).toBeNull()
+    expect(within(lane).getByText('Запущено 0 из 0')).toBeTruthy()
     expect(within(lane).queryByRole('link', { name: /^(?!Пустой)/ })).toBeNull()
   })
 

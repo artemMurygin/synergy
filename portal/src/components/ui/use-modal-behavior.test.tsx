@@ -210,5 +210,18 @@ describe('useModalBehavior', () => {
       await user.keyboard('{Escape}')
       expect(document.body.style.overflow).toBe('')
     })
+
+    it('restores body scroll when layers unmount together, parent cleanup first', () => {
+      document.body.style.overflow = ''
+      const { unmount } = render(
+        <div>
+          <Layer name="a" open onClose={() => {}} />
+          <Layer name="b" open onClose={() => {}} />
+        </div>
+      )
+      expect(document.body.style.overflow).toBe('hidden')
+      unmount()
+      expect(document.body.style.overflow).toBe('')
+    })
   })
 })

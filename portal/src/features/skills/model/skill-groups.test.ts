@@ -25,6 +25,7 @@ describe('filterSkillGroups', () => {
   })
   it('searches name and description case-insensitively', () => {
     expect(ids(filterSkillGroups(groups, { search: 'отчёт' }))).toEqual([['s2']])
+    expect(ids(filterSkillGroups(groups, { search: 'a2' }))).toEqual([['s3']])
     expect(ids(filterSkillGroups(groups, { search: 'СВОДКА' }))).toEqual([['s3']])
   })
   it('combines filters and does not mutate the input', () => {

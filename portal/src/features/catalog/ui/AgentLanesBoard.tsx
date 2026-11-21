@@ -24,13 +24,14 @@ function AgentLaneHeader({ group }: { group: AgentRoadmapGroup }) {
         {group.products.map((p) => p.name).join(', ')}
       </p>
       <AgentStatusBadge status={group.status} />
-      {group.total === 0 ? <p className="text-xs text-ink-60">Навыков пока нет</p> : <AgentProgress launched={group.launched} total={group.total} className="w-full pt-1" />}
+      {group.total === 0 ? <p className="text-xs text-ink-60">Навыков пока нет</p> : null}
+      <AgentProgress launched={group.launched} total={group.total} className="w-full pt-1" />
     </div>
   )
 }
 
 /** Agents as lanes (agent + five status cells) at container width ≥ 880 px, as `AgentRoadmapCard` list below. */
-export function AgentLanesBoard({ groups, skillHref }: { groups: AgentRoadmapGroup[]; skillHref: (id: string) => To }) {
+export function AgentLanesBoard({ groups, skillHref, linkState }: { groups: AgentRoadmapGroup[]; skillHref: (id: string) => To; linkState?: unknown }) {
   const totals = Object.fromEntries(ROADMAP_ORDER.map((s) => [s, groups.reduce((n, g) => n + g.skillsByStatus[s].length, 0)]))
   return (
     <div className="@container">
@@ -55,6 +56,7 @@ export function AgentLanesBoard({ groups, skillHref }: { groups: AgentRoadmapGro
                   <Link
                     key={skill.id}
                     to={skillHref(skill.id)}
+                    state={linkState}
                     title={skill.name}
                     className="rounded-md border border-border bg-surface px-3 py-2.5 text-sm font-semibold leading-[1.3] text-ink transition-colors hover:border-border-strong focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                   >
@@ -69,7 +71,7 @@ export function AgentLanesBoard({ groups, skillHref }: { groups: AgentRoadmapGro
       <ul data-testid="agent-cards" className="grid grid-cols-1 gap-3 @min-[880px]:hidden @min-[640px]:grid-cols-[repeat(auto-fill,minmax(300px,1fr))]">
         {groups.map((group) => (
           <li key={group.agent.id} className="min-w-0">
-            <AgentRoadmapCard group={group} skillHref={skillHref} />
+            <AgentRoadmapCard group={group} skillHref={skillHref} linkState={linkState} />
           </li>
         ))}
       </ul>

@@ -57,6 +57,6 @@ describe('AgentRoadmapCard', () => {
     })
     expect(screen.getByText('Навыков пока нет')).toBeTruthy()
     expect(screen.queryByRole('button')).toBeNull()
-    expect(screen.queryByRole('progressbar')).toBeNull()
+    expect(screen.getByText('Запущено 0 из 0')).toBeTruthy()
   })
 })

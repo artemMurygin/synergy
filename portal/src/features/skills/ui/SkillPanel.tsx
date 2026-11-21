@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router'
 import { ActionMenu } from '@/components/ui/action-menu'
@@ -145,6 +145,14 @@ export function SkillPanel() {
   const skill = query.data
   const state = useSkillStatus(skill ?? NO_SKILL)
   const [archiveOpen, setArchiveOpen] = useState(false)
+  const { reset } = state.change
+
+  /* the panel stays mounted between openings: drop per-skill state when the opened skill changes or the panel closes */
+  useEffect(() => {
+    reset()
+    setArchiveOpen(false)
+    if (skillId === null) setArchivedId(null)
+  }, [skillId, reset])
 
   if (skillId === null) return null
 

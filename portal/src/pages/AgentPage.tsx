@@ -50,7 +50,7 @@ function LoadingState() {
 export function AgentPage() {
   const { id = '' } = useParams()
   const navigate = useNavigate()
-  const { hrefFor } = useSkillPanelParam()
+  const { hrefFor, linkState } = useSkillPanelParam()
   const query = useCatalog()
   const { roles } = useSession()
   const isDeveloper = roles.includes('developer')
@@ -90,6 +90,7 @@ export function AgentPage() {
       <AgentCard
         agent={agent}
         skillHref={hrefFor}
+        linkState={linkState}
         guide={<AgentGuideSection agentId={agent.id} canEdit={isDeveloper} />}
         actions={
           <div className="flex flex-col gap-3 min-[768px]:flex-row min-[768px]:items-center">

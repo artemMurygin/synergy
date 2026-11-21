@@ -9,12 +9,12 @@ export interface SkillGroupFilter {
 /** Filters skills of every group; groups left without skills disappear, the order is kept. */
 export function filterSkillGroups(groups: readonly SkillAgentGroup[], filter: SkillGroupFilter): SkillAgentGroup[] {
   const needle = filter.search?.trim().toLowerCase() ?? ''
-  const matches = (s: Skill): boolean =>
+  const matches = (s: Skill, agentName: string): boolean =>
     (!filter.status || s.status === filter.status) &&
     (!filter.productId || s.products.some((p) => p.id === filter.productId)) &&
-    (!needle || s.name.toLowerCase().includes(needle) || s.description.toLowerCase().includes(needle))
+    (!needle || s.name.toLowerCase().includes(needle) || s.description.toLowerCase().includes(needle) || agentName.toLowerCase().includes(needle))
   return groups.flatMap((g) => {
-    const skills = g.skills.filter(matches)
+    const skills = g.skills.filter((s) => matches(s, g.agent.name))
     return skills.length > 0 ? [{ ...g, skills }] : []
   })
 }

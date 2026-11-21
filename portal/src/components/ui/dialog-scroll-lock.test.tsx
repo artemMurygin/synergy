@@ -1,9 +1,10 @@
-import { render } from '@testing-library/react'
+import { cleanup, render } from '@testing-library/react'
 import { afterEach, describe, expect, it } from 'vitest'
 import { Dialog } from './dialog'
 
 describe('Dialog scroll lock', () => {
   afterEach(() => {
+    cleanup()
     document.body.style.overflow = ''
   })
 

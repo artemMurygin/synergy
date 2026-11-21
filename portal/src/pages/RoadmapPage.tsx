@@ -115,7 +115,7 @@ export function RoadmapPage() {
   const [productId, setProductId] = useState(ALL)
   const catalog = query.data
   const { view, setView } = useViewParam()
-  const { hrefFor } = useSkillPanelParam()
+  const { hrefFor, linkState } = useSkillPanelParam()
   const groups = useMemo(() => (catalog ? groupByStatus(catalog, productId || undefined) : []), [catalog, productId])
   const agentGroups = useMemo(() => (catalog ? groupByAgent(catalog, productId || undefined) : []), [catalog, productId])
   return (
@@ -145,7 +145,7 @@ export function RoadmapPage() {
             />
             <ProductFilter products={catalog.products} value={productId} onChange={setProductId} />
           </div>
-          {view === 'agents' ? <AgentLanesBoard groups={agentGroups} skillHref={hrefFor} /> : <RoadmapBoard groups={groups} skillHref={hrefFor} />}
+          {view === 'agents' ? <AgentLanesBoard groups={agentGroups} skillHref={hrefFor} linkState={linkState} /> : <RoadmapBoard groups={groups} skillHref={hrefFor} linkState={linkState} />}
         </>
       )}
       <SkillPanel />
