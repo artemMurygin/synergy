@@ -43,7 +43,7 @@ function Item({ item, variant, queueCount, onNavigate }: { item: NavItem; varian
   const collapsed = variant === "collapsed";
   const label = collapsed ? (count > 0 ? `${item.label}, ${count} ${requestsWord(count)}` : item.label) : undefined;
   return (
-    <li className="group relative">
+    <li className={cn("group relative", collapsed && "flex items-center")}>
       <SectionLink item={item} aria-label={label} onClick={onNavigate} className={(active) => linkClass(variant, active)}>
         <span className="relative inline-flex shrink-0 text-ink-60 group-aria-[current=page]/nav:text-brand-red">
           <Icon size={18} />
@@ -55,7 +55,7 @@ function Item({ item, variant, queueCount, onNavigate }: { item: NavItem; varian
       {collapsed ? (
         <span
           role="tooltip"
-          className="pointer-events-none absolute top-1/2 left-full z-20 ml-2 -translate-y-1/2 rounded-sm bg-ink px-2.5 py-1.5 text-xs leading-none font-semibold whitespace-nowrap text-surface opacity-0 group-focus-within:opacity-100 group-hover:opacity-100"
+          className="pointer-events-none fixed left-[80px] z-20 rounded-sm bg-ink px-2.5 py-1.5 text-xs leading-none font-semibold whitespace-nowrap text-surface opacity-0 group-focus-within:opacity-100 group-hover:opacity-100"
         >
           {item.label}
         </span>
