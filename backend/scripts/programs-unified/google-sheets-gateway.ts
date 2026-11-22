@@ -2,7 +2,7 @@ import type { TokenProvider } from './google-auth';
 import { argSeparatorOf, type ArgSeparator, type RegistryGateway, type RegistrySheetState } from './registry';
 import { HEADER_OFFSET, splitMergesAtFrozen, type Header, type HeaderGateway } from './header';
 import type { RgbColor, RowHighlightGateway } from './highlight';
-import type { CellLink, CellWrite, SheetGrid, SheetsGateway } from './sheet-merge';
+import type { CellLink, CellWrite, GridCell, SheetGrid, SheetsGateway } from './sheet-merge';
 
 interface CellData {
     userEnteredValue?: { stringValue: string };
@@ -21,6 +21,34 @@ function cellRows(rows: readonly (readonly string[])[], links: readonly CellLink
             return cell;
         }),
     }));
+}
+
+const READ_GRID_FIELDS =
+    'sheets.data.rowData.values(formattedValue,hyperlink,textFormatRuns(startIndex,format/link/uri),chipRuns(startIndex,chip/richLinkProperties/uri))';
+
+interface RunLike {
+    startIndex?: number;
+    format?: { link?: { uri?: string } };
+    chip?: { richLinkProperties?: { uri?: string } };
+}
+
+/**
+ * Ссылки ячейки из run'ов: подпись — фрагмент значения от начала run'а до начала следующего run'а (любого вида).
+ * Чип без гиперссылки ячейки даёт ссылку так же, как link-run.
+ */
+function linksOf(value: string, textRuns: RunLike[] | undefined, chipRuns: RunLike[] | undefined): { text: string; url: string }[] {
+    const runs = [
+        ...(textRuns ?? []).map((r) => ({ start: r.startIndex ?? 0, url: r.format?.link?.uri })),
+        ...(chipRuns ?? []).map((r) => ({ start: r.startIndex ?? 0, url: r.chip?.richLinkProperties?.uri })),
+    ].sort((a, b) => a.start - b.start);
+    const links: { text: string; url: string }[] = [];
+    runs.forEach((run, i) => {
+        if (!run.url) return;
+        const next = runs.slice(i + 1).find((r) => r.start > run.start);
+        const text = value.slice(run.start, next?.start ?? value.length).trim();
+        links.push({ text: text === '' ? run.url : text, url: run.url });
+    });
+    return links;
 }
 
 interface SheetProps {
@@ -66,12 +94,16 @@ export class GoogleSheetsGateway implements SheetsGateway, HeaderGateway, Regist
     }
 
     async readGrid(sheet: string): Promise<SheetGrid> {
-        const fields = 'sheets.data.rowData.values(formattedValue,hyperlink)';
+        const fields = READ_GRID_FIELDS;
         const data = await this.call(`?ranges=${encodeURIComponent(`'${sheet}'`)}&fields=${encodeURIComponent(fields)}`);
         const rowData: any[] = data.sheets?.[0]?.data?.[0]?.rowData ?? [];
         return {
             rows: rowData.map((r) =>
-                (r.values ?? []).map((v: any) => ({ value: v.formattedValue ?? '', hyperlink: v.hyperlink })),
+                (r.values ?? []).map((v: any): GridCell => {
+                    const value: string = v.formattedValue ?? '';
+                    const links = linksOf(value, v.textFormatRuns, v.chipRuns);
+                    return { value, hyperlink: v.hyperlink, ...(links.length > 0 ? { links } : {}) };
+                }),
             ),
         };
     }

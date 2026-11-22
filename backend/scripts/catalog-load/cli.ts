@@ -1,0 +1,272 @@
+/**
+ * CLI загрузчика каталога (D12).
+ *
+ *   npm run catalog:load -- [--dry-run] [--replace] [--skip-embeddings] [--embeddings-only]
+ *
+ * Коды выхода: 0 успех; 1 валидация, источник, БД, эмбеддинги, нет OPENROUTER_API_KEY; 2 таблицы каталога не пусты.
+ * Отчёт — в консоль и в JSON `src/modules/price-policy-rag/data/catalog-load/<ISO>-<режим>.json`.
+ */
+import { existsSync } from 'node:fs';
+import { mkdir, writeFile } from 'node:fs/promises';
+import { resolve } from 'node:path';
+import { createPool } from 'slonik';
+import { formatReportSummary } from '../../src/modules/price-policy-rag/application/build-load-report';
+import { ComputeEmbeddingsUseCase } from '../../src/modules/price-policy-rag/application/use-cases/compute-embeddings.use-case';
+import { LoadCatalogUseCase } from '../../src/modules/price-policy-rag/application/use-cases/load-catalog.use-case';
+import {
+    CatalogNotEmptyError,
+    CatalogValidationFailedError,
+} from '../../src/modules/price-policy-rag/domain/errors';
+import type { EmbeddingsSummary, LoadReport } from '../../src/modules/price-policy-rag/domain/load-report';
+import type { CatalogSourcePort } from '../../src/modules/price-policy-rag/domain/ports/catalog-source.port';
+import { CatalogStorePort } from '../../src/modules/price-policy-rag/domain/ports/catalog-store.port';
+import type { EmbeddingClientPort } from '../../src/modules/price-policy-rag/domain/ports/embedding-client.port';
+import { EmbeddingClient } from '../../src/modules/price-policy-rag/infrastructure/openrouter/embedding-client';
+import { CatalogStore } from '../../src/modules/price-policy-rag/infrastructure/persistence/catalog-store';
+import { validateEnv } from '../../src/shared/config/env.schema';
+import { serviceAccountTokenProvider } from '../programs-unified/google-auth';
+import { GoogleSheetsGateway } from '../programs-unified/google-sheets-gateway';
+import { parseCatalogLoadArgs, type CatalogLoadArgs } from './args';
+import { QUALIFICATION_BOOK_ID, SUMMARY_BOOK_ID } from '../../src/modules/price-policy-rag/application/sheet-specs';
+import { SheetCatalogSource } from './sheet-catalog-source';
+
+const BACKEND_DIR = resolve(__dirname, '../..');
+export const REPORTS_DIR = resolve(BACKEND_DIR, 'src/modules/price-policy-rag/data/catalog-load');
+export const DEFAULT_EMBEDDING_MODEL = 'openai/text-embedding-3-small';
+
+export interface CliConfig {
+    readonly postgresUrl: string;
+    readonly openrouterApiKey?: string;
+    readonly openrouterBaseUrl: string;
+    readonly embeddingModel: string;
+}
+
+export interface OpenedStore {
+    readonly store: CatalogStorePort;
+    close(): Promise<void>;
+}
+
+export interface CliDeps {
+    /** Читает и проверяет env; вызывается только когда нужна БД (не в --dry-run). */
+    loadConfig(): CliConfig;
+    createSource(): CatalogSourcePort;
+    openStore(config: CliConfig): Promise<OpenedStore>;
+    createEmbeddingClient(config: CliConfig, apiKey: string): EmbeddingClientPort;
+    reportsDir: string;
+    now(): Date;
+    writeReport(path: string, content: string): Promise<void>;
+    log(line: string): void;
+    error(line: string): void;
+    /** LOG_LEVEL=debug: печатать стек ошибок. */
+    debug?: boolean;
+}
+
+const NO_API_KEY_MESSAGE = 'OPENROUTER_API_KEY не задан, досчитайте эмбеддинги через --embeddings-only';
+
+function modeOf(args: CatalogLoadArgs): string {
+    if (args.embeddingsOnly) return 'embeddings-only';
+    if (args.dryRun) return 'dry-run';
+    return args.replace ? 'replace' : 'load';
+}
+
+/** Хранилище-заглушка для --dry-run: пул не создаётся, любое обращение — ошибка. */
+class NoDatabaseStore extends CatalogStorePort {
+    private fail(): never {
+        throw new Error('--dry-run не обращается к БД');
+    }
+    writePlan(): never {
+        return this.fail();
+    }
+    countCatalogRows(): never {
+        return this.fail();
+    }
+    findDocumentsWithoutEmbedding(): never {
+        return this.fail();
+    }
+    saveEmbeddings(): never {
+        return this.fail();
+    }
+}
+
+async function saveReport(deps: CliDeps, mode: string, report: unknown): Promise<string> {
+    const stamp = deps.now().toISOString().replace(/[:.]/g, '-');
+    const path = resolve(deps.reportsDir, `${stamp}-${mode}.json`);
+    await deps.writeReport(path, `${JSON.stringify(report, null, 2)}\n`);
+    return path;
+}
+
+function reportError(deps: CliDeps, error: unknown): void {
+    deps.error(error instanceof Error ? error.message : String(error));
+    if (deps.debug === true && error instanceof Error && error.stack) deps.error(error.stack);
+}
+
+function embeddingsLine(e: EmbeddingsSummary): string {
+    return `Эмбеддинги: переиспользовано ${String(e.reused)}, посчитано ${String(e.computed)}, не посчитано ${String(e.remaining)}, токенов ${String(e.totalTokens)}`;
+}
+
+async function runEmbeddingsOnly(deps: CliDeps): Promise<number> {
+    const config = deps.loadConfig();
+    if (!config.openrouterApiKey) {
+        deps.error(NO_API_KEY_MESSAGE);
+        return 1;
+    }
+    const opened = await deps.openStore(config);
+    try {
+        const result = await new ComputeEmbeddingsUseCase(
+            opened.store,
+            deps.createEmbeddingClient(config, config.openrouterApiKey),
+        ).execute({ model: config.embeddingModel });
+        const path = await saveReport(deps, 'embeddings-only', {
+            mode: 'embeddings-only',
+            startedAt: deps.now().toISOString(),
+            embeddings: result,
+        });
+        deps.log(embeddingsLine(result));
+        deps.log(`Отчёт: ${path}`);
+        if (result.error !== undefined) {
+            deps.error(result.error);
+            return 1;
+        }
+        return 0;
+    } finally {
+        await opened.close();
+    }
+}
+
+async function runLoad(args: CatalogLoadArgs, deps: CliDeps): Promise<number> {
+    const mode = modeOf(args);
+    const config = args.dryRun ? null : deps.loadConfig();
+    const embeddingModel = config?.embeddingModel ?? DEFAULT_EMBEDDING_MODEL;
+    const opened = config === null ? null : await deps.openStore(config);
+    try {
+        const useCase = new LoadCatalogUseCase(deps.createSource(), opened?.store ?? new NoDatabaseStore(), {
+            embeddingModel,
+        });
+        let report: LoadReport;
+        try {
+            report = await useCase.execute({
+                mode: args.dryRun ? 'dry-run' : args.replace ? 'replace' : 'load',
+                skipEmbeddings: args.skipEmbeddings,
+            });
+        } catch (error) {
+            if (error instanceof CatalogValidationFailedError) {
+                const failed = error.report as LoadReport;
+                deps.log(formatReportSummary(failed));
+                deps.log(`Отчёт: ${await saveReport(deps, mode, failed)}`);
+                deps.error(error.message);
+                return 1;
+            }
+            reportError(deps, error);
+            return error instanceof CatalogNotEmptyError ? 2 : 1;
+        }
+
+        let exitCode = 0;
+        let finalReport = report;
+        let pendingError: string | undefined;
+        if (!args.dryRun && !args.skipEmbeddings && opened !== null && config !== null) {
+            if (!config.openrouterApiKey) {
+                pendingError = NO_API_KEY_MESSAGE;
+                exitCode = 1;
+            } else {
+                const result = await new ComputeEmbeddingsUseCase(
+                    opened.store,
+                    deps.createEmbeddingClient(config, config.openrouterApiKey),
+                ).execute({ model: embeddingModel });
+                finalReport = {
+                    ...report,
+                    embeddings: {
+                        reused: report.embeddings?.reused ?? 0,
+                        computed: result.computed,
+                        remaining: result.remaining,
+                        totalTokens: result.totalTokens,
+                        ...(result.error === undefined ? {} : { error: result.error }),
+                    },
+                };
+                if (result.error !== undefined) {
+                    pendingError = result.error;
+                    exitCode = 1;
+                }
+            }
+        }
+        deps.log(formatReportSummary(finalReport));
+        deps.log(`Отчёт: ${await saveReport(deps, mode, finalReport)}`);
+        if (pendingError !== undefined) deps.error(pendingError);
+        return exitCode;
+    } finally {
+        await opened?.close();
+    }
+}
+
+/** Точка входа: возвращает код выхода, ничего не бросает. */
+export async function runCatalogLoad(argv: readonly string[], deps: CliDeps): Promise<number> {
+    let args: CatalogLoadArgs;
+    try {
+        args = parseCatalogLoadArgs(argv);
+    } catch (error) {
+        reportError(deps, error);
+        return 1;
+    }
+    try {
+        return args.embeddingsOnly ? await runEmbeddingsOnly(deps) : await runLoad(args, deps);
+    } catch (error) {
+        reportError(deps, error);
+        return 1;
+    }
+}
+
+function productionDeps(): CliDeps {
+    return {
+        loadConfig: () => {
+            const env = validateEnv(process.env);
+            return {
+                postgresUrl: env.POSTGRES_URL,
+                openrouterApiKey: env.OPENROUTER_API_KEY,
+                openrouterBaseUrl: env.OPENROUTER_BASE_URL,
+                embeddingModel: env.CATALOG_EMBEDDING_MODEL,
+            };
+        },
+        createSource: () => {
+            const tokens = serviceAccountTokenProvider(process.env.GOOGLE_SERVICE_ACCOUNT_KEY_FILE, BACKEND_DIR);
+            return new SheetCatalogSource({
+                summary: new GoogleSheetsGateway(SUMMARY_BOOK_ID, tokens),
+                qualification: new GoogleSheetsGateway(QUALIFICATION_BOOK_ID, tokens),
+            });
+        },
+        openStore: async (config) => {
+            const created = await createPool(config.postgresUrl);
+            return { store: new CatalogStore(created), close: () => created.end() };
+        },
+        createEmbeddingClient: (config, apiKey) =>
+            new EmbeddingClient({
+                baseUrl: config.openrouterBaseUrl,
+                apiKey,
+                model: config.embeddingModel,
+                fetchImpl: fetch,
+                sleep: (ms) => new Promise((done) => setTimeout(done, ms)),
+                random: Math.random,
+            }),
+        reportsDir: REPORTS_DIR,
+        now: () => new Date(),
+        writeReport: async (path, content) => {
+            await mkdir(resolve(path, '..'), { recursive: true });
+            await writeFile(path, content, 'utf8');
+        },
+        log: (line) => console.log(line),
+        error: (line) => console.error(line),
+        debug: process.env.LOG_LEVEL === 'debug',
+    };
+}
+
+async function main(): Promise<void> {
+    const envFile = resolve(BACKEND_DIR, '.env');
+    if (existsSync(envFile)) process.loadEnvFile(envFile);
+    process.exitCode = await runCatalogLoad(process.argv.slice(2), productionDeps());
+}
+
+if (process.argv[1] !== undefined && resolve(process.argv[1]) === __filename) {
+    main().catch((error: unknown) => {
+        console.error(error instanceof Error ? error.message : error);
+        process.exitCode = 1;
+    });
+}
+

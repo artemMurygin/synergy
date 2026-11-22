@@ -166,3 +166,50 @@ describe('GoogleSheetsGateway.highlightRows', () => {
         })));
     });
 });
+
+describe('GoogleSheetsGateway.readGrid: ссылки', () => {
+    function readWith(values: unknown[], calls: Call[] = []): Promise<Awaited<ReturnType<GoogleSheetsGateway['readGrid']>>> {
+        const fetchImpl = (async (input: string | URL | Request) => {
+            calls.push({ url: String(input), method: 'GET' });
+            return new Response(JSON.stringify({ sheets: [{ data: [{ rowData: [{ values }] }] }] }), { status: 200 });
+        }) as typeof fetch;
+        return new GoogleSheetsGateway('book', tokens, fetchImpl).readGrid('Лист');
+    }
+
+    it('запрашивает textFormatRuns и chipRuns', async () => {
+        const calls: Call[] = [];
+        await readWith([], calls);
+        const fields = decodeURIComponent(calls[0].url);
+        expect(fields).toContain('textFormatRuns(startIndex,format/link/uri)');
+        expect(fields).toContain('chipRuns(startIndex,chip/richLinkProperties/uri)');
+    });
+
+    it('чип без hyperlink даёт ссылку; value и hyperlink не меняются', async () => {
+        const grid = await readWith([
+            { formattedValue: 'Презентация', chipRuns: [{ startIndex: 0, chip: { richLinkProperties: { uri: 'https://x/1' } } }] },
+            { formattedValue: 'просто' },
+        ]);
+        expect(grid.rows[0][0]).toEqual({ value: 'Презентация', hyperlink: undefined, links: [{ text: 'Презентация', url: 'https://x/1' }] });
+        expect(grid.rows[0][1].links).toBeUndefined();
+        expect(grid.rows[0][1].value).toBe('просто');
+    });
+
+    it('два link-run дают две ссылки с подписями', async () => {
+        const grid = await readWith([
+            {
+                formattedValue: 'Сайт\nПлан',
+                hyperlink: 'https://a',
+                textFormatRuns: [
+                    { startIndex: 0, format: { link: { uri: 'https://a' } } },
+                    { startIndex: 4, format: {} },
+                    { startIndex: 5, format: { link: { uri: 'https://b' } } },
+                ],
+            },
+        ]);
+        expect(grid.rows[0][0].hyperlink).toBe('https://a');
+        expect(grid.rows[0][0].links).toEqual([
+            { text: 'Сайт', url: 'https://a' },
+            { text: 'План', url: 'https://b' },
+        ]);
+    });
+});

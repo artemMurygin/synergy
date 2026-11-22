@@ -3,6 +3,8 @@ import { createHash } from 'node:crypto';
 export interface GridCell {
     readonly value: string;
     readonly hyperlink?: string;
+    /** Ссылки из `textFormatRuns` и `chipRuns` (подпись и адрес); только у ячеек, где они есть. */
+    readonly links?: readonly { readonly text: string; readonly url: string }[];
 }
 
 export interface SheetGrid {

@@ -54,3 +54,4 @@ db/seeds/*.json
 
 # Данные пачек сводной таблицы (тексты, цены) — не коммитим
 src/modules/price-policy-rag/data/unified/
+src/modules/price-policy-rag/data/catalog-load/
