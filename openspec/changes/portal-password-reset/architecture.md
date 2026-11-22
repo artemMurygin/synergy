@@ -58,7 +58,7 @@
 
 Имена портов нового кода — с суффиксом `Port`, адаптеры — без технологии (правило `code-style.md`), поэтому они отличаются от `PasswordResetRequestRepository` в design.md D1 и от старых портов модуля (`UserRepository`, `EmployeeQuery`), которые этот change не переименовывает. Валидация входа — существующим механизмом модуля (Zod-схемы в `auth.schemas.ts` / `admin.schemas.ts` + `ZodValidationPipe`); перевод модуля на `class-validator` вне scope.
 
-БД: миграция `db/migrations/<NNN>_auth_password_reset_requests.sql`, где `NNN` — следующий свободный номер на момент реализации (`ls db/migrations | tail -1`; сейчас последняя — `043`, параллельный change `portal-idea-form-v2` тоже заводит миграцию, поэтому `042` из design.md не используется). Таблица `auth_password_reset_requests`, `UNIQUE (user_id) WHERE status = 'open'`, индекс `(status, created_at)`. `shared/logger/log-redact-paths.ts`: + `*.temporaryPassword`.
+БД: миграция `db/migrations/<NNN>_auth_password_reset_requests.sql`, где `NNN` — следующий свободный номер на момент реализации (`ls db/migrations | tail -1`; сейчас последняя — `045_vocal_ai_speech_analytics_indexes.sql`, `044` занял `portal-idea-form-v2`, поэтому план — `046_auth_password_reset_requests.sql`, как в design.md D2). Таблица `auth_password_reset_requests`, `UNIQUE (user_id) WHERE status = 'open'`, индекс `(status, created_at)`. `shared/logger/log-redact-paths.ts`: + `*.temporaryPassword`.
 
 ### Method Signatures (ключевые, по каждому сервису)
 | Service.Method | Params | Returns | Краткое описание |
@@ -88,7 +88,7 @@
 
 HTTP-контракты (ответы — response-маппер в `users.responses.ts`):
 - `POST /auth/password-reset-requests` `{ login, comment? }` → `202 { status: 'accepted' }`, `429` + `Retry-After`.
-- `GET /admin/password-reset-requests?limit&page&employeeId` → `{ items: PasswordResetRequestResponse[], total, limit, page }`, где элемент — `{ id, employee: { id, login, fullName, departmentName }, comment, createdAt, lastRequestedAt }`.
+- `GET /admin/password-reset-requests?limit&page&employeeId` → `{ items: PasswordResetRequestResponse[], total, limit, page }`, где элемент — `{ id, employee: { id, login, fullName, department: { id, name } | null }, comment, createdAt, lastRequestedAt }`.
 - `POST /admin/password-reset-requests/:id/reject` → `200 PasswordResetRequestResponse` (со `status`, `closedAt`).
 - `POST /admin/employees/:id/reset-password` → `200 { employee: EmployeeResponse, temporaryPassword }` (форма ответа создания).
 
@@ -102,16 +102,16 @@ HTTP-контракты (ответы — response-маппер в `users.respon
 | `ForgotPasswordPage` (new, `pages/ForgotPasswordPage.tsx`) | `/forgot-password` (публичный, рядом с `/login`; вошедший пользователь перенаправляется как на `LoginPage`) | ui + `useRequestPasswordReset` из `features/auth` | Форма «логин + комментарий», подтверждение, ошибки 429 / сеть |
 | `LoginPage` (existing, меняется) | `/login` | ui | Ссылка «Забыли пароль?» с введённым логином в `state` |
 | `EmployeesPage` (existing, меняется) | `/admin/employees` | ui + `use-employees.ts` | Над таблицей — `PasswordResetRequestsBlock` |
-| `EmployeePage` (existing, меняется) | `/admin/employees/:id` | ui + `use-employee.ts` | Плашка `PasswordResetRequestBanner` при открытом запросе, `ResetPasswordAction` (скрыто для своей карточки и уволенного), `TemporaryPasswordDialog` после сброса |
+| `EmployeePage` (existing, меняется) | `/admin/employees/:id` | ui + `use-employee.ts` | Плашка `PasswordResetRequestBanner` при открытом запросе (только «Отклонить запрос»); `ResetPasswordAction` только внутри блока «Доступ» (`DismissAction`, слот `resetAction`), не передаётся для своей карточки (`isSelf`) и уволенного; `TemporaryPasswordDialog` после сброса |
 | `EmployeeCreatePage` (existing, без изменений логики) | `/admin/employees/new` | ui | Продолжает использовать `TemporaryPasswordDialog` |
-| `Shell` в `router.tsx` (existing, меняется) | — | композиция | Для `admin` выполняет `useQuery({ ...openPasswordResetRequestsCountQuery(), enabled: isAdmin })` и передаёт число в навигацию shell пропсом |
+| `Shell` в `router.tsx` (existing, меняется) | — | композиция | Для `admin` выполняет `useQuery({ ...openPasswordResetRequestsCountQuery(), enabled: isAdmin })` и передаёт число пропсом `NavMenu` (`employeesCount`); ошибка → 0 |
 
 ### Features (переиспользуемые модули с бизнес-логикой)
 | Feature | Статус (new/existing) | Публичный API (index.ts) | model/ (хуки, api.ts) | Назначение |
 |---|---|---|---|---|
 | `auth` | existing | + `useRequestPasswordReset`, тип `PasswordResetRequestInput` | `model/password-reset.api.ts` (`requestPasswordReset` — запрос без токена), `model/use-request-password-reset.ts`; в `auth.api.ts` — чтение `Retry-After` в `AuthError` (`retryAfterSeconds?`) | Публичная подача запроса |
 | `employees` | existing | + `PASSWORD_RESET_REQUESTS_KEY`, `openPasswordResetRequestsQuery`, `openPasswordResetRequestsCountQuery`, `useResetPassword`, `useRejectPasswordResetRequest`, `PasswordResetRequestsBlock`, `PasswordResetRequestBanner`, `ResetPasswordAction`, тип `PasswordResetRequest` | `password-reset.api.ts`, `password-reset.queries.ts`, `password-reset.schema.ts`, `password-reset.errors.ts`, `use-reset-password.ts`, `use-reject-password-reset-request.ts` | Список, отклонение, сброс, однократный показ пароля |
-| `shell` | existing (после `portal-sidebar-navigation`) | композиция навигации получает проп `counts?: { employees?: number }` | — | Счётчик у пункта «Сотрудники» (развёрнутая панель, свёрнутая — метка на иконке, drawer); число входит в доступное имя ссылки. `shell` не импортирует `employees` |
+| `shell` | existing (после `portal-sidebar-navigation`) | `NavMenu` получает проп `employeesCount?: number` | — | `NavMenu` → `SidebarNav`/`NavDrawer` → `NavSectionList`: проп `queueCount` заменяется на `counts: Partial<Record<string, number>>` по `item.to` (`/queue`, `/admin/employees`); `CountBadge` в развёрнутой панели и drawer, `compact` — метка на иконке свёрнутой; число входит в доступное имя ссылки. `shell` не импортирует `employees` |
 
 ### UI-компоненты (page-local и shared)
 | Component | Расположение (features/<f>/ui · components/ui · pages) | Props (основные) | Назначение |
@@ -119,9 +119,10 @@ HTTP-контракты (ответы — response-маппер в `users.respon
 | `ForgotPasswordForm` | `pages/ForgotPasswordPage.tsx` (page-local) | `initialLogin`, `onSubmit`, `isPending`, `error` | Поля логина и комментария, счётчик символов, отправка |
 | `PasswordResetRequestsBlock` | `features/employees/ui` | — (сам берёт `openPasswordResetRequestsQuery`) | Список открытых запросов: сотрудник, комментарий, время; «Открыть карточку», «Отклонить»; пусто → блок не рендерится; ошибка → сообщение, таблица работает |
 | `PasswordResetRequestBanner` | `features/employees/ui` | `employeeId` | Плашка с комментарием и «Отклонить»; без открытого запроса не рендерится |
-| `ResetPasswordAction` | `features/employees/ui` | `employee`, `onReset: (result: ResetPasswordResult) => void` | Кнопка и `ConfirmDialog`, ошибки 409 (`EMPLOYEE_DISMISSED`, `OWN_PASSWORD_RESET_FORBIDDEN`) |
-| `TemporaryPasswordDialog` (existing) | `features/employees/ui` | `login`, `password`, `onClose` (+ `title?` для текста «Пароль сброшен») | Однократный показ пароля с копированием |
-| `CountBadge` (existing / из `portal-sidebar-navigation`) | `features/shell/ui` | `count` | Переиспользуется для «Сотрудников» |
+| `ResetPasswordAction` | `features/employees/ui` | `employee`, `onReset: (result: ResetPasswordResult) => void` | Кнопка «Сбросить пароль» рядом с «Уволить» и `ConfirmDialog`, ошибки 409 (`EMPLOYEE_DISMISSED`, `OWN_PASSWORD_RESET_FORBIDDEN`) |
+| `DismissAction` (existing, меняется) | `features/employees/ui` | + `resetAction?: ReactNode` | Блок «Доступ»: слот для `ResetPasswordAction` в ряду действий активного сотрудника |
+| `TemporaryPasswordDialog` (existing, меняется) | `features/employees/ui` | `login`, `password`, `onClose` + `title?`, `description?` (по умолчанию — тексты создания) | Однократный показ пароля с копированием; «Пароль сброшен» после сброса |
+| `CountBadge` (existing, из `portal-sidebar-navigation`) | `features/shell/ui` | `count`, `compact?` | Переиспользуется для «Сотрудников» в `NavSectionList` |
 | `Alert`, `Badge`, `Button`, `ConfirmDialog`, `Dialog` (existing) | `components/ui` | — | Новых компонентов UI Kit нет |
 
 ### Hooks (model)
@@ -134,13 +135,13 @@ HTTP-контракты (ответы — response-маппер в `users.respon
 | `useResetPassword(employeeId)` | `features/employees/model/use-reset-password.ts` | мутация | `{ employee, temporaryPassword }`; инвалидирует `PASSWORD_RESET_REQUESTS_KEY` и карточку (`refresh-employee.ts`) |
 
 ### Паттерны, которые нужно учесть при проектировании
-- [ ] Публичный API фичи только через `index.ts` (реэкспорт корневого UI-компонента)
-- [ ] Запросы к backend — через query options factory в `model/*.queries.ts` (`queryOptions({...})`), не голыми async-функциями
-- [ ] Ошибки API нормализуются через `ApiError` (`src/lib/errors.ts`); коды `PASSWORD_RESET_REQUEST_CLOSED`, `EMPLOYEE_DISMISSED`, `OWN_PASSWORD_RESET_FORBIDDEN` различаются по `code` в `password-reset.errors.ts`; публичный запрос — через `AuthError` фичи `auth`
-- [ ] Для страницы с несколькими stateful-виджетами — `mediator/`-компонент без условного рендера (не нужен: блок и плашка сами берут свой запрос, страница только размещает их)
-- [ ] Layout/контейнерные компоненты принимают именованные слоты: `AppLayout` со слотами `nav`/`body` из `portal-sidebar-navigation` не меняется, счётчик передаётся пропсом навигации
-- [ ] Разделение `isInitialLoad` / `isRefreshing`: обновление списка запросов (фокус окна, инвалидация) не скрывает уже отрисованный блок
-- [ ] Новые общие компоненты — в UI Kit приложения; здесь новых нет, цвета плашки и бейджа — токенами
+- [x] Публичный API фичи только через `index.ts` (реэкспорт корневого UI-компонента)
+- [x] Запросы к backend — через query options factory в `model/*.queries.ts` (`queryOptions({...})`), не голыми async-функциями
+- [x] Ошибки API нормализуются через `ApiError` (`src/lib/errors.ts`); коды `PASSWORD_RESET_REQUEST_CLOSED`, `EMPLOYEE_DISMISSED`, `OWN_PASSWORD_RESET_FORBIDDEN` различаются по `code` в `password-reset.errors.ts`; публичный запрос — через `AuthError` фичи `auth`
+- [x] Для страницы с несколькими stateful-виджетами — `mediator/`-компонент без условного рендера (не нужен: блок и плашка сами берут свой запрос, страница только размещает их)
+- [x] Layout/контейнерные компоненты принимают именованные слоты: `AppLayout` со слотами `nav`/`body` из `portal-sidebar-navigation` не меняется, счётчик передаётся пропсом навигации
+- [x] Разделение `isInitialLoad` / `isRefreshing`: обновление списка запросов (фокус окна, инвалидация) не скрывает уже отрисованный блок
+- [x] Новые общие компоненты — в UI Kit приложения; здесь новых нет, цвета плашки и счётчика — токенами
 
 ---
 
@@ -156,7 +157,7 @@ Miro link: `не создана`
 ### 2. External Modules Interaction
 Miro link: `не создана`
 
-Портал (SPA, без токена) → `POST /auth/password-reset-requests` → `auth` (Redis-счётчики через `LoginAttemptStore`, Postgres) → outbox (`PasswordResetRequestedEvent`, синхронно в транзакции) → `notifications` (`PasswordResetRequestedSubscriber`, асинхронно; `UserDirectoryPort` читает `auth_users`/роли) → каналы: realtime (control-center, manager-helper) и `telegram` (`MessengerChannel`, сообщение без ссылки и без комментария). Портал (admin) → `GET|POST /admin/password-reset-requests…`, `POST /admin/employees/:id/reset-password` → `auth`. Внутри портала: `router.tsx/Shell` → `employees` (`openPasswordResetRequestsCountQuery`) → проп `counts` → `shell`; `pages` → `employees`, `auth`.
+Портал (SPA, без токена) → `POST /auth/password-reset-requests` → `auth` (Redis-счётчики через `LoginAttemptStore`, Postgres) → outbox (`PasswordResetRequestedEvent`, синхронно в транзакции) → `notifications` (`PasswordResetRequestedSubscriber`, асинхронно; `UserDirectoryPort` читает `auth_users`/роли) → каналы: realtime (control-center, manager-helper) и `telegram` (`MessengerChannel`, сообщение без ссылки и без комментария). Портал (admin) → `GET|POST /admin/password-reset-requests…`, `POST /admin/employees/:id/reset-password` → `auth`. Внутри портала: `router.tsx/Shell` → `employees` (`openPasswordResetRequestsCountQuery`) → проп `employeesCount` → `shell` (`NavMenu` → `NavSectionList`); `pages` → `employees`, `auth`.
 
 ### 3. Layer Interaction — от Controller до Response
 Miro link: `не создана`
@@ -170,10 +171,10 @@ Miro link: `не создана`
 ---
 
 ## Confirmation Checklist
-- [ ] Названия entity/aggregate/VO согласованы
-- [ ] Названия и сигнатуры ключевых методов сервисов согласованы (в том числе порты с суффиксом `Port` вместо `PasswordResetRequestRepository` из design.md)
-- [ ] Слои (pages/features/components), структура model/ui и паттерны фронта согласованы (счётчик «Сотрудников» — проп `counts` навигации shell из `Shell` в `router.tsx`)
-- [ ] Диаграммы взаимодействия отражают ожидаемую реализацию; нужны ли диаграммы в Miro (Miro MCP не авторизован, сейчас текстовое описание)
-- [ ] Запрет администратору сбрасывать пароль самому себе (409 `OWN_PASSWORD_RESET_FORBIDDEN`, действие скрыто в своей карточке) — подтвердить
-- [ ] Уведомление администраторам о запросе уходит и в Telegram (без пароля и комментария, без ссылки) — подтвердить
-- [ ] Пользователь подтвердил переход к tasks.md
+- [x] Названия entity/aggregate/VO согласованы
+- [x] Названия и сигнатуры ключевых методов сервисов согласованы (в том числе порты с суффиксом `Port` вместо `PasswordResetRequestRepository` из design.md)
+- [x] Слои (pages/features/components), структура model/ui и паттерны фронта согласованы (счётчик «Сотрудников» — проп `employeesCount` у `NavMenu` из `Shell` в `router.tsx`, `NavSectionList` обобщает `queueCount` в `counts`)
+- [x] Диаграммы взаимодействия отражают ожидаемую реализацию; нужны ли диаграммы в Miro (Miro MCP не авторизован, сейчас текстовое описание)
+- [x] Запрет администратору сбрасывать пароль самому себе (409 `OWN_PASSWORD_RESET_FORBIDDEN`, действие скрыто в своей карточке) — подтвердить
+- [x] Уведомление администраторам о запросе уходит и в Telegram (без пароля и комментария, без ссылки) — подтвердить
+- [x] Пользователь подтвердил переход к tasks.md

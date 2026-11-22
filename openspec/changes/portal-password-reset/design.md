@@ -6,7 +6,7 @@
 - Ограничение частоты входа — `LoginThrottler` (Redis-счётчики `LoginAttemptStore`, ключи `<subject>` и `ip:<ip>`, лимиты `LoginThrottlerLimits`), guard `LoginThrottlerGuard`; `RateLimitedError` превращается в 429 с `Retry-After`.
 - `PasswordChangeGuard` проверяет `mustChangePassword` по claim `mcp` access-токена, поэтому выданный до сброса токен действует до истечения (как при увольнении).
 - Outbox: `DomainEventPublisherPort.publish` внутри транзакции use-case'а (образец — `ReportBugUseCase`), события-контракты лежат в `<module>/contracts`, подписчики уведомлений — `notifications/application/*.subscriber.ts` + правило в `notifications/domain/*.rule.ts` (образец — `BugReportedSubscriber`/`BugReportedRule`). Каналы доставки (realtime, Telegram) подключаются к созданным уведомлениям без правок правил.
-- Портал своих уведомлений не показывает; администраторские страницы — `EmployeesPage`, `EmployeePage`, `EmployeeCreatePage` (диалог временного пароля), навигация — `features/shell/NavMenu.tsx`, вход — `features/auth` + `LoginPage`.
+- Портал своих уведомлений не показывает; администраторские страницы — `EmployeesPage`, `EmployeePage` (блок «Доступ» — `features/employees/ui/DismissAction.tsx`, `isSelf` уже вычисляется), `EmployeeCreatePage`; диалог временного пароля уже вынесен в `features/employees/ui/TemporaryPasswordDialog.tsx`, заголовок «Сотрудник создан» в нём зашит. Навигация — боковая панель `features/shell` (change `portal-sidebar-navigation`): `NavMenu` → `SidebarNav`/`NavDrawer` → `NavSectionList`, счётчик `CountBadge` сейчас есть только у «Очереди» (`queueCount`). Вход — `features/auth` + `LoginPage`.
 - Логгер редактирует `*.password`, но не `*.temporaryPassword`.
 
 ## Goals / Non-Goals
@@ -31,7 +31,7 @@
 *Альтернатива:* отдельный модуль. Отклонена: запрос живёт рядом с `User` и сессиями, сброс закрывает его в той же транзакции; новый модуль дал бы межмодульную транзакцию.
 
 ### D2. Таблица и уникальность
-Миграция `NNN_auth_password_reset_requests.sql` (номер — последний + 1 на момент реализации): таблица `auth_password_reset_requests` (`id uuid pk`, `user_id uuid not null references auth_users(id)`, `status text check`, `comment text null`, `created_at`, `last_requested_at`, `closed_at null`, `closed_by uuid null references auth_users(id)`), частичный уникальный индекс `UNIQUE (user_id) WHERE status = 'open'`, индекс `(status, created_at)` для списка. Откат: `DROP TABLE auth_password_reset_requests;`.
+Миграция `046_auth_password_reset_requests.sql` (последняя сейчас `045_vocal_ai_speech_analytics_indexes.sql`, `044` занял `portal-idea-form-v2`; перед реализацией перепроверить `ls db/migrations | tail -1`): таблица `auth_password_reset_requests` (`id uuid pk`, `user_id uuid not null references auth_users(id)`, `status text check`, `comment text null`, `created_at`, `last_requested_at`, `closed_at null`, `closed_by uuid null references auth_users(id)`), частичный уникальный индекс `UNIQUE (user_id) WHERE status = 'open'`, индекс `(status, created_at)` для списка. Откат: `DROP TABLE auth_password_reset_requests;`.
 Гонка двух одновременных запросов: use-case в транзакции ищет открытый запрос `FOR UPDATE`; если его нет — вставка; нарушение уникального индекса ловится в репозитории и превращается в повторное чтение + `touch` (без события). Так событие и уведомление уходят ровно один раз.
 
 ### D3. Подача запроса: `SubmitPasswordResetRequestUseCase`, `POST /auth/password-reset-requests`
@@ -62,8 +62,8 @@ Telegram: форматтер сообщений для неизвестной ц
 
 ### D10. Портал
 - Маршрут `/forgot-password` (публичный, рядом с `/login`), страница `ForgotPasswordPage`; API и мутация `useRequestPasswordReset` в `features/auth` (публичный запрос без токена, нормализация 429 в существующий `AuthErrorCode` `RATE_LIMITED`; секунды ожидания сейчас не читаются — добавляется чтение заголовка `Retry-After` (бэкенд его уже отдаёт и выставляет в `exposedHeaders`), экран входа не меняется). `LoginPage` передаёт введённый логин в `state` ссылки.
-- `features/employees`: `password-reset.api.ts`, `password-reset.queries.ts` (`openPasswordResetRequestsQuery({ employeeId? })`, `refetchOnWindowFocus`), мутации `useResetPassword`, `useRejectPasswordResetRequest` (инвалидируют запросы и карточку), компоненты `PasswordResetRequestsBlock`, `PasswordResetRequestBanner`, `ResetPasswordAction`. Диалог временного пароля выносится из `EmployeeCreatePage` в общий компонент фичи `TemporaryPasswordDialog` и используется в обоих местах.
-- Бейдж в `NavMenu`: `features/shell` не импортирует `employees` (фичи не импортируют друг друга) — число передаётся из `AppLayout` пропсом, запрос `openPasswordResetRequestsQuery({ limit: 1 })` выполняется только для `admin`.
+- `features/employees`: `password-reset.api.ts`, `password-reset.queries.ts` (`openPasswordResetRequestsQuery({ employeeId? })`, `refetchOnWindowFocus`), мутации `useResetPassword`, `useRejectPasswordResetRequest` (инвалидируют запросы и карточку), компоненты `PasswordResetRequestsBlock`, `PasswordResetRequestBanner` (только «Отклонить запрос»), `ResetPasswordAction`. Сброс есть только в блоке «Доступ»: `DismissAction` получает слот для `ResetPasswordAction`, `EmployeePage` передаёт его только для активного сотрудника и не своей карточки (`isSelf`). Существующий `TemporaryPasswordDialog` получает необязательные `title` и `description` («Пароль сброшен») и используется в обоих местах.
+- Счётчик у «Сотрудников» в боковой панели: `features/shell` не получает нового импорта `employees` (фичи не импортируют друг друга; существующие `shell → auth/decision` не расширяем) — `Shell` в `router.tsx` выполняет `openPasswordResetRequestsCountQuery()` только для `admin` и передаёт число пропсом `NavMenu`, дальше через `SidebarNav`/`NavDrawer` в `NavSectionList`, где счётчик обобщается с «Очереди» на любой пункт (`CountBadge`, метка на иконке в свёрнутой панели, число в доступном имени ссылки).
 
 ## Risks / Trade-offs
 
@@ -72,7 +72,7 @@ Telegram: форматтер сообщений для неизвестной ц
 - [Выданный до сброса access-token живёт до истечения] → короткий TTL access-токена; refresh-сессии отозваны сразу. Так же устроено увольнение.
 - [Администратор передаёт пароль небезопасным каналом] → вне системы; временный пароль одноразовый по смыслу — требуется смена при первом входе.
 - [Хранилище счётчиков недоступно → лимит не действует] → то же поведение, что у входа, с ошибкой в логе.
-- [Номер миграции может занять параллельный change] → номер берётся при реализации (`ls db/migrations | tail -1`).
+- [Номер миграции `046` может занять параллельный change] → перед реализацией перепроверить `ls db/migrations | tail -1` и взять следующий свободный.
 
 ## Migration Plan
 
