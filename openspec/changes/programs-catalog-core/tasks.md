@@ -6,7 +6,7 @@
 > files: backend/docker-compose.yml
 > frames: —
 
-- [ ] 1.1 В `backend/docker-compose.yml` у сервиса `postgres` заменить образ `pgvector/pgvector:pg17` на `paradedb/paradedb:<последняя 0.26.x>-pg17`. Тег закрепить, `latest` не использовать. Существование тега проверить через `docker manifest inspect`. Volume заменить на `pgdata_paradedb:<PGDATA образа>`, путь взять из `docker image inspect` (для pg17 ожидается `/var/lib/postgresql/data`). В секции `volumes` заменить `pgdata` на `pgdata_paradedb`. `POSTGRES_*`, порт и healthcheck не менять (design.md D11). Без тестов: конфигурация. Готово, когда выполнено всё ниже:
+- [x] 1.1 В `backend/docker-compose.yml` у сервиса `postgres` заменить образ `pgvector/pgvector:pg17` на `paradedb/paradedb:<последняя 0.26.x>-pg17`. Тег закрепить, `latest` не использовать. Существование тега проверить через `docker manifest inspect`. Volume заменить на `pgdata_paradedb:<PGDATA образа>`, путь взять из `docker image inspect` (для pg17 ожидается `/var/lib/postgresql/data`). В секции `volumes` заменить `pgdata` на `pgdata_paradedb`. `POSTGRES_*`, порт и healthcheck не менять (design.md D11). Без тестов: конфигурация. Готово, когда выполнено всё ниже:
   - `docker compose config` проходит;
   - `docker compose up -d postgres` поднимает контейнер на новом volume;
   - `psql` на `localhost:5433` (`audit`/`audit`) возвращает обе строки на `SELECT name FROM pg_available_extensions WHERE name IN ('vector','pg_search')`;
@@ -21,7 +21,7 @@
 > files: backend/db/migrations/044_catalog_extensions.sql; backend/src/database/postgres/catalog-extensions-migration.spec.ts
 > frames: —
 
-- [ ] 2.1 TDD.
+- [x] 2.1 TDD.
   - Тест: после `migrate()` на чистой базе в `pg_extension` есть `vector` и `pg_search`. Повторный `migrate()` проходит без ошибок, число строк `schema_migrations` не меняется.
   - Тесты: `backend/src/database/postgres/catalog-extensions-migration.spec.ts`. Шаблон: своя БД через `PROGRAMS_ETL_TEST_ADMIN_URL`, `describe.skipIf`, как в `vocal-ai-calls-migration.spec.ts`.
   - Реализация: `backend/db/migrations/044_catalog_extensions.sql`. Шапка-комментарий с назначением и откатом. `CREATE EXTENSION IF NOT EXISTS vector;`, затем `CREATE EXTENSION IF NOT EXISTS pg_search;` — порядок важен: `pg_search` зависит от pgvector (design.md D1, D6).
@@ -35,12 +35,12 @@
 > files: backend/db/migrations/045_catalog_dictionaries.sql; backend/src/database/postgres/catalog-dictionaries-migration.spec.ts
 > frames: —
 
-- [ ] 3.1 TDD: таблицы `program_levels`, `study_formats`, `admission_bases`, `course_kinds`.
+- [x] 3.1 TDD: таблицы `program_levels`, `study_formats`, `admission_bases`, `course_kinds`.
   - Колонки: `id SMALLINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY`, `code TEXT NOT NULL UNIQUE`, `name TEXT NOT NULL` (design.md D3).
   - Тест: вставка повторного `code` (`pko` в `study_formats`) отклоняется с кодом ошибки `23505`.
   - Тесты: `backend/src/database/postgres/catalog-dictionaries-migration.spec.ts`. Реализация: `backend/db/migrations/045_catalog_dictionaries.sql`.
   - Готово, когда тесты green и typecheck проходит
-- [ ] 3.2 TDD: seed в той же миграции, `INSERT` по `code`, значения строго из design.md D4. Тест проверяет точные наборы `code`:
+- [x] 3.2 TDD: seed в той же миграции, `INSERT` по `code`, значения строго из design.md D4. Тест проверяет точные наборы `code`:
   - `program_levels` — 6 записей: АСП, БАК, МАГ, СПО, СПЦ, ОРД;
   - `admission_bases` — 4: `grade9`, `grade11`, `spo`, `vo`;
   - `study_formats` — 24: 12 кодов программ (`pko` … `pzo`) и 12 кодов курсов `course_*`;
@@ -57,14 +57,14 @@
 > files: backend/db/migrations/046_catalog_programs.sql; backend/src/database/postgres/catalog-programs-migration.spec.ts
 > frames: —
 
-- [ ] 4.1 TDD: `organisation` (3 поля), `qualification_project` (11 полей), `program_info` (16 полей) — колонки и ограничения строго по design.md D5. Тесты:
+- [x] 4.1 TDD: `organisation` (3 поля), `qualification_project` (11 полей), `program_info` (16 полей) — колонки и ограничения строго по design.md D5. Тесты:
   - повтор `organisation.name` даёт `23505`; пустое имя отклоняется;
   - повтор `(faculty, name)` проекта даёт `23505`, в том числе при `faculty IS NULL` (`NULLS NOT DISTINCT`);
   - `price = -1` отклоняется (`23514`);
   - `program_info` сохраняется с двумя разделами.
   - Тесты: `backend/src/database/postgres/catalog-programs-migration.spec.ts`. Реализация: `backend/db/migrations/046_catalog_programs.sql` (шапка с назначением и откатом).
   - Готово, когда тесты green и typecheck проходит
-- [ ] 4.2 TDD: `programs` (15 полей, design.md D5). Тесты:
+- [x] 4.2 TDD: `programs` (15 полей, design.md D5). Тесты:
   - программа только с `direction` и `profile` сохраняется, `has_government_support = false`;
   - несуществующий `program_level_id` даёт `23503`;
   - удаление `program_info` обнуляет `programs.program_info_id`, то же для `qualification_project`;
@@ -72,7 +72,7 @@
   - индексы под FK `organization_id`, `program_level_id`, `qualification_project_id` существуют (`pg_indexes`).
   - Тесты: тот же spec. Реализация: тот же SQL.
   - Готово, когда тесты green и typecheck проходит
-- [ ] 4.3 TDD: `program_offers` (6 полей) и `offer_prices` (5 полей), design.md D5. Тесты:
+- [x] 4.3 TDD: `program_offers` (6 полей) и `offer_prices` (5 полей), design.md D5. Тесты:
   - повтор «программа, `pko`, `grade11`» даёт `23505`;
   - повтор «программа, `tf`, база NULL» даёт `23505`;
   - `study_format_id IS NULL` отклоняется;
@@ -91,7 +91,7 @@
 > files: backend/db/migrations/047_catalog_courses.sql; backend/src/database/postgres/catalog-courses-migration.spec.ts
 > frames: —
 
-- [ ] 5.1 TDD: `course_info` (12 полей) и `courses` (10 полей), design.md D5. Тесты:
+- [x] 5.1 TDD: `course_info` (12 полей) и `courses` (10 полей), design.md D5. Тесты:
   - курс только с `name` сохраняется (`organization_id`, `course_kind_id` NULL);
   - пустое `name` отклоняется;
   - удаление `course_info` обнуляет `courses.course_info_id`;
@@ -99,7 +99,7 @@
   - индекс `courses (organization_id)` существует.
   - Тесты: `backend/src/database/postgres/catalog-courses-migration.spec.ts`. Реализация: `backend/db/migrations/047_catalog_courses.sql` (шапка с назначением и откатом).
   - Готово, когда тесты green и typecheck проходит
-- [ ] 5.2 TDD: `course_offers` (7 полей) и `course_prices` (4 поля), design.md D5. Тесты:
+- [x] 5.2 TDD: `course_offers` (7 полей) и `course_prices` (4 поля), design.md D5. Тесты:
   - `tariff = 'vip'` отклоняется;
   - `hours = 0` отклоняется;
   - повтор «курс, `default`, форма NULL» даёт `23505`;
@@ -119,19 +119,19 @@
 > files: backend/db/migrations/048_catalog_search_documents.sql; backend/src/database/postgres/catalog-search-documents-migration.spec.ts
 > frames: —
 
-- [ ] 6.1 TDD: таблица `search_documents` (8 полей, design.md D7): `PRIMARY KEY (owner_type, owner_id)`, `CHECK owner_type IN ('program','course')`, непустые `summary` и `content_hash`, `search_tsv tsvector GENERATED ALWAYS AS (to_tsvector('russian', summary)) STORED`, `embedding vector(1536) NULL`, `CHECK (embedding IS NULL OR embedding_model IS NOT NULL)`, `updated_at TIMESTAMPTZ NOT NULL DEFAULT now()`. Тесты:
+- [x] 6.1 TDD: таблица `search_documents` (8 полей, design.md D7): `PRIMARY KEY (owner_type, owner_id)`, `CHECK owner_type IN ('program','course')`, непустые `summary` и `content_hash`, `search_tsv tsvector GENERATED ALWAYS AS (to_tsvector('russian', summary)) STORED`, `embedding vector(1536) NULL`, `CHECK (embedding IS NULL OR embedding_model IS NOT NULL)`, `updated_at TIMESTAMPTZ NOT NULL DEFAULT now()`. Тесты:
   - повтор `(owner_type, owner_id)` даёт `23505`;
   - `owner_type = 'faculty'` отклоняется;
   - `embedding` без `embedding_model` отклоняется;
   - документ без эмбеддинга сохраняется, `search_tsv` непустой.
   - Тесты: `backend/src/database/postgres/catalog-search-documents-migration.spec.ts`. Реализация: `backend/db/migrations/048_catalog_search_documents.sql` (шапка с назначением и откатом).
   - Готово, когда тесты green и typecheck проходит
-- [ ] 6.2 TDD: индекс ParadeDB `search_documents_bm25_idx ON search_documents USING paradedb (owner_id, (summary::pdb.simple('stemmer=russian')))`. Синтаксис сверить с документацией ParadeDB 0.26 через context7 `/websites/paradedb`, раздел Create Index / Stemming. Тесты:
+- [x] 6.2 TDD: индекс ParadeDB `search_documents_bm25_idx ON search_documents USING paradedb (owner_id, (summary::pdb.simple('stemmer=russian')))`. Синтаксис сверить с документацией ParadeDB 0.26 через context7 `/websites/paradedb`, раздел Create Index / Stemming. Тесты:
   - индекс существует, метод доступа `paradedb` (или алиас `bm25`) по `pg_indexes` / `pg_am`;
   - документ со словом «дизайнеры» находится запросом `WHERE summary ||| 'дизайнер'`.
   - Тесты: тот же spec. Реализация: тот же SQL.
   - Готово, когда тесты green и typecheck проходит
-- [ ] 6.3 TDD: `search_documents_embedding_hnsw_idx ON search_documents USING hnsw (embedding vector_cosine_ops)`. Тесты:
+- [x] 6.3 TDD: `search_documents_embedding_hnsw_idx ON search_documents USING hnsw (embedding vector_cosine_ops)`. Тесты:
   - вектор размерности 3 отклоняется (`expected 1536 dimensions`);
   - из трёх документов с векторами 1536 запрос `ORDER BY embedding <=> $1 LIMIT 1` возвращает ближайший;
   - индекс есть в `pg_indexes` с `USING hnsw`.
@@ -152,7 +152,7 @@
   - прогнать мигратор дважды на одной новой базе (`migrate()` из `src/database/postgres/migrator.ts`): второй запуск ничего не применяет;
   - если на 5432 есть `pg_search` (задача 1.2), повторить прогон и там.
   Готово, когда в отчёте есть команды и итоговые строки vitest для обоих запусков
-- [ ] 7.2 Документация в `backend/CLAUDE.md`. Без тестов: документация. Добавить:
+- [x] 7.2 Документация в `backend/CLAUDE.md`. Без тестов: документация. Добавить:
   - раздел «Каталог программ (`price-policy-rag`)»: таблицы миграций 044–048 одной строкой, ссылка на `openspec/changes/programs-catalog-core/design.md` и `field-mapping.md`, строка отката из design.md, Migration Plan;
   - в раздел «Тесты» — требование: тестовой PostgreSQL нужны расширения `vector` и `pg_search` (ParadeDB) и `shared_preload_libraries = 'pg_search'`; dev-БД из `docker compose` их содержит.
   Готово, когда изменения в файле и в нём нет ссылок на несуществующие пути
