@@ -133,6 +133,7 @@ import { ThreadsController } from './interface/http/threads.controller';
                     vocalAi,
                     orchestratorModel: createChatModel(config, ASSISTANT_CONFIG.model),
                     checkpointer,
+                    specWidgets: config.get('CHAT_SPEC_WIDGETS', { infer: true }),
                 }),
         },
         { provide: AgentContextWriterPort, useExisting: AgentProfileFactory },

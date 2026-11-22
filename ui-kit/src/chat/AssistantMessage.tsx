@@ -3,8 +3,8 @@ import { Bell } from '../icons'
 import { MessageAttachments } from './attachments/MessageAttachments'
 import { messageFiles, messageSource } from './attachments/message-files'
 import { cn } from '../lib/cn'
-import { MarkdownText } from './MarkdownText'
 import { RunNotice } from './RunNotice'
+import { AnswerText } from './spec/AnswerText'
 import { useThreadActions } from './thread-context'
 import { ToolFallback, ToolGroupParts } from './ToolGroup'
 
@@ -43,12 +43,8 @@ export function AssistantMessage() {
       )}
       <MessagePrimitive.Parts
         components={{
-          Text: ({ text }) =>
-            text.trim().length > 0 ? (
-              <div className="max-w-[85%] self-start rounded-2xl bg-surface-alt px-[18px] py-3 font-chat text-sm leading-[1.4] break-words text-ink">
-                <MarkdownText text={text} />
-              </div>
-            ) : null,
+          Text: ({ text, status: partStatus }) =>
+            text.trim().length > 0 ? <AnswerText text={text} streaming={partStatus.type === 'running'} /> : null,
           ToolGroup: ToolGroupParts,
           tools: { Fallback: ToolFallback },
         }}

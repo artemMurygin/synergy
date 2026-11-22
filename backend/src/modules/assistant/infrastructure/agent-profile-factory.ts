@@ -21,6 +21,8 @@ export interface AgentProfileFactoryOptions {
     readonly orchestratorModel: BaseChatModel;
     /** Stores the chat history of the top-level agent of every profile. */
     readonly checkpointer: BaseCheckpointSaver;
+    /** Teaches the orchestrator to answer with spec widget blocks; the app profile only. */
+    readonly specWidgets?: boolean;
 }
 
 interface ThreadStateWriter {
@@ -70,7 +72,7 @@ export class AgentProfileFactory implements AgentContextWriterPort {
 
     /** Orchestrator deep agent that delegates to the price, task, meeting and vocal-ai specialists. */
     private buildApp(ctx: AgentRunContext): CapabilityAgent {
-        const { sheetsQa, tasks, meetings, vocalAi, orchestratorModel, checkpointer } =
+        const { sheetsQa, tasks, meetings, vocalAi, orchestratorModel, checkpointer, specWidgets } =
             this.options;
         const capabilities = [sheetsQa, tasks, meetings, vocalAi];
         const subagents = capabilities.map((capability): CompiledSubAgent => ({
@@ -82,7 +84,7 @@ export class AgentProfileFactory implements AgentContextWriterPort {
         return createDeepAgent({
             model: orchestratorModel,
             checkpointer,
-            systemPrompt: buildOrchestratorPrompt(capabilities),
+            systemPrompt: buildOrchestratorPrompt(capabilities, { specWidgets }),
             subagents,
         });
     }

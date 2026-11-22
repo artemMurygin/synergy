@@ -193,6 +193,9 @@ export const envSchema = z
         CHAT_SYSTEM_MESSAGE_RETRY_MS: positiveInt(5000),
         CHAT_SYSTEM_MESSAGE_DEADLINE_MS: positiveInt(600_000),
 
+        // Блоки spec в ответах чата (виджеты, спайк): инструкция в промпте оркестратора
+        CHAT_SPEC_WIDGETS: bool('false'),
+
         OUTBOX_POLL_INTERVAL_MS: z.coerce.number().int().positive().default(1000),
         OUTBOX_BATCH_SIZE: z.coerce.number().int().positive().default(50),
         OUTBOX_MAX_ATTEMPTS: z.coerce.number().int().positive().default(10),

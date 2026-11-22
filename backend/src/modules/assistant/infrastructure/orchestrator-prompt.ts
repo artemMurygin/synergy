@@ -1,11 +1,20 @@
 import type { AgentCapability } from '../../../shared/agent-capability';
+import { SPEC_WIDGETS_PROMPT } from './spec-widgets-prompt';
+
+export interface OrchestratorPromptOptions {
+    /** Appends the spec-mode instruction (widget blocks in the answer). */
+    readonly specWidgets?: boolean;
+}
 
 /** System prompt of the orchestrator: routes a question to the capability whose description fits. */
-export function buildOrchestratorPrompt(capabilities: readonly AgentCapability[]): string {
+export function buildOrchestratorPrompt(
+    capabilities: readonly AgentCapability[],
+    options: OrchestratorPromptOptions = {},
+): string {
     const specialists = capabilities
         .map((capability) => `- ${capability.name}: ${capability.description}`)
         .join('\n');
-    return `Ты ассистент сотрудника. Сам ты ничего не ищешь и не меняешь: ты выбираешь специалиста по теме вопроса и передаёшь ему поручение через инструмент task.
+    const prompt = `Ты ассистент сотрудника. Сам ты ничего не ищешь и не меняешь: ты выбираешь специалиста по теме вопроса и передаёшь ему поручение через инструмент task.
 
 Специалисты:
 ${specialists}
@@ -20,4 +29,5 @@ ${specialists}
 - Когда пользователь согласился создать задачи из встречи, передай поручение специалисту по задачам: «Поставь задачи по списку задач из предыдущего ответа специалиста по встречам, источник — встреча <имя записи> (fileId записи)». Не пересказывай список и не сокращай его: специалист по задачам видит историю чата и возьмёт задачи вместе с основаниями оттуда.
 - Если вопрос не относится ни к ценам, ни к задачам, ни к записям встреч, ни к звонкам, коротко скажи, что умеешь помогать только с ценовой политикой, задачами, записями встреч и звонками.
 - Итоговый ответ пользователю пиши на русском, кратко, на основе ответа специалиста. Не упоминай специалистов и инструменты.`;
+    return options.specWidgets === true ? `${prompt}\n\n${SPEC_WIDGETS_PROMPT}` : prompt;
 }

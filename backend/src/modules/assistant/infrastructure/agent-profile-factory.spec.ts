@@ -19,6 +19,7 @@ vi.mock('deepagents', async (importOriginal) => ({
 
 import { AgentProfileFactory } from './agent-profile-factory';
 import { buildOrchestratorPrompt } from './orchestrator-prompt';
+import { SPEC_WIDGETS_PROMPT } from './spec-widgets-prompt';
 
 interface DeepAgentOptions {
     model: unknown;
@@ -55,8 +56,12 @@ describe('AgentProfileFactory', () => {
     const vocalAi = capability('vocal-ai', 'fork');
     const topLevelAgent = { name: 'orchestrator-agent' };
 
-    function create(registry = new ClientProfileRegistry()): AgentProfileFactory {
+    function create(
+        registry = new ClientProfileRegistry(),
+        specWidgets?: boolean,
+    ): AgentProfileFactory {
         return new AgentProfileFactory({
+            specWidgets,
             registry,
             sheetsQa,
             tasks,
@@ -135,6 +140,32 @@ describe('AgentProfileFactory', () => {
             });
         },
     );
+
+    describe('spec widgets flag', () => {
+        function promptOf(): string {
+            return (createDeepAgent.mock.calls[0][0] as DeepAgentOptions).systemPrompt;
+        }
+
+        it('adds the spec instruction to the orchestrator when the flag is on', () => {
+            create(new ClientProfileRegistry(), true).build('manager-app', ctx);
+
+            expect(promptOf()).toContain(SPEC_WIDGETS_PROMPT);
+            expect(promptOf()).toContain('Table');
+        });
+
+        it('keeps the orchestrator prompt unchanged when the flag is off', () => {
+            create(new ClientProfileRegistry(), false).build('manager-app', ctx);
+
+            expect(promptOf()).toBe(buildOrchestratorPrompt([sheetsQa, tasks, meetings, vocalAi]));
+        });
+
+        it('does not touch the telegram profile even when the flag is on', () => {
+            create(new ClientProfileRegistry(), true).build('telegram', ctx);
+
+            expect(createDeepAgent).not.toHaveBeenCalled();
+            expect(tasks.buildAgent).toHaveBeenCalledWith(ctx, { checkpointer });
+        });
+    });
 
     describe('client telegram (profile telegram)', () => {
         it('returns the tasks capability agent built with the checkpointer', () => {
