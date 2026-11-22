@@ -178,6 +178,7 @@ function buildPlan(
     dims: Plan['dims'],
     measures: Plan['measures'],
     where: readonly FragmentSqlToken[],
+    grouped = true,
 ): Pick<Plan, 'from' | 'conditions' | 'groupBy'> {
     const ids: JoinId[] = [
         ...dims.flatMap((d) => d.def.joins),
@@ -188,6 +189,7 @@ function buildPlan(
     // Группы метрик без метрики: JOIN-ы оценок размножают звонки внутри группы, поэтому
     // звонок попадает в группу один раз (DISTINCT call_id, group_id под алиасом `m`).
     const dedupeGroups =
+        grouped &&
         spec.groupBy.includes('metric_group') &&
         !spec.groupBy.includes('metric') &&
         spec.metricId === undefined;
@@ -298,7 +300,7 @@ async function loadTotals(
     const active = spec.measures
         .filter((m) => m !== 'calls' && !skipped.has(m))
         .map((name) => ({ name, def: MEASURES[name]({ groupCalls: CALLS_COUNT }) }));
-    const plan = buildPlan(spec, ctx, [], active, where);
+    const plan = buildPlan(spec, ctx, [], active, where, false);
     const values = active.map(
         (m, i) => sql.fragment`(${m.def.expr})::float8 AS ${sql.identifier([col('m', i)])}`,
     );

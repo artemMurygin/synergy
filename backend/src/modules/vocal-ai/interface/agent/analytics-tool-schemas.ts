@@ -39,6 +39,10 @@ export const LOOKUP_KINDS = [
 ] as const;
 
 const id = z.string().min(1).max(ID_MAX);
+/** Числовой id справочника из vocal_ai_lookup: в SQL приводится к bigint. */
+const numericId = z
+    .string()
+    .regex(/^\d{1,18}$/, 'ожидается числовой id из vocal_ai_lookup (не название и не код)');
 const name = z.string().min(1).max(NAME_MAX);
 const list = <T extends z.ZodType>(item: T): z.ZodArray<T> => z.array(item).max(MAX_ARRAY);
 
@@ -92,18 +96,18 @@ export const CallFilterInput = z.strictObject({
     problem: z.boolean().optional(),
     metrics: list(
         z.strictObject({
-            metricId: id,
+            metricId: numericId,
             scorePercent: range.optional(),
             score: range.optional(),
             status: z.enum(['failed', 'passed', 'exception']).optional(),
         }),
     ).optional(),
-    metricGroups: list(z.strictObject({ groupId: id, scorePercent: range })).optional(),
+    metricGroups: list(z.strictObject({ groupId: numericId, scorePercent: range })).optional(),
     tags: z
         .strictObject({
-            anyOf: list(id).optional(),
-            allOf: list(id).optional(),
-            noneOf: list(id).optional(),
+            anyOf: list(numericId).optional(),
+            allOf: list(numericId).optional(),
+            noneOf: list(numericId).optional(),
         })
         .optional(),
     fields: z
@@ -125,7 +129,7 @@ export const CallFilterInput = z.strictObject({
                 .array(z.enum(['summaries', 'metric_reasons', 'transcript']))
                 .min(1)
                 .max(3),
-            summaryTypeIds: list(id).optional(),
+            summaryTypeIds: list(numericId).optional(),
         })
         .optional(),
 });
@@ -143,8 +147,8 @@ export const AggregateInput = z.strictObject({
     filter: CallFilterInput.optional(),
     groupBy: z.array(z.enum(DIMENSIONS)).max(AGGREGATION_MAX_GROUP_BY).optional(),
     measures: z.array(z.enum(MEASURES)).max(MEASURES.length).optional(),
-    metricId: id.optional(),
-    tagId: id.optional(),
+    metricId: numericId.optional(),
+    tagId: numericId.optional(),
     having: list(
         z.strictObject({
             measure: z.enum(MEASURES),
@@ -171,7 +175,7 @@ export const GetCallInput = z.strictObject({
     transcript: z
         .strictObject({
             mode: z.enum(TRANSCRIPT_MODES).optional(),
-            metricId: id.optional(),
+            metricId: numericId.optional(),
             query: z.string().min(1).max(QUERY_MAX).optional(),
             window: z.number().int().min(0).max(TRANSCRIPT_MAX_WINDOW).optional(),
         })

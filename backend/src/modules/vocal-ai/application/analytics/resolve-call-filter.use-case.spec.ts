@@ -22,7 +22,7 @@ const EMPLOYEES = [
 
 const REFERENCE = {
     metric: [{ id: 'm1', name: 'Приветствие', kind: 'metric' as const }],
-    tag: [{ id: 'tv1', name: 'Возражение: цена', kind: 'tag' as const }],
+    tag: [{ id: 'tv1', name: 'Цена', kind: 'tag' as const, extra: { tag: 'Возражение' } }],
     summary_type: [{ id: 's1', name: 'Итог звонка', kind: 'summary_type' as const }],
 };
 
@@ -141,7 +141,7 @@ describe('ResolveCallFilterUseCase: справочники и эхо', () => {
         expect(res.filter.metrics).toHaveLength(1);
         const echo = res.echo.toJSON();
         expect(echo.metrics).toEqual(['Приветствие']);
-        expect(echo.tags).toEqual({ anyOf: ['Возражение: цена'] });
+        expect(echo.tags).toEqual({ anyOf: ['Возражение: Цена'] });
         expect(echo.values).toEqual(['саммари: Итог звонка']);
     });
 

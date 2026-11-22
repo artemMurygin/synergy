@@ -29,8 +29,8 @@ describe('CallFilterInput', () => {
                 employees: ['Иванов Иван'],
                 period: { from: '2026-01-01', to: '2026-01-31', by: 'completed' },
                 scorePercent: { min: 50 },
-                metrics: [{ metricId: 'm1', status: 'failed' }],
-                tags: { anyOf: ['t1'] },
+                metrics: [{ metricId: '1', status: 'failed' }],
+                tags: { anyOf: ['11'] },
                 text: { query: 'скидка', in: ['transcript'] },
             }).success,
         ).toBe(true);
@@ -155,5 +155,17 @@ describe('спецификации и ошибки домена', () => {
             transcript: { mode: 'around_metric' },
         });
         expect(() => toSectionsSpec(input)).toThrow(ArgumentInvalidError);
+    });
+});
+
+describe('числовые id справочников', () => {
+    it('отклоняет нечисловой id метрики, группы и тега', () => {
+        expect(CallFilterInput.safeParse({ metrics: [{ metricId: 'm1' }] }).success).toBe(false);
+        expect(
+            CallFilterInput.safeParse({ metricGroups: [{ groupId: 'Скрипт', scorePercent: {} }] })
+                .success,
+        ).toBe(false);
+        expect(CallFilterInput.safeParse({ tags: { anyOf: ['Горячий'] } }).success).toBe(false);
+        expect(CallFilterInput.safeParse({ metrics: [{ metricId: '12' }] }).success).toBe(true);
     });
 });

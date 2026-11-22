@@ -110,7 +110,8 @@ export class ResolveCallFilterUseCase {
     ): Promise<{ keys: string[] | null; names: string[] } | Failure> {
         if (values.length === 0) return { keys: null, names: [] };
         const snapshot = await this.org.snapshot();
-        if (snapshot.departmentByEmail.size === 0) return { kind: 'org_structure_missing' };
+        const known = await this.query.anyEmployeeKnown([...snapshot.departmentByEmail.keys()]);
+        if (!known) return { kind: 'org_structure_missing' };
 
         const ids: string[] = [];
         const names: string[] = [];
@@ -141,11 +142,18 @@ export class ResolveCallFilterUseCase {
             const items = await this.query.lookupReference(kind, id, undefined, LOOKUP_LIMIT);
             const item = items.find((i: LookupItem) => i.id === id);
             if (item === undefined) missing.push(id);
-            else names.push(item.name);
+            else names.push(displayName(kind, item));
         }
         if (missing.length > 0) return { kind: 'not_found', what: kind, values: missing };
         return { names };
     }
+}
+
+/** Для значения тега в описании фильтра - «Тег: значение»; название тега лежит в extra.tag. */
+function displayName(kind: ReferenceKind, item: LookupItem): string {
+    if (kind !== 'tag') return item.name;
+    const tag = item.extra?.tag;
+    return typeof tag === 'string' && tag !== '' ? `${tag}: ${item.name}` : item.name;
 }
 
 function pickEmployee(

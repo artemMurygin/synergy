@@ -11,6 +11,47 @@ function compact(value: unknown): unknown {
     return value;
 }
 
+interface ArrayPath {
+    path: string[];
+    len: number;
+}
+
+function arrayPaths(obj: Record<string, unknown>, prefix: string[]): ArrayPath[] {
+    const result: ArrayPath[] = [];
+    for (const [k, v] of Object.entries(obj)) {
+        const path = [...prefix, k];
+        if (Array.isArray(v)) result.push({ path, len: v.length });
+        else if (typeof v === 'object' && v !== null) {
+            result.push(...arrayPaths(v as Record<string, unknown>, path));
+        }
+    }
+    return result;
+}
+
+/** Копия с усечёнными массивами; у вложенного объекта с усечённым массивом ставится `total`. */
+function withKept(
+    obj: Record<string, unknown>,
+    prefix: string[],
+    keep: ReadonlyMap<string, number>,
+    lengths: ReadonlyMap<string, number>,
+): Record<string, unknown> {
+    const out: Record<string, unknown> = {};
+    let cut: number | undefined;
+    for (const [k, v] of Object.entries(obj)) {
+        const path = [...prefix, k];
+        const id = path.join('\u0000');
+        if (Array.isArray(v)) {
+            const n = keep.get(id) ?? v.length;
+            out[k] = v.slice(0, n);
+            if (n < v.length && prefix.length > 0) cut = lengths.get(id);
+        } else if (typeof v === 'object' && v !== null) {
+            out[k] = withKept(v as Record<string, unknown>, path, keep, lengths);
+        } else out[k] = v;
+    }
+    if (cut !== undefined && out.total === undefined) out.total = cut;
+    return out;
+}
+
 /** Укладывает ответ тула в предел символов: компактный JSON, усечение целыми записями. */
 export const ToolResponseBudget = {
     fit(payload: unknown, maxChars: number): string {
@@ -18,47 +59,47 @@ export const ToolResponseBudget = {
         const full = JSON.stringify(data);
         if (full.length <= maxChars) return full;
 
-        const obj: Record<string, unknown> =
+        const root: Record<string, unknown> =
             typeof data === 'object' && data !== null && !Array.isArray(data)
                 ? (data as Record<string, unknown>)
                 : { items: data };
 
-        // Усекаем самый длинный массив верхнего уровня.
-        let key: string | null = null;
-        let keyLen = -1;
-        for (const [k, v] of Object.entries(obj)) {
-            if (Array.isArray(v)) {
-                const len = JSON.stringify(v).length;
-                if (len > keyLen) {
-                    key = k;
-                    keyLen = len;
-                }
-            }
-        }
-
-        if (key !== null) {
-            const arr = obj[key] as unknown[];
-            const total = typeof obj.total === 'number' ? obj.total : arr.length;
-            const build = (n: number): string =>
-                JSON.stringify({
-                    ...obj,
-                    [key]: arr.slice(0, n),
-                    truncated: true,
-                    total,
-                    hint: TRUNCATION_HINT,
-                });
+        // Массивы на любой глубине (реплики лежат в transcript.lines): самые длинные - первыми.
+        const paths = arrayPaths(root, []).sort((a, b) => b.len - a.len);
+        const lengths = new Map<string, number>(paths.map((p) => [p.path.join('\u0000'), p.len]));
+        const keep = new Map<string, number>(lengths);
+        const build = (): string => {
+            const copy = withKept(root, [], keep, lengths);
+            const topTotal = typeof root.total === 'number' ? root.total : undefined;
+            const firstTop = paths.find((p) => p.path.length === 1);
+            return JSON.stringify({
+                ...copy,
+                truncated: true,
+                ...(topTotal === undefined && firstTop !== undefined
+                    ? { total: firstTop.len }
+                    : {}),
+                hint: TRUNCATION_HINT,
+            });
+        };
+        for (const { path, len } of paths) {
+            const id = path.join('\u0000');
             let lo = 0;
-            let hi = arr.length;
+            let hi = len;
             while (lo < hi) {
                 const mid = Math.ceil((lo + hi) / 2);
-                if (build(mid).length <= maxChars) lo = mid;
+                keep.set(id, mid);
+                if (build().length <= maxChars) lo = mid;
                 else hi = mid - 1;
             }
-            const result = build(lo);
-            if (result.length <= maxChars) return result;
+            keep.set(id, lo);
+            if (lo > 0 || build().length <= maxChars) {
+                const result = build();
+                if (result.length <= maxChars) return result;
+            }
         }
 
-        const total = key !== null ? (obj[key] as unknown[]).length : undefined;
+        const topArray = paths.find((p) => p.path.length === 1);
+        const total = topArray?.len;
         for (const minimal of [
             { truncated: true, total, hint: TRUNCATION_HINT },
             { truncated: true, total },

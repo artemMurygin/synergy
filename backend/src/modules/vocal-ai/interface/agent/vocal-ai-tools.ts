@@ -81,7 +81,7 @@ const GET_CALL_DESCRIPTION =
     'Карточка одного звонка по разделам. Вход: callId, sections[] (main|metrics|groups|tags|summaries|transcript; по умолчанию main), ' +
     'transcript {mode: full|around_metric|around_query, metricId (для around_metric), query (для around_query), window 0..10 (по умолчанию 2)}. ' +
     'around_* возвращают до 60 реплик вокруг места, full до 400 реплик с усечением. Если транскрипция ещё не загружена, вернётся not_loaded. ' +
-    'Пример: {"callId":12345,"sections":["metrics","transcript"],"transcript":{"mode":"around_metric","metricId":"m1","window":2}}. Внешний VocalAI API не вызывается.';
+    'Пример: {"callId":12345,"sections":["metrics","transcript"],"transcript":{"mode":"around_metric","metricId":"101","window":2}}. Внешний VocalAI API не вызывается.';
 
 type Json = Record<string, unknown>;
 

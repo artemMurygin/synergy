@@ -45,4 +45,33 @@ describe('ToolResponseBudget', () => {
             ).toBeLessThanOrEqual(max);
         }
     });
+
+    it('вложенные реплики get_call усекаются, карточка и разделы остаются', () => {
+        const lines = Array.from({ length: 400 }, (_, i) => ({
+            i,
+            t: `реплика номер ${String(i)} ${'x'.repeat(60)}`,
+        }));
+        const out = ToolResponseBudget.fit(
+            {
+                found: true,
+                callId: 7,
+                sections: { main: { project: 'p' } },
+                transcript: { lines },
+            },
+            12000,
+        );
+        expect(out.length).toBeLessThanOrEqual(12000);
+        const parsed = z
+            .looseObject({
+                truncated: z.boolean(),
+                hint: z.string(),
+                sections: z.looseObject({ main: z.unknown() }),
+                transcript: z.looseObject({ lines: z.array(z.unknown()), total: z.number() }),
+            })
+            .parse(JSON.parse(out));
+        expect(parsed.transcript.total).toBe(400);
+        expect(parsed.transcript.lines.length).toBeGreaterThan(0);
+        expect(parsed.transcript.lines.length).toBeLessThan(400);
+        expect(parsed.sections.main).toEqual({ project: 'p' });
+    });
 });

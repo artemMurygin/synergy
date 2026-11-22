@@ -43,7 +43,8 @@ export class AggregateCallsUseCase {
         let snapshot: OrgSnapshot | null = null;
         if (needsOrg) {
             snapshot = await this.org.snapshot();
-            if (snapshot.departmentByEmail.size === 0) return { kind: 'org_structure_missing' };
+            const known = await this.query.anyEmployeeKnown([...snapshot.departmentByEmail.keys()]);
+            if (!known) return { kind: 'org_structure_missing' };
         }
 
         const { rows, totals, totalRows } = await this.query.aggregate(

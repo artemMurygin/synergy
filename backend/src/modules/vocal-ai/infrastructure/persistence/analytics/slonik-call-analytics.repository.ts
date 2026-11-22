@@ -18,7 +18,7 @@ import { AnalyticsQueryTimeoutError } from '../../../domain/errors';
 import type { CallAnalyticsQueryPort } from '../../../domain/ports/call-analytics-query.port';
 import type { CallId } from '../../../domain/value-objects/call-id.value-object';
 import { aggregateCalls } from './analytics-aggregate.query';
-import { findEmployees, lookupReference } from './analytics-lookup.query';
+import { anyEmployeeKnown, findEmployees, lookupReference } from './analytics-lookup.query';
 import { unsupportedProblemRuleProjects } from './analytics-problem-rule.query';
 import { getSections } from './analytics-sections.query';
 import { searchCalls } from './analytics-search.query';
@@ -93,6 +93,10 @@ export class SlonikCallAnalyticsRepository implements CallAnalyticsQueryPort {
 
     findEmployees(query: string, limit: number): Promise<EmployeeCandidate[]> {
         return this.runReadOnly((c) => findEmployees(c, query, limit));
+    }
+
+    anyEmployeeKnown(keys: readonly string[]): Promise<boolean> {
+        return this.runReadOnly((c) => anyEmployeeKnown(c, keys));
     }
 
     lookupReference(

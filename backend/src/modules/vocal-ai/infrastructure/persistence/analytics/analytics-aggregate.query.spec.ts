@@ -195,6 +195,21 @@ describeWithAnalyticsDb('aggregateCalls', (getDb) => {
         expect(result.rows[0].measures.avg_score_pct).toBeCloseTo(60);
     });
 
+    it('группа метрик: итог не размножается по числу групп звонка', async () => {
+        const db = getDb();
+        await db.metricGroup({ groupId: 100, projectId: 'p1', name: 'Группа А' });
+        await db.metricGroup({ groupId: 101, projectId: 'p1', name: 'Группа Б' });
+        await db.exec('UPDATE vocal_ai_metrics SET group_id = 100 WHERE metric_id = 10');
+        await db.metric({ metricId: 20, projectId: 'p1', groupId: 101 });
+        await db.metricScore({ callId: 1, metricId: 20, scoreValue: 1, maxScore: 10 });
+        const result = await run({
+            groupBy: ['metric_group'],
+            measures: ['calls', 'sum_duration'],
+        });
+        expect(result.totals.calls).toBe(5);
+        expect(result.totals.measures.sum_duration).toBe(1500);
+    });
+
     it('department без снимка оргструктуры - ошибка', async () => {
         await expect(run({ groupBy: ['department'] })).rejects.toThrow(/оргструктур/i);
     });

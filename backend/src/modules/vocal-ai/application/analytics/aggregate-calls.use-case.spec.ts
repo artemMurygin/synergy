@@ -72,6 +72,19 @@ describe('AggregateCallsUseCase', () => {
         expect(query.aggregate).not.toHaveBeenCalled();
     });
 
+    it('возвращает org_structure_missing, если сотрудники звонков не сопоставлены с отделом', async () => {
+        const stranger = OrgSnapshot.create({
+            departments: [{ id: 'd1', name: 'Отдел продаж' }],
+            departmentByEmail: new Map([['nobody@other.test', 'd1']]),
+        });
+        const { query, useCase } = setup(stranger);
+        const res = await useCase.execute({}, spec(['department']));
+        expect(res.kind).toBe('org_structure_missing');
+        const filtered = await useCase.execute({ departments: ['Отдел продаж'] }, spec());
+        expect(filtered.kind).toBe('org_structure_missing');
+        expect(query.aggregate).not.toHaveBeenCalled();
+    });
+
     it('не берёт снимок оргструктуры без отдела в фильтре и группировке', async () => {
         const { query, useCase, snapshots } = setup();
         const res = await useCase.execute({}, spec(['employee']));

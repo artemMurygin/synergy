@@ -41,6 +41,14 @@ export class FakeCallAnalyticsQuery implements CallAnalyticsQueryPort {
         return Promise.resolve(found.slice(0, limit));
     }
 
+    anyEmployeeKnown(keys: readonly string[]): Promise<boolean> {
+        const wanted = new Set(keys.map((k) => k.toLowerCase()));
+        const known = (this.options.employees ?? []).some((e) =>
+            wanted.has((e.managerId ?? e.key).toLowerCase()),
+        );
+        return Promise.resolve(known);
+    }
+
     lookupReference(
         kind: ReferenceKind,
         query: string,
