@@ -21,9 +21,9 @@ import {
     type SummaryGateway,
 } from './commands';
 import { ORG_NAMES, PROGRAM_LEVELS } from './design-match';
-import type { Header } from './header';
+import { HEADER_OFFSET, type Header } from './header';
 import type { CellLink, CellWrite, GridCell, SheetGrid } from './sheet-merge';
-import type { FieldInfo } from './summary-table';
+import { SUMMARY, type FieldInfo } from './summary-table';
 import { columnIndex, type BookData } from './types';
 
 // ---------- фикстуры ----------
@@ -88,7 +88,9 @@ function programsGrid(withService = true): SheetGrid {
     const groups = ['Паспорт', '', '', '', '', '', '', '', 'Цены', 'Описание (МБ)', '', 'Служебные', ''].slice(0, ids.length);
     const titles = ids.map((id) => id.split('.').at(-1) ?? id);
     const design = ['ПРГ-0001', 'Синергия', 'СПО', 'Дизайн', '', '', '54.02.01', 'Дизайнер', '300 000', 'текст МБ', 'МБ СПО!2', 'design-expert', 'проверено экспертом'];
-    return toGrid([groups, ids.map(() => ''), titles, ids, withService ? design : design.slice(0, -2)]);
+    // строка 1 — подпись схемы B, шапка 2–5, данные с 6-й
+    const entity = ids.map((id) => (id === 'program.id' ? 'programs.id' : ''));
+    return toGrid([entity, groups, ids.map(() => ''), titles, ids, withService ? design : design.slice(0, -2)]);
 }
 
 const dictionaryGrid = (): SheetGrid =>
@@ -144,7 +146,7 @@ class FakeSummary implements SummaryGateway {
 
     async writeHeader(sheet: string, header: Header): Promise<void> {
         this.writes++;
-        header.rows.forEach((cells, r) => cells.forEach((value, c) => this.set(sheet, r, c, { value })));
+        header.rows.forEach((cells, r) => cells.forEach((value, c) => this.set(sheet, HEADER_OFFSET + r, c, { value })));
     }
 }
 
@@ -170,7 +172,7 @@ const read = async <T>(file: string): Promise<T> => JSON.parse(await readFile(jo
 const write = (file: string, data: unknown): Promise<void> => writeFile(join(dir, '01-spo', file), JSON.stringify(data));
 const cell = (sheet: string, r: number, id: string): string => {
     const rows = summary.grids[sheet];
-    return rows[r - 1]?.[rows[3].findIndex((c) => c.value === id)]?.value ?? '';
+    return rows[r - 1]?.[rows[SUMMARY.headerIdRow - 1].findIndex((c) => c.value === id)]?.value ?? '';
 };
 
 async function preparedBatch(): Promise<void> {
@@ -204,7 +206,7 @@ async function preparedBatch(): Promise<void> {
 // ---------- тесты ----------
 
 describe('header', () => {
-    it('выгружает строку 4 и словарь в fields.json', async () => {
+    it('выгружает строку ID шапки (5) и словарь в fields.json', async () => {
         const result = await headerCommand(deps, { batch: '01-spo' });
         const fields = await read<FieldInfo[]>('fields.json');
         expect(result.fields).toBe(IDS.length);
@@ -261,7 +263,7 @@ describe('merge', () => {
             { manifestId: 'ЦП!СПО!R29', programId: 'ПРГ-0001', existing: true },
             { manifestId: 'ЦП!СПО!R30', programId: 'ПРГ-0002', existing: false },
         ]);
-        expect(plan.plan).toEqual({ appendRowsAt: 6, newRows: 1, originRows: 6 });
+        expect(plan.plan).toEqual({ appendRowsAt: 7, newRows: 1, originRows: 6 });
         expect(plan.result.divergent).toBe(1);
     });
 
@@ -270,11 +272,11 @@ describe('merge', () => {
         await validateCommand(deps, { batch: '01-spo' });
         await mergeCommand(deps, { batch: '01-spo', dryRun: false });
         const sheet = 'Программы (новая шапка)';
-        expect(cell(sheet, 6, 'program.id')).toBe('ПРГ-0002');
-        expect(cell(sheet, 6, 'offer.price')).toBe('310 000');
-        expect(cell(sheet, 6, 'service.batch')).toBe('01-spo');
-        expect(cell(sheet, 6, 'service.review_status')).toBe('черновик');
-        expect(cell(sheet, 5, 'offer.price')).toBe('300 000');
+        expect(cell(sheet, 7, 'program.id')).toBe('ПРГ-0002');
+        expect(cell(sheet, 7, 'offer.price')).toBe('310 000');
+        expect(cell(sheet, 7, 'service.batch')).toBe('01-spo');
+        expect(cell(sheet, 7, 'service.review_status')).toBe('черновик');
+        expect(cell(sheet, 6, 'offer.price')).toBe('300 000');
         const origin = summary.grids['Происхождение'].map((r) => r.map((c) => c.value));
         expect(origin).toContainEqual(['ПРГ-0001', 'offer.price', '290 000', 'ЦП!СПО!H29', 'разобрано', 'расходится с таблицей', '01-spo']);
         expect(await readFile(join(dir, '01-spo', 'origin.csv'), 'utf8')).toContain('ПРГ-0002,offer.price,310 000,ЦП!СПО!H30,разобрано,,01-spo');
@@ -330,8 +332,12 @@ describe('add-fields', () => {
         ]);
         const result = await addFieldsCommand(deps, { batch: '01-spo', dryRun: false });
         expect(result.added).toEqual([{ id: 'offer.price_next', column: 'J' }]);
-        const ids = summary.grids['Программы (новая шапка)'][3].map((c) => c.value);
+        const ids = summary.grids['Программы (новая шапка)'][4].map((c) => c.value);
         expect(ids.slice(8, 11)).toEqual(['offer.price', 'offer.price_next', 'content.about']);
+        // строка-подпись схемы B не перезаписана шапкой, у новой колонки подпись пустая
+        const entity = summary.grids['Программы (новая шапка)'][SUMMARY.entityRow - 1].map((c) => c.value);
+        expect(entity[0]).toBe('programs.id');
+        expect(entity[9] ?? '').toBe('');
         const dict = summary.grids['Словарь полей'].map((r) => r.map((c) => c.value));
         expect(dict.find((r) => r[0] === 'content.about')?.[1]).toBe('K');
         expect(dict.at(-1)?.slice(0, 2)).toEqual(['offer.price_next', 'J']);
@@ -343,7 +349,7 @@ describe('add-fields: продолжение прерванного запуск
         { id: 'offer.price_next', group: 'Цены', subgroup: '', title: 'Цена след. лет', meaning: 'Цена со 2-го года', type: 'деньги, ₽', source: 'ЦП: СПО!H', example: '255 000' },
     ];
 
-    it('колонки уже вставлены, шапка не записана: колонки повторно не вставляются, данные строк 5+ не трогаются', async () => {
+    it('колонки уже вставлены, шапка не записана: колонки повторно не вставляются, данные строк 6+ не трогаются', async () => {
         await headerCommand(deps, { batch: '01-spo' });
         await write('new-fields.approved.json', approved);
         await summary.insertColumns('Программы (новая шапка)', 9, 1); // прошлый запуск упал после insertDimension
@@ -352,8 +358,8 @@ describe('add-fields: продолжение прерванного запуск
         expect(result.reused).toEqual(['J']);
         expect(result.writes.map((w) => w.op)).not.toContain('insertColumns');
         const rows = summary.grids['Программы (новая шапка)'];
-        expect(rows[3].map((c) => c.value).slice(8, 11)).toEqual(['offer.price', 'offer.price_next', 'content.about']);
-        expect(rows[4].map((c) => c.value).slice(8, 11)).toEqual(['300 000', '', 'текст МБ']);
+        expect(rows[4].map((c) => c.value).slice(8, 11)).toEqual(['offer.price', 'offer.price_next', 'content.about']);
+        expect(rows[5].map((c) => c.value).slice(8, 11)).toEqual(['300 000', '', 'текст МБ']);
         const dict = summary.grids['Словарь полей'].map((r) => r.map((c) => c.value));
         expect(dict.find((r) => r[0] === 'content.about')?.[1]).toBe('K');
         expect(dict.at(-1)?.slice(0, 2)).toEqual(['offer.price_next', 'J']);
@@ -393,15 +399,15 @@ describe('merge --deferred', () => {
         const plan = await mergeDeferredCommand(deps, { batch: '01-spo', dryRun: true });
         expect(summary.writes).toBe(writesBefore);
         expect(plan.deferred).toBe(3);
-        expect(plan.written.map((w) => [w.programId, w.fieldId, w.cell])).toEqual([['ПРГ-0002', 'offer.new', 'J7']]);
+        expect(plan.written.map((w) => [w.programId, w.fieldId, w.cell])).toEqual([['ПРГ-0002', 'offer.new', 'J8']]);
         expect(plan.existingProgram.map((e) => e.programId)).toEqual(['ПРГ-0001']);
         expect(plan.noColumnByField).toEqual({ 'offer.rejected': 1 });
 
         const originBefore = summary.grids['Происхождение'].length;
         const report = await mergeDeferredCommand(deps, { batch: '01-spo', dryRun: false });
         expect(report.originRows).toBe(2);
-        expect(cell(sheet, 7, 'offer.new')).toBe('275 000');
-        expect(cell(sheet, 5, 'offer.new')).toBe(''); // строка дизайна (D7) не трогается
+        expect(cell(sheet, 8, 'offer.new')).toBe('275 000');
+        expect(cell(sheet, 6, 'offer.new')).toBe(''); // строка дизайна (D7) не трогается
         const origin = summary.grids['Происхождение'].map((r) => r.map((c) => c.value));
         expect(origin.length).toBe(originBefore + 2);
         expect(origin).toContainEqual(['ПРГ-0002', 'offer.new', '275 000', 'ЦП!СПО!H30', 'разобрано', '', '01-spo']);
@@ -419,12 +425,12 @@ describe('merge --deferred', () => {
     it('занятая ячейка не перезаписывается', async () => {
         await mergedWithDeferred();
         const sheet = 'Программы (новая шапка)';
-        const column = summary.grids[sheet][3].findIndex((c) => c.value === 'offer.new');
-        summary.grids[sheet][5][column] = { value: 'правка эксперта' };
+        const column = summary.grids[sheet][4].findIndex((c) => c.value === 'offer.new');
+        summary.grids[sheet][6][column] = { value: 'правка эксперта' };
         const report = await mergeDeferredCommand(deps, { batch: '01-spo', dryRun: false });
         expect(report.written).toEqual([]);
         expect(report.nonEmpty).toMatchObject([{ programId: 'ПРГ-0002', actual: 'правка эксперта' }]);
-        expect(cell(sheet, 6, 'offer.new')).toBe('правка эксперта');
+        expect(cell(sheet, 7, 'offer.new')).toBe('правка эксперта');
     });
 
     it('без merge.json — ошибка', async () => {
@@ -461,9 +467,9 @@ describe('fix (точечные правки по проверке)', () => {
         const plan = await fixCommand(deps, { batch: '01-spo', file, dryRun: true });
         expect(summary.writes).toBe(writesBefore);
         expect(plan.written.map((w) => [w.programId, w.fieldId, w.cell])).toEqual([
-            ['ПРГ-0002', 'content.about', 'J6'],
-            ['ПРГ-0002', 'program.profile', 'F6'],
-            ['ПРГ-0001', 'program.profile', 'F5'],
+            ['ПРГ-0002', 'content.about', 'J7'],
+            ['ПРГ-0002', 'program.profile', 'F7'],
+            ['ПРГ-0001', 'program.profile', 'F6'],
         ]);
         expect(plan.nonEmpty).toMatchObject([{ programId: 'ПРГ-0001', fieldId: 'program.qualification', actual: 'Дизайнер' }]);
         expect(plan.notFound).toMatchObject([{ programId: 'ПРГ-0009' }]);
@@ -471,17 +477,17 @@ describe('fix (точечные правки по проверке)', () => {
 
         const report = await fixCommand(deps, { batch: '01-spo', file, dryRun: false });
         expect(report.originRows).toBe(3);
-        expect(cell(SHEET, 6, 'content.about')).toBe('Исправлено');
-        expect(cell(SHEET, 5, 'program.profile')).toBe('Дизайн-профиль');
-        expect(cell(SHEET, 5, 'program.qualification')).toBe('Дизайнер');
+        expect(cell(SHEET, 7, 'content.about')).toBe('Исправлено');
+        expect(cell(SHEET, 6, 'program.profile')).toBe('Дизайн-профиль');
+        expect(cell(SHEET, 6, 'program.qualification')).toBe('Дизайнер');
         const origin = summary.grids['Происхождение'].map((r) => r.map((c) => c.value));
         expect(origin).toContainEqual(['ПРГ-0002', 'content.about', 'Исправлено', 'ЦП!МБ СПО!F3', 'по ссылке', NOTE, '01-spo']);
         expect((await reconcileCommand(deps, { batch: '01-spo' })).ok).toBe(true);
 
         // правка программы дизайна сверяется: ручное изменение ячейки видно
-        summary.grids[SHEET][4][summary.grids[SHEET][3].findIndex((c) => c.value === 'program.profile')] = { value: 'сбито' };
+        summary.grids[SHEET][5][summary.grids[SHEET][4].findIndex((c) => c.value === 'program.profile')] = { value: 'сбито' };
         expect((await reconcileCommand(deps, { batch: '01-spo' })).mismatches).toMatchObject([{ programId: 'ПРГ-0001', fieldId: 'program.profile' }]);
-        summary.grids[SHEET][4][summary.grids[SHEET][3].findIndex((c) => c.value === 'program.profile')] = { value: 'Дизайн-профиль' };
+        summary.grids[SHEET][5][summary.grids[SHEET][4].findIndex((c) => c.value === 'program.profile')] = { value: 'Дизайн-профиль' };
 
         const again = await fixCommand(deps, { batch: '01-spo', file, dryRun: false });
         expect(again.written).toEqual([]);
@@ -505,7 +511,7 @@ describe('fix (точечные правки по проверке)', () => {
         const file = await fixFile('fixes-dash-empty.json', [clear]);
         const report = await fixCommand(deps, { batch: '01-spo', file, dryRun: false });
         expect(report.written).toMatchObject([{ programId: 'ПРГ-0001', fieldId: 'program.qualification', actual: 'Дизайнер', value: '' }]);
-        expect(cell(SHEET, 5, 'program.qualification')).toBe('');
+        expect(cell(SHEET, 6, 'program.qualification')).toBe('');
         expect(summary.grids['Происхождение'].map((r) => r.map((c) => c.value))).toContainEqual(['ПРГ-0001', 'program.qualification', '', 'ЦП!СПО!D29', 'разобрано', clear.note, '01-spo']);
         expect((await reconcileCommand(deps, { batch: '01-spo' })).ok).toBe(true);
         expect((await fixCommand(deps, { batch: '01-spo', file, dryRun: false })).alreadyWritten).toHaveLength(1);
@@ -561,17 +567,17 @@ describe('validate|merge --supplement (дозаполнение «Вуза» и 
         const plan = await mergeSupplementCommand(deps, { batch: '01-spo', dryRun: true });
         expect(summary.writes).toBe(writesBefore);
         expect(plan.written.map((w) => [w.programId, w.fieldId, w.cell])).toEqual([
-            ['ПРГ-0002', 'org.name', 'B6'],
-            ['ПРГ-0002', 'program.level', 'C6'],
+            ['ПРГ-0002', 'org.name', 'B7'],
+            ['ПРГ-0002', 'program.level', 'C7'],
         ]);
         expect(plan.existingProgram).toEqual([]);
 
         const originBefore = summary.grids['Происхождение'].length;
         const report = await mergeSupplementCommand(deps, { batch: '01-spo', dryRun: false });
         expect(report.originRows).toBe(2);
-        expect(cell(SHEET, 6, 'org.name')).toBe('Синергия');
-        expect(cell(SHEET, 6, 'program.level')).toBe('СПО');
-        expect(cell(SHEET, 5, 'org.name')).toBe('Синергия'); // строка дизайна как была
+        expect(cell(SHEET, 7, 'org.name')).toBe('Синергия');
+        expect(cell(SHEET, 7, 'program.level')).toBe('СПО');
+        expect(cell(SHEET, 6, 'org.name')).toBe('Синергия'); // строка дизайна как была
         const origin = summary.grids['Происхождение'].map((r) => r.map((c) => c.value));
         expect(origin.length).toBe(originBefore + 2);
         expect(origin).toContainEqual(['ПРГ-0002', 'program.level', 'СПО', 'ЦП!СПО!B28', 'выведено', 'по листу-источнику ЦП!СПО (факультет «ФАКУЛЬТЕТ ДИЗАЙНА м. Сокол»)', '01-spo']);
@@ -587,11 +593,11 @@ describe('validate|merge --supplement (дозаполнение «Вуза» и 
         await mergedWithSupplement();
         await expect(mergeSupplementCommand(deps, { batch: '01-spo', dryRun: true })).rejects.toThrow(/validate --supplement/);
         await validateCommand(deps, { batch: '01-spo', supplement: { fields: FIELDS } });
-        const column = summary.grids[SHEET][3].findIndex((c) => c.value === 'program.level');
-        summary.grids[SHEET][5][column] = { value: 'Бак' };
+        const column = summary.grids[SHEET][4].findIndex((c) => c.value === 'program.level');
+        summary.grids[SHEET][6][column] = { value: 'Бак' };
         const report = await mergeSupplementCommand(deps, { batch: '01-spo', dryRun: false });
         expect(report.nonEmpty).toMatchObject([{ programId: 'ПРГ-0002', fieldId: 'program.level', actual: 'Бак', value: 'СПО' }]);
-        expect(cell(SHEET, 6, 'program.level')).toBe('Бак');
+        expect(cell(SHEET, 7, 'program.level')).toBe('Бак');
         expect(report.written.map((w) => w.fieldId)).toEqual(['org.name']);
     });
 });
@@ -609,10 +615,10 @@ describe('service-columns (3.2)', () => {
         const result = await serviceColumnsCommand(deps, { dryRun: false });
         expect(result.designRows).toBe(1);
         const sheet = 'Программы (новая шапка)';
-        expect(summary.grids[sheet][0][11].value).toBe('Служебные');
-        expect(summary.grids[sheet][2].slice(11, 13).map((c) => c.value)).toEqual(['Пачка', 'Статус проверки']);
-        expect(cell(sheet, 5, 'service.batch')).toBe('design-expert');
-        expect(cell(sheet, 5, 'service.review_status')).toBe('проверено экспертом');
+        expect(summary.grids[sheet][1][11].value).toBe('Служебные');
+        expect(summary.grids[sheet][3].slice(11, 13).map((c) => c.value)).toEqual(['Пачка', 'Статус проверки']);
+        expect(cell(sheet, 6, 'service.batch')).toBe('design-expert');
+        expect(cell(sheet, 6, 'service.review_status')).toBe('проверено экспертом');
         expect(summary.grids['Словарь полей'].map((r) => r[0]?.value)).toEqual(['ID поля', 'service.batch', 'service.review_status']);
         const again = await serviceColumnsCommand(deps, { dryRun: false });
         expect(again).toMatchObject({ added: [], designRows: 0 });

@@ -1,16 +1,17 @@
-import { SERVICE_GROUP, type DictionaryField, type LayoutColumn } from './header';
+import { SERVICE_GROUP, SHEET_ROWS, type DictionaryField, type LayoutColumn } from './header';
 import { BATCH_COLUMN, STATUS_COLUMN, type SheetGrid } from './sheet-merge';
 import { columnLetter } from './types';
 
-/** Сводная таблица «Копия ЦП (NEW)»: листы, строка ID полей, первая строка данных. */
+/** Сводная таблица «Копия ЦП (NEW)»: листы, строка-подпись, строка ID полей, первая строка данных (`SHEET_ROWS`). */
 export const SUMMARY = {
     spreadsheetId: '1uHnEo8FusfoCwIveHuWWb1SmYrv00---xwj_2vkhE9Q',
     programsSheet: 'Программы (новая шапка)',
     dictionarySheet: 'Словарь полей',
     originSheet: 'Происхождение',
     idFieldId: 'program.id',
-    headerIdRow: 4,
-    firstDataRow: 5,
+    entityRow: SHEET_ROWS.entityRow,
+    headerIdRow: SHEET_ROWS.idRow,
+    firstDataRow: SHEET_ROWS.firstDataRow,
 } as const;
 
 /** Пачка строк дизайна, перенесённых экспертом до инструментов. */
@@ -40,7 +41,7 @@ export const SERVICE_FIELDS: readonly DictionaryField[] = [
     },
 ];
 
-/** Колонка листа программ по шапке: ID поля (строка 4), группа и подгруппа (строки 1–2 с протяжкой), заголовок (строка 3). */
+/** Колонка листа по шапке: ID поля (`SHEET_ROWS.idRow`), группа и подгруппа (с протяжкой), заголовок. */
 export interface HeaderColumn {
     readonly index: number;
     readonly column: string;
@@ -53,8 +54,8 @@ export interface HeaderColumn {
 const cellValue = (grid: SheetGrid, row: number, col: number): string => grid.rows[row - 1]?.[col]?.value ?? '';
 
 /**
- * Колонки шапки листа программ. Группа протягивается вправо до следующего непустого значения строки 1,
- * подгруппа — внутри группы до следующего непустого значения строки 2 (объединённые ячейки отдают значение
+ * Колонки шапки листа. Группа протягивается вправо до следующего непустого значения строки групп,
+ * подгруппа — внутри группы до следующего непустого значения строки подгрупп (объединённые ячейки отдают значение
  * только в первой ячейке).
  */
 export function headerColumns(grid: SheetGrid, idRow: number = SUMMARY.headerIdRow): HeaderColumn[] {
@@ -65,14 +66,14 @@ export function headerColumns(grid: SheetGrid, idRow: number = SUMMARY.headerIdR
     let group = '';
     let subgroup = '';
     for (let c = 0; c < width; c++) {
-        const groupCell = cellValue(grid, 1, c).trim();
+        const groupCell = cellValue(grid, SHEET_ROWS.groupRow, c).trim();
         if (groupCell !== '') {
             group = groupCell;
             subgroup = '';
         }
-        const subCell = cellValue(grid, 2, c).trim();
+        const subCell = cellValue(grid, SHEET_ROWS.subgroupRow, c).trim();
         if (subCell !== '') subgroup = subCell;
-        columns.push({ index: c, column: columnLetter(c), id: ids[c].value.trim(), group, subgroup, title: cellValue(grid, 3, c) });
+        columns.push({ index: c, column: columnLetter(c), id: ids[c].value.trim(), group, subgroup, title: cellValue(grid, SHEET_ROWS.titleRow, c) });
     }
     return columns;
 }
@@ -150,7 +151,7 @@ export function fieldKind(type: string): 'number' | 'text' {
     return /деньги|^число/i.test(type.trim()) ? 'number' : 'text';
 }
 
-/** Поля по строке 4 листа программ, дополненные смыслом, типом, значениями и источниками из словаря. */
+/** Поля по строке ID шапки листа, дополненные смыслом, типом, значениями и источниками из словаря. */
 export function fieldsOf(programs: SheetGrid, dictionary: SheetGrid, sheet: string = SUMMARY.programsSheet): FieldInfo[] {
     const byId = new Map<string, readonly string[]>();
     for (const row of dictionary.rows.slice(1)) {

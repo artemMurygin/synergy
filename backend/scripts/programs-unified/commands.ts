@@ -12,7 +12,7 @@ import { buildCoverageReport, type BatchEntry, type CoverageReport } from './cov
 import { designProgramsOf, designSheetOf, dictionaryValuesOf, matchDesignPrograms, type DesignMatchResult, type DictionaryValues } from './design-match';
 import { designProvenance, provenanceOriginRow, summarizeProvenance, type ProvenanceEntry } from './design-provenance';
 import { buildChunkInputs, chunkFile, headerRowsOf, type ChunkInput } from './extract-input';
-import { applyFieldInsertion, buildHeader, insertFields, type DictionaryField, type Header, type HeaderGateway, type LayoutColumn } from './header';
+import { applyFieldInsertion, buildHeader, HEADER_OFFSET, insertFields, SHEET_ROWS, type DictionaryField, type Header, type HeaderGateway, type LayoutColumn } from './header';
 import { buildManifest, type Manifest, type ManifestProgram } from './manifest';
 import { mbRowsOf, type MbLinkOptions } from './price-mb-link';
 import { reconcile, type ReconcileReport } from './reconcile';
@@ -191,7 +191,7 @@ function rowCellsOf(loaded: LoadedBook): (sheet: string, row: number) => readonl
 
 /**
  * Шапку можно перегенерировать (`buildHeader`), только если она совпадает с живой: иначе вставка колонок
- * испортила бы строки 1–4, которые эксперт правил руками.
+ * испортила бы строки шапки, которые эксперт правил руками. Строка-подпись (`SHEET_ROWS.entityRow`) не сравнивается.
  */
 export function assertHeaderReproducible(grid: SheetGrid, columns: readonly HeaderColumn[]): void {
     const { layout, dictionary } = layoutOf(columns);
@@ -199,8 +199,8 @@ export function assertHeaderReproducible(grid: SheetGrid, columns: readonly Head
     const diffs: string[] = [];
     rows.forEach((row, r) => {
         row.forEach((value, c) => {
-            const actual = grid.rows[r]?.[c]?.value ?? '';
-            if (actual.trim() !== value.trim()) diffs.push(`${columnLetter(c)}${r + 1}: «${actual}» -> «${value}»`);
+            const actual = grid.rows[HEADER_OFFSET + r]?.[c]?.value ?? '';
+            if (actual.trim() !== value.trim()) diffs.push(`${columnLetter(c)}${HEADER_OFFSET + r + 1}: «${actual}» -> «${value}»`);
         });
     });
     if (diffs.length > 0) throw new Error(`Шапка не воспроизводится из словаря, запись остановлена:\n${diffs.slice(0, 20).join('\n')}`);
@@ -917,20 +917,21 @@ function withoutColumns(grid: SheetGrid, drop: readonly number[]): SheetGrid {
 }
 
 /**
- * Колонки-заготовки: пустой ID в строке 4 внутри шапки. Их оставляет прерванный `add-fields` (колонки уже вставлены,
+ * Колонки-заготовки: пустой ID в строке ID внутри шапки. Их оставляет прерванный `add-fields` (колонки уже вставлены,
  * шапка не записана). Колонка с пустым ID, но с непустыми ячейками — ошибка: это не заготовка.
  */
 export function placeholderColumns(grid: SheetGrid, columns: readonly HeaderColumn[]): number[] {
     const empty = columns.filter((c) => c.id === '').map((c) => c.index);
     for (const c of empty) {
-        const r = grid.rows.findIndex((row) => (row[c]?.value ?? '').trim() !== '');
+        // строка-подпись схемы B ведётся руками и данными колонки не считается
+        const r = grid.rows.findIndex((row, i) => i + 1 !== SHEET_ROWS.entityRow && (row[c]?.value ?? '').trim() !== '');
         if (r !== -1) throw new Error(`Колонка ${columnLetter(c)} без ID поля, но с данными (${columnLetter(c)}${r + 1}): запись остановлена`);
     }
     return empty;
 }
 
 /**
- * Вставка полей (D2): колонки в конец своей группы, шапка 1–4, строки словаря и пересчёт букв колонок в словаре.
+ * Вставка полей (D2): колонки в конец своей группы, четыре строки шапки, строки словаря и пересчёт букв колонок в словаре.
  * Если прошлый запуск успел вставить колонки, но не записал шапку, и пустые колонки стоят ровно там, куда встали бы
  * новые поля, — колонки повторно не вставляются, дописывается только шапка и словарь.
  */
@@ -1157,7 +1158,7 @@ export interface InitTargetReport {
 }
 
 /**
- * Целевой лист второго прогона (D12): лист с начальной шапкой (паспорт записи, строки 1–4) и строки словаря
+ * Целевой лист второго прогона (D12): лист с начальной шапкой (паспорт записи, строки шапки под строкой-подписью) и строки словаря
  * с колонкой «Целевой лист». Уже заполненную шапку не трогает (повторный запуск ничего не пишет); остальные
  * поля добавляет `add-fields` (D2). Лист программ и «Лист2» не трогаются.
  */

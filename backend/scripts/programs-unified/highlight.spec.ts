@@ -21,14 +21,14 @@ describe('highlightCommand', () => {
     it('находит строки по ID в колонке A и заливает их на листе программ', async () => {
         const gateway = new FakeGateway(['ПРГ-0001', 'ПРГ-0002', 'ПРГ-0003']);
         const report = await highlightCommand(gateway, { programs: ['ПРГ-0003', 'ПРГ-0001'], color: 'yellow', dryRun: false });
-        expect(report.rows).toEqual([{ programId: 'ПРГ-0003', row: 7 }, { programId: 'ПРГ-0001', row: 5 }]);
-        expect(gateway.calls).toEqual([{ sheet: SUMMARY.programsSheet, rows: [7, 5], color: HIGHLIGHT_COLORS.yellow }]);
+        expect(report.rows).toEqual([{ programId: 'ПРГ-0003', row: 8 }, { programId: 'ПРГ-0001', row: 6 }]);
+        expect(gateway.calls).toEqual([{ sheet: SUMMARY.programsSheet, rows: [8, 6], color: HIGHLIGHT_COLORS.yellow }]);
     });
 
     it('--dry-run: только план, без записи', async () => {
         const gateway = new FakeGateway(['ПРГ-0001']);
         const report = await highlightCommand(gateway, { programs: ['ПРГ-0001'], color: 'yellow', dryRun: true });
-        expect(report.rows).toEqual([{ programId: 'ПРГ-0001', row: 5 }]);
+        expect(report.rows).toEqual([{ programId: 'ПРГ-0001', row: 6 }]);
         expect(gateway.calls).toHaveLength(0);
     });
 

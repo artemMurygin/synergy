@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { buildHeader } from './header';
+import { buildHeader, SHEET_ROWS } from './header';
 import type { SheetGrid } from './sheet-merge';
 import { fieldKind, fieldsOf, headerColumns, layoutOf, maxProgramNumber, programId } from './summary-table';
 
 const grid = (...rows: string[][]): SheetGrid => ({ rows: rows.map((r) => r.map((value) => ({ value }))) });
 
 const programs = grid(
+    ['programs.id', 'organizations.name', 'program_offers.available (ПКО, любая база)', '', ''],
     ['Паспорт', '', 'Форма: ПКО', '', ''],
     ['', '', 'Форма', 'База: 9', ''],
     ['ID', 'Вуз', 'Есть', 'Цена', 'Срок'],
@@ -27,10 +28,18 @@ describe('headerColumns', () => {
         ]);
     });
 
-    it('buildHeader по восстановленной раскладке воспроизводит строки 1–4', () => {
+    it('buildHeader по восстановленной раскладке воспроизводит строки шапки 2–5 (строка 1 — подпись схемы B)', () => {
         const { layout, dictionary } = layoutOf(headerColumns(programs));
         const { rows } = buildHeader(layout, dictionary);
-        expect(rows).toEqual(programs.rows.slice(0, 4).map((r) => r.slice(0, 5).map((c) => c.value)));
+        expect(rows).toEqual(programs.rows.slice(1, 5).map((r) => r.slice(0, 5).map((c) => c.value)));
+    });
+});
+
+describe('строки листа', () => {
+    it('строка-подпись над шапкой: шапка 2–5, ID полей в строке 5, данные с 6-й', () => {
+        expect(SHEET_ROWS).toEqual({ entityRow: 1, groupRow: 2, subgroupRow: 3, titleRow: 4, idRow: 5, firstDataRow: 6 });
+        // подпись схемы B в строке 1 не попадает в группу колонки
+        expect(headerColumns(programs)[0]).toMatchObject({ id: 'program.id', group: 'Паспорт', title: 'ID' });
     });
 });
 

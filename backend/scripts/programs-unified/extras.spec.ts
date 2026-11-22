@@ -23,7 +23,7 @@ import {
 } from './commands';
 import { durationsIn, isCanonicalDuration, normalizeDuration } from './duration';
 import { buildChunkInputs, type ChunkInput } from './extract-input';
-import type { Header } from './header';
+import { HEADER_OFFSET, type Header } from './header';
 import { buildManifest } from './manifest';
 import { linkPriceToMb, mbRowsOf, TRUSTED_LINK_NOTE } from './price-mb-link';
 import type { PlanEntry } from './registry-plan';
@@ -187,7 +187,7 @@ describe('целевые листы и ID записей', () => {
 
     it('словарь полей фильтруется по колонке «Целевой лист» (пусто — лист программ)', () => {
         const sheet = TARGETS.courses.sheet;
-        const grid = toGrid([['Продукт'], [''], ['Название'], ['product.name']]);
+        const grid = toGrid([['products.name'], ['Продукт'], [''], ['Название'], ['product.name']]);
         const dictionary = toGrid([
             ['ID поля'],
             ['product.name', 'A', '', '', '', '', '', 'смысл программ', 'текст'],
@@ -317,7 +317,7 @@ class FakeSummary implements SummaryGateway {
     }
 
     async writeHeader(sheet: string, header: Header): Promise<void> {
-        header.rows.forEach((cells, r) => cells.forEach((value, c) => this.set(sheet, r, c, { value })));
+        header.rows.forEach((cells, r) => cells.forEach((value, c) => this.set(sheet, HEADER_OFFSET + r, c, { value })));
     }
 }
 
@@ -347,7 +347,7 @@ describe('команды: целевой лист курсов (КРС)', () => 
 
     beforeEach(async () => {
         dir = await mkdtemp(join(tmpdir(), 'pu-extras-'));
-        const programs = toGrid([['Паспорт'], [''], ['ID'], ['program.id'], ['ПРГ-0001']]);
+        const programs = toGrid([['programs.id'], ['Паспорт'], [''], ['ID'], ['program.id'], ['ПРГ-0001']]);
         summary = new FakeSummary({
             [SUMMARY.programsSheet]: programs.rows.map((r) => [...r]),
             [SUMMARY.dictionarySheet]: toGrid([['ID поля', 'Колонка (новый лист)'], ['program.id', 'A']]).rows.map((r) => [...r]),
@@ -381,11 +381,13 @@ describe('команды: целевой лист курсов (КРС)', () => 
         expect(summary.grids[COURSES]).toBeUndefined();
 
         await initTargetCommand(deps, { target: 'courses', dryRun: false });
-        expect(summary.grids[COURSES][3].map((c) => c.value)).toEqual(TARGETS.courses.initialFields.map((f) => f.id));
+        // шапка — под строкой-подписью: строка 1 пуста, ID полей в строке 5
+        expect(summary.grids[COURSES][0]).toEqual([]);
+        expect(summary.grids[COURSES][4].map((c) => c.value)).toEqual(TARGETS.courses.initialFields.map((f) => f.id));
         const dict = summary.grids[SUMMARY.dictionarySheet];
         expect(dict[0][15].value).toBe('Целевой лист');
         expect(dict.filter((r) => r[15]?.value === COURSES)).toHaveLength(TARGETS.courses.initialFields.length);
-        expect(summary.grids[SUMMARY.programsSheet]).toHaveLength(5);
+        expect(summary.grids[SUMMARY.programsSheet]).toHaveLength(6);
 
         const again = await initTargetCommand(deps, { target: 'courses', dryRun: false });
         expect(again).toMatchObject({ created: false, headerWritten: false, dictionaryRows: 0, writes: [] });
@@ -428,13 +430,13 @@ describe('команды: целевой лист курсов (КРС)', () => 
 
         const merge = await mergeCommand(deps, { batch: '1b-01', dryRun: false });
         expect(merge.assigned).toEqual([{ manifestId: 'ДПО МТИ!Общий реестр!R4', programId: 'КРС-0001', existing: false }]);
-        const ids = summary.grids[COURSES][3].map((c) => c.value);
-        const created = summary.grids[COURSES][4];
+        const ids = summary.grids[COURSES][4].map((c) => c.value);
+        const created = summary.grids[COURSES][5];
         expect(created[ids.indexOf('product.id')].value).toBe('КРС-0001');
         expect(created[ids.indexOf('product.duration')].value).toBe('4 мес');
         expect(created[ids.indexOf('service.batch')].value).toBe('1b-01');
         expect(summary.grids[SUMMARY.originSheet].at(-1)?.[0].value).toBe('КРС-0001');
-        expect(summary.grids[SUMMARY.programsSheet]).toHaveLength(5);
+        expect(summary.grids[SUMMARY.programsSheet]).toHaveLength(6);
         expect((await reconcileCommand(deps, { batch: '1b-01' })).ok).toBe(true);
     });
 

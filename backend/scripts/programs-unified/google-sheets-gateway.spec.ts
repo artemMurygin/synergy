@@ -45,7 +45,7 @@ describe('GoogleSheetsGateway.appendRows', () => {
 });
 
 describe('GoogleSheetsGateway.writeHeader', () => {
-    it('снимает объединения только в ширине шапки и пишет её одним batchUpdate', async () => {
+    it('снимает объединения только в ширине шапки и пишет её одним batchUpdate под строкой-подписью', async () => {
         const calls: Call[] = [];
         const gateway = new GoogleSheetsGateway('book', tokens, fakeFetch(calls));
         await gateway.writeHeader('Программы', {
@@ -55,9 +55,9 @@ describe('GoogleSheetsGateway.writeHeader', () => {
         const writes = calls.filter((c) => c.method !== 'GET');
         expect(writes).toHaveLength(1);
         const [unmerge, values, merge] = writes[0].body.requests;
-        expect(unmerge.unmergeCells.range).toEqual({ sheetId: 42, startRowIndex: 0, endRowIndex: 3, startColumnIndex: 0, endColumnIndex: 2 });
-        expect(values.updateCells.range).toMatchObject({ startRowIndex: 0, endRowIndex: 4, startColumnIndex: 0, endColumnIndex: 2 });
-        expect(merge.mergeCells.range).toEqual({ sheetId: 42, startRowIndex: 0, endRowIndex: 1, startColumnIndex: 0, endColumnIndex: 2 });
+        expect(unmerge.unmergeCells.range).toEqual({ sheetId: 42, startRowIndex: 1, endRowIndex: 4, startColumnIndex: 0, endColumnIndex: 2 });
+        expect(values.updateCells.range).toMatchObject({ startRowIndex: 1, endRowIndex: 5, startColumnIndex: 0, endColumnIndex: 2 });
+        expect(merge.mergeCells.range).toEqual({ sheetId: 42, startRowIndex: 1, endRowIndex: 2, startColumnIndex: 0, endColumnIndex: 2 });
     });
 });
 

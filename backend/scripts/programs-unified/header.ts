@@ -2,9 +2,9 @@
 export interface DictionaryField {
     readonly id: string;
     readonly group: string;
-    /** Подзаголовок (строка 2 шапки); пустая строка, если нет. */
+    /** Подзаголовок (строка подгруппы шапки); пустая строка, если нет. */
     readonly subgroup: string;
-    /** Заголовок для человека (строка 3 шапки). */
+    /** Заголовок для человека (строка заголовков шапки). */
     readonly title: string;
     readonly meaning: string;
     readonly type: string;
@@ -12,13 +12,30 @@ export interface DictionaryField {
     readonly example: string;
 }
 
+/**
+ * Строки целевого листа сводной таблицы (1-based). Строка 1 — подпись «в какую сущность и поле БД уходит колонка»
+ * (схема B, `openspec/explore/catalog-schema-b-mapping.md`), её ведут руками; инструменты её не пишут и не читают.
+ * Шапка — четыре строки под ней: группа, подгруппа, заголовок, ID поля. Данные — со следующей строки.
+ */
+export const SHEET_ROWS = {
+    entityRow: 1,
+    groupRow: 2,
+    subgroupRow: 3,
+    titleRow: 4,
+    idRow: 5,
+    firstDataRow: 6,
+} as const;
+
+/** 0-based индекс первой строки шапки на листе: `Header.rows[i]` пишется в строку листа `HEADER_OFFSET + i + 1`. */
+export const HEADER_OFFSET = SHEET_ROWS.groupRow - 1;
+
 export interface LayoutColumn {
     readonly id: string;
     readonly group: string;
 }
 
 export interface HeaderMerge {
-    /** 0-based индекс строки шапки (0..2). */
+    /** 0-based индекс строки внутри шапки (0 — группа, 1 — подгруппа); строка листа — `HEADER_OFFSET + row + 1`. */
     readonly row: number;
     readonly startColumn: number;
     /** Включительно. */
@@ -26,7 +43,7 @@ export interface HeaderMerge {
 }
 
 export interface Header {
-    /** Четыре строки: группа, подгруппа, заголовок, ID поля. */
+    /** Четыре строки: группа, подгруппа, заголовок, ID поля (на листе — строки `SHEET_ROWS.groupRow`…`SHEET_ROWS.idRow`). */
     readonly rows: string[][];
     readonly merges: HeaderMerge[];
 }
@@ -67,7 +84,7 @@ function mergeRuns(row: readonly string[], rowIndex: number, groupKeys: readonly
     return merges;
 }
 
-/** Генерирует строки 1–4 шапки и объединения ячеек (D2). Служебные колонки идут после групп. */
+/** Генерирует четыре строки шапки и объединения ячеек (D2). Служебные колонки идут после групп. */
 export function buildHeader(
     layout: readonly LayoutColumn[],
     dictionary: readonly DictionaryField[],
@@ -127,14 +144,14 @@ export function splitMergesAtFrozen(merges: readonly HeaderMerge[], frozenColumn
     });
 }
 
-/** Операции над живым листом шапки: вставка колонок и запись строк 1–4 с объединениями. */
+/** Операции над живым листом шапки: вставка колонок и запись строк шапки (под строкой-подписью) с объединениями. */
 export interface HeaderGateway {
     /**
      * Вставляет `count` пустых колонок перед колонкой `index` (0-based): данные правее сдвигаются. Вставка внутри
      * закреплённой зоны увеличивает число закреплённых колонок на `count`.
      */
     insertColumns(sheet: string, index: number, count: number): Promise<void>;
-    /** Записывает строки шапки с первой строки листа и пересоздаёт объединения (не через границу закреплённых колонок). */
+    /** Записывает строки шапки со строки `SHEET_ROWS.groupRow` (строку-подпись не трогает) и пересоздаёт объединения (не через границу закреплённых колонок). */
     writeHeader(sheet: string, header: Header): Promise<void>;
 }
 

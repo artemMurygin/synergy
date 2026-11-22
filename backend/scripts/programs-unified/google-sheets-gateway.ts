@@ -1,6 +1,6 @@
 import type { TokenProvider } from './google-auth';
 import { argSeparatorOf, type ArgSeparator, type RegistryGateway, type RegistrySheetState } from './registry';
-import { splitMergesAtFrozen, type Header, type HeaderGateway } from './header';
+import { HEADER_OFFSET, splitMergesAtFrozen, type Header, type HeaderGateway } from './header';
 import type { RgbColor, RowHighlightGateway } from './highlight';
 import type { CellLink, CellWrite, SheetGrid, SheetsGateway } from './sheet-merge';
 
@@ -185,7 +185,8 @@ export class GoogleSheetsGateway implements SheetsGateway, HeaderGateway, Regist
     }
 
     /**
-     * Шапка одним batchUpdate: снять объединения строк 1–3 в ширине шапки, записать строки 1–4, объединить заново.
+     * Шапка одним batchUpdate: снять объединения строк шапки (кроме строки ID) в ширине шапки, записать четыре строки
+     * шапки со строки `SHEET_ROWS.groupRow`, объединить заново. Строка-подпись над шапкой не трогается.
      * Объединения разбиваются по границе закреплённых колонок (Sheets API не объединяет через неё).
      */
     async writeHeader(sheet: string, header: Header): Promise<void> {
@@ -194,17 +195,17 @@ export class GoogleSheetsGateway implements SheetsGateway, HeaderGateway, Regist
         const data = cellRows(header.rows);
         const width = data[0]?.values.length ?? 0;
         await this.batchUpdate([
-            { unmergeCells: { range: { sheetId, startRowIndex: 0, endRowIndex: header.rows.length - 1, startColumnIndex: 0, endColumnIndex: width } } },
+            { unmergeCells: { range: { sheetId, startRowIndex: HEADER_OFFSET, endRowIndex: HEADER_OFFSET + header.rows.length - 1, startColumnIndex: 0, endColumnIndex: width } } },
             {
                 updateCells: {
-                    range: { sheetId, startRowIndex: 0, endRowIndex: header.rows.length, startColumnIndex: 0, endColumnIndex: width },
+                    range: { sheetId, startRowIndex: HEADER_OFFSET, endRowIndex: HEADER_OFFSET + header.rows.length, startColumnIndex: 0, endColumnIndex: width },
                     rows: data,
                     fields: 'userEnteredValue',
                 },
             },
             ...splitMergesAtFrozen(header.merges, props.frozenColumnCount).map((m) => ({
                 mergeCells: {
-                    range: { sheetId, startRowIndex: m.row, endRowIndex: m.row + 1, startColumnIndex: m.startColumn, endColumnIndex: m.endColumn + 1 },
+                    range: { sheetId, startRowIndex: HEADER_OFFSET + m.row, endRowIndex: HEADER_OFFSET + m.row + 1, startColumnIndex: m.startColumn, endColumnIndex: m.endColumn + 1 },
                     mergeType: 'MERGE_ALL',
                 },
             })),

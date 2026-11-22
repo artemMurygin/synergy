@@ -69,7 +69,7 @@ export interface MergeResult {
     readonly divergent: number;
 }
 
-/** ID служебных полей в строке 4 (заголовки для человека — «Пачка» и «Статус проверки»). */
+/** ID служебных полей в строке ID шапки (заголовки для человека — «Пачка» и «Статус проверки»). */
 export const BATCH_COLUMN = 'service.batch';
 export const STATUS_COLUMN = 'service.review_status';
 export const STATUS_DRAFT = 'черновик';

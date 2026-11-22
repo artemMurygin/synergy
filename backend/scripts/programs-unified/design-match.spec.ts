@@ -78,6 +78,7 @@ describe('designProgramsOf', () => {
         const ids = ['program.id', 'org.name', 'program.level', 'program.specialty', 'program.direction', 'program.profile', 'program.direction_code', 'program.qualification', 'service.batch'];
         const grid: SheetGrid = {
             rows: [
+                [{ value: 'programs.id' }],
                 [{ value: 'Паспорт' }],
                 [],
                 [],
@@ -87,7 +88,7 @@ describe('designProgramsOf', () => {
             ],
         };
         const designs = designProgramsOf(grid);
-        expect(designs.map((d) => [d.programId, d.name, d.code, d.row])).toEqual([['ПРГ-0001', 'Дизайн Дизайнер', '54.02.01', 5]]);
+        expect(designs.map((d) => [d.programId, d.name, d.code, d.row])).toEqual([['ПРГ-0001', 'Дизайн Дизайнер', '54.02.01', 6]]);
     });
 });
 
@@ -96,6 +97,7 @@ describe('dictionaryValuesOf', () => {
         const ids = ['program.id', 'org.name', 'program.level', 'program.form', 'service.batch', 'service.review_status'];
         const grid: SheetGrid = {
             rows: [
+                ['programs.id', '', '', '', 'не переносим', ''],
                 ['Паспорт', '', '', '', 'Служебные', ''],
                 ['', '', '', '', '', ''],
                 ids,
