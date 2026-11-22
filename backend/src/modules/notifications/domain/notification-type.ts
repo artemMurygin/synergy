@@ -13,6 +13,7 @@ export const NOTIFICATION_TYPES = [
     'bug.reported',
     'bug.status-changed',
     'bug.comment-added',
+    'password-reset.requested',
 ] as const;
 
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];

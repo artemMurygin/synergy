@@ -24,13 +24,16 @@ export class ApiError extends Error {
   readonly code: string | null
   /** The `fileId` field of a file error body (the file at fault), null when absent. */
   readonly fileId: string | null
+  /** Whole seconds from the `Retry-After` header; null when absent or not an integer. */
+  readonly retryAfterSeconds: number | null
 
   constructor(
     kind: ApiErrorKind,
     message: string,
     status: number | null = null,
     code: string | null = null,
-    fileId: string | null = null
+    fileId: string | null = null,
+    retryAfterSeconds: number | null = null
   ) {
     super(message)
     this.name = 'ApiError'
@@ -38,6 +41,7 @@ export class ApiError extends Error {
     this.status = status
     this.code = code
     this.fileId = fileId
+    this.retryAfterSeconds = retryAfterSeconds
   }
 }
 
@@ -50,7 +54,11 @@ export function unexpectedResponseError(): ApiError {
 }
 
 /** Builds an ApiError from an HTTP status and the raw (possibly JSON) body text; shared by fetch and XHR callers. */
-export function apiErrorFrom(status: number, body: string | null | undefined): ApiError {
+export function apiErrorFrom(
+  status: number,
+  body: string | null | undefined,
+  retryAfterSeconds: number | null = null
+): ApiError {
   let message = `Сервер ответил ошибкой ${String(status)}`
   let code: string | null = null
   let fileId: string | null = null
@@ -68,7 +76,12 @@ export function apiErrorFrom(status: number, body: string | null | undefined): A
   } catch {
     // the body is empty or not JSON; the status line stays
   }
-  return new ApiError(KIND_BY_STATUS[status] ?? 'unexpected', message, status, code, fileId)
+  return new ApiError(KIND_BY_STATUS[status] ?? 'unexpected', message, status, code, fileId, retryAfterSeconds)
+}
+
+function parseRetryAfter(value: string | null): number | null {
+  const trimmed = value?.trim() ?? ''
+  return /^\d+$/.test(trimmed) ? Number(trimmed) : null
 }
 
 /** Converts a non-2xx response into an ApiError. */
@@ -79,5 +92,5 @@ export async function toApiError(response: Response): Promise<ApiError> {
   } catch {
     // an unreadable body leaves the status line
   }
-  return apiErrorFrom(response.status, text)
+  return apiErrorFrom(response.status, text, parseRetryAfter(response.headers.get('Retry-After')))
 }

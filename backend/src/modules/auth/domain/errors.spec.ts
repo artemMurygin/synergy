@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
+    AuthErrorCode,
+    EmployeeDismissedError,
+    OwnPasswordResetForbiddenError,
+    PasswordResetRequestAlreadyOpenError,
+    PasswordResetRequestClosedError,
+    PasswordResetRequestNotFoundError,
     DepartmentNameTakenError,
     DepartmentNotEmptyError,
     DepartmentNotFoundError,
@@ -21,5 +27,24 @@ describe('auth directory errors', () => {
     ])('%s carries its code', (error, code) => {
         expect(error.code).toBe(code);
         expect(error).toBeInstanceOf(Error);
+    });
+});
+
+describe('password reset errors', () => {
+    it.each([
+        [new PasswordResetRequestNotFoundError(), 'PASSWORD_RESET_REQUEST_NOT_FOUND'],
+        [new PasswordResetRequestClosedError(), 'PASSWORD_RESET_REQUEST_CLOSED'],
+        [new EmployeeDismissedError(), 'EMPLOYEE_DISMISSED'],
+        [new OwnPasswordResetForbiddenError(), 'OWN_PASSWORD_RESET_FORBIDDEN'],
+    ])('%s carries its code', (error, code) => {
+        expect(error.code).toBe(code);
+        expect(error).toBeInstanceOf(Error);
+    });
+
+    it('the internal already-open error is not in AuthErrorCode', () => {
+        expect(new PasswordResetRequestAlreadyOpenError()).toBeInstanceOf(Error);
+        expect(Object.values(AuthErrorCode)).not.toContain(
+            new PasswordResetRequestAlreadyOpenError().code,
+        );
     });
 });

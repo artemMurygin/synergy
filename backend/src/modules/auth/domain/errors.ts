@@ -21,6 +21,10 @@ export const AuthErrorCode = {
     EmployeeNotFound: 'EMPLOYEE_NOT_FOUND',
     DepartmentNotFound: 'DEPARTMENT_NOT_FOUND',
     ProfileIncomplete: 'PROFILE_INCOMPLETE',
+    PasswordResetRequestNotFound: 'PASSWORD_RESET_REQUEST_NOT_FOUND',
+    PasswordResetRequestClosed: 'PASSWORD_RESET_REQUEST_CLOSED',
+    EmployeeDismissed: 'EMPLOYEE_DISMISSED',
+    OwnPasswordResetForbidden: 'OWN_PASSWORD_RESET_FORBIDDEN',
 } as const;
 
 export class InvalidCredentialsError extends BaseError {
@@ -180,5 +184,46 @@ export class ProfileIncompleteError extends BaseError {
 
     constructor() {
         super('The employee has no profile yet: last name and first name are required');
+    }
+}
+
+export class PasswordResetRequestNotFoundError extends BaseError {
+    readonly code = AuthErrorCode.PasswordResetRequestNotFound;
+
+    constructor() {
+        super('Password reset request not found');
+    }
+}
+
+export class PasswordResetRequestClosedError extends BaseError {
+    readonly code = AuthErrorCode.PasswordResetRequestClosed;
+
+    constructor() {
+        super('Password reset request is already closed');
+    }
+}
+
+export class EmployeeDismissedError extends BaseError {
+    readonly code = AuthErrorCode.EmployeeDismissed;
+
+    constructor() {
+        super('The employee is dismissed');
+    }
+}
+
+export class OwnPasswordResetForbiddenError extends BaseError {
+    readonly code = AuthErrorCode.OwnPasswordResetForbidden;
+
+    constructor() {
+        super('An administrator cannot reset their own password');
+    }
+}
+
+/** Internal: the unique index on open requests fired; never reaches HTTP, so it has no AuthErrorCode. */
+export class PasswordResetRequestAlreadyOpenError extends BaseError {
+    readonly code = 'PASSWORD_RESET_REQUEST_ALREADY_OPEN';
+
+    constructor() {
+        super('An open password reset request already exists for the employee');
     }
 }

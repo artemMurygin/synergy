@@ -90,3 +90,20 @@ describe('apiErrorFrom', () => {
     expect(tooBig.kind).toBe('unexpected')
   })
 })
+
+describe('toApiError Retry-After', () => {
+  const with429 = (headers: Record<string, string>) =>
+    new Response(JSON.stringify({ message: 'slow' }), { status: 429, headers })
+
+  it('reads whole seconds from Retry-After', async () => {
+    expect((await toApiError(with429({ 'Retry-After': '270' }))).retryAfterSeconds).toBe(270)
+  })
+
+  it('is null without the header', async () => {
+    expect((await toApiError(with429({}))).retryAfterSeconds).toBeNull()
+  })
+
+  it.each(['soon', '-5', '1.5', ''])('is null for garbage %j', async (value) => {
+    expect((await toApiError(with429({ 'Retry-After': value }))).retryAfterSeconds).toBeNull()
+  })
+})

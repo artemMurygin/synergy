@@ -11,16 +11,19 @@ export type AuthErrorCode = 'INVALID_CREDENTIALS' | 'RATE_LIMITED' | 'UNAVAILABL
 export class AuthError extends Error {
   readonly code: AuthErrorCode
   readonly cause: ApiError
+  /** Seconds until a retry is allowed (RATE_LIMITED with a `Retry-After` header). */
+  readonly retryAfterSeconds?: number
 
   constructor(code: AuthErrorCode, cause: ApiError) {
     super(cause.message)
     this.name = 'AuthError'
     this.code = code
     this.cause = cause
+    if (code === 'RATE_LIMITED' && cause.retryAfterSeconds !== null) this.retryAfterSeconds = cause.retryAfterSeconds
   }
 }
 
-function toAuthError(error: unknown): unknown {
+export function toAuthError(error: unknown): unknown {
   if (!(error instanceof ApiError)) return error
   if (error.kind === 'unavailable') return new AuthError('UNAVAILABLE', error)
   if (error.kind === 'unauthorized') return new AuthError('INVALID_CREDENTIALS', error)

@@ -39,6 +39,14 @@ describe('NotificationTarget', () => {
         expect(target.equals(NotificationTarget.of({ type: 'request', id: 'bug-1' }))).toBe(false);
     });
 
+    it('points at an employee by user id', () => {
+        const target = NotificationTarget.of({ type: 'employee', id: 'user-1' });
+
+        expect(target.type).toBe('employee');
+        expect(target.id).toBe('user-1');
+        expect(target.equals(NotificationTarget.of({ type: 'task', id: 'user-1' }))).toBe(false);
+    });
+
     it.each([['deal'], ['Task'], ['Chat'], ['']])(
         'accepts only the known types, not %j',
         (type) => {

@@ -79,6 +79,19 @@ describe('auth api', () => {
     await expect(login('ivan', 'x')).rejects.toMatchObject({ code: 'RATE_LIMITED' })
   })
 
+  it('RATE_LIMITED carries retryAfterSeconds from Retry-After', async () => {
+    stubFetch(
+      () =>
+        new Response(JSON.stringify({ message: 'slow' }), { status: 429, headers: { 'Retry-After': '270' } })
+    )
+    await expect(login('ivan', 'x')).rejects.toMatchObject({ code: 'RATE_LIMITED', retryAfterSeconds: 270 })
+  })
+
+  it('RATE_LIMITED without the header has no retryAfterSeconds', async () => {
+    stubFetch(() => json({ message: 'slow' }, 429))
+    await expect(login('ivan', 'x')).rejects.toMatchObject({ code: 'RATE_LIMITED', retryAfterSeconds: undefined })
+  })
+
   it('restoreSession refreshes by cookie without a body and loads the profile', async () => {
     const fn = stubFetch((url) => (path(url) === '/auth/refresh' ? json(tokens('r1')) : json(profile)))
     await restoreSession()

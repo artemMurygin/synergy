@@ -8,6 +8,10 @@ import { BaseError } from '../../../shared/errors';
 import { HttpExceptionFilter } from '../../../shared/http/http-exception.filter';
 import {
     InvalidCredentialsError,
+    EmployeeDismissedError,
+    OwnPasswordResetForbiddenError,
+    PasswordResetRequestClosedError,
+    PasswordResetRequestNotFoundError,
     ForbiddenError,
     ForbiddenOriginError,
     LastAdminError,
@@ -47,6 +51,10 @@ const FACTORIES: Record<string, () => Error> = {
     employeeNotFound: () => new EmployeeNotFoundError(),
     departmentNotFound: () => new DepartmentNotFoundError(),
     profileIncomplete: () => new ProfileIncompleteError(),
+    resetNotFound: () => new PasswordResetRequestNotFoundError(),
+    resetClosed: () => new PasswordResetRequestClosedError(),
+    dismissed: () => new EmployeeDismissedError(),
+    ownReset: () => new OwnPasswordResetForbiddenError(),
 };
 
 @Controller('probe')
@@ -100,6 +108,10 @@ describe('auth domain errors over HTTP', () => {
         ['departmentNotEmpty', 409, 'DEPARTMENT_NOT_EMPTY'],
         ['employeeNotFound', 404, 'EMPLOYEE_NOT_FOUND'],
         ['departmentNotFound', 404, 'DEPARTMENT_NOT_FOUND'],
+        ['resetNotFound', 404, 'PASSWORD_RESET_REQUEST_NOT_FOUND'],
+        ['resetClosed', 409, 'PASSWORD_RESET_REQUEST_CLOSED'],
+        ['dismissed', 409, 'EMPLOYEE_DISMISSED'],
+        ['ownReset', 409, 'OWN_PASSWORD_RESET_FORBIDDEN'],
     ])('%s answers %i with code %s', async (kind, status, code) => {
         expect(FACTORIES[kind]()).toBeInstanceOf(BaseError);
 
