@@ -43,13 +43,13 @@ function GoTo({ to }: { to: string }) {
   return <button onClick={() => navigate(to)}>go-{to}</button>;
 }
 
-function renderMenu(profile: Profile, opts: { collapsed?: boolean; path?: string } = {}) {
+function renderMenu(profile: Profile, opts: { collapsed?: boolean; path?: string; employeesCount?: number } = {}) {
   useSessionStore.getState().signIn("tok", profile);
   const Wrapper = queryWrapper();
   render(
     <Wrapper>
       <MemoryRouter initialEntries={[opts.path ?? "/requests"]}>
-        <NavMenu collapsed={opts.collapsed ?? false} onToggleCollapsed={() => {}} />
+        <NavMenu collapsed={opts.collapsed ?? false} onToggleCollapsed={() => {}} employeesCount={opts.employeesCount} />
         <GoTo to="/catalog" />
       </MemoryRouter>
     </Wrapper>,
@@ -108,6 +108,14 @@ describe("NavMenu", () => {
     renderMenu(developer);
     expect(await screen.findByText("3")).toBeTruthy();
     expect(calls[0]).toMatchObject({ method: "GET", path: "/portal/queue" });
+  });
+
+  it("shows the open reset requests next to «Сотрудники», and nothing without the prop", () => {
+    renderMenu(admin, { employeesCount: 2 });
+    expect(within(screen.getByRole("link", { name: /Сотрудники/ })).getByText("2")).toBeTruthy();
+    cleanup();
+    renderMenu(admin);
+    expect(screen.getByRole("link", { name: "Сотрудники" }).textContent).toBe("Сотрудники");
   });
 
   it("shows no counter for an empty queue", async () => {

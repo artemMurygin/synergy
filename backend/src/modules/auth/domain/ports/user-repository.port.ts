@@ -7,6 +7,8 @@ import type { UserSummary } from '../user-summary';
 export abstract class UserRepository {
     abstract findByLogin(login: Login): Promise<User | null>;
     abstract findById(id: string): Promise<User | null>;
+    /** Like findById, but locks the row (FOR UPDATE) until the transaction ends. */
+    abstract findByIdForUpdate(id: string): Promise<User | null>;
     /** Inserts or updates by id. */
     abstract save(user: User): Promise<void>;
     /** Roles currently assigned to the user, from the database. */

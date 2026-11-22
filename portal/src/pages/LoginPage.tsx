@@ -1,9 +1,9 @@
 import { useState, type FormEvent } from 'react'
-import { Navigate, useLocation } from 'react-router'
+import { Link, Navigate, useLocation } from 'react-router'
 import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { returnToFrom, useLogin, useSession, type AuthErrorCode } from '@/features/auth'
-import { Glyph, IconField, ServerUnavailableView, SessionRestoringView } from '@/features/auth/ui/auth-ui'
+import { AuthShell, Glyph, IconField, ServerUnavailableView, SessionRestoringView } from '@/features/auth/ui/auth-ui'
 
 const MESSAGE: Record<AuthErrorCode, string> = {
   INVALID_CREDENTIALS: 'Неверный логин или пароль',
@@ -39,29 +39,7 @@ export function LoginPage() {
   const wrongCredentials = login.isError && login.error.code === 'INVALID_CREDENTIALS'
 
   return (
-    <div className="flex min-h-full flex-col bg-surface min-[900px]:flex-row">
-      <aside className="flex flex-col gap-4 bg-ink px-6 py-7 min-[900px]:w-[620px] min-[900px]:shrink-0 min-[900px]:justify-between min-[900px]:gap-0 min-[900px]:p-14">
-        <div className="flex items-center gap-2.5">
-          <div className="flex size-8 shrink-0 items-center justify-center rounded-sm bg-brand-red text-white min-[900px]:size-9">
-            <Glyph name="lightbulb" size={18} className="min-[900px]:size-5" />
-          </div>
-          <div className="flex flex-col">
-            <p className="font-display text-[17px] font-bold leading-[22px] text-white min-[900px]:leading-[normal] min-[900px]:text-[18px]">Портал разработки ИИ-агентов</p>
-            <p className="hidden text-[12px] text-ink-40 min-[900px]:block">Synergy</p>
-          </div>
-        </div>
-        <div className="flex flex-col gap-5">
-          <p className="hidden text-[13px] font-bold tracking-[0.4px] text-brand-red min-[900px]:block">Рутина → навык ИИ</p>
-          <p className="font-display text-[24px] font-semibold leading-[29px] tracking-[-0.5px] text-white min-[900px]:text-[40px] min-[900px]:leading-[1.15] min-[900px]:tracking-[-1px]">
-            Расскажите, что съедает ваше время. Мы научим агентов делать это за вас.
-          </p>
-          <p className="hidden w-[375px] text-[16px] leading-normal text-ink-40 min-[900px]:block">
-            Подайте идею и следите, как она проходит путь от рассмотрения до запуска.
-          </p>
-        </div>
-        <div aria-hidden="true" className="hidden h-[37px] min-[900px]:block" />
-      </aside>
-      <main className="flex flex-1 flex-col items-center justify-center px-6 pt-7 pb-6 min-[900px]:p-14">
+    <AuthShell>
         <form
           noValidate
           onSubmit={handleSubmit}
@@ -96,6 +74,15 @@ export function LoginPage() {
             reveal
             placeholder="Введите пароль"
             autoComplete="current-password"
+            labelEnd={
+              <Link
+                to="/forgot-password"
+                state={{ login: name.trim() }}
+                className="rounded-sm text-[13px] font-semibold text-brand-red outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                Забыли пароль?
+              </Link>
+            }
             value={password}
             error={errors.password}
             invalid={wrongCredentials}
@@ -108,11 +95,10 @@ export function LoginPage() {
           <div className="mt-auto flex items-start gap-2 border-t border-border pt-3.5 min-[900px]:mt-0 min-[900px]:items-center min-[900px]:pt-4">
             <Glyph name="life-buoy" size={16} className="mt-px text-ink-40 min-[900px]:mt-0" />
             <p className="text-[12px] leading-[1.4] text-ink-60 min-[900px]:whitespace-nowrap min-[900px]:text-[13px] min-[900px]:leading-[normal]">
-              Нет доступа или забыли пароль? Напишите администратору.
+              Нет доступа к порталу? Напишите администратору.
             </p>
           </div>
         </form>
-      </main>
-    </div>
+    </AuthShell>
   )
 }

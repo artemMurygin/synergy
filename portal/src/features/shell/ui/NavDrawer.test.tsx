@@ -22,7 +22,7 @@ function Harness({ onLogout = () => {}, initialOpen = false, fullName = user.ful
         open={open}
         onClose={() => setOpen(false)}
         groups={visibleGroups(["developer", "admin"])}
-        queueCount={3}
+        counts={{ "/queue": 3, "/admin/employees": 2 }}
         user={{ ...user, fullName }}
         onLogout={onLogout}
         id="nav-drawer"

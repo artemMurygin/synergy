@@ -40,8 +40,21 @@ function renderPage(entry = '/admin/employees') {
 
 const everyone = [employeeFixture, adminEmployeeFixture, dismissedEmployeeFixture]
 
-function api(list: (c: FetchCall) => Response = () => json(page(everyone)), departments: () => Response = () => json([departmentFixture, departmentWithoutHead])) {
+const resetRequest = (id: string, fullName: string, employeeId: string) => ({
+  id,
+  employee: { id: employeeId, login: 'l' + id, fullName, department: null },
+  comment: null,
+  createdAt: '2026-11-06T10:00:00.000Z',
+  lastRequestedAt: '2026-11-06T10:00:00.000Z'
+})
+
+function api(
+  list: (c: FetchCall) => Response = () => json(page(everyone)),
+  departments: () => Response = () => json([departmentFixture, departmentWithoutHead]),
+  resets: () => Response = () => json(page([]))
+) {
   return stubFetch((c) => {
+    if (c.path === '/admin/password-reset-requests') return resets()
     if (c.path === '/admin/departments') return departments()
     if (c.path === '/admin/employees') return list(c)
     return json({}, 404)
@@ -52,6 +65,23 @@ const listCalls = (calls: FetchCall[]) => calls.filter((c) => c.path === '/admin
 const where = () => screen.getByTestId('where').textContent
 
 describe('EmployeesPage', () => {
+  it('shows the reset requests block under the heading and above the filters', async () => {
+    api(undefined, undefined, () => json(page([resetRequest('r1', 'Сидоров Сидор', 'e9')])))
+    renderPage()
+    const block = await screen.findByRole('region', { name: 'Запросы на сброс пароля' })
+    const filters = screen.getByRole('searchbox') ?? screen.getByRole('textbox')
+    expect(block.compareDocumentPosition(filters) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(screen.getByRole('heading', { name: 'Сотрудники' }).compareDocumentPosition(block) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
+  it('a failed block does not hide the table and the filters', async () => {
+    api(undefined, undefined, () => json({ message: 'boom' }, 500))
+    renderPage()
+    expect(await screen.findByText('Не удалось загрузить запросы на сброс')).toBeTruthy()
+    expect(await screen.findByRole('link', { name: 'Иванов Иван Петрович' })).toBeTruthy()
+    expect(screen.getByRole('searchbox')).toBeTruthy()
+  })
+
   it('shows the heading, the add action and the first page of employees', async () => {
     api()
     renderPage()

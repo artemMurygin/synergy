@@ -23,7 +23,7 @@ function setup(opts: { roles?: string[]; collapsed?: boolean; queueCount?: numbe
         groups={visibleGroups(roles)}
         collapsed={collapsed}
         onToggleCollapsed={onToggle}
-        queueCount={queueCount}
+        counts={{ "/queue": queueCount }}
         user={user}
         onLogout={() => {}}
       />

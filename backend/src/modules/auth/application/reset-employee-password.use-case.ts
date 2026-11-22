@@ -53,12 +53,14 @@ export class ResetEmployeePasswordUseCase {
         const passwordHash = await this.hasher.hash(temporaryPassword);
 
         const requestId = await this.tx.run(async () => {
-            const user = await this.users.findById(userId);
+            // Same order as DismissEmployeeUseCase (sessions, then the user) to avoid deadlocks.
+            await this.sessions.revokeAllForUser(userId);
+            // Row lock: a concurrent dismissal either finishes first (we see is_active=false) or waits.
+            const user = await this.users.findByIdForUpdate(userId);
             if (user === null) throw new EmployeeNotFoundError();
             if (!user.isActive) throw new EmployeeDismissedError();
 
             const now = this.clock.now();
-            await this.sessions.revokeAllForUser(userId);
             user.resetToTemporaryPassword(passwordHash, now);
             await this.users.save(user);
 

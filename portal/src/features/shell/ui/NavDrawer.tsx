@@ -11,7 +11,7 @@ interface NavDrawerProps {
   open: boolean;
   onClose: () => void;
   groups: NavGroup[];
-  queueCount: number;
+  counts: Partial<Record<string, number>>;
   user: NavUser;
   onLogout: () => void;
   id: string;
@@ -22,7 +22,7 @@ interface NavDrawerProps {
 const FOCUS = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
 /** Nav Drawer: modal side panel (280px) over a full-page scrim, opened from the mobile top bar. */
-export function NavDrawer({ open, onClose, groups, queueCount, user, onLogout, id, menuButtonRef }: NavDrawerProps) {
+export function NavDrawer({ open, onClose, groups, counts, user, onLogout, id, menuButtonRef }: NavDrawerProps) {
   const panelRef = useRef<HTMLDivElement>(null);
   useModalBehavior(panelRef, { open, onClose, returnFocusFallback: menuButtonRef });
 
@@ -55,7 +55,7 @@ export function NavDrawer({ open, onClose, groups, queueCount, user, onLogout, i
           </button>
         </div>
         <nav aria-label="Разделы" className="min-h-0 flex-1 overflow-y-auto px-3 py-2">
-          <NavSectionList groups={groups} variant="drawer" queueCount={queueCount} onNavigate={onClose} />
+          <NavSectionList groups={groups} variant="drawer" counts={counts} onNavigate={onClose} />
         </nav>
         <UserBlock user={user} onLogout={onLogout} />
       </div>

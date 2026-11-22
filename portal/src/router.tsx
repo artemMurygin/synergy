@@ -1,5 +1,7 @@
+import { useQuery } from '@tanstack/react-query'
 import { Navigate, Outlet, Route, Routes } from 'react-router'
-import { RequireAuth, RequireRole } from '@/features/auth'
+import { RequireAuth, RequireRole, useSession } from '@/features/auth'
+import { openPasswordResetRequestsCountQuery } from '@/features/employees'
 import { AppLayout, NavMenu, useSidebarCollapsed } from '@/features/shell'
 import { AgentPage } from '@/pages/AgentPage'
 import { ArchivePage } from '@/pages/ArchivePage'
@@ -11,6 +13,7 @@ import { DepartmentsPage } from '@/pages/DepartmentsPage'
 import { EmployeeCreatePage } from '@/pages/EmployeeCreatePage'
 import { EmployeePage } from '@/pages/EmployeePage'
 import { EmployeesPage } from '@/pages/EmployeesPage'
+import { ForgotPasswordPage } from '@/pages/ForgotPasswordPage'
 import { LoginPage } from '@/pages/LoginPage'
 import { MyBugsPage } from '@/pages/MyBugsPage'
 import { MyRequestsPage } from '@/pages/MyRequestsPage'
@@ -24,9 +27,13 @@ import { SkillsPage } from '@/pages/SkillsPage'
 
 function Shell() {
   const [collapsed, setCollapsed] = useSidebarCollapsed()
+  const { roles } = useSession()
+  const isAdmin = roles.includes('admin')
+  const requests = useQuery({ ...openPasswordResetRequestsCountQuery(), enabled: isAdmin })
+  const employeesCount = requests.isError ? 0 : (requests.data ?? 0)
   return (
     <AppLayout
-      nav={<NavMenu collapsed={collapsed} onToggleCollapsed={() => setCollapsed(!collapsed)} />}
+      nav={<NavMenu collapsed={collapsed} onToggleCollapsed={() => setCollapsed(!collapsed)} employeesCount={employeesCount} />}
       navCollapsed={collapsed}
       body={<Outlet />}
     />
@@ -38,6 +45,7 @@ export function AppRoutes() {
     <Routes>
       <Route path="/" element={<Navigate to="/requests" replace />} />
       <Route path="/login" element={<LoginPage />} />
+      <Route path="/forgot-password" element={<ForgotPasswordPage />} />
       <Route element={<RequireAuth />}>
         <Route path="/change-password" element={<ChangePasswordPage />} />
         <Route element={<Shell />}>

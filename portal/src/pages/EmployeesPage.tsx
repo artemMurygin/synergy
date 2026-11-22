@@ -1,7 +1,7 @@
 import { Link, useSearchParams } from 'react-router'
 import { Button } from '@/components/ui/button'
 import { Pagination } from '@/components/ui/pagination'
-import { EmployeeFilters, EmployeeTable, type EmployeeFiltersValue, type EmployeeStatusFilter } from '@/features/employees'
+import { EmployeeFilters, EmployeeTable, PasswordResetRequestsBlock, type EmployeeFiltersValue, type EmployeeStatusFilter } from '@/features/employees'
 import { EmptyBlock, ErrorBlock, LoadingBlock, PageHeading, PlusIcon } from './admin-ui'
 import { useDepartments } from './use-departments'
 import { useEmployees } from './use-employees'
@@ -57,6 +57,7 @@ export function EmployeesPage() {
           </Link>
         </Button>
       </header>
+      <PasswordResetRequestsBlock />
       <EmployeeFilters
         value={filters}
         onChange={(value) => setParams(toParams(value))}

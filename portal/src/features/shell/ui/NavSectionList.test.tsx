@@ -9,11 +9,11 @@ afterEach(cleanup);
 
 type Variant = "expanded" | "collapsed" | "drawer";
 
-function setup(opts: { variant?: Variant; roles?: string[]; queueCount?: number; path?: string; onNavigate?: () => void } = {}) {
-  const { variant = "expanded", roles = ["developer", "admin"], queueCount = 0, path = "/requests", onNavigate } = opts;
+function setup(opts: { variant?: Variant; roles?: string[]; queueCount?: number; employeesCount?: number; path?: string; onNavigate?: () => void } = {}) {
+  const { variant = "expanded", roles = ["developer", "admin"], queueCount = 0, employeesCount = 0, path = "/requests", onNavigate } = opts;
   return render(
     <MemoryRouter initialEntries={[path]}>
-      <NavSectionList groups={visibleGroups(roles)} variant={variant} queueCount={queueCount} onNavigate={onNavigate} />
+      <NavSectionList groups={visibleGroups(roles)} variant={variant} counts={{ "/queue": queueCount, "/admin/employees": employeesCount }} onNavigate={onNavigate} />
     </MemoryRouter>,
   );
 }
@@ -68,6 +68,24 @@ describe("NavSectionList", () => {
     cleanup();
     setup({ queueCount: 0 });
     expect(within(screen.getByRole("link", { name: "Очередь" })).queryByText("0")).toBeNull();
+  });
+
+  it("counts the queue and the employees independently", () => {
+    setup({ queueCount: 3, employeesCount: 2 });
+    expect(within(screen.getByRole("link", { name: /Очередь/ })).getByText("3")).toBeTruthy();
+    expect(within(screen.getByRole("link", { name: /Сотрудники/ })).getByText("2")).toBeTruthy();
+    cleanup();
+    setup({ queueCount: 0, employeesCount: 2 });
+    expect(within(screen.getByRole("link", { name: "Очередь" })).queryByText("2")).toBeNull();
+    expect(within(screen.getByRole("link", { name: /Сотрудники/ })).getByText("2")).toBeTruthy();
+    cleanup();
+    setup({ employeesCount: 0 });
+    expect(screen.getByRole("link", { name: "Сотрудники" })).toBeTruthy();
+  });
+
+  it("names the employees counter in requests when collapsed", () => {
+    setup({ variant: "collapsed", employeesCount: 2 });
+    expect(screen.getByRole("link", { name: "Сотрудники, 2 запроса" })).toBeTruthy();
   });
 
   it("puts the count into the accessible name in collapsed, with declension", () => {

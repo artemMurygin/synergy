@@ -10,21 +10,22 @@ export type NavVariant = "expanded" | "collapsed" | "drawer";
 interface NavSectionListProps {
   groups: NavGroup[];
   variant: NavVariant;
-  queueCount: number;
+  /** Counter by `item.to`; a number > 0 shows the badge and joins the link name. */
+  counts: Partial<Record<string, number>>;
   onNavigate?: () => void;
 }
 
 const FOCUS = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
-const QUEUE = "/queue";
 
-/** "заявка / заявки / заявок" for the accessible name of the queue link. */
-function requestsWord(n: number): string {
+/** Accessible-name word for the counter of a section: "заявка / заявки / заявок", "запрос / запроса / запросов". */
+function countWord(to: string, n: number): string {
+  const forms = to === "/admin/employees" ? ["запрос", "запроса", "запросов"] : ["заявка", "заявки", "заявок"];
   const mod100 = n % 100;
   const mod10 = n % 10;
-  if (mod100 >= 11 && mod100 <= 14) return "заявок";
-  if (mod10 === 1) return "заявка";
-  if (mod10 >= 2 && mod10 <= 4) return "заявки";
-  return "заявок";
+  if (mod100 >= 11 && mod100 <= 14) return forms[2]!;
+  if (mod10 === 1) return forms[0]!;
+  if (mod10 >= 2 && mod10 <= 4) return forms[1]!;
+  return forms[2]!;
 }
 
 function linkClass(variant: NavVariant, active: boolean): string {
@@ -37,11 +38,12 @@ function linkClass(variant: NavVariant, active: boolean): string {
   );
 }
 
-function Item({ item, variant, queueCount, onNavigate }: { item: NavItem; variant: NavVariant } & Pick<NavSectionListProps, "queueCount" | "onNavigate">) {
+function Item({ item, variant, counts, onNavigate }: { item: NavItem; variant: NavVariant } & Pick<NavSectionListProps, "counts" | "onNavigate">) {
   const Icon = NAV_ICONS[item.icon];
-  const count = item.to === QUEUE && queueCount > 0 ? queueCount : 0;
+  const raw = counts[item.to] ?? 0;
+  const count = raw > 0 ? raw : 0;
   const collapsed = variant === "collapsed";
-  const label = collapsed ? (count > 0 ? `${item.label}, ${count} ${requestsWord(count)}` : item.label) : undefined;
+  const label = collapsed ? (count > 0 ? `${item.label}, ${count} ${countWord(item.to, count)}` : item.label) : undefined;
   return (
     <li className={cn("group relative", collapsed && "flex items-center")}>
       <SectionLink item={item} aria-label={label} onClick={onNavigate} className={(active) => linkClass(variant, active)}>
@@ -65,7 +67,7 @@ function Item({ item, variant, queueCount, onNavigate }: { item: NavItem; varian
 }
 
 /** Sections in groups: full rows (`expanded`, `drawer`) or icons with dividers and a css tooltip (`collapsed`). */
-export function NavSectionList({ groups, variant, queueCount, onNavigate }: NavSectionListProps) {
+export function NavSectionList({ groups, variant, counts, onNavigate }: NavSectionListProps) {
   const collapsed = variant === "collapsed";
   return (
     <div className={cn("flex flex-col", collapsed ? "items-center" : "gap-4")}>
@@ -84,7 +86,7 @@ export function NavSectionList({ groups, variant, queueCount, onNavigate }: NavS
             ) : null}
             <ul aria-label={group.ariaLabel} className="flex flex-col gap-0.5">
               {group.items.map((item) => (
-                <Item key={item.to} item={item} variant={variant} queueCount={queueCount} onNavigate={onNavigate} />
+                <Item key={item.to} item={item} variant={variant} counts={counts} onNavigate={onNavigate} />
               ))}
             </ul>
           </div>

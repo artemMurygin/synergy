@@ -25,6 +25,17 @@ function setup() {
 const copyButton = () => screen.getByRole('button', { name: 'Скопировать' })
 
 describe('TemporaryPasswordDialog', () => {
+  it('uses the creation texts by default and the given title and description when overridden', () => {
+    setup()
+    expect(screen.getByRole('heading', { name: 'Сотрудник создан' })).toBeTruthy()
+    expect(screen.getByText(/При первом входе портал попросит сменить пароль/)).toBeTruthy()
+    cleanup()
+    render(<TemporaryPasswordDialog login="ivanov.i" password={PASSWORD} title="Пароль сброшен" description="Старый пароль больше не действует" onClose={() => undefined} />)
+    expect(screen.getByRole('heading', { name: 'Пароль сброшен' })).toBeTruthy()
+    expect(screen.getByText('Старый пароль больше не действует')).toBeTruthy()
+    expect(screen.queryByText('Сотрудник создан')).toBeNull()
+  })
+
   it('uses the 360 sheet spacing of the design: sides 16, body gap 14', () => {
     setup()
     const card = screen.getByRole('alertdialog')

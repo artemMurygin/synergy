@@ -8,6 +8,9 @@ export interface TemporaryPasswordDialogProps {
   login: string
   password: string
   onClose: () => void
+  /** Defaults are the texts of the employee creation */
+  title?: string
+  description?: string
 }
 
 type CopyState = 'idle' | 'copied' | 'failed'
@@ -18,7 +21,7 @@ const icon = { 'aria-hidden': true, viewBox: '0 0 24 24', className: 'size-4', f
 
 /* The one-time window with the temporary password: no cross, Esc and the backdrop do not close it, the browser asks
    before leaving while it is open, and after "Готово" the password is dropped from this component. */
-export function TemporaryPasswordDialog({ login, password, onClose }: TemporaryPasswordDialogProps) {
+export function TemporaryPasswordDialog({ login, password, onClose, title = 'Сотрудник создан', description = 'Передайте сотруднику логин и временный пароль. При первом входе портал попросит сменить пароль' }: TemporaryPasswordDialogProps) {
   const [closed, setClosed] = useState(false)
   const [copy, setCopy] = useState<CopyState>('idle')
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -66,8 +69,8 @@ export function TemporaryPasswordDialog({ login, password, onClose }: TemporaryP
       bodyClassName="gap-3.5 sm:gap-4"
       role="alertdialog"
       onClose={() => undefined}
-      title="Сотрудник создан"
-      description="Передайте сотруднику логин и временный пароль. При первом входе портал попросит сменить пароль"
+      title={title}
+      description={description}
       footer={
         <Button
           className="h-11 w-full"

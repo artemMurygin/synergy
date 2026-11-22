@@ -1,4 +1,4 @@
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import { Link, useLocation, useParams } from 'react-router'
 import { Alert } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
@@ -7,6 +7,9 @@ import { PersonAvatar } from '@/components/ui/person-avatar'
 import {
   DismissAction,
   EmployeeForm,
+  PasswordResetRequestBanner,
+  ResetPasswordAction,
+  TemporaryPasswordDialog,
   RolesEditor,
   employeeErrorCode,
   employeeFormErrors,
@@ -14,7 +17,9 @@ import {
   useReplaceRoles,
   useRestoreEmployee,
   useUpdateEmployee,
-  type Employee
+  type Employee,
+  type PasswordResetNotice,
+  type ResetPasswordResult
 } from '@/features/employees'
 import { BackIcon, ErrorBlock } from './admin-ui'
 import { NotFoundView } from './NotFoundView'
@@ -46,6 +51,10 @@ function Card({ employee, created }: { employee: Employee; created: boolean }) {
   const roles = useReplaceRoles(employee.id)
   const dismiss = useDismissEmployee(employee.id)
   const restore = useRestoreEmployee(employee.id)
+  // the one-time temporary password lives only here and is dropped when the window closes
+  const [issued, setIssued] = useState<ResetPasswordResult | null>(null)
+  const [resetNotice, setResetNotice] = useState<PasswordResetNotice | null>(null)
+  const isSelf = profile?.id === employee.id
   // a stable object per error: the form compares it by reference to tell a new server answer from a re-render
   const fieldErrors = useMemo(() => (update.isError ? employeeFormErrors(update.error, 'edit') : undefined), [update.isError, update.error])
   const meta = [employee.login, employee.position, employee.department?.name].filter(Boolean).join(' · ')
@@ -67,6 +76,7 @@ function Card({ employee, created }: { employee: Employee; created: boolean }) {
           <p className="break-words text-sm text-ink-60">{meta}</p>
         </div>
       </header>
+      <PasswordResetRequestBanner employeeId={employee.id} />
       <div className="flex flex-col gap-6 min-[1024px]:grid min-[1024px]:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] min-[1024px]:items-start">
         <EmployeeForm
           mode="edit"
@@ -86,9 +96,15 @@ function Card({ employee, created }: { employee: Employee; created: boolean }) {
             error={failure(roles.error, 'Не удалось сохранить роли')}
             onSave={(next) => roles.mutate(next)}
           />
+          {resetNotice ? (
+            <Alert tone="error" title={resetNotice.title}>
+              {resetNotice.text}
+            </Alert>
+          ) : null}
           <DismissAction
             employee={employee}
-            isSelf={profile?.id === employee.id}
+            isSelf={isSelf}
+            resetAction={employee.isActive && !isSelf ? <ResetPasswordAction employee={employee} onReset={(result) => { setResetNotice(null); setIssued(result) }} onNotice={setResetNotice} /> : undefined}
             success={dismiss.isSuccess ? 'dismissed' : restore.isSuccess ? 'restored' : undefined}
             lastAdminError={lastAdmin(dismiss.error)}
             error={failure(dismiss.error, 'Не удалось уволить сотрудника') ?? failure(restore.error, 'Не удалось вернуть сотрудника')}
@@ -103,6 +119,15 @@ function Card({ employee, created }: { employee: Employee; created: boolean }) {
           />
         </div>
       </div>
+      {issued ? (
+        <TemporaryPasswordDialog
+          login={issued.employee.login}
+          password={issued.temporaryPassword}
+          title="Пароль сброшен"
+          description="Старый пароль больше не действует, сессии сотрудника завершены. Передайте временный пароль лично — при входе портал попросит сменить его"
+          onClose={() => setIssued(null)}
+        />
+      ) : null}
     </article>
   )
 }

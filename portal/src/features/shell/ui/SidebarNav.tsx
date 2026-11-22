@@ -11,7 +11,7 @@ interface SidebarNavProps {
   groups: NavGroup[];
   collapsed: boolean;
   onToggleCollapsed: () => void;
-  queueCount: number;
+  counts: Partial<Record<string, number>>;
   user: NavUser;
   onLogout: () => void;
   className?: string;
@@ -21,7 +21,7 @@ const FOCUS = "focus-visible:outline-none focus-visible:ring-2 focus-visible:rin
 const PRODUCT = "Портал разработки";
 
 /** Desktop sidebar (`Sidebar / Master`, `Sidebar Collapsed / Master`): fixed header and user block, scrolling section list. */
-export function SidebarNav({ id, groups, collapsed, onToggleCollapsed, queueCount, user, onLogout, className }: SidebarNavProps) {
+export function SidebarNav({ id, groups, collapsed, onToggleCollapsed, counts, user, onLogout, className }: SidebarNavProps) {
   const toggleLabel = collapsed ? "Развернуть меню" : "Свернуть меню";
   const ToggleIcon = collapsed ? PanelLeftOpen : PanelLeftClose;
   return (
@@ -58,7 +58,7 @@ export function SidebarNav({ id, groups, collapsed, onToggleCollapsed, queueCoun
         </button>
       </div>
       <nav aria-label="Разделы" className={cn("min-h-0 flex-1 overflow-y-auto", collapsed ? "py-2" : "px-3 py-2")}>
-        <NavSectionList groups={groups} variant={collapsed ? "collapsed" : "expanded"} queueCount={queueCount} />
+        <NavSectionList groups={groups} variant={collapsed ? "collapsed" : "expanded"} counts={counts} />
       </nav>
       <div className="shrink-0">
         <UserBlock user={user} collapsed={collapsed} onLogout={onLogout} />

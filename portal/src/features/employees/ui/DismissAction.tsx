@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
@@ -14,12 +14,14 @@ export interface DismissActionProps {
   success?: 'dismissed' | 'restored'
   lastAdminError?: boolean
   error?: string
+  /** "Сбросить пароль" next to "Уволить" of an active employee (not shown for a dismissed one) */
+  resetAction?: ReactNode
 }
 
 const icon = { 'aria-hidden': true, viewBox: '0 0 24 24', className: 'size-[18px]', fill: 'none', stroke: 'currentColor', strokeWidth: 2, strokeLinecap: 'round', strokeLinejoin: 'round' } as const
 
 /* Card "Доступ": "Уволить" asks first (alertdialog, focus on "Отмена"), "Вернуть" does not. There is no "Удалить". */
-export function DismissAction({ employee, isSelf, onDismiss, onRestore, success, lastAdminError, error }: DismissActionProps) {
+export function DismissAction({ employee, isSelf, onDismiss, onRestore, success, lastAdminError, error, resetAction }: DismissActionProps) {
   const [confirming, setConfirming] = useState(false)
   const [dismissing, setDismissing] = useState(false)
   const [restoring, setRestoring] = useState(false)
@@ -54,13 +56,15 @@ export function DismissAction({ employee, isSelf, onDismiss, onRestore, success,
       {success === 'restored' ? <Alert tone="success">Доступ возвращён. Пароль прежний</Alert> : null}
       {employee.isActive ? (
         <>
-          <p className="text-sm text-ink-80">Сотрудник может входить в портал</p>
+          <p className="text-sm text-ink-80">{resetAction ? 'Сотрудник может входить в портал. Сброс пароля завершит все его сессии' : 'Сотрудник может входить в портал'}</p>
           {lastAdminError ? (
             <Alert tone="error" title={LAST_ADMIN_TITLE}>
               {LAST_ADMIN_TEXT}
             </Alert>
           ) : null}
           {error ? <Alert tone="error">{error}</Alert> : null}
+          <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
+          {resetAction}
           <Button variant="outline" size="sm" className="h-11 w-full self-start text-brand-red sm:w-auto" onClick={() => setConfirming(true)}>
             <svg {...icon}>
               <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
@@ -69,6 +73,7 @@ export function DismissAction({ employee, isSelf, onDismiss, onRestore, success,
             </svg>
             Уволить
           </Button>
+          </div>
           <ConfirmDialog
             open={confirming}
             title={`Уволить ${employee.fullName}?`}

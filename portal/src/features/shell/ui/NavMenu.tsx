@@ -12,14 +12,17 @@ import { SidebarNav } from "./SidebarNav";
 interface NavMenuProps {
   collapsed: boolean;
   onToggleCollapsed: () => void;
+  /** Open password-reset requests (admin): the badge of "Сотрудники". */
+  employeesCount?: number;
 }
 
 /** Navigation: the sidebar on lg+, the top bar with the drawer below. Role-based groups, queue counter, user block. */
-export function NavMenu({ collapsed, onToggleCollapsed }: NavMenuProps) {
+export function NavMenu({ collapsed, onToggleCollapsed, employeesCount }: NavMenuProps) {
   const { profile, roles, logout } = useSession();
   const isDeveloper = roles.includes("developer");
   const queue = useQuery({ ...queueQuery(0), enabled: isDeveloper });
   const queueCount = queue.isError ? 0 : (queue.data?.total ?? 0);
+  const counts = { "/queue": queueCount, "/admin/employees": employeesCount ?? 0 };
   const groups = visibleGroups(roles);
   const fullName = profile?.fullName || profile?.login || "";
   const user = { fullName, role: roleLabel(roles), initials: initialsFor(fullName) };
@@ -35,7 +38,7 @@ export function NavMenu({ collapsed, onToggleCollapsed }: NavMenuProps) {
         groups={groups}
         collapsed={collapsed}
         onToggleCollapsed={onToggleCollapsed}
-        queueCount={queueCount}
+        counts={counts}
         user={user}
         onLogout={onLogout}
         className="hidden lg:flex"
@@ -48,7 +51,7 @@ export function NavMenu({ collapsed, onToggleCollapsed }: NavMenuProps) {
           open={open}
           onClose={closeDrawer}
           groups={groups}
-          queueCount={queueCount}
+          counts={counts}
           user={user}
           onLogout={onLogout}
         />

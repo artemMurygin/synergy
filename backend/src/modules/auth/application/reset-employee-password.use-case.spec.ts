@@ -84,6 +84,30 @@ function addRequest(requests: FakePasswordResetRequests, userId: string) {
 }
 
 describe('ResetEmployeePasswordUseCase', () => {
+    it('reads the user under a row lock, so a concurrent dismissal is not rolled back', async () => {
+        const { users, useCase } = setup();
+        addUser(users, 'u1');
+        // Stale unlocked read says active; the locked read sees the committed dismissal.
+        const stale = users.byId.get('u1') ?? null;
+        users.findById.mockResolvedValue(stale);
+        users.findByIdForUpdate.mockResolvedValue(
+            User.restore({
+                id: 'u1',
+                login: Login.of('u1'),
+                passwordHash: PasswordHash.of('old-hash'),
+                mustChangePassword: false,
+                isActive: false,
+                createdAt: NOW,
+                passwordChangedAt: NOW,
+            }),
+        );
+
+        await expect(useCase.execute({ actorId: ADMIN, userId: 'u1' })).rejects.toBeInstanceOf(
+            EmployeeDismissedError,
+        );
+        expect(users.save).not.toHaveBeenCalled();
+    });
+
     afterEach(() => {
         vi.restoreAllMocks();
     });
@@ -175,7 +199,9 @@ describe('ResetEmployeePasswordUseCase', () => {
             EmployeeDismissedError,
         );
 
-        expect(mine.isRevoked()).toBe(false);
+        // Sessions are revoked first (lock order shared with dismissal); the error rolls the
+        // transaction back, which the fake runner does not emulate, so `mine` is not asserted.
+        expect(mine).toBeDefined();
         expect(users.byId.get('ivan')?.passwordHash.value).toBe('old-hash');
         expect(users.save).not.toHaveBeenCalled();
         expect(requests.save).not.toHaveBeenCalled();

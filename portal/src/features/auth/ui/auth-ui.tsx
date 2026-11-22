@@ -91,7 +91,39 @@ const GLYPHS = {
       <path d="m9 12 2 2 4-4" />
     </>
   ),
-  circle: <circle cx="12" cy="12" r="10" />
+  circle: <circle cx="12" cy="12" r="10" />,
+  'key-round': (
+    <>
+      <path d="M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z" />
+      <circle cx="16.5" cy="7.5" r=".5" fill="currentColor" />
+    </>
+  ),
+  send: (
+    <>
+      <path d="M14.536 21.686a.5.5 0 0 0 .937-.024l6.5-19a.496.496 0 0 0-.635-.635l-19 6.5a.5.5 0 0 0-.024.937l7.93 3.18a2 2 0 0 1 1.112 1.11z" />
+      <path d="m21.854 2.147-10.94 10.939" />
+    </>
+  ),
+  info: (
+    <>
+      <circle cx="12" cy="12" r="10" />
+      <path d="M12 16v-4" />
+      <path d="M12 8h.01" />
+    </>
+  ),
+  'arrow-left': (
+    <>
+      <path d="m12 19-7-7 7-7" />
+      <path d="M19 12H5" />
+    </>
+  ),
+  clock: (
+    <>
+      <circle cx="12" cy="12" r="10" />
+      <path d="M12 6v6l4 2" />
+    </>
+  ),
+  'loader-circle': <path d="M21 12a9 9 0 1 1-6.219-8.56" />
 } satisfies Record<string, ReactNode>
 
 export type GlyphName = keyof typeof GLYPHS
@@ -123,19 +155,24 @@ type IconFieldProps = Omit<InputHTMLAttributes<HTMLInputElement>, 'id'> & {
   invalid?: boolean
   /** show the eye toggle for password fields */
   reveal?: boolean
+  /** content at the right edge of the label row (the "Забыли пароль?" link) */
+  labelEnd?: ReactNode
 }
 
 /** Field / Master: 52px box with a leading icon, optional eye toggle; label above, error text below. */
-export function IconField({ label, icon, error, invalid, reveal, type, className, ...props }: IconFieldProps) {
+export function IconField({ label, icon, error, invalid, reveal, labelEnd, type, className, ...props }: IconFieldProps) {
   const [shown, setShown] = useState(false)
   const isInvalid = Boolean(error) || invalid === true
   const inputId = useId()
   const errorId = error ? `${inputId}-error` : undefined
   return (
     <div className="flex flex-col gap-2">
-      <label htmlFor={inputId} className="text-[13px] font-semibold text-ink">
-        {label}
-      </label>
+      <div className="flex items-center justify-between gap-2">
+        <label htmlFor={inputId} className="text-[13px] font-semibold text-ink">
+          {label}
+        </label>
+        {labelEnd}
+      </div>
       <div
         className={cn(
           'flex h-[52px] items-center gap-2.5 rounded-md border bg-surface px-[15px] transition-colors focus-within:border-ink focus-within:ring-[0.5px] focus-within:ring-ink',
@@ -177,6 +214,36 @@ export function IconField({ label, icon, error, invalid, reveal, type, className
           </p>
         </div>
       ) : null}
+    </div>
+  )
+}
+
+/** Login grid: the dark brand panel on the left (on top below 900px) and the centred form column. */
+export function AuthShell({ children }: { children: ReactNode }) {
+  return (
+    <div className="flex min-h-full flex-col bg-surface min-[900px]:flex-row">
+      <aside className="flex flex-col gap-4 bg-ink px-6 py-7 min-[900px]:w-[620px] min-[900px]:shrink-0 min-[900px]:justify-between min-[900px]:gap-0 min-[900px]:p-14">
+        <div className="flex items-center gap-2.5">
+          <div className="flex size-8 shrink-0 items-center justify-center rounded-sm bg-brand-red text-white min-[900px]:size-9">
+            <Glyph name="lightbulb" size={18} className="min-[900px]:size-5" />
+          </div>
+          <div className="flex flex-col">
+            <p className="font-display text-[17px] font-bold leading-[22px] text-white min-[900px]:leading-[normal] min-[900px]:text-[18px]">Портал разработки ИИ-агентов</p>
+            <p className="hidden text-[12px] text-ink-40 min-[900px]:block">Synergy</p>
+          </div>
+        </div>
+        <div className="flex flex-col gap-5">
+          <p className="hidden text-[13px] font-bold tracking-[0.4px] text-brand-red min-[900px]:block">Рутина → навык ИИ</p>
+          <p className="font-display text-[24px] font-semibold leading-[29px] tracking-[-0.5px] text-white min-[900px]:text-[40px] min-[900px]:leading-[1.15] min-[900px]:tracking-[-1px]">
+            Расскажите, что съедает ваше время. Мы научим агентов делать это за вас.
+          </p>
+          <p className="hidden w-[375px] text-[16px] leading-normal text-ink-40 min-[900px]:block">
+            Подайте идею и следите, как она проходит путь от рассмотрения до запуска.
+          </p>
+        </div>
+        <div aria-hidden="true" className="hidden h-[37px] min-[900px]:block" />
+      </aside>
+      <main className="flex flex-1 flex-col items-center justify-center px-6 pt-7 pb-6 min-[900px]:p-14">{children}</main>
     </div>
   )
 }

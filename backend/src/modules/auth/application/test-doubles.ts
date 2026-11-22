@@ -60,6 +60,7 @@ export class FakeUsers implements UserRepository {
         Promise.resolve([...this.byId.values()].find((u) => u.login.equals(login)) ?? null),
     );
     findById = vi.fn((id: string) => Promise.resolve(this.byId.get(id) ?? null));
+    findByIdForUpdate = vi.fn((id: string) => Promise.resolve(this.byId.get(id) ?? null));
     save = vi.fn((user: User) => {
         this.byId.set(user.id, user);
         return Promise.resolve();
