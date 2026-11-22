@@ -15,7 +15,7 @@ export const meta = {
 // ---------- параметры ----------
 const A = args || {}
 if (!A.change) throw new Error('args.change обязателен: имя change в openspec/changes/')
-const ROOT = '/Users/artemmurygin/Desktop/СИНЕРГИЯ/Проекты'
+const ROOT = A.root || '/Users/artemmurygin/Desktop/СИНЕРГИЯ/Проекты'
 const CHANGE = 'openspec/changes/' + A.change
 const PACK = CHANGE + '/.apply/context-pack.md'
 const PEN = 'design/synergy-design.pen'
