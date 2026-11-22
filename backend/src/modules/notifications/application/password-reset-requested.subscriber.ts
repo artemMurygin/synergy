@@ -30,12 +30,14 @@ export class PasswordResetRequestedSubscriber implements EventSubscriber {
                 { subscriber: this.name, eventClass: event.constructor.name },
             );
         }
-        const fullName = await this.users.findFullNameById(event.userId);
-        const login = await this.users.findLoginById(event.userId);
+        const [fullName, login, adminIds] = await Promise.all([
+            this.users.findFullNameById(event.userId),
+            this.users.findLoginById(event.userId),
+            this.users.listActiveAdminIds(),
+        ]);
         if (fullName === null || login === null) {
             throw new NotificationActorNotFoundError(event.userId);
         }
-        const adminIds = await this.users.listActiveAdminIds();
         const drafts = this.rule.apply(event, { fullName, login }, adminIds);
         if (drafts.length === 0) return;
         await this.createNotifications.execute(event.id, drafts);

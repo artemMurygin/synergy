@@ -6,6 +6,8 @@ export { AuthError, authorizedRequest, authorizedUpload, changePassword, logout,
 export type { AuthErrorCode } from './auth.api'
 export { useRequestPasswordReset } from './model/use-request-password-reset'
 export type { PasswordResetRequestInput } from './model/password-reset.api'
+export { passwordResetFailure } from './model/password-reset.errors'
+export type { PasswordResetFailure, PasswordResetField } from './model/password-reset.errors'
 export { useSessionStore } from './model/session.store'
 export type { SessionStatus } from './model/session.store'
 export { RequireAuth, returnToFrom } from './RequireAuth'

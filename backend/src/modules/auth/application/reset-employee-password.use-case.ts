@@ -1,4 +1,5 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
+import { PinoLogger } from 'nestjs-pino';
 import { TransactionRunnerPort } from '../../../database/postgres/transaction-runner.port';
 import type { EmployeeView } from '../domain/employee-view';
 import {
@@ -27,12 +28,10 @@ export interface ResetEmployeePasswordResult {
 
 /**
  * Admin reset of an employee's password: a new temporary password, every session revoked,
- * the open reset request (if any) completed. Locks sessions, then the user, then the request.
+ * the open reset request (if any) completed. Locks the user, then sessions, then the request.
  */
 @Injectable()
 export class ResetEmployeePasswordUseCase {
-    private readonly logger = new Logger(ResetEmployeePasswordUseCase.name);
-
     constructor(
         private readonly users: UserRepository,
         private readonly sessions: AuthSessionRepository,
@@ -42,7 +41,10 @@ export class ResetEmployeePasswordUseCase {
         private readonly generator: PasswordGenerator,
         private readonly clock: Clock,
         private readonly tx: TransactionRunnerPort,
-    ) {}
+        private readonly logger: PinoLogger,
+    ) {
+        this.logger.setContext(ResetEmployeePasswordUseCase.name);
+    }
 
     async execute(input: ResetEmployeePasswordInput): Promise<ResetEmployeePasswordResult> {
         const { actorId, userId } = input;
@@ -53,12 +55,12 @@ export class ResetEmployeePasswordUseCase {
         const passwordHash = await this.hasher.hash(temporaryPassword);
 
         const requestId = await this.tx.run(async () => {
-            // Same order as DismissEmployeeUseCase (sessions, then the user) to avoid deadlocks.
-            await this.sessions.revokeAllForUser(userId);
-            // Row lock: a concurrent dismissal either finishes first (we see is_active=false) or waits.
+            // The user row first, as dismissal, login and password change do: a concurrent
+            // dismissal or login either finishes before us or waits until we commit.
             const user = await this.users.findByIdForUpdate(userId);
             if (user === null) throw new EmployeeNotFoundError();
             if (!user.isActive) throw new EmployeeDismissedError();
+            await this.sessions.revokeAllForUser(userId);
 
             const now = this.clock.now();
             user.resetToTemporaryPassword(passwordHash, now);
@@ -73,12 +75,10 @@ export class ResetEmployeePasswordUseCase {
 
         const employee = await this.employees.findById(userId);
         if (employee === null) throw new EmployeeNotFoundError();
-        this.logger.log({
-            message: 'password reset by admin',
-            adminId: actorId,
-            employeeId: userId,
-            requestId,
-        });
+        this.logger.info(
+            { adminId: actorId, userId, passwordResetRequestId: requestId },
+            'Password reset by admin',
+        );
         return { employee, temporaryPassword };
     }
 }

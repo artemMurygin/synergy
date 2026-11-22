@@ -127,6 +127,24 @@ describe('ChangePasswordUseCase', () => {
         expect(sessions.findById).not.toHaveBeenCalled();
     });
 
+    it('locks the user row before the session, the order of the reset and the dismissal', async () => {
+        const { change, users, sessions } = setup();
+        const order: string[] = [];
+        users.findByIdForUpdate.mockImplementationOnce((id: string) => {
+            order.push('user');
+            return Promise.resolve(users.byId.get(id) ?? null);
+        });
+        sessions.findByIdForUpdate.mockImplementationOnce((id: string) => {
+            order.push('session');
+            return Promise.resolve(sessions.byId.get(id) ?? null);
+        });
+
+        await change.execute('u1', 'current', 'temporary-1', 'brand-new-pass1');
+
+        expect(order).toEqual(['user', 'session']);
+        expect(users.findById).not.toHaveBeenCalled();
+    });
+
     it('fails with REFRESH_RACE when the token was just rotated, and changes nothing', async () => {
         const { change, sessions, users } = setup();
         vi.spyOn(sessionOf(sessions), 'rotate').mockReturnValue({

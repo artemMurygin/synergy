@@ -15,12 +15,15 @@ export function formatEffortHours(hours: number | null): string {
   return hours === null ? '—' : `${String(hours)} ч`
 }
 
+/** «15:42» — local time of day. */
+export function formatTime(iso: string): string {
+  return new Date(iso).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })
+}
+
 /** «14 ноября, 15:42» — local time, no year. */
 export function formatDateTime(iso: string): string {
-  const date = new Date(iso)
-  const day = date.toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' })
-  const time = date.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })
-  return `${day}, ${time}`
+  const day = new Date(iso).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' })
+  return `${day}, ${formatTime(iso)}`
 }
 
 /** «184 КБ», «2,1 МБ» — file size for the UI. */

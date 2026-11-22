@@ -90,11 +90,15 @@ describe('DismissEmployeeUseCase', () => {
         expect(inTx).toEqual([true, true]);
     });
 
-    it('locks sessions before the user row, like the password change does', async () => {
+    it('locks the user row before sessions, like the password reset does', async () => {
         const { users, sessions, useCase } = setup();
         addUser(users, 'a', ['admin']);
         addUser(users, 'ivan', []);
         const order: string[] = [];
+        users.findByIdForUpdate.mockImplementationOnce((id: string) => {
+            order.push('user lock');
+            return Promise.resolve(users.byId.get(id) ?? null);
+        });
         sessions.revokeAllForUser.mockImplementationOnce(() => {
             order.push('sessions');
             return Promise.resolve();
@@ -106,7 +110,8 @@ describe('DismissEmployeeUseCase', () => {
 
         await useCase.execute('ivan');
 
-        expect(order).toEqual(['sessions', 'user']);
+        expect(order).toEqual(['user lock', 'sessions', 'user']);
+        expect(users.findById).not.toHaveBeenCalled();
     });
 
     it('actually revokes the sessions of the employee only', async () => {

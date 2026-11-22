@@ -25,8 +25,8 @@ const item = (id: string, fullName: string, extra: Record<string, unknown> = {})
 })
 const pageOf = (items: ReturnType<typeof item>[]) => ({ items, total: items.length, limit: 100, page: 0 })
 
-function renderBlock() {
-  const Wrapper = queryWrapper(createTestClient())
+function renderBlock(client = createTestClient()) {
+  const Wrapper = queryWrapper(client)
   render(
     <Wrapper>
       <MemoryRouter>
@@ -160,7 +160,66 @@ describe('PasswordResetRequestsBlock', () => {
     await userEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Отклонить запрос' }))
     expect(await screen.findByText('Запрос Иванов Иван уже обработан')).toBeTruthy()
     expect(screen.getByText('Его закрыл другой администратор. Список обновлён.')).toBeTruthy()
+    expect(screen.getByText('Запрос Иванов Иван уже обработан').closest('[role]')?.getAttribute('role')).toBe('status')
     await waitFor(() => expect(calls.filter((c) => c.method === 'GET').length).toBeGreaterThanOrEqual(2))
     expect(screen.queryByRole('button', { name: 'Отклонить' })).toBeNull()
+  })
+
+  /** Open requests that stay open after a failed reject; `failReject` decides the answer of the next reject. */
+  function flakyServer(open: ReturnType<typeof item>[]) {
+    const state = { open, failReject: null as null | (() => Response | Promise<Response>) }
+    const stub = stubFetch((c) => {
+      if (c.method === 'GET') return json(pageOf(state.open))
+      const m = /^\/admin\/password-reset-requests\/(.+)\/reject$/.exec(c.path)
+      if (!m) return json({}, 404)
+      if (state.failReject) return state.failReject()
+      const found = state.open.find((r) => r.id === m[1])
+      state.open = state.open.filter((r) => r.id !== m[1])
+      return json({ ...found, status: 'rejected', closedAt: '2026-11-06T11:00:00.000Z' })
+    })
+    return { ...stub, state }
+  }
+
+  async function rejectFirst() {
+    await userEvent.click((await screen.findAllByRole('button', { name: 'Отклонить' }))[0]!)
+    await userEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Отклонить запрос' }))
+  }
+
+  it.each([
+    ['a 500', () => json({ message: 'boom' }, 500)],
+    ['a network failure', () => Promise.reject(new TypeError('Failed to fetch'))]
+  ])('%s of the rejection is shown with the error tone', async (_name, failure) => {
+    const { state } = flakyServer([item('1', 'Иванов Иван')])
+    state.failReject = failure
+    renderBlock()
+    await rejectFirst()
+    const title = await screen.findByText('Не удалось выполнить действие')
+    expect(title.closest('[role]')?.getAttribute('role')).toBe('alert')
+    expect(screen.getByText('Иванов Иван')).toBeTruthy()
+  })
+
+  it('the next successful rejection drops the previous notice', async () => {
+    const { state } = flakyServer([item('1', 'Иванов Иван'), item('2', 'Петров Пётр')])
+    state.failReject = () => json({ message: 'boom' }, 500)
+    renderBlock()
+    await rejectFirst()
+    expect(await screen.findByText('Не удалось выполнить действие')).toBeTruthy()
+    state.failReject = null
+    await rejectFirst()
+    await waitFor(() => expect(screen.queryByText('Иванов Иван')).toBeNull())
+    expect(screen.queryByText('Не удалось выполнить действие')).toBeNull()
+  })
+
+  it('a data refresh drops the notice', async () => {
+    const { state } = flakyServer([item('1', 'Иванов Иван')])
+    state.failReject = () => json({ message: 'boom' }, 500)
+    const client = createTestClient()
+    renderBlock(client)
+    await rejectFirst()
+    expect(await screen.findByText('Не удалось выполнить действие')).toBeTruthy()
+    await new Promise((r) => setTimeout(r, 5))
+    await client.refetchQueries()
+    await waitFor(() => expect(screen.queryByText('Не удалось выполнить действие')).toBeNull())
+    expect(screen.getByText('Иванов Иван')).toBeTruthy()
   })
 })

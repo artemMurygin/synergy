@@ -58,6 +58,16 @@ describe('ForgotPasswordPage', () => {
     expect(screen.getAllByText('Сократите комментарий до 500 символов').length).toBeGreaterThan(0)
   })
 
+  it('counts 500 characters after trimming: a padded comment of 500 is sent trimmed', async () => {
+    const { calls } = stubFetch(accepted)
+    renderPage({ login: 'ivanov' })
+    fireInput(screen.getByLabelText(/Комментарий для администратора/), `   ${'x'.repeat(500)}  \n`)
+    expect(screen.getByText('500 / 500').className).not.toContain('text-brand-red')
+    await userEvent.click(submit())
+    expect(await screen.findByRole('heading', { name: 'Запрос отправлен' })).toBeTruthy()
+    expect(calls[0]?.body).toEqual({ login: 'ivanov', comment: 'x'.repeat(500) })
+  })
+
   it('shows the counter of the comment', async () => {
     renderPage()
     expect(screen.getByText('0 / 500')).toBeTruthy()
@@ -103,6 +113,8 @@ describe('ForgotPasswordPage', () => {
       await vi.advanceTimersByTimeAsync(2_000)
     })
     expect((screen.getByRole('button', { name: 'Отправить запрос' }) as HTMLButtonElement).disabled).toBe(false)
+    expect(screen.queryByText('Слишком много запросов')).toBeNull()
+    expect(screen.queryByText(/Повторить можно через/)).toBeNull()
   })
 
   it('429 without Retry-After counts 60 seconds', async () => {
@@ -129,6 +141,42 @@ describe('ForgotPasswordPage', () => {
     expect(await screen.findByRole('heading', { name: 'Запрос отправлен' })).toBeTruthy()
     expect(calls).toHaveLength(2)
     expect(calls[1]?.body).toEqual(calls[0]?.body)
+  })
+
+  it('a 5xx is shown as "server unavailable" with "Повторить"', async () => {
+    stubFetch(() => json({ message: 'boom' }, 503))
+    renderPage({ login: 'ivanov' })
+    await userEvent.click(submit())
+    expect(await screen.findByText('Не удалось отправить запрос')).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Повторить' })).toBeTruthy()
+  })
+
+  it('a 400 about the comment marks the comment field, not the server', async () => {
+    stubFetch(() => json({ message: '✖ Comment is longer than 500 characters after trimming\n  → at comment', error: 'Bad Request' }, 400))
+    renderPage({ login: 'ivanov' })
+    await userEvent.type(screen.getByLabelText(/Комментарий для администратора/), 'позвоните')
+    await userEvent.click(submit())
+    expect(await screen.findByText('Сократите комментарий до 500 символов')).toBeTruthy()
+    expect(screen.queryByText('Не удалось отправить запрос')).toBeNull()
+    expect(screen.getByRole('button', { name: 'Отправить запрос' })).toBeTruthy()
+    expect(screen.getByLabelText(/Комментарий для администратора/).getAttribute('aria-invalid')).toBe('true')
+  })
+
+  it('a 400 about the login marks the login field', async () => {
+    stubFetch(() => json({ message: '✖ Too big: expected string to have <=64 characters\n  → at login', error: 'Bad Request' }, 400))
+    renderPage({ login: 'a'.repeat(65) })
+    await userEvent.click(submit())
+    expect(await screen.findByText('Проверьте логин: не длиннее 64 символов')).toBeTruthy()
+    expect(screen.queryByText('Не удалось отправить запрос')).toBeNull()
+  })
+
+  it('a 400 without a known field shows the general refusal', async () => {
+    stubFetch(() => json({ message: 'Invalid body', error: 'Bad Request' }, 400))
+    renderPage({ login: 'ivanov' })
+    await userEvent.click(submit())
+    expect(await screen.findByText('Запрос не принят')).toBeTruthy()
+    expect(screen.queryByText('Не удалось отправить запрос')).toBeNull()
+    expect(screen.getByRole('button', { name: 'Отправить запрос' })).toBeTruthy()
   })
 
   it('redirects a signed-in user', () => {

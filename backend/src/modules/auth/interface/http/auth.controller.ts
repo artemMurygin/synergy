@@ -4,7 +4,6 @@ import {
     Get,
     HttpCode,
     HttpStatus,
-    Logger,
     Post,
     Req,
     Res,
@@ -19,6 +18,7 @@ import {
     ApiTags,
 } from '@nestjs/swagger';
 import type { Request, Response } from 'express';
+import { PinoLogger } from 'nestjs-pino';
 import { ApiErrorResponse } from '../../../../shared/http/api-error.response';
 import { ZodValidationPipe } from '../../../../shared/http/zod-validation.pipe';
 import { zodToOpenApi } from '../../../../shared/http/zod-openapi';
@@ -72,8 +72,6 @@ const errorResponse = (status: HttpStatus, description: string): MethodDecorator
 @ApiTags('auth')
 @Controller('auth')
 export class AuthController {
-    private readonly logger = new Logger(AuthController.name);
-
     constructor(
         private readonly loginUseCase: LoginUseCase,
         private readonly refreshUseCase: RefreshSessionUseCase,
@@ -83,7 +81,10 @@ export class AuthController {
         private readonly submitPasswordReset: SubmitPasswordResetRequestUseCase,
         private readonly throttler: LoginThrottler,
         private readonly cookies: RefreshCookieService,
-    ) {}
+        private readonly logger: PinoLogger,
+    ) {
+        this.logger.setContext(AuthController.name);
+    }
 
     @Post('login')
     @Public()
@@ -134,7 +135,7 @@ export class AuthController {
     ): Promise<{ status: 'accepted' }> {
         await this.submitPasswordReset.execute(body);
         // Only the fact of the request: neither the login nor the comment goes to the log.
-        this.logger.log('Password reset request received');
+        this.logger.info({}, 'Password reset request received');
         return { status: 'accepted' };
     }
 

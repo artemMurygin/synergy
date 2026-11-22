@@ -1,3 +1,5 @@
+import { BaseError, INTERNAL_ERROR } from '../../../shared/errors';
+
 export const PASSWORD_RESET_REQUEST_STATUSES = [
     'open',
     'completed',
@@ -7,17 +9,18 @@ export const PASSWORD_RESET_REQUEST_STATUSES = [
 
 export type PasswordResetRequestStatus = (typeof PASSWORD_RESET_REQUEST_STATUSES)[number];
 
-export class InvalidPasswordResetRequestStatusError extends Error {}
+export class InvalidPasswordResetRequestStatusError extends BaseError {
+    readonly code = INTERNAL_ERROR;
+}
+
+function isPasswordResetRequestStatus(raw: unknown): raw is PasswordResetRequestStatus {
+    return PASSWORD_RESET_REQUEST_STATUSES.some((status) => status === raw);
+}
 
 export const PasswordResetRequestStatus = {
     /** Closed set: an unknown database value is rejected. */
     of(raw: unknown): PasswordResetRequestStatus {
-        if (
-            typeof raw === 'string' &&
-            (PASSWORD_RESET_REQUEST_STATUSES as readonly string[]).includes(raw)
-        ) {
-            return raw as PasswordResetRequestStatus;
-        }
+        if (isPasswordResetRequestStatus(raw)) return raw;
         throw new InvalidPasswordResetRequestStatusError(
             `Unknown password reset request status: ${String(raw)}`,
         );

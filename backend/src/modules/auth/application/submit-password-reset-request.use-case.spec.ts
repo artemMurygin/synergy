@@ -159,6 +159,42 @@ describe('SubmitPasswordResetRequestUseCase', () => {
         expect(published).toHaveLength(0);
     });
 
+    it('checks the activity under the user row lock: a dismissal committed meanwhile opens nothing', async () => {
+        const { users, requests, events, useCase } = setup();
+        addUser(users, 'ivanov');
+        users.findByIdForUpdate.mockImplementationOnce((id: string) => {
+            expect(fakeTx.isInTransaction()).toBe(true);
+            const dismissed = users.byId.get(id);
+            dismissed?.deactivate();
+            return Promise.resolve(dismissed ?? null);
+        });
+
+        await useCase.execute({ login: 'ivanov', comment: 'forgot' });
+
+        expect(users.findByIdForUpdate).toHaveBeenCalledWith('ivanov');
+        expect(requests.byId.size).toBe(0);
+        expect(requests.save).not.toHaveBeenCalled();
+        expect(events.publish).not.toHaveBeenCalled();
+    });
+
+    it('locks the user row before the open request', async () => {
+        const { users, requests, useCase } = setup();
+        addUser(users, 'ivanov');
+        const order: string[] = [];
+        users.findByIdForUpdate.mockImplementationOnce((id: string) => {
+            order.push('user');
+            return Promise.resolve(users.byId.get(id) ?? null);
+        });
+        requests.findOpenByUserIdForUpdate.mockImplementationOnce(() => {
+            order.push('request');
+            return Promise.resolve(null);
+        });
+
+        await useCase.execute({ login: 'ivanov' });
+
+        expect(order).toEqual(['user', 'request']);
+    });
+
     it('finds the employee regardless of case and spaces', async () => {
         const { users, requests, useCase } = setup();
         addUser(users, 'ivanov');

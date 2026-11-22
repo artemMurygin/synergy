@@ -7,8 +7,8 @@ export interface RejectRequestDialogProps {
   /** The request being rejected; null keeps the dialog closed. */
   request: PasswordResetRequest | null
   onClose: () => void
-  /** A failed rejection (a 409 "already handled" included): the owner shows it as a notice. */
-  onNotice: (notice: PasswordResetNotice) => void
+  /** A failed rejection (a 409 "already handled" included) as a notice; null after a successful one drops the previous notice. */
+  onNotice: (notice: PasswordResetNotice | null) => void
 }
 
 /* The confirmation shared by the requests block and the card banner: focus on "Отмена", nothing is sent until "Отклонить запрос". */
@@ -20,6 +20,7 @@ export function RejectRequestDialog({ request, onClose, onNotice }: RejectReques
     if (!request) return
     try {
       await reject.mutateAsync(request.id)
+      onNotice(null)
     } catch (error) {
       onNotice(passwordResetErrorNotice(error, request.employee.fullName))
     } finally {

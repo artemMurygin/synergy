@@ -5,9 +5,9 @@ import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { PersonAvatar } from '@/components/ui/person-avatar'
 import { formatDateTime } from '@/lib/format'
-import type { PasswordResetNotice } from '../model/password-reset.errors'
 import { openPasswordResetRequestsQuery } from '../model/password-reset.queries'
 import type { PasswordResetRequest } from '../model/password-reset.schema'
+import { usePasswordResetNotice } from '../model/use-password-reset-notice'
 import { RejectRequestDialog } from './RejectRequestDialog'
 
 const icon = { 'aria-hidden': true, viewBox: '0 0 24 24', className: 'size-[18px] shrink-0', fill: 'none', stroke: 'currentColor', strokeWidth: 2, strokeLinecap: 'round', strokeLinejoin: 'round' } as const
@@ -46,13 +46,14 @@ function Row({ request, onReject }: { request: PasswordResetRequest; onReject: (
 
 /* "Запросы на сброс пароля" over the employees list: all open requests, no pagination; hidden while empty or loading. */
 export function PasswordResetRequestsBlock() {
-  const query = useQuery(openPasswordResetRequestsQuery())
+  const options = openPasswordResetRequestsQuery()
+  const query = useQuery(options)
   const [rejecting, setRejecting] = useState<PasswordResetRequest | null>(null)
-  const [notice, setNotice] = useState<PasswordResetNotice | null>(null)
+  const [notice, setNotice] = usePasswordResetNotice(options.queryKey, query.dataUpdatedAt)
 
   const dialog = <RejectRequestDialog request={rejecting} onClose={() => setRejecting(null)} onNotice={setNotice} />
   const noticeView = notice ? (
-    <Alert tone="info" title={notice.title}>
+    <Alert tone={notice.tone} title={notice.title}>
       {notice.text}
     </Alert>
   ) : null

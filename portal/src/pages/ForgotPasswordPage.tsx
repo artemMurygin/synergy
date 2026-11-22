@@ -2,12 +2,15 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { Link, Navigate, useLocation } from 'react-router'
 import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
-import { returnToFrom, useRequestPasswordReset, useSession } from '@/features/auth'
+import { passwordResetFailure, returnToFrom, useRequestPasswordReset, useSession } from '@/features/auth'
 import { AuthShell, Glyph, IconField, ServerUnavailableView, SessionRestoringView } from '@/features/auth/ui/auth-ui'
 import { cn } from '@/lib/utils'
 
 const COMMENT_MAX = 500
 const DEFAULT_RETRY_SECONDS = 60
+const LOGIN_REQUIRED = 'Введите логин'
+const LOGIN_INVALID = 'Проверьте логин: не длиннее 64 символов'
+const COMMENT_TOO_LONG = 'Сократите комментарий до 500 символов'
 
 const clock = (seconds: number) => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`
 const spoken = (seconds: number) => {
@@ -63,18 +66,21 @@ function ForgotPasswordForm({ initialLogin }: { initialLogin: string }) {
 
   if (request.isSuccess) return <SentView />
 
-  const tooLong = comment.length > COMMENT_MAX
-  const rateLimited = request.isError && request.error.code === 'RATE_LIMITED'
-  const unavailable = request.isError && !rateLimited
-  const waiting = rateLimited && cooldown > 0
+  // the server trims the comment and counts 500 characters after that
+  const commentLength = comment.trim().length
+  const tooLong = commentLength > COMMENT_MAX
+  const failure = request.isError ? passwordResetFailure(request.error) : null
+  const waiting = failure?.kind === 'rate_limited' && cooldown > 0
+  const unavailable = failure?.kind === 'unavailable'
+  const rejectedGenerally = failure?.kind === 'rejected' && failure.fields.length === 0
   const pending = request.isPending
 
   function handleSubmit(event: FormEvent) {
     event.preventDefault()
     if (waiting || pending) return
     const next = {
-      login: login.trim() ? undefined : 'Введите логин',
-      comment: comment.length > COMMENT_MAX ? 'Сократите комментарий до 500 символов' : undefined
+      login: login.trim() ? undefined : LOGIN_REQUIRED,
+      comment: tooLong ? COMMENT_TOO_LONG : undefined
     }
     setErrors(next)
     if (next.login || next.comment) return
@@ -82,10 +88,17 @@ function ForgotPasswordForm({ initialLogin }: { initialLogin: string }) {
       { login: login.trim(), ...(comment.trim() ? { comment } : {}) },
       {
         onError: (error) => {
-          if (error.code === 'RATE_LIMITED') {
-            const seconds = error.retryAfterSeconds ?? DEFAULT_RETRY_SECONDS
+          const failed = passwordResetFailure(error)
+          if (failed.kind === 'rate_limited') {
+            const seconds = failed.retryAfterSeconds ?? DEFAULT_RETRY_SECONDS
             setCooldown(seconds)
             setUntil(Date.now() + seconds * 1000)
+          }
+          if (failed.kind === 'rejected') {
+            setErrors({
+              login: failed.fields.includes('login') ? LOGIN_INVALID : undefined,
+              comment: failed.fields.includes('comment') ? COMMENT_TOO_LONG : undefined
+            })
           }
         }
       }
@@ -93,7 +106,7 @@ function ForgotPasswordForm({ initialLogin }: { initialLogin: string }) {
   }
 
   const commentId = 'forgot-comment'
-  const commentError = errors.comment ?? (tooLong ? 'Сократите комментарий до 500 символов' : undefined)
+  const commentError = errors.comment ?? (tooLong ? COMMENT_TOO_LONG : undefined)
 
   return (
     <form noValidate onSubmit={handleSubmit} className="flex w-full flex-1 flex-col gap-[18px] min-[900px]:max-w-[400px] min-[900px]:flex-none min-[900px]:gap-6">
@@ -107,13 +120,16 @@ function ForgotPasswordForm({ initialLogin }: { initialLogin: string }) {
           Сменить пароль самостоятельно нельзя: запрос получит администратор портала и передаст вам временный пароль. При первом входе его нужно будет сменить.
         </p>
       </div>
-      {rateLimited ? (
+      {waiting ? (
         <Alert tone="warning" title="Слишком много запросов">
-          Повторить можно через {spoken(cooldown > 0 ? cooldown : 0)}. Если запрос уже отправлен, администратор его видит — повторять не нужно.
+          Повторить можно через {spoken(cooldown)}. Если запрос уже отправлен, администратор его видит — повторять не нужно.
         </Alert>
       ) : null}
       {unavailable ? (
         <Alert title="Не удалось отправить запрос">Проверьте соединение и повторите — логин и комментарий сохранены.</Alert>
+      ) : null}
+      {rejectedGenerally ? (
+        <Alert title="Запрос не принят">Проверьте логин и комментарий и отправьте запрос ещё раз.</Alert>
       ) : null}
       <IconField
         label="Логин"
@@ -146,7 +162,7 @@ function ForgotPasswordForm({ initialLogin }: { initialLogin: string }) {
         />
         <div id={`${commentId}-hint`} className="flex items-start justify-between gap-2 text-[12px]">
           <span className={commentError ? 'text-brand-red' : 'text-ink-40'}>{commentError ?? 'Например, как с вами связаться'}</span>
-          <span className={cn('shrink-0', tooLong ? 'text-brand-red' : 'text-ink-40')}>{comment.length} / {COMMENT_MAX}</span>
+          <span className={cn('shrink-0', tooLong ? 'text-brand-red' : 'text-ink-40')}>{commentLength} / {COMMENT_MAX}</span>
         </div>
       </div>
       <Button type="submit" disabled={pending || waiting} className="w-full">

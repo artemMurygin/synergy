@@ -22,7 +22,7 @@ export type PasswordResetRequestsPage = z.infer<typeof passwordResetRequestsPage
 
 /** The answer of a rejection: the request with its closing status. */
 export const rejectedPasswordResetRequestSchema = passwordResetRequestSchema.extend({
-  status: z.string(),
+  status: z.literal('rejected'),
   closedAt: z.string().nullable()
 })
 

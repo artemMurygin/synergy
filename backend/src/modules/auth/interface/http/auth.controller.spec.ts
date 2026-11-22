@@ -101,7 +101,13 @@ const addResetUser = (id: string, active = true): void => {
         }),
     );
 };
-const fakeLogger = { setContext: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() };
+const fakeLogger = {
+    setContext: vi.fn(),
+    info: vi.fn(),
+    warn: vi.fn(),
+    error: vi.fn(),
+    debug: vi.fn(),
+};
 
 describe('AuthController', () => {
     let app: INestApplication;
@@ -307,6 +313,17 @@ describe('AuthController', () => {
             expect(resetEvents.publish).toHaveBeenCalledTimes(1);
         });
 
+        it('logs only the fact of the request, neither the login nor the comment', async () => {
+            fakeLogger.info.mockClear();
+
+            await call('POST', path, { body: { login: 'anna', comment: 'secret-note' } });
+
+            expect(fakeLogger.info).toHaveBeenCalledWith({}, 'Password reset request received');
+            const logged = JSON.stringify(fakeLogger.info.mock.calls);
+            expect(logged).not.toContain('anna');
+            expect(logged).not.toContain('secret-note');
+        });
+
         it('answers an existing, unknown and dismissed login identically', async () => {
             const seen: { status: number; body: unknown; headers: Record<string, string> }[] = [];
             for (const name of ['anna', 'nobody', 'gone']) {
@@ -340,6 +357,10 @@ describe('AuthController', () => {
             ['a missing login', {}],
             ['a login over 64 characters', { login: 'a'.repeat(65) }],
             ['a comment over 500 characters', { login: 'anna', comment: 'x'.repeat(501) }],
+            [
+                'a comment over 500 characters after trimming',
+                { login: 'anna', comment: `  ${'x'.repeat(501)}  ` },
+            ],
         ])('rejects %s with 400', async (_name, body) => {
             const response = await call('POST', path, { body });
 
@@ -352,6 +373,16 @@ describe('AuthController', () => {
                 body: { login: 'anna', comment: 'x'.repeat(500) },
             });
             expect(response.status).toBe(202);
+        });
+
+        it('counts the 500 characters after trimming the spaces around the comment', async () => {
+            const response = await call('POST', path, {
+                body: { login: 'anna', comment: `   ${'x'.repeat(500)}\n  ` },
+            });
+
+            expect(response.status).toBe(202);
+            const [request] = [...resetRequests.byId.values()];
+            expect(request.comment?.value).toBe('x'.repeat(500));
         });
 
         it('answers 429 with Retry-After when the login limit is exceeded', async () => {

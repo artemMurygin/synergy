@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { ArgumentInvalidError } from '../../../shared/errors';
+import { ArgumentInvalidError, BaseError, INTERNAL_ERROR } from '../../../shared/errors';
 import { PasswordResetComment, PASSWORD_RESET_COMMENT_MAX_LENGTH } from './password-reset-comment';
 import {
+    InvalidPasswordResetRequestStatusError,
     PASSWORD_RESET_REQUEST_STATUSES,
     PasswordResetRequestStatus,
 } from './password-reset-request-status';
@@ -54,7 +55,17 @@ describe('PasswordResetRequestStatus', () => {
     });
 
     it('rejects an unknown value', () => {
-        expect(() => PasswordResetRequestStatus.of('weird')).toThrow(Error);
-        expect(() => PasswordResetRequestStatus.of(null)).toThrow(Error);
+        expect(() => PasswordResetRequestStatus.of('weird')).toThrow(
+            InvalidPasswordResetRequestStatusError,
+        );
+        expect(() => PasswordResetRequestStatus.of(null)).toThrow(
+            InvalidPasswordResetRequestStatusError,
+        );
+    });
+
+    it('reports an unknown value as an internal BaseError', () => {
+        const error = new InvalidPasswordResetRequestStatusError('Unknown status');
+        expect(error).toBeInstanceOf(BaseError);
+        expect(error.code).toBe(INTERNAL_ERROR);
     });
 });

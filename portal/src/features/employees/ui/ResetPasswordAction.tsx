@@ -46,7 +46,7 @@ export function ResetPasswordAction({ employee, onReset, onNotice }: ResetPasswo
   return (
     <>
       {notice ? (
-        <Alert tone="error" title={notice.title}>
+        <Alert tone={notice.tone} title={notice.title}>
           {notice.text}
         </Alert>
       ) : null}

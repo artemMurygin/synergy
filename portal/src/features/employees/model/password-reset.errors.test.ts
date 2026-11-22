@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { ApiError } from '@/lib/errors'
+import { ApiError, unavailableError } from '@/lib/errors'
 import {
   passwordResetErrorCode,
   passwordResetErrorNotice,
@@ -26,6 +26,7 @@ describe('passwordResetErrorCode', () => {
 describe('passwordResetErrorNotice', () => {
   it('names the employee for a closed request', () => {
     expect(passwordResetErrorNotice(apiError('PASSWORD_RESET_REQUEST_CLOSED'), 'Ковалёв Максим')).toEqual({
+      tone: 'info',
       title: 'Запрос Ковалёв Максим уже обработан',
       text: 'Его закрыл другой администратор. Список обновлён.'
     })
@@ -40,6 +41,18 @@ describe('passwordResetErrorNotice', () => {
     const notice = passwordResetErrorNotice(new Error('x'), 'А')
     expect(notice.title.length).toBeGreaterThan(0)
     expect(notice.text.length).toBeGreaterThan(0)
+  })
+
+  it.each([
+    ['a network failure', unavailableError()],
+    ['a 5xx', new ApiError('unexpected', 'm', 500)],
+    ['a 503', new ApiError('unexpected', 'm', 503)]
+  ])('shows %s with the error tone', (_name, error) => {
+    expect(passwordResetErrorNotice(error, 'А')).toMatchObject({ tone: 'error', title: 'Не удалось выполнить действие' })
+  })
+
+  it('a not found request is the same info notice as a closed one', () => {
+    expect(passwordResetErrorNotice(new ApiError('not_found', 'm', 404, 'PASSWORD_RESET_REQUEST_NOT_FOUND'), 'А').tone).toBe('info')
   })
 })
 

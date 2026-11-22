@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { MAX_LOGIN_LENGTH } from '../../domain/login';
 import { PASSWORD_RESET_COMMENT_MAX_LENGTH } from '../../domain/password-reset-comment';
 
 export const loginRequestSchema = z.object({
@@ -16,8 +17,13 @@ export const changePasswordRequestSchema = z.object({
 });
 
 export const passwordResetRequestBodySchema = z.object({
-    login: z.string().trim().min(1).max(64),
-    comment: z.string().max(PASSWORD_RESET_COMMENT_MAX_LENGTH).optional(),
+    login: z.string().trim().min(1).max(MAX_LOGIN_LENGTH),
+    comment: z
+        .string()
+        .refine((comment) => comment.trim().length <= PASSWORD_RESET_COMMENT_MAX_LENGTH, {
+            message: `Comment is longer than ${String(PASSWORD_RESET_COMMENT_MAX_LENGTH)} characters after trimming`,
+        })
+        .optional(),
 });
 
 export const passwordResetAcceptedResponseSchema = z.object({ status: z.literal('accepted') });

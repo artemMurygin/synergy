@@ -59,6 +59,25 @@ class FakeConfigModule {}
 
 const registry = new DomainEventRegistry();
 
+/** Stands in for the global logger module of the app: AuthModule injects PinoLogger. */
+@Global()
+@Module({
+    providers: [
+        {
+            provide: PinoLogger,
+            useValue: {
+                setContext: () => undefined,
+                info: () => undefined,
+                warn: () => undefined,
+                error: () => undefined,
+                debug: () => undefined,
+            },
+        },
+    ],
+    exports: [PinoLogger],
+})
+class FakeLoggerModule {}
+
 /** Stands in for the global OutboxModule: the registry and the publisher the auth module injects. */
 @Global()
 @Module({
@@ -86,20 +105,9 @@ describe('AuthModule', () => {
 
     beforeAll(async () => {
         moduleRef = await Test.createTestingModule({
-            imports: [FakeConfigModule, FakeOutboxModule, AuthModule],
+            imports: [FakeConfigModule, FakeLoggerModule, FakeOutboxModule, AuthModule],
             controllers: [ProbeController],
-            providers: [
-                { provide: APP_FILTER, useClass: HttpExceptionFilter },
-                {
-                    provide: PinoLogger,
-                    useValue: {
-                        setContext: () => undefined,
-                        warn: () => undefined,
-                        error: () => undefined,
-                        debug: () => undefined,
-                    },
-                },
-            ],
+            providers: [{ provide: APP_FILTER, useClass: HttpExceptionFilter }],
         })
             .overrideProvider(PG_POOL)
             .useValue({ end: () => Promise.resolve() })

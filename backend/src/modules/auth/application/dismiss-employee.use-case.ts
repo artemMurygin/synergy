@@ -25,10 +25,11 @@ export class DismissEmployeeUseCase {
 
     async execute(userId: string): Promise<EmployeeView> {
         await this.guard.run(async () => {
-            const user = await this.users.findById(userId);
+            // The user row first, then sessions and the request: the order shared with the
+            // password reset, the password change and the login, so they cannot deadlock.
+            const user = await this.users.findByIdForUpdate(userId);
             if (user === null) throw new EmployeeNotFoundError();
             if (!user.isActive) return;
-            // Sessions first, then the user row: the order of ChangePasswordUseCase, no deadlock.
             await this.sessions.revokeAllForUser(userId);
             await this.users.setActive(userId, false);
             // A dismissed employee has nothing to reset: the open request is cancelled, not closed by an admin.

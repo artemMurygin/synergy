@@ -7,6 +7,7 @@ import { employeeFixture } from './employees.fixtures'
 import { openPasswordResetRequestsCountQuery, openPasswordResetRequestsQuery, PASSWORD_RESET_REQUESTS_KEY } from './password-reset.queries'
 import { useRejectPasswordResetRequest } from './use-reject-password-reset-request'
 import { useResetPassword } from './use-reset-password'
+import { useDismissEmployee } from './use-dismiss-employee'
 
 beforeEach(() => {
   useSessionStore.setState(useSessionStore.getInitialState())
@@ -132,5 +133,37 @@ describe('useResetPassword', () => {
     const keys = spy.mock.calls.map((c) => c[0]?.queryKey)
     expect(keys).toContainEqual(employeeQuery('e1').queryKey)
     expect(keys).toContainEqual(PASSWORD_RESET_REQUESTS_KEY)
+  })
+})
+
+describe('useDismissEmployee and password reset requests', () => {
+  it('reloads the requests: the dismissal cancels the open one', async () => {
+    stubFetch(() => json({ ...employeeFixture, isActive: false }))
+    const client = createTestClient()
+    const spy = vi.spyOn(client, 'invalidateQueries')
+    const { result } = renderHook(() => useDismissEmployee('e1'), { wrapper: queryWrapper(client) })
+    await act(async () => {
+      await result.current.mutateAsync()
+    })
+    const keys = spy.mock.calls.map((c) => c[0]?.queryKey)
+    expect(keys).toContainEqual(PASSWORD_RESET_REQUESTS_KEY)
+    expect(keys).toContainEqual(employeeQuery('e1').queryKey)
+  })
+
+  it('refetches an active counter after the dismissal', async () => {
+    let total = 1
+    stubFetch((call) => {
+      if (call.method === 'POST') return json({ ...employeeFixture, isActive: false })
+      return json(pageOf(Array.from({ length: total }, (_, i) => item(`r${i}`)), Number(new URLSearchParams(call.search).get('limit'))))
+    })
+    const client = createTestClient()
+    const count = renderHook(() => useQueryCount(client), { wrapper: queryWrapper(client) })
+    await waitFor(() => expect(count.result.current).toBe(1))
+    const { result } = renderHook(() => useDismissEmployee('e1'), { wrapper: queryWrapper(client) })
+    total = 0
+    await act(async () => {
+      await result.current.mutateAsync()
+    })
+    await waitFor(() => expect(count.result.current).toBe(0))
   })
 })

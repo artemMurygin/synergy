@@ -1,5 +1,5 @@
 /* eslint-disable @typescript-eslint/explicit-function-return-type */
-import { Logger } from '@nestjs/common';
+import type { PinoLogger } from 'nestjs-pino';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AuthSession } from '../domain/auth-session';
 import {
@@ -36,6 +36,7 @@ function setup() {
     const profiles = new FakeProfiles();
     const query = new FakeEmployeeQuery(users, profiles, new FakeDepartments(profiles));
     const generator = { generate: vi.fn(() => TEMP) };
+    const logger = { setContext: vi.fn(), info: vi.fn() };
     const useCase = new ResetEmployeePasswordUseCase(
         users,
         sessions,
@@ -45,8 +46,9 @@ function setup() {
         generator,
         fakeClock,
         fakeTx,
+        logger as unknown as PinoLogger,
     );
-    return { users, sessions, requests, generator, useCase };
+    return { users, sessions, requests, generator, logger, useCase };
 }
 
 function addUser(users: FakeUsers, id: string, roles: Role[] = [], active = true) {
@@ -87,9 +89,7 @@ describe('ResetEmployeePasswordUseCase', () => {
     it('reads the user under a row lock, so a concurrent dismissal is not rolled back', async () => {
         const { users, useCase } = setup();
         addUser(users, 'u1');
-        // Stale unlocked read says active; the locked read sees the committed dismissal.
-        const stale = users.byId.get('u1') ?? null;
-        users.findById.mockResolvedValue(stale);
+        // The stored user is active; only the locked read sees the committed dismissal.
         users.findByIdForUpdate.mockResolvedValue(
             User.restore({
                 id: 'u1',
@@ -105,6 +105,8 @@ describe('ResetEmployeePasswordUseCase', () => {
         await expect(useCase.execute({ actorId: ADMIN, userId: 'u1' })).rejects.toBeInstanceOf(
             EmployeeDismissedError,
         );
+        expect(users.findByIdForUpdate).toHaveBeenCalledWith('u1');
+        expect(users.findById).not.toHaveBeenCalled();
         expect(users.save).not.toHaveBeenCalled();
     });
 
@@ -147,7 +149,7 @@ describe('ResetEmployeePasswordUseCase', () => {
         expect(requests.save).not.toHaveBeenCalled();
     });
 
-    it('hashes before the transaction and locks sessions, user, request in this order', async () => {
+    it('hashes before the transaction and locks the user, then sessions, then the request', async () => {
         const { users, sessions, requests, useCase } = setup();
         addUser(users, ADMIN, ['admin']);
         addUser(users, 'ivan');
@@ -157,12 +159,16 @@ describe('ResetEmployeePasswordUseCase', () => {
             order.push(`hash:${String(fakeTx.isInTransaction())}`);
             return Promise.resolve(PasswordHash.of(`hash:${plain}`));
         });
+        users.findByIdForUpdate.mockImplementationOnce((id: string) => {
+            order.push('user lock');
+            return Promise.resolve(users.byId.get(id) ?? null);
+        });
         sessions.revokeAllForUser.mockImplementationOnce(() => {
             order.push('sessions');
             return Promise.resolve();
         });
         users.save.mockImplementationOnce(() => {
-            order.push('user');
+            order.push('user save');
             return Promise.resolve();
         });
         requests.findOpenByUserIdForUpdate.mockImplementationOnce(() => {
@@ -172,7 +178,7 @@ describe('ResetEmployeePasswordUseCase', () => {
 
         await useCase.execute({ actorId: ADMIN, userId: 'ivan' });
 
-        expect(order).toEqual(['hash:false', 'sessions', 'user', 'request']);
+        expect(order).toEqual(['hash:false', 'user lock', 'sessions', 'user save', 'request']);
     });
 
     it('refuses a reset of the own password before any action', async () => {
@@ -199,10 +205,10 @@ describe('ResetEmployeePasswordUseCase', () => {
             EmployeeDismissedError,
         );
 
-        // Sessions are revoked first (lock order shared with dismissal); the error rolls the
-        // transaction back, which the fake runner does not emulate, so `mine` is not asserted.
-        expect(mine).toBeDefined();
+        expect(mine.isRevoked()).toBe(false);
+        expect(sessions.revokeAllForUser).not.toHaveBeenCalled();
         expect(users.byId.get('ivan')?.passwordHash.value).toBe('old-hash');
+        expect(users.byId.get('ivan')?.mustChangePassword).toBe(false);
         expect(users.save).not.toHaveBeenCalled();
         expect(requests.save).not.toHaveBeenCalled();
     });
@@ -217,19 +223,18 @@ describe('ResetEmployeePasswordUseCase', () => {
     });
 
     it('logs the reset with admin, employee and request, never the password or the hash', async () => {
-        const { users, requests, useCase } = setup();
+        const { users, requests, logger, useCase } = setup();
         addUser(users, ADMIN, ['admin']);
         addUser(users, 'ivan');
         addRequest(requests, 'ivan');
-        const spy = vi.spyOn(Logger.prototype, 'log').mockImplementation(() => undefined);
 
         await useCase.execute({ actorId: ADMIN, userId: 'ivan' });
 
-        const logged = JSON.stringify(spy.mock.calls);
-        expect(logged).toContain('password reset by admin');
-        expect(logged).toContain(ADMIN);
-        expect(logged).toContain('ivan');
-        expect(logged).toContain('req-1');
+        expect(logger.info).toHaveBeenCalledWith(
+            { adminId: ADMIN, userId: 'ivan', passwordResetRequestId: 'req-1' },
+            'Password reset by admin',
+        );
+        const logged = JSON.stringify(logger.info.mock.calls);
         expect(logged).not.toContain(TEMP);
         expect(logged).not.toContain(`hash:${TEMP}`);
     });

@@ -119,6 +119,48 @@ describe.skipIf(adminUrl === undefined)('Slonik auth repositories', () => {
             expect(await users.findById(randomUUID())).toBeNull();
         });
 
+        it('findByIdForUpdate returns the user, null for an unknown id', async () => {
+            const user = newUser();
+            await users.save(user);
+            const found = await tx.run(() => users.findByIdForUpdate(user.id));
+            expect(found?.login.value).toBe('ivanov');
+            expect(found?.isActive).toBe(true);
+            expect(await tx.run(() => users.findByIdForUpdate(randomUUID()))).toBeNull();
+        });
+
+        it('findByIdForUpdate blocks a concurrent locker, which then sees the committed change', async () => {
+            const user = newUser();
+            await users.save(user);
+            const events: string[] = [];
+            let release: () => void = () => undefined;
+            const held = new Promise<void>((resolve) => {
+                release = resolve;
+            });
+            let locked: () => void = () => undefined;
+            const lockedFirst = new Promise<void>((resolve) => {
+                locked = resolve;
+            });
+
+            const first = tx.run(async () => {
+                await users.findByIdForUpdate(user.id);
+                await users.setActive(user.id, false);
+                locked();
+                await held;
+                events.push('first-commit');
+            });
+            await lockedFirst;
+            const second = tx.run(async () => {
+                const seen = await users.findByIdForUpdate(user.id);
+                events.push(`second-locked:${String(seen?.isActive)}`);
+            });
+            await new Promise((r) => setTimeout(r, 200));
+            expect(events).toEqual([]);
+            release();
+            await Promise.all([first, second]);
+
+            expect(events).toEqual(['first-commit', 'second-locked:false']);
+        });
+
         it('save updates an existing user', async () => {
             const user = newUser();
             await users.save(user);

@@ -15,22 +15,24 @@ export function passwordResetErrorCode(error: unknown): PasswordResetErrorCode |
 }
 
 export interface PasswordResetNotice {
+  /** `info` — the request was already handled elsewhere; `error` — the action failed (network, 5xx, refusal). */
+  tone: 'info' | 'error'
   title: string
   text: string
 }
 
-/** Title and text of the notice for a failed reject/reset; `fullName` is the employee of the request. */
+/** Title, text and tone of the notice for a failed reject/reset; `fullName` is the employee of the request. */
 export function passwordResetErrorNotice(error: unknown, fullName: string): PasswordResetNotice {
   switch (passwordResetErrorCode(error)) {
     case 'PASSWORD_RESET_REQUEST_CLOSED':
     case 'PASSWORD_RESET_REQUEST_NOT_FOUND':
-      return { title: `Запрос ${fullName} уже обработан`, text: 'Его закрыл другой администратор. Список обновлён.' }
+      return { tone: 'info', title: `Запрос ${fullName} уже обработан`, text: 'Его закрыл другой администратор. Список обновлён.' }
     case 'EMPLOYEE_DISMISSED':
-      return { title: 'Пароль не сброшен: сотрудник уже уволен', text: 'Статус в карточке обновлён' }
+      return { tone: 'error', title: 'Пароль не сброшен: сотрудник уже уволен', text: 'Статус в карточке обновлён' }
     case 'OWN_PASSWORD_RESET_FORBIDDEN':
-      return { title: 'Свой пароль сбросить нельзя', text: 'Попросите другого администратора сбросить пароль' }
+      return { tone: 'error', title: 'Свой пароль сбросить нельзя', text: 'Попросите другого администратора сбросить пароль' }
     default:
-      return { title: 'Не удалось выполнить действие', text: 'Проверьте соединение и попробуйте ещё раз' }
+      return { tone: 'error', title: 'Не удалось выполнить действие', text: 'Проверьте соединение и попробуйте ещё раз' }
   }
 }
 
@@ -39,7 +41,7 @@ export interface PasswordResetConfirmTexts {
   description: string
   confirmLabel: string
   /** Short notice under the description; absent for the rejection. */
-  notice?: PasswordResetNotice
+  notice?: Omit<PasswordResetNotice, 'tone'>
 }
 
 export const RESET_PASSWORD_CONFIRM = (fullName: string, login: string): PasswordResetConfirmTexts => ({

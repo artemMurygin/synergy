@@ -46,6 +46,11 @@ describe('password-reset.api', () => {
     expect(result.status).toBe('rejected')
   })
 
+  it('a rejection answer with any status but rejected does not match the schema', async () => {
+    stubFetch(() => json({ ...item, status: 'completed', closedAt: '2026-11-07T10:00:00.000Z' }))
+    await expect(rejectPasswordResetRequest('r1')).rejects.toBeDefined()
+  })
+
   it('resets a password by POST and parses the employee with the temporary password', async () => {
     const { calls } = stubFetch(() => json({ employee: employeeFixture, temporaryPassword: 'Tmp-1' }))
     const result = await resetEmployeePassword('e1')

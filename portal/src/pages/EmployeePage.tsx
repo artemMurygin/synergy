@@ -97,7 +97,7 @@ function Card({ employee, created }: { employee: Employee; created: boolean }) {
             onSave={(next) => roles.mutate(next)}
           />
           {resetNotice ? (
-            <Alert tone="error" title={resetNotice.title}>
+            <Alert tone={resetNotice.tone} title={resetNotice.title}>
               {resetNotice.text}
             </Alert>
           ) : null}

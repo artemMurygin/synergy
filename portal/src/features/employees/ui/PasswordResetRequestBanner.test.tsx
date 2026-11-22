@@ -36,8 +36,8 @@ function server(initial: ReturnType<typeof request>[], rejectStatus = 200) {
   return stub
 }
 
-function renderBanner() {
-  const Wrapper = queryWrapper(createTestClient())
+function renderBanner(client = createTestClient()) {
+  const Wrapper = queryWrapper(client)
   return render(
     <Wrapper>
       <PasswordResetRequestBanner employeeId="e1" />
@@ -52,6 +52,14 @@ describe('PasswordResetRequestBanner', () => {
     await waitFor(() => expect(calls.length).toBeGreaterThan(0))
     expect(new URLSearchParams(calls[0]?.search).get('employeeId')).toBe('e1')
     expect(container.textContent).toBe('')
+  })
+
+  it('shows the repeat as the time of day only', async () => {
+    const repeatedAt = '2026-11-06T12:30:00.000Z'
+    server([request({ lastRequestedAt: repeatedAt })])
+    renderBanner()
+    const expected = new Date(repeatedAt).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })
+    expect(await screen.findByText(new RegExp(`, повторно в ${expected}$`))).toBeTruthy()
   })
 
   it('shows the time, the comment as text, the hint and no reset button', async () => {
@@ -85,5 +93,29 @@ describe('PasswordResetRequestBanner', () => {
     await userEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Отклонить запрос' }))
     expect(await screen.findByText('Запрос Иванов Иван уже обработан')).toBeTruthy()
     await waitFor(() => expect(screen.queryByText('Сотрудник просит сбросить пароль')).toBeNull())
+  })
+
+  it('a 409 is an info notice, a 500 an error one; a refresh drops it', async () => {
+    let failure: 409 | 500 = 500
+    stubFetch((c) => {
+      if (c.method === 'GET') return json({ items: [request()], total: 1, limit: 100, page: 0 })
+      return failure === 409 ? json({ message: 'closed', code: 'PASSWORD_RESET_REQUEST_CLOSED' }, 409) : json({ message: 'boom' }, 500)
+    })
+    const client = createTestClient()
+    renderBanner(client)
+    await userEvent.click(await screen.findByRole('button', { name: 'Отклонить запрос' }))
+    await userEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Отклонить запрос' }))
+    const error = await screen.findByText('Не удалось выполнить действие')
+    expect(error.closest('[role]')?.getAttribute('role')).toBe('alert')
+
+    await new Promise((r) => setTimeout(r, 5))
+    await client.refetchQueries()
+    await waitFor(() => expect(screen.queryByText('Не удалось выполнить действие')).toBeNull())
+
+    failure = 409
+    await userEvent.click(screen.getByRole('button', { name: 'Отклонить запрос' }))
+    await userEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Отклонить запрос' }))
+    const info = await screen.findByText('Запрос Иванов Иван уже обработан')
+    expect(info.closest('[role]')?.getAttribute('role')).toBe('status')
   })
 })

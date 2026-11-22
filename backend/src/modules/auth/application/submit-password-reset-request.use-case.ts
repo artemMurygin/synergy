@@ -35,10 +35,14 @@ export class SubmitPasswordResetRequestUseCase {
             if (error instanceof InvalidLoginError) return;
             throw error;
         }
-        const user = await this.users.findByLogin(login);
-        if (user?.isActive !== true) return;
+        const found = await this.users.findByLogin(login);
+        if (found === null) return;
 
         await this.transactions.run(async () => {
+            // Under the user row lock, so a concurrent dismissal either cancels this request
+            // afterwards or commits first and leaves nothing to open or announce.
+            const user = await this.users.findByIdForUpdate(found.id);
+            if (user?.isActive !== true) return;
             const open = await this.requests.findOpenByUserIdForUpdate(user.id);
             if (open !== null) {
                 await this.touch(open, comment);

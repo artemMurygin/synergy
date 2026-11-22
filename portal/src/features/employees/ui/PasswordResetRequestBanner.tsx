@@ -2,20 +2,21 @@ import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
-import { formatDateTime } from '@/lib/format'
-import type { PasswordResetNotice } from '../model/password-reset.errors'
+import { formatDateTime, formatTime } from '@/lib/format'
 import { openPasswordResetRequestsQuery } from '../model/password-reset.queries'
+import { usePasswordResetNotice } from '../model/use-password-reset-notice'
 import { RejectRequestDialog } from './RejectRequestDialog'
 
 /* Under the card header: the open request of this employee (time, comment) with "Отклонить запрос". Resetting is in "Доступ" below. */
 export function PasswordResetRequestBanner({ employeeId }: { employeeId: string }) {
-  const query = useQuery(openPasswordResetRequestsQuery({ employeeId }))
+  const options = openPasswordResetRequestsQuery({ employeeId })
+  const query = useQuery(options)
   const [rejecting, setRejecting] = useState(false)
-  const [notice, setNotice] = useState<PasswordResetNotice | null>(null)
+  const [notice, setNotice] = usePasswordResetNotice(options.queryKey, query.dataUpdatedAt)
   const request = query.data?.items[0] ?? null
 
   const noticeView = notice ? (
-    <Alert tone="info" title={notice.title}>
+    <Alert tone={notice.tone} title={notice.title}>
       {notice.text}
     </Alert>
   ) : null
@@ -35,7 +36,7 @@ export function PasswordResetRequestBanner({ employeeId }: { employeeId: string 
             <h2 className="font-display text-[17px] font-bold text-ink">Сотрудник просит сбросить пароль</h2>
             <p className="text-[13px] text-ink-80">
               Запрошено {formatDateTime(request.createdAt)}
-              {again ? `, повторно в ${formatDateTime(request.lastRequestedAt).split(', ')[1]}` : ''}
+              {again ? `, повторно в ${formatTime(request.lastRequestedAt)}` : ''}
             </p>
             {request.comment ? (
               <div className="flex flex-col gap-0.5 rounded-md bg-surface/70 px-3 py-2">
