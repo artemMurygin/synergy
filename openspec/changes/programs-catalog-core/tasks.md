@@ -11,7 +11,7 @@
   - `docker compose up -d postgres` поднимает контейнер на новом volume;
   - `psql` на `localhost:5433` (`audit`/`audit`) возвращает обе строки на `SELECT name FROM pg_available_extensions WHERE name IN ('vector','pg_search')`;
   - `SHOW shared_preload_libraries` содержит `pg_search`.
-- [ ] 1.2 Проверить локальную тестовую БД на 5432 (`PROGRAMS_ETL_TEST_ADMIN_URL` из context-pack) запросом `SELECT name, default_version FROM pg_available_extensions WHERE name IN ('vector','pg_search')` и `SHOW shared_preload_libraries`. Расширения не устанавливать и сервер не перенастраивать: это делает инфраструктура (design.md D6). Если `pg_search` недоступен, вернуть `partial` с вопросом «на 5432 нет pg_search — нужна установка ParadeDB той же мажорной версии и `shared_preload_libraries = 'pg_search'`». Группы 2–6 тогда прогоняют DB-тесты на dev-БД из 1.1 (`postgresql://audit:audit@localhost:5433/postgres`). Без тестов: проверка окружения. Готово, когда результат проверки (версии расширений или их отсутствие) записан в notes
+- [x] 1.2 Проверить локальную тестовую БД на 5432 (`PROGRAMS_ETL_TEST_ADMIN_URL` из context-pack) запросом `SELECT name, default_version FROM pg_available_extensions WHERE name IN ('vector','pg_search')` и `SHOW shared_preload_libraries`. Расширения не устанавливать и сервер не перенастраивать: это делает инфраструктура (design.md D6). Если `pg_search` недоступен, вернуть `partial` с вопросом «на 5432 нет pg_search — нужна установка ParadeDB той же мажорной версии и `shared_preload_libraries = 'pg_search'`». Группы 2–6 тогда прогоняют DB-тесты на dev-БД из 1.1 (`postgresql://audit:audit@localhost:5433/postgres`). Без тестов: проверка окружения. Готово, когда результат проверки (версии расширений или их отсутствие) записан в notes
 
 ## 2. backend, persistence: миграция `044_catalog_extensions`
 > track: backend
@@ -146,7 +146,7 @@
 > files: backend/CLAUDE.md
 > frames: —
 
-- [ ] 7.1 Проверка на чистой ParadeDB. Без тестов: прогон существующих тестов. Шаги:
+- [x] 7.1 Проверка на чистой ParadeDB. Без тестов: прогон существующих тестов. Шаги:
   - `docker compose down` и удалить volume `pgdata_paradedb`, затем `docker compose up -d postgres` (новый кластер из образа группы 1);
   - с `PROGRAMS_ETL_TEST_ADMIN_URL=postgresql://audit:audit@localhost:5433/postgres` прогнать `npx vitest run src/database/postgres` в `backend/`. Все `*-migration.spec.ts`, включая 5 новых `catalog-*`, должны быть green, ни один не skipped;
   - прогнать мигратор дважды на одной новой базе (`migrate()` из `src/database/postgres/migrator.ts`): второй запуск ничего не применяет;
@@ -161,5 +161,13 @@
 > track: review
 > depends: 1, 2, 3, 4, 5, 6, 7
 
-- [ ] 8.1 Code review всех изменений change от base commit по измерениям: соответствие specs/design, стандарты проекта, корректность (выполняет фаза Review workflow `apply-openspec-change`)
-- [ ] 8.2 Исправить blocking и major (дефекты поведения — через тест, воспроизводящий ошибку), не больше 2 раундов ревью; оставшиеся minor перечислить в итоге; регрессия зелёная
+- [x] 8.1 Code review всех изменений change от base commit по измерениям: соответствие specs/design, стандарты проекта, корректность (выполняет фаза Review workflow `apply-openspec-change`)
+- [x] 8.2 Исправить blocking и major (дефекты поведения — через тест, воспроизводящий ошибку), не больше 2 раундов ревью; оставшиеся minor перечислить в итоге; регрессия зелёная
+
+## Итог проверки (22.11)
+
+- ParadeDB `paradedb/paradedb:v0.26.8-pg17` на 5433: `vector 0.8.6`, `pg_search 0.26.8`, в `shared_preload_libraries` есть `pg_search`.
+- `vitest run src/database/postgres` с `PROGRAMS_ETL_TEST_ADMIN_URL=…5433/postgres`: 34/34 файлов, 340/340 тестов.
+- Полный `vitest run` backend: 490 passed, 2 skipped; 5095 тестов passed.
+- 1.2: на локальной БД 5432 есть только `vector 0.8.1`, `pg_search` нет. Миграции 044+ там не применятся, пока расширение не поставят. Прод — то же требование.
+- Ревью: 2 раунда, blocking и major нет. Единственное minor (лишняя аннотация типа в catalog-search-documents spec) исправлено.

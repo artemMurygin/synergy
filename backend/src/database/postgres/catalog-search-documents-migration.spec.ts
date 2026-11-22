@@ -130,7 +130,7 @@ describe.skipIf(adminUrl === undefined)('048_catalog_search_documents migration'
             const { rows } = await client.query<{ owner_id: string }>(
                 `SELECT owner_id FROM search_documents WHERE summary ||| 'дизайнер'`,
             );
-            expect(rows.map((r: { owner_id: string }) => r.owner_id)).toContain(ownerId);
+            expect(rows.map((r) => r.owner_id)).toContain(ownerId);
         });
     });
 
