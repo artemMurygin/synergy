@@ -172,7 +172,10 @@ describe.skipIf(adminUrl === undefined)('Slonik auth repositories', () => {
             const changed = await users.findById(user.id);
             if (changed === null) throw new Error('user missing');
             changed.changePassword(PasswordHash.of('$argon2id$new'), new Date(T0.getTime() + HOUR));
-            await Promise.all([users.save(changed), users.setActive(user.id, false)]);
+            // Порядок фиксирован: при параллельном запуске save() с устаревшим isActive=true
+            // мог выполниться после setActive и законно перезаписать флаг (флейк).
+            await users.save(changed);
+            await users.setActive(user.id, false);
             const found = await users.findById(user.id);
             expect(found?.passwordHash.value).toBe('$argon2id$new');
             expect(found?.mustChangePassword).toBe(false);
