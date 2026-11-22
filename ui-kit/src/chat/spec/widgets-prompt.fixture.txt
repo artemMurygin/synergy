@@ -32,7 +32,7 @@ children: none
 
 ### ProgramCard
 Card with the details of one program: title, subtitle, fields and optional sections. Use it when the answer is about a single program.
-props: { title: string; subtitle?: string; fields: ({ label: string; value: string | number | null; format?: "text" | "number" | "rub" | "percent" })[]; sections?: ({ title: string; fields: ({ label: string; value: string | number | null; format?: "text" | "number" | "rub" | "percent" })[] })[] }
+props: { title: string; subtitle?: string; fields: ({ label?: string; value?: string | number | null; format?: string })[]; sections?: ({ title: string; fields: ({ label?: string; value?: string | number | null; format?: string })[] })[] }
   - title: Program name
   - subtitle: Short line under the title, for example the program id
   - fields: Main fields
@@ -74,6 +74,10 @@ Any prop or action param, or any value nested inside one, may be an expression o
 - No more than two ProgramList blocks per answer.
 - Take numbers only from the data you have; never invent values.
 - Put the most important columns first.
+- Every column needs a key and a label; the format of a column or field is one of text, number, rub, percent.
+- Every program row needs a title (the program name, never repeated as a column) and may have an id; values are keyed by column key.
+- visibleRows, if you set it, is a whole number from 1 to 20.
+- A ProgramCard field needs a label and a value.
 - Do not repeat the rows in the text line by line.
 
 ## Example

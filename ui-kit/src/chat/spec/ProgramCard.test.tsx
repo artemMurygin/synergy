@@ -90,9 +90,9 @@ describe('ProgramCard', () => {
     expect(second.container.querySelectorAll('mark').length).toBe(1)
   })
 
-  it('невалидные данные (нет названия) не рисуются', () => {
-    const { container } = widget({ fields: [] })
-    expect(container.textContent).toBe('')
+  it('невалидные данные (нет названия) показывают заглушку', () => {
+    widget({ fields: [] })
+    expect(screen.getByRole('note').textContent).toBe('Не удалось показать блок')
   })
 
   it('без кнопки «Подробнее»', () => {

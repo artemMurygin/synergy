@@ -1,5 +1,6 @@
 import type { SpecComponentProps } from 'generative-frame/spec/react'
 import { HighlightedSpan } from '../HighlightedText'
+import { BlockStub } from './block-stub'
 import { formatCell } from './cell-format'
 import { toProgramCardData, type ProgramField } from './program-data'
 
@@ -23,7 +24,10 @@ function FieldList({ fields }: { fields: ProgramField[] }) {
 /** Program card of the catalog: title, subtitle, "label: value" fields and sections; values wrap, never widen the chat. */
 export function ProgramCard({ props }: SpecComponentProps) {
   const data = toProgramCardData(props)
-  if (!data) return null
+  // No title, or every field the agent sent was unusable: show the stub instead of a card with a bare heading.
+  if (!data || (data.suppliedFields > 0 && data.fields.length === 0 && data.sections.every((s) => s.fields.length === 0))) {
+    return <BlockStub reason="invalid-props" />
+  }
   return (
     <div className="@container flex w-full max-w-full min-w-0 flex-col gap-3.5 rounded-md border border-border bg-surface p-4 font-chat text-ink">
       <div className="flex flex-col gap-1">

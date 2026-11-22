@@ -235,4 +235,52 @@ describe('AnswerText: ProgramList и ProgramCard', () => {
     expect(screen.getByText('Первая')).toBeTruthy()
     expect(screen.getByText('Третья')).toBeTruthy()
   })
+
+  function block(type: string, props: object): string {
+    return specBlock([
+      patch({ op: 'add', path: '/root', value: 'b' }),
+      patch({ op: 'add', path: '/elements/b', value: { type, props, children: [] } }),
+    ])
+  }
+
+  it('список без пригодных колонок показывает заглушку, а не пустое место', () => {
+    render(<AnswerText text={block('ProgramList', { columns: [{ label: 'Цена' }], rows: [{ title: 'А', values: {} }] })} />)
+    expect(screen.getByRole('note')).toBeTruthy()
+    expect(screen.queryByText('Нет данных')).toBeNull()
+  })
+
+  it('список, где ни у одной строки нет названия, показывает заглушку, а не «Нет данных»', () => {
+    const props = { columns: [{ key: 'a', label: 'Цена' }], rows: [{ values: { a: 1 } }, { values: { a: 2 } }] }
+    render(<AnswerText text={block('ProgramList', props)} />)
+    expect(screen.getByRole('note')).toBeTruthy()
+    expect(screen.queryByText('Нет данных')).toBeNull()
+  })
+
+  it('список без программ по-прежнему показывает «Нет данных»', () => {
+    render(<AnswerText text={block('ProgramList', { columns: [{ key: 'a', label: 'Цена' }], rows: [] })} />)
+    expect(screen.getByText('Нет данных')).toBeTruthy()
+    expect(screen.queryByRole('note')).toBeNull()
+  })
+
+  it('число видимых строк вне диапазона заменяется значением по умолчанию', () => {
+    const rows = Array.from({ length: 25 }, (_, i) => ({ title: `Программа ${String(i + 1)}`, values: { a: i } }))
+    render(<AnswerText text={block('ProgramList', { columns: [{ key: 'a', label: 'Номер' }], rows, visibleRows: 30 })} />)
+    expect(screen.getByText('Программа 3')).toBeTruthy()
+    expect(screen.queryByText('Программа 4')).toBeNull()
+    expect(screen.getByRole('button', { name: /Показать ещё 22/ })).toBeTruthy()
+  })
+
+  it('карточка с одним битым полем показывает остальные поля', () => {
+    const props = { title: 'Маркетинг', fields: [{ label: 'Форма', value: 'Очно' }, { value: 'без подписи' }] }
+    render(<AnswerText text={block('ProgramCard', props)} />)
+    expect(screen.queryByRole('note')).toBeNull()
+    expect(screen.getByText('Маркетинг')).toBeTruthy()
+    expect(screen.getByText('Очно')).toBeTruthy()
+  })
+
+  it('карточка, где все поля непригодны, показывает заглушку', () => {
+    render(<AnswerText text={block('ProgramCard', { title: 'Маркетинг', fields: [{ value: 'без подписи' }] })} />)
+    expect(screen.getByRole('note')).toBeTruthy()
+    expect(screen.queryByText('Маркетинг')).toBeNull()
+  })
 })

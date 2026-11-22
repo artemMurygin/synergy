@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { SPEC_RULES, buildSpecWidgetsPrompt, catalog } from './catalog'
+import { SPEC_EXAMPLE, SPEC_RULES, buildSpecWidgetsPrompt, catalog } from './catalog'
 
 const list = {
   title: 'Программы',
@@ -40,7 +40,30 @@ describe('catalog ProgramList', () => {
   })
 
   it('the example does not repeat the row title as a column', () => {
-    expect(buildSpecWidgetsPrompt()).not.toContain('"key":"name"')
+    const line = SPEC_EXAMPLE.split('\n').find((l) => l.includes('"type":"ProgramList"'))
+    expect(line).toBeDefined()
+    const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null
+    const op: unknown = JSON.parse(line ?? '{}')
+    const value = isObj(op) ? op.value : undefined
+    const props = isObj(value) && isObj(value.props) ? value.props : {}
+    const columns: unknown[] = Array.isArray(props.columns) ? props.columns : []
+    const rows: unknown[] = Array.isArray(props.rows) ? props.rows : []
+    expect(columns.length).toBeGreaterThan(0)
+    expect(rows.length).toBeGreaterThan(0)
+    for (const row of rows) {
+      for (const column of columns) {
+        if (isObj(row) && isObj(column) && isObj(row.values)) {
+          expect(row.values[String(column.key)]).not.toBe(row.title)
+        }
+      }
+    }
+  })
+
+  it('the instruction states the limits the schema no longer enforces', () => {
+    const prompt = buildSpecWidgetsPrompt()
+    for (const rule of ['text, number, rub, percent', 'needs a title', 'from 1 to 20', 'key and a label']) {
+      expect(prompt).toContain(rule)
+    }
   })
 })
 

@@ -76,8 +76,8 @@ describe('ProgramList: раскладка по режиму', () => {
     expect(screen.queryByRole('list')).toBeNull()
   })
 
-  it('невалидные данные не рисуются', () => {
-    const { container } = widget('desktop', { columns: 'нет' })
-    expect(container.textContent).toBe('')
+  it('невалидные данные показывают заглушку', () => {
+    widget('desktop', { columns: 'нет' })
+    expect(screen.getByRole('note').textContent).toBe('Не удалось показать блок')
   })
 })

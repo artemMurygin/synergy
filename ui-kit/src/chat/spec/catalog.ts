@@ -1,15 +1,13 @@
 import { defineCatalog } from 'generative-frame/spec'
 
-const FORMATS = ['text', 'number', 'rub', 'percent'] as const
 const CELL = { type: ['string', 'number', 'null'] } as const
 
 const FIELD = {
   type: 'object',
-  required: ['label', 'value'],
   properties: {
     label: { type: 'string', description: 'Field caption' },
     value: { ...CELL, description: 'Field value' },
-    format: { type: 'string', enum: FORMATS },
+    format: { type: 'string', description: 'One of: text, number, rub, percent (default text)' },
   },
 } as const
 
@@ -101,6 +99,10 @@ export const SPEC_RULES: readonly string[] = [
   'No more than two ProgramList blocks per answer.',
   'Take numbers only from the data you have; never invent values.',
   'Put the most important columns first.',
+  'Every column needs a key and a label; the format of a column or field is one of text, number, rub, percent.',
+  'Every program row needs a title (the program name, never repeated as a column) and may have an id; values are keyed by column key.',
+  'visibleRows, if you set it, is a whole number from 1 to 20.',
+  'A ProgramCard field needs a label and a value.',
   'Do not repeat the rows in the text line by line.',
 ]
 

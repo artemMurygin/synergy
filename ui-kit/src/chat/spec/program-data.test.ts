@@ -20,6 +20,7 @@ describe('toProgramListData', () => {
         { key: 'name', label: 'Название', align: 'left', format: 'text' },
       ],
       rows: [{ title: 'Маркетинг', id: 'P-1', values: { price: 5, name: 'М' } }],
+      suppliedRows: 1,
       visibleRows: 7,
     })
   })
@@ -60,6 +61,7 @@ describe('toProgramCardData', () => {
       subtitle: 'P-1',
       fields: [{ label: 'Цена', value: 10, format: 'rub' }],
       sections: [{ title: 'Условия', fields: [{ label: 'Срок', value: '2 года', format: 'text' }] }],
+      suppliedFields: 4,
     })
   })
 

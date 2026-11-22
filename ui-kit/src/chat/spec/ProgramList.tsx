@@ -1,6 +1,7 @@
 import type { SpecComponentProps } from 'generative-frame/spec/react'
 import { Inbox } from '../../icons'
 import { useOptionalLayoutMode } from '../../layout/layout-mode'
+import { BlockStub } from './block-stub'
 import { toProgramListData } from './program-data'
 import { ProgramCarousel } from './ProgramCarousel'
 import { ProgramTable } from './ProgramTable'
@@ -22,7 +23,8 @@ function EmptyList() {
 export function ProgramList({ props }: SpecComponentProps) {
   const mode = useOptionalLayoutMode() ?? 'desktop'
   const data = toProgramListData(props)
-  if (!data) return null
+  // No usable columns, or every row the agent sent was unusable: show the stub, not an empty or "no data" block.
+  if (!data || (data.suppliedRows > 0 && data.rows.length === 0)) return <BlockStub reason="invalid-props" />
   if (data.rows.length === 0) return <EmptyList />
   return mode === 'desktop' ? (
     <ProgramTable title={data.title} columns={data.columns} rows={data.rows} visibleRows={data.visibleRows} />
