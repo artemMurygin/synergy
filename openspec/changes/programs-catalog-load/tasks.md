@@ -140,7 +140,7 @@
 - [ ] 5.1 TDD: `glueShortCourses(records)` — design.md D6.
   - Склеиваются только строки с `service.batch = 1b-10-short-courses`.
   - Ключ — нормализованное название (правило 4), подгруппы — по (число `product.price`, нормализованный `product.duration`). Больше одной подгруппы → `conflicts`.
-  - Строки вне реестра — по одной. Группы вне реестра с одинаковыми названием, ценой и сроком → `possibleDuplicates` без склейки (фикстура «Вокал»).
+  - Строки вне реестра — по одной. Группы вне реестра с одинаковым названием — разные курсы, в отчёт как дубли не выводятся (решение пользователя).
 
   Тесты: `M/application/glue-short-courses.spec.ts`. Реализация: `glue-short-courses.ts`. Готово, когда тесты green и typecheck проходит.
 - [ ] 5.2 TDD: курсы, `course_info`, `notes`.
@@ -178,7 +178,7 @@
   - счётчики по `CATALOG_TABLES`: план, а в реальном прогоне ещё и записано;
   - сверка: строк программ ↔ программ в плане; строк курсов → курсов после склейки и число групп;
   - нераспознанные значения по видам: значение, число, до 10 `sourceId`;
-  - конфликты склейки, возможные дубли, ошибки, итог эмбеддингов;
+  - конфликты склейки, ошибки, итог эмбеддингов;
   - `formatReportSummary(report)` — текст для консоли (таблица и топ-10 по видам).
 
   Тест: в отчёте на фикстуре `qualification.grid.json` нет «Логин» и «fake-password». Тесты: `M/application/build-load-report.spec.ts`. Реализация: `build-load-report.ts`, `M/domain/load-report.ts`. Готово, когда тесты green и typecheck проходит.
@@ -241,7 +241,7 @@
   - ключ не попадает в текст ошибок.
 
   Тесты: `M/infrastructure/openrouter/embedding-client.spec.ts`. Реализация: `embedding-client.ts`. Готово, когда тесты green и typecheck проходит.
-- [ ] 8.2 TDD: env. В `backend/src/shared/config/env.schema.ts` добавить `CATALOG_EMBEDDING_MODEL: z.string().min(1).default('qwen/qwen3-embedding-8b')` (design.md D12, D13). В `backend/.env.example` — строку с комментарием «модель эмбеддингов каталога через OpenRouter (OPENROUTER_API_KEY), выбор — design.md programs-catalog-load D13». Тест: `validateEnv` без переменной даёт значение по умолчанию, с переменной — её. Тест — в существующем spec схемы env, если он есть (найти `env.schema*.spec.ts` в `backend/src/shared/config/`), иначе `env.schema.catalog.spec.ts` рядом. Готово, когда тесты green, typecheck и lint проходят.
+- [ ] 8.2 TDD: env. В `backend/src/shared/config/env.schema.ts` добавить `CATALOG_EMBEDDING_MODEL: z.string().min(1).default('openai/text-embedding-3-small')` (design.md D12, D13). В `backend/.env.example` — строку с комментарием «модель эмбеддингов каталога через OpenRouter (OPENROUTER_API_KEY), выбор — design.md programs-catalog-load D13». Тест: `validateEnv` без переменной даёт значение по умолчанию, с переменной — её. Тест — в существующем spec схемы env, если он есть (найти `env.schema*.spec.ts` в `backend/src/shared/config/`), иначе `env.schema.catalog.spec.ts` рядом. Готово, когда тесты green, typecheck и lint проходят.
 
 ## 9. backend, application: use cases загрузки и эмбеддингов
 > track: backend
@@ -344,7 +344,7 @@
     - сверка: программ 581 ожидаемо, курсов около 460, групп склейки около 130;
     - топ нераспознанных значений по видам;
     - связи с проектом «Квалификация»: сколько найдено, сколько нет по причинам;
-    - конфликты склейки и возможные дубли;
+    - конфликты склейки;
     - сколько ячеек материалов осталось без ссылки после D3.
   - Сравнить с ожиданиями design.md D5. Каждое расхождение больше 5% или новый вид нераспознанных значений — отдельный пункт `questions`. Код загрузчика ради подгонки чисел не менять.
   - Готово, когда отчёт приложен к итогу группы, а в нём нет строк «Логин»/«Пароль» (`grep -c` по JSON-отчёту = 0).
