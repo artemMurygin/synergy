@@ -65,6 +65,14 @@
 - Связь: `useServerReachability` даёт `connection: 'online'|'offline'`; `Thread` получает `connection` и `onProbe` (проверка `GET /health`, колбэк в приложении); при offline Composer заблокирован, черновик остаётся.
 - `durationMs` вызова инструмента: из потока считает клиент, из истории берётся `artifact.durationMs` части tool-call (приложение переносит его из ответа `GET /threads/:id/messages`).
 
+## Чат: блоки `spec` в ответе агента
+
+- Код: `src/chat/spec/`. Блок пишется в текст ответа (```` ```spec ````, JSON-патчи generative-frame@0.0.9, импорты только в этой папке). `split-answer.ts` делит текст на прозу и блоки, `AnswerText` рисует их в одном пузыре (с блоками на всю ширину), `SpecBlock` рендерит блок; невалидные данные и неизвестный компонент дают заглушку.
+- Каталог (`catalog.ts`): `ProgramList` (таблица на desktop, карусель на tablet/mobile через `useLayoutMode`; `ProgramTable` со спойлером, `ProgramCarousel`) и `ProgramCard`. «Подробнее» — `DetailsButton` + `useChatSend`.
+- Новый компонент блока: схема и описание в `catalog.ts`, реализация и регистрация рядом, тест `*.test.tsx`, затем обновить эталон инструкции (ниже) и константу backend.
+- Контракт инструкции: `buildSpecWidgetsPrompt()` сверяется с `src/chat/spec/widgets-prompt.fixture.txt` (`widgets-prompt.contract.test.ts`); backend сверяет с тем же файлом константу `SPEC_WIDGETS_PROMPT` (`backend/src/modules/assistant/infrastructure/spec-widgets-prompt.ts`). После правки каталога: `UPDATE_CONTRACT=1 npx vitest run src/chat/spec/widgets-prompt.contract.test.ts` в ui-kit, затем перенести текст эталона в константу backend.
+- Включение: флаг `CHAT_SPEC_WIDGETS` в backend (по умолчанию `false`, перезапуск), инструкция только в профиле «приложение».
+
 ## Как добавить компонент
 
 1. Сначала мастер в `design/design-kit.lib.pen` (через `mcp__pencil__*`), состояния и три формата.
