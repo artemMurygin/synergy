@@ -40,6 +40,16 @@
 - Пометка справочная: права по отделу не проверяются. Удаление отдела каскадно (`ON DELETE CASCADE`) снимает пометки.
 - Контракт с порталом: `interface/http/guides-contract.spec.ts` (фикстуры `portal/src/test/contract/{guide-responses,product-departments-response,catalog-departments-response}.json`, обновление `UPDATE_CONTRACT=1`).
 
+## Восстановление пароля (`src/modules/auth`)
+
+Запрос сотрудника на сброс пароля через администратора. Таблица `auth_password_reset_requests` (миграция `046`; откат: `DROP TABLE auth_password_reset_requests;`): `id`, `user_id`, `status`, `comment`, `created_at`, `last_requested_at`, `closed_at`, `closed_by`; частичный уникальный индекс `UNIQUE (user_id) WHERE status='open'`, индекс `(status, created_at)`.
+
+- Статусы и переходы: `open` -> `completed` (админ сбросил пароль), `rejected` (админ отклонил), `cancelled` (сотрудника уволили, `closed_by` пуст). Повторный запрос при открытом обновляет `last_requested_at` и комментарий (touch), второго запроса и события нет.
+- Эндпоинты: `POST /auth/password-reset-requests` `{ login, comment? }` (публичный, всегда 202 `{ status: 'accepted' }`, в том числе для неизвестного/уволенного логина; 400 на невалидное тело; 429 + `Retry-After`; лимиты как у входа, но отдельные ключи `reset:login:*` / `reset-ip:*`); `GET /admin/password-reset-requests` (admin, только открытые, `limit`, `page` с 0, `employeeId`); `POST /admin/password-reset-requests/:id/reject` (admin; 404 `PASSWORD_RESET_REQUEST_NOT_FOUND`, 409 `PASSWORD_RESET_REQUEST_CLOSED`); `POST /admin/employees/:id/reset-password` (admin; 200 `{ employee, temporaryPassword }`; 404 нет сотрудника, 409 `EMPLOYEE_DISMISSED`, 409 `OWN_PASSWORD_RESET_FORBIDDEN`). Сброс отзывает все сессии, требует смены пароля при входе и закрывает открытый запрос; временный пароль в логи не попадает (`*.temporaryPassword` в редакции).
+- Событие `auth.password_reset_requested` `{ requestId, userId, requestedAt }` (только при создании запроса). Уведомление `password-reset.requested` (цель `employee`, id сотрудника) получают активные администраторы, кроме самого сотрудника.
+- Увольнение сотрудника отменяет его открытый запрос.
+- Контракт с порталом: `interface/http/password-reset-contract.spec.ts` (фикстура `portal/src/test/contract/password-reset-responses.json`, обновление `UPDATE_CONTRACT=1`).
+
 ## Прочее
 
 - Переменные окружения — только через `src/shared/config/env.schema.ts` и `.env.example`.

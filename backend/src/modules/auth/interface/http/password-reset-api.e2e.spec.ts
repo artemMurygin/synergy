@@ -60,6 +60,24 @@ const values: Record<string, unknown> = {
 })
 class FakeConfigModule {}
 
+@Global()
+@Module({
+    providers: [
+        {
+            provide: PinoLogger,
+            useValue: {
+                setContext: () => undefined,
+                warn: () => undefined,
+                error: () => undefined,
+                info: () => undefined,
+                debug: () => undefined,
+            },
+        },
+    ],
+    exports: [PinoLogger],
+})
+class FakeLoggerModule {}
+
 /** The real registry, store and publisher of the outbox without the relay that polls the table. */
 @Global()
 @Module({
@@ -157,20 +175,8 @@ describe.skipIf(adminUrl === undefined)('password reset (end to end, PostgreSQL)
         const pool = await createPool(dbUrl);
 
         const moduleRef = await Test.createTestingModule({
-            imports: [FakeConfigModule, TestOutboxModule, AuthModule],
-            providers: [
-                { provide: APP_FILTER, useClass: HttpExceptionFilter },
-                {
-                    provide: PinoLogger,
-                    useValue: {
-                        setContext: () => undefined,
-                        warn: () => undefined,
-                        error: () => undefined,
-                        info: () => undefined,
-                        debug: () => undefined,
-                    },
-                },
-            ],
+            imports: [FakeConfigModule, FakeLoggerModule, TestOutboxModule, AuthModule],
+            providers: [{ provide: APP_FILTER, useClass: HttpExceptionFilter }],
         })
             .overrideProvider(PG_POOL)
             .useValue(pool)
@@ -195,6 +201,9 @@ describe.skipIf(adminUrl === undefined)('password reset (end to end, PostgreSQL)
                 now: new Date(),
             }),
         );
+        await client.query("INSERT INTO auth_user_roles (user_id, role) VALUES ($1, 'admin')", [
+            adminId,
+        ]);
     }, 60_000);
 
     afterAll(async () => {
@@ -282,7 +291,8 @@ describe.skipIf(adminUrl === undefined)('password reset (end to end, PostgreSQL)
         // 6. A third request is cancelled by dismissal.
         expect((await submit('ivanov')).status).toBe(202);
         expect((await listOpen()).total).toBe(1);
-        expect((await admin('POST', `/admin/employees/${employee.id}/dismiss`)).status).toBe(200);
+        const dismissed = await admin('POST', `/admin/employees/${employee.id}/dismiss`);
+        expect([dismissed.status, await dismissed.text()]).toEqual([200, expect.any(String)]);
         expect(await requestStatuses(employee.id)).toEqual(['completed', 'rejected', 'cancelled']);
         expect((await listOpen()).total).toBe(0);
     }, 60_000);
