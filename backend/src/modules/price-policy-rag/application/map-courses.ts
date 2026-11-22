@@ -105,6 +105,31 @@ interface VariantDraft {
     hours: number | null;
     readonly noteLines: string[];
     readonly prices: Map<CoursePriceKind, number>;
+    /** ID строк, задавших срок, часы и цены: по ним называем строки дубля. */
+    durationSource: string | null;
+    hoursSource: string | null;
+    readonly priceSources: Map<CoursePriceKind, string>;
+    /** Вариант отделён из-за расхождения: строки с расходящимися значениями. */
+    readonly duplicateSourceIds: string[] | null;
+}
+
+/** Строки уже собранного варианта, чьи значения расходятся с новой строкой. */
+function conflictingSources(
+    existing: VariantDraft,
+    duration: string | null,
+    hours: number | null,
+    amounts: readonly (readonly [CoursePriceKind, number])[],
+): string[] {
+    const sources: (string | null)[] = [];
+    if (!agrees(existing.duration, duration)) sources.push(existing.durationSource);
+    if (!agrees(existing.hours, hours)) sources.push(existing.hoursSource);
+    for (const [kind, amount] of amounts) {
+        const current = existing.prices.get(kind);
+        if (current !== undefined && current !== amount) {
+            sources.push(existing.priceSources.get(kind) ?? null);
+        }
+    }
+    return sources.filter((id): id is string => id !== null);
 }
 
 interface HoursParse {
@@ -346,10 +371,12 @@ class GroupMapper {
         },
     ): void {
         const hours = parseHours(data.hoursRaw);
-        const compatible = this.variants.find(
+        const sourceId = data.record.sourceId;
+        const siblings = this.variants.filter(
+            (existing) => existing.tariff === tariff && existing.formatCode === formatCode,
+        );
+        const compatible = siblings.find(
             (existing) =>
-                existing.tariff === tariff &&
-                existing.formatCode === formatCode &&
                 agrees(existing.duration, data.duration) &&
                 agrees(existing.hours, hours.value) &&
                 data.prices.amounts.every(
@@ -357,18 +384,50 @@ class GroupMapper {
                 ),
         );
         // Расхождение значений при одинаковых тарифе и форме не сливаем: отдельный вариант
-        // даст дубль course_offers, и валидатор откажет в записи с ID строк (спека «Дубль варианта»).
-        const draft: VariantDraft = compatible ?? {
-            tariff,
-            formatCode,
-            duration: null,
-            hours: null,
-            noteLines: [],
-            prices: new Map(),
-        };
-        if (compatible === undefined) this.variants.push(draft);
-        draft.duration ??= data.duration;
-        draft.hours ??= hours.value;
+        // даст дубль course_offers, и валидатор откажет в записи с ID строк, давших
+        // расходящиеся значения (спека «Дубль варианта»).
+        let draft: VariantDraft;
+        if (compatible === undefined) {
+            const conflicts =
+                siblings.length === 0
+                    ? null
+                    : [
+                          ...new Set([
+                              ...siblings.flatMap((existing) =>
+                                  conflictingSources(
+                                      existing,
+                                      data.duration,
+                                      hours.value,
+                                      data.prices.amounts,
+                                  ),
+                              ),
+                              sourceId,
+                          ]),
+                      ];
+            draft = {
+                tariff,
+                formatCode,
+                duration: null,
+                hours: null,
+                noteLines: [],
+                prices: new Map(),
+                durationSource: null,
+                hoursSource: null,
+                priceSources: new Map(),
+                duplicateSourceIds: conflicts,
+            };
+            this.variants.push(draft);
+        } else {
+            draft = compatible;
+        }
+        if (draft.duration === null && data.duration !== null) {
+            draft.duration = data.duration;
+            draft.durationSource = sourceId;
+        }
+        if (draft.hours === null && hours.value !== null) {
+            draft.hours = hours.value;
+            draft.hoursSource = sourceId;
+        }
         const extraLines = [...data.noteLines, ...data.prices.noteLines];
         if (hours.unparsed !== null) {
             this.warnings.push({
@@ -382,7 +441,10 @@ class GroupMapper {
             if (line !== null && !draft.noteLines.includes(line)) draft.noteLines.push(line);
         }
         for (const [kind, amount] of data.prices.amounts) {
-            if (!draft.prices.has(kind)) draft.prices.set(kind, amount);
+            if (!draft.prices.has(kind)) {
+                draft.prices.set(kind, amount);
+                draft.priceSources.set(kind, sourceId);
+            }
         }
     }
 }
@@ -462,6 +524,9 @@ export function mapCourses(
                 duration: draft.duration,
                 hours: draft.hours,
                 notes: draft.noteLines.length === 0 ? null : draft.noteLines.join('\n'),
+                ...(draft.duplicateSourceIds === null
+                    ? {}
+                    : { duplicateSourceIds: draft.duplicateSourceIds }),
             });
             for (const [priceKind, amount] of draft.prices) {
                 coursePrices.push({ id: ids(), courseOfferId: offerId, kind: priceKind, amount });

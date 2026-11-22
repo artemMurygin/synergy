@@ -10,7 +10,11 @@ import { existsSync } from 'node:fs';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { createPool } from 'slonik';
-import { formatReportSummary } from '../../src/modules/price-policy-rag/application/build-load-report';
+import {
+    EMBEDDINGS_ONLY_HINT,
+    formatEmbeddingsSummary,
+    formatReportSummary,
+} from '../../src/modules/price-policy-rag/application/build-load-report';
 import { ComputeEmbeddingsUseCase } from '../../src/modules/price-policy-rag/application/use-cases/compute-embeddings.use-case';
 import { LoadCatalogUseCase } from '../../src/modules/price-policy-rag/application/use-cases/load-catalog.use-case';
 import {
@@ -67,8 +71,9 @@ export interface CliDeps {
     debug?: boolean;
 }
 
-const NO_API_KEY_MESSAGE =
-    'OPENROUTER_API_KEY не задан, досчитайте эмбеддинги через --embeddings-only';
+const NO_API_KEY_MESSAGE = `OPENROUTER_API_KEY не задан, ${EMBEDDINGS_ONLY_HINT}`;
+
+type RunStatus = 'ok' | 'failed';
 
 function modeOf(args: CatalogLoadArgs): string {
     if (args.embeddingsOnly) return 'embeddings-only';
@@ -102,38 +107,61 @@ async function saveReport(deps: CliDeps, mode: string, report: unknown): Promise
     return path;
 }
 
+function messageOf(error: unknown): string {
+    return error instanceof Error ? error.message : String(error);
+}
+
+/** Отчёт с признаком status: по нему отбирают неудачные прогоны. Сбой записи — сообщение и код 1. */
+async function saveRunReport(
+    deps: CliDeps,
+    mode: string,
+    report: object,
+    status: RunStatus,
+): Promise<boolean> {
+    try {
+        deps.log(`Отчёт: ${await saveReport(deps, mode, { ...report, status })}`);
+        return true;
+    } catch (saveError) {
+        deps.error(`Не удалось сохранить отчёт: ${messageOf(saveError)}`);
+        return false;
+    }
+}
+
+/** Число документов без эмбеддинга после сбоя расчёта; null, если посчитать не удалось. */
+async function countPendingDocuments(
+    store: CatalogStorePort,
+    model: string,
+): Promise<number | null> {
+    try {
+        return (await store.findDocumentsWithoutEmbedding(model)).length;
+    } catch {
+        return null;
+    }
+}
+
 function reportError(deps: CliDeps, error: unknown): void {
     deps.error(error instanceof Error ? error.message : String(error));
     if (deps.debug === true && error instanceof Error && error.stack) deps.error(error.stack);
 }
 
-/** Отчёт неудачного прогона: спека требует JSON и сводку после каждого прогона. Сбой записи отчёта код выхода не меняет. */
-async function reportFailure(
-    deps: CliDeps,
-    mode: string,
-    error: unknown,
-    extra: Record<string, unknown> = {},
-): Promise<void> {
-    const message = error instanceof Error ? error.message : String(error);
-    try {
-        const path = await saveReport(deps, mode, {
+/**
+ * Отчёт прогона, упавшего до сводки: спека требует JSON после каждого прогона.
+ * Сообщение об ошибке уже выведено reportError; сбой записи отчёта код выхода не меняет.
+ */
+async function reportFailure(deps: CliDeps, mode: string, error: unknown): Promise<void> {
+    await saveRunReport(
+        deps,
+        mode,
+        {
             mode,
             startedAt: deps.now().toISOString(),
-            status: 'failed',
-            error: { name: error instanceof Error ? error.name : 'Error', message },
-            ...extra,
-        });
-        deps.log(`Прогон завершился ошибкой: ${message}`);
-        deps.log(`Отчёт: ${path}`);
-    } catch (saveError) {
-        deps.error(
-            `Не удалось сохранить отчёт: ${saveError instanceof Error ? saveError.message : String(saveError)}`,
-        );
-    }
-}
-
-function embeddingsLine(e: EmbeddingsSummary): string {
-    return `Эмбеддинги: переиспользовано ${String(e.reused)}, посчитано ${String(e.computed)}, не посчитано ${String(e.remaining)}, токенов ${String(e.totalTokens)}`;
+            error: {
+                name: error instanceof Error ? error.name : 'Error',
+                message: messageOf(error),
+            },
+        },
+        'failed',
+    );
 }
 
 async function runEmbeddingsOnly(deps: CliDeps): Promise<number> {
@@ -149,18 +177,16 @@ async function runEmbeddingsOnly(deps: CliDeps): Promise<number> {
             opened.store,
             deps.createEmbeddingClient(config, config.openrouterApiKey),
         ).execute({ model: config.embeddingModel });
-        const path = await saveReport(deps, 'embeddings-only', {
-            mode: 'embeddings-only',
-            startedAt: deps.now().toISOString(),
-            embeddings: result,
-        });
-        deps.log(embeddingsLine(result));
-        deps.log(`Отчёт: ${path}`);
-        if (result.error !== undefined) {
-            deps.error(result.error);
-            return 1;
-        }
-        return 0;
+        const failed = result.error !== undefined;
+        for (const line of formatEmbeddingsSummary(result)) deps.log(line);
+        const saved = await saveRunReport(
+            deps,
+            'embeddings-only',
+            { mode: 'embeddings-only', startedAt: deps.now().toISOString(), embeddings: result },
+            failed ? 'failed' : 'ok',
+        );
+        if (result.error !== undefined) deps.error(result.error);
+        return failed || !saved ? 1 : 0;
     } finally {
         await opened.close();
     }
@@ -189,7 +215,7 @@ async function runLoad(args: CatalogLoadArgs, deps: CliDeps): Promise<number> {
             if (error instanceof CatalogValidationFailedError) {
                 const failed = error.report as LoadReport;
                 deps.log(formatReportSummary(failed));
-                deps.log(`Отчёт: ${await saveReport(deps, mode, failed)}`);
+                await saveRunReport(deps, mode, failed, 'failed');
                 deps.error(error.message);
                 return 1;
             }
@@ -204,29 +230,25 @@ async function runLoad(args: CatalogLoadArgs, deps: CliDeps): Promise<number> {
                 pendingError = NO_API_KEY_MESSAGE;
                 exitCode = 1;
             } else {
-                let result: Awaited<ReturnType<ComputeEmbeddingsUseCase['execute']>>;
+                let result: EmbeddingsSummary;
                 try {
                     result = await new ComputeEmbeddingsUseCase(
                         opened.store,
                         deps.createEmbeddingClient(config, config.openrouterApiKey),
                     ).execute({ model: embeddingModel });
                 } catch (error) {
-                    // Каталог уже записан и закоммичен: отчёт с числом записанных строк не теряем.
-                    reportError(deps, error);
-                    deps.log(formatReportSummary(report));
-                    deps.log(
-                        `Отчёт: ${await saveReport(deps, mode, {
-                            ...report,
-                            embeddings: {
-                                reused: report.embeddings?.reused ?? 0,
-                                computed: 0,
-                                remaining: 0,
-                                totalTokens: 0,
-                                error: error instanceof Error ? error.message : String(error),
-                            },
-                        })}`,
-                    );
-                    return 1;
+                    // Каталог уже записан и закоммичен: отчёт с числом записанных строк не теряем,
+                    // «не посчитано» — реальное число из БД или null, если его не узнать.
+                    if (deps.debug === true && error instanceof Error && error.stack) {
+                        deps.error(error.stack);
+                    }
+                    result = {
+                        reused: 0,
+                        computed: 0,
+                        remaining: await countPendingDocuments(opened.store, embeddingModel),
+                        totalTokens: 0,
+                        error: messageOf(error),
+                    };
                 }
                 finalReport = {
                     ...report,
@@ -245,9 +267,14 @@ async function runLoad(args: CatalogLoadArgs, deps: CliDeps): Promise<number> {
             }
         }
         deps.log(formatReportSummary(finalReport));
-        deps.log(`Отчёт: ${await saveReport(deps, mode, finalReport)}`);
+        const saved = await saveRunReport(
+            deps,
+            mode,
+            finalReport,
+            exitCode === 0 ? 'ok' : 'failed',
+        );
         if (pendingError !== undefined) deps.error(pendingError);
-        return exitCode;
+        return saved ? exitCode : 1;
     } finally {
         await opened?.close();
     }

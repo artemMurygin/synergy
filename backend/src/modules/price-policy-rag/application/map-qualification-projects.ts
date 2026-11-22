@@ -1,10 +1,12 @@
 import type { CatalogWarning, QualificationProjectRow } from '../domain/catalog-plan';
 import type { SourceRecord } from '../domain/catalog-source';
 import { normalizeEmpty } from '../domain/normalization/empty-value';
+import { facultyWithoutAddress } from '../domain/normalization/faculty';
 import { formatMaterialLinks } from '../domain/normalization/material-links';
 import { buildNotes, type NoteEntry } from '../domain/normalization/notes';
 import { parsePrice } from '../domain/normalization/price';
 import type { IdGenerator } from './id-generator';
+import { QUALIFICATION_HEADERS } from './sheet-specs';
 
 export interface QualificationProjectsPart {
     readonly rows: QualificationProjectRow[];
@@ -17,17 +19,7 @@ export type QualificationLink =
     | { readonly projectId: string }
     | { readonly projectId: null; readonly reason?: QualificationLinkReason };
 
-const KNOWN_KEYS: ReadonlySet<string> = new Set([
-    'факультет',
-    'название',
-    'речевой модуль вход',
-    'стоимость',
-    'варианты оплаты',
-    'срок обучения',
-    'презентация',
-    'учебный план',
-    'бриф',
-]);
+const KNOWN_KEYS: ReadonlySet<string> = new Set(QUALIFICATION_HEADERS);
 
 function text(record: SourceRecord, key: string): string | null {
     return normalizeEmpty(record.cells.get(key)?.value);
@@ -43,14 +35,9 @@ export function normalizeProjectName(raw: string): string {
     return raw.replace(/\s+/g, ' ').trim().toLowerCase().replace(/ё/g, 'е');
 }
 
-/** Факультет без адреса: текст до « м. » или « г. ». */
-function facultyWithoutAddress(raw: string): string {
-    const lower = raw.toLowerCase();
-    const cuts = [' м. ', ' г. ']
-        .map((marker) => lower.indexOf(marker))
-        .filter((index) => index >= 0);
-    const head = cuts.length > 0 ? raw.slice(0, Math.min(...cuts)) : raw;
-    return normalizeProjectName(head);
+/** Ключ факультета для связи: без адреса (до « м. » / « г. ») и нормализован. */
+function facultyKey(raw: string): string {
+    return normalizeProjectName(facultyWithoutAddress(raw));
 }
 
 export function mapQualificationProjects(
@@ -112,9 +99,9 @@ export function linkQualificationProject(
 
     const faculty = normalizeEmpty(program.faculty);
     if (faculty !== null) {
-        const wanted = facultyWithoutAddress(faculty);
+        const wanted = facultyKey(faculty);
         const matched = candidates.filter(
-            (item) => item.faculty !== null && facultyWithoutAddress(item.faculty) === wanted,
+            (item) => item.faculty !== null && facultyKey(item.faculty) === wanted,
         );
         if (matched.length === 1) return { projectId: matched[0].id };
     }

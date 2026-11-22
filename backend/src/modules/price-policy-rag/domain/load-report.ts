@@ -49,7 +49,8 @@ export interface PossibleDuplicateReport {
 export interface EmbeddingsSummary {
     readonly reused: number;
     readonly computed: number;
-    readonly remaining: number;
+    /** null: число документов без эмбеддинга посчитать не удалось (например, БД недоступна). */
+    readonly remaining: number | null;
     readonly totalTokens: number;
     readonly error?: string;
 }

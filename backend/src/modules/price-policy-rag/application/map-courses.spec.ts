@@ -523,7 +523,9 @@ describe('mapCourses: дубль варианта в склеенном курс
             },
         ]);
         expect(part.courseOffers).toHaveLength(2);
-        expect(part.courseOffers.map((offer) => offer.hours).sort()).toEqual([16, 72]);
+        expect(
+            part.courseOffers.map((offer) => offer.hours).sort((a, b) => (a ?? 0) - (b ?? 0)),
+        ).toEqual([16, 72]);
         const plan = {
             organisations: [],
             qualificationProjects: [],
@@ -537,6 +539,37 @@ describe('mapCourses: дубль варианта в склеенном курс
         const { errors } = validateCatalogPlan(plan);
         const dup = errors.find((error) => error.rule === 'duplicate-course-offer');
         expect(dup?.sourceIds).toEqual(expect.arrayContaining(['КРС-1', 'КРС-2']));
+    });
+
+    it('группа из 7 строк: ошибка называет только 2 строки, давшие дубль', () => {
+        const base = {
+            'service.batch': REGISTRY,
+            'product.price': '10000',
+            'product.duration': '1 месяц',
+            'product.format': 'ДО',
+        };
+        const records = ['1', '2', '3', '4', '5', '6', '7'].map((n) =>
+            record(`КРС-${n}`, {
+                ...base,
+                ...(n === '3' ? { 'product.hours': '16' } : {}),
+                ...(n === '5' ? { 'product.hours': '72' } : {}),
+            }),
+        );
+        const { part } = run([{ records }]);
+        expect(part.courseOffers).toHaveLength(2);
+        const { errors } = validateCatalogPlan({
+            organisations: [],
+            qualificationProjects: [],
+            programInfos: [],
+            programs: [],
+            programOffers: [],
+            offerPrices: [],
+            ...part,
+            searchDocuments: [],
+        });
+        const dup = errors.filter((error) => error.rule === 'duplicate-course-offer');
+        expect(dup).toHaveLength(1);
+        expect([...(dup[0]?.sourceIds ?? [])].sort()).toEqual(['КРС-3', 'КРС-5']);
     });
 });
 

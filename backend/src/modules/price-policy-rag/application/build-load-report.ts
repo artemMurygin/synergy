@@ -194,12 +194,19 @@ export function formatReportSummary(report: LoadReport): string {
     }
 
     if (report.embeddings) {
-        const e = report.embeddings;
-        lines.push(
-            '',
-            `Эмбеддинги: переиспользовано ${String(e.reused)}, посчитано ${String(e.computed)}, не посчитано ${String(e.remaining)}, токенов ${String(e.totalTokens)}`,
-        );
-        if (e.error !== undefined) lines.push(`  ошибка: ${e.error}`);
+        lines.push('', ...formatEmbeddingsSummary(report.embeddings));
     }
     return lines.join('\n');
+}
+
+export const EMBEDDINGS_ONLY_HINT = 'досчитайте эмбеддинги через --embeddings-only';
+
+/** Строка итога эмбеддингов; при ошибке — строка ошибки и подсказка про --embeddings-only. */
+export function formatEmbeddingsSummary(e: EmbeddingsSummary): string[] {
+    const remaining = e.remaining === null ? 'неизвестно' : String(e.remaining);
+    const lines = [
+        `Эмбеддинги: переиспользовано ${String(e.reused)}, посчитано ${String(e.computed)}, не посчитано ${remaining}, токенов ${String(e.totalTokens)}`,
+    ];
+    if (e.error !== undefined) lines.push(`  ошибка: ${e.error}`, `  ${EMBEDDINGS_ONLY_HINT}`);
+    return lines;
 }

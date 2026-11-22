@@ -225,6 +225,35 @@ describe('buildSearchDocuments', () => {
         expect(doc?.summary).not.toContain('Программа:');
     });
 
+    it('факультет без адреса: текст до « м. » / « г. »', () => {
+        const withAddress = (faculty: string): string | undefined =>
+            buildSearchDocuments({
+                ...samplePlan(),
+                programs: [{ ...PROGRAM, faculty }],
+            }).find((item) => item.ownerType === 'program')?.summary;
+        expect(withAddress('ФАКУЛЬТЕТ ДИЗАЙНА м. Сокол Ленинградский проспект, 80Г')).toContain(
+            'Факультет: ФАКУЛЬТЕТ ДИЗАЙНА\n',
+        );
+        expect(withAddress('Факультет права г. Москва, ул. Мещанская')).toContain(
+            'Факультет: Факультет права\n',
+        );
+    });
+
+    it('строка «Цены:» только при нескольких различных суммах', () => {
+        const plan = samplePlan();
+        const single = buildSearchDocuments({
+            ...plan,
+            offerPrices: [
+                { id: 'x1', offerId: 'po2', period: 'first_year', kind: 'standard', amount: 90000 },
+                { id: 'x2', offerId: 'po2', period: 'next_years', kind: 'standard', amount: 90000 },
+            ],
+            coursePrices: [{ id: 'y3', courseOfferId: 'co1', kind: 'full', amount: 15000 }],
+        });
+        for (const doc of single) expect(doc.summary).not.toContain('Цены:');
+        const program = single.find((item) => item.ownerType === 'program')?.summary;
+        expect(program).toContain('цена 90 000 ₽');
+    });
+
     it('идемпотентна: один план дважды даёт те же документы и хеши', () => {
         expect(buildSearchDocuments(samplePlan())).toEqual(buildSearchDocuments(samplePlan()));
     });

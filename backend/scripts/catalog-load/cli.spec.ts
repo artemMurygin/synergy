@@ -194,43 +194,113 @@ describe('runCatalogLoad', () => {
         expect(h.errors.join('\n')).toContain('GOOGLE_SERVICE_ACCOUNT_KEY_FILE');
     });
 
-    it('отчёт пишется при каждом неудачном прогоне', async () => {
-        // CatalogNotEmptyError (код 2)
-        const notEmpty = harness();
-        await runCatalogLoad(['--skip-embeddings'], notEmpty.deps);
-        notEmpty.reports.length = 0;
-        expect(await runCatalogLoad([], notEmpty.deps)).toBe(2);
-        expect(notEmpty.reports).toHaveLength(1);
-        expect(notEmpty.reports[0]?.content).toContain('CatalogNotEmptyError');
+    describe('отчёт пишется при каждом неудачном прогоне', () => {
+        interface FailedReport {
+            mode: string;
+            status: string;
+            error?: { name: string; message: string };
+        }
+        const parse = (h: Harness): FailedReport =>
+            JSON.parse(h.reports.at(-1)?.content ?? '') as FailedReport;
 
-        // нет колонки
-        const missing = harness(
-            {},
-            { programs: { rows: [] }, courses, qualificationProjects: qualification },
-        );
-        expect(await runCatalogLoad(['--dry-run'], missing.deps)).toBe(1);
-        expect(missing.reports).toHaveLength(1);
+        it('каталог не пуст: код 2, status failed, CatalogNotEmptyError, ошибка выведена один раз', async () => {
+            const h = harness();
+            await runCatalogLoad(['--skip-embeddings'], h.deps);
+            h.reports.length = 0;
+            h.logs.length = 0;
+            expect(await runCatalogLoad([], h.deps)).toBe(2);
+            expect(h.reports).toHaveLength(1);
+            expect(parse(h)).toMatchObject({
+                mode: 'load',
+                status: 'failed',
+                error: { name: 'CatalogNotEmptyError' },
+            });
+            const all = [...h.errors, ...h.logs].filter((line) => line.includes('--replace'));
+            expect(all).toHaveLength(1);
+        });
 
-        // сбой источника
-        const broken = harness();
-        broken.deps.createSource = () => {
-            throw new Error('нет ключа');
-        };
-        expect(await runCatalogLoad(['--dry-run'], broken.deps)).toBe(1);
-        expect(broken.reports).toHaveLength(1);
+        it('нет колонки: код 1, status failed', async () => {
+            const h = harness(
+                {},
+                { programs: { rows: [] }, courses, qualificationProjects: qualification },
+            );
+            expect(await runCatalogLoad(['--dry-run'], h.deps)).toBe(1);
+            expect(h.reports).toHaveLength(1);
+            expect(parse(h)).toMatchObject({ mode: 'dry-run', status: 'failed' });
+        });
 
-        // --embeddings-only без ключа
-        const noKey = harness({ openrouterApiKey: undefined });
-        expect(await runCatalogLoad(['--embeddings-only'], noKey.deps)).toBe(1);
-        expect(noKey.reports).toHaveLength(1);
+        it('сбой источника: код 1, status failed, текст ошибки', async () => {
+            const h = harness();
+            h.deps.createSource = () => {
+                throw new Error('нет ключа');
+            };
+            expect(await runCatalogLoad(['--dry-run'], h.deps)).toBe(1);
+            expect(h.reports).toHaveLength(1);
+            expect(parse(h)).toMatchObject({
+                mode: 'dry-run',
+                status: 'failed',
+                error: { message: 'нет ключа' },
+            });
+        });
+
+        it('--embeddings-only без ключа: код 1, status failed', async () => {
+            const h = harness({ openrouterApiKey: undefined });
+            expect(await runCatalogLoad(['--embeddings-only'], h.deps)).toBe(1);
+            expect(h.reports).toHaveLength(1);
+            expect(parse(h)).toMatchObject({ mode: 'embeddings-only', status: 'failed' });
+        });
+
+        it('успешный прогон: status ok', async () => {
+            const h = harness();
+            expect(await runCatalogLoad(['--dry-run'], h.deps)).toBe(0);
+            expect(parse(h)).toMatchObject({ mode: 'dry-run', status: 'ok' });
+        });
     });
 
-    it('сбой выборки документов для эмбеддингов: отчёт с записанными строками сохранён', async () => {
+    it('сбой выборки документов для эмбеддингов: отчёт с записанными строками, remaining неизвестен (null)', async () => {
         const h = harness();
         h.store.findDocumentsWithoutEmbedding = () => Promise.reject(new Error('БД упала'));
         expect(await runCatalogLoad([], h.deps)).toBe(1);
         expect(h.reports).toHaveLength(1);
-        expect(h.reports[0]?.content).toContain('БД упала');
-        expect(h.reports[0]?.content).toContain('written');
+        const parsed = JSON.parse(h.reports[0]?.content ?? '') as {
+            status: string;
+            tables: { programs: { written: number } };
+            embeddings: { computed: number; remaining: number | null; error: string };
+        };
+        expect(parsed.tables.programs.written).toBeGreaterThan(0);
+        expect(parsed.status).toBe('failed');
+        expect(parsed.embeddings).toMatchObject({
+            computed: 0,
+            remaining: null,
+            error: 'БД упала',
+        });
+        const out = h.logs.join('\n');
+        expect(out).toContain('не посчитано неизвестно');
+        expect(out).toContain('ошибка: БД упала');
+        expect(out).toContain('--embeddings-only');
+    });
+
+    it('сбой создания клиента эмбеддингов: remaining равен числу документов без эмбеддинга', async () => {
+        const h = harness();
+        h.deps.createEmbeddingClient = () => {
+            throw new Error('клиент не создан');
+        };
+        expect(await runCatalogLoad([], h.deps)).toBe(1);
+        const pending = (
+            await h.store.findDocumentsWithoutEmbedding('openai/text-embedding-3-small')
+        ).length;
+        expect(pending).toBeGreaterThan(0);
+        const parsed = JSON.parse(h.reports.at(-1)?.content ?? '') as {
+            embeddings: { computed: number; remaining: number | null; error: string };
+        };
+        expect(parsed.embeddings).toMatchObject({
+            computed: 0,
+            remaining: pending,
+            error: 'клиент не создан',
+        });
+        const out = h.logs.join('\n');
+        expect(out).toContain(`не посчитано ${String(pending)}`);
+        expect(out).toContain('ошибка: клиент не создан');
+        expect(out).toContain('--embeddings-only');
     });
 });

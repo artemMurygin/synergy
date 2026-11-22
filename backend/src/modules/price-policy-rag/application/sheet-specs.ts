@@ -19,6 +19,22 @@ export const PROGRAMS_SHEET_NAME = 'Программы (новая шапка)';
 export const COURSES_SHEET_NAME = 'Курсы и ДПО (новая шапка)';
 export const QUALIFICATION_SHEET_NAME = 'МБ квалификация';
 
+/**
+ * Заголовки «МБ квалификация» (после нормализации), которые разбирает маппер.
+ * Все обязательны (D4): один список и для проверки колонок, и для маппера.
+ */
+export const QUALIFICATION_HEADERS: readonly string[] = [
+    'факультет',
+    'название',
+    'речевой модуль вход',
+    'стоимость',
+    'варианты оплаты',
+    'срок обучения',
+    'презентация',
+    'учебный план',
+    'бриф',
+];
+
 const PROGRAM_OFFER_PATTERN =
     /^offer\.[a-z_]+(\.[a-z0-9]+)?\.(available|price_first_year|price_next_years|duration|price_first_year_job_guarantee|price_next_years_job_guarantee|note|duration_with_po|job_guarantee_surcharge|price)$/;
 const COURSE_OFFER_PATTERN =

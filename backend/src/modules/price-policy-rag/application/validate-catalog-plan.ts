@@ -160,7 +160,7 @@ export function validateCatalogPlan(plan: CatalogPlan): CatalogValidationResult 
             keyOf(offer.courseId, offer.tariff, offer.studyFormatCode),
             'duplicate-course-offer',
             `дубль course_offers (тариф ${offer.tariff}, форма ${offer.studyFormatCode ?? 'не указана'})`,
-            courseIds(offer.courseId),
+            offer.duplicateSourceIds ?? courseIds(offer.courseId),
         );
     }
     for (const price of plan.coursePrices) {

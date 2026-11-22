@@ -144,6 +144,11 @@ export interface CourseOfferRow {
     readonly duration: string | null;
     readonly hours: number | null;
     readonly notes: string | null;
+    /**
+     * Только для отчёта: вариант отделён от варианта с теми же тарифом и формой из-за
+     * расхождения значений — ID строк (КРС-NNNN), давших расходящиеся значения.
+     */
+    readonly duplicateSourceIds?: readonly string[];
 }
 
 export interface CoursePriceRow {

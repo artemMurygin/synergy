@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 
 import type { CatalogPlan, CourseInfoRow, CourseTariff, ProgramInfoRow } from './catalog-plan';
+import { facultyWithoutAddress } from './normalization/faculty';
 
 export type SearchDocumentOwnerType = 'program' | 'course';
 
@@ -135,6 +136,14 @@ function formatRange(amounts: readonly number[]): string | null {
     return min === max ? formatAmount(min) : `${formatAmount(min)}–${formatAmount(max)}`;
 }
 
+/** «Цены: от X до Y ₽» — только если различных сумм больше одной (одна сумма уже есть в варианте). */
+function pricesLine(amounts: readonly number[]): string | null {
+    if (amounts.length === 0) return null;
+    const min = Math.min(...amounts);
+    const max = Math.max(...amounts);
+    return min === max ? null : `Цены: от ${formatAmount(min)} до ${formatAmount(max)} ₽`;
+}
+
 function line(label: string, value: string | null | undefined): string | null {
     return value === null || value === undefined || value.trim() === ''
         ? null
@@ -233,16 +242,16 @@ export function buildSearchDocuments(plan: CatalogPlan): SearchDocumentDraft[] {
             ),
             directionParts.length === 0 ? null : `Направление: ${directionParts.join('; ')}`,
             line('Специальность', program.specialization),
-            line('Факультет', program.faculty),
+            line(
+                'Факультет',
+                program.faculty === null ? null : facultyWithoutAddress(program.faculty),
+            ),
             line('Квалификация', program.qualificationDiploma),
             line('Учёная степень', info?.academicDegree),
         ]);
         if (variantLines.length > 0) lines.push('Варианты обучения:', ...variantLines);
-        if (allAmounts.length > 0) {
-            lines.push(
-                `Цены: от ${formatAmount(Math.min(...allAmounts))} до ${formatAmount(Math.max(...allAmounts))} ₽`,
-            );
-        }
+        const prices = pricesLine(allAmounts);
+        if (prices !== null) lines.push(prices);
         if (info) {
             lines.push(...present(PROGRAM_SECTIONS.map(([key, label]) => line(label, info[key]))));
         }
@@ -293,11 +302,8 @@ export function buildSearchDocuments(plan: CatalogPlan): SearchDocumentDraft[] {
             line('Документ', course.document),
         ]);
         if (variantLines.length > 0) lines.push('Варианты:', ...variantLines);
-        if (allAmounts.length > 0) {
-            lines.push(
-                `Цены: от ${formatAmount(Math.min(...allAmounts))} до ${formatAmount(Math.max(...allAmounts))} ₽`,
-            );
-        }
+        const prices = pricesLine(allAmounts);
+        if (prices !== null) lines.push(prices);
         if (info) {
             lines.push(...present(COURSE_SECTIONS.map(([key, label]) => line(label, info[key]))));
         }
