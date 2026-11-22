@@ -1,6 +1,7 @@
 import { Injectable, type OnModuleInit } from '@nestjs/common';
 import { DomainEventRegistry } from '../../../shared/outbox/application/domain-event-registry';
 import { CHAT_SYSTEM_MESSAGE_POSTED_EVENT_TYPE } from '../../assistant/contracts/chat-system-message-posted.event';
+import { PASSWORD_RESET_REQUESTED_EVENT_TYPE } from '../../auth/contracts/password-reset-requested.event';
 import { BUG_COMMENT_POSTED_EVENT_TYPE } from '../../portal/contracts/bug-comment-posted.event';
 import { BUG_REPORTED_EVENT_TYPE } from '../../portal/contracts/bug-reported.event';
 import { BUG_STATUS_CHANGED_EVENT_TYPE } from '../../portal/contracts/bug-status-changed.event';
@@ -17,6 +18,7 @@ import { BugStatusChangedSubscriber } from './bug-status-changed.subscriber';
 import { registerNotificationEvents } from './register-notification-events';
 import { RequestCommentPostedSubscriber } from './request-comment-posted.subscriber';
 import { RequestDecidedSubscriber } from './request-decided.subscriber';
+import { PasswordResetRequestedSubscriber } from './password-reset-requested.subscriber';
 import { RequestTakenSubscriber } from './request-taken.subscriber';
 import { SkillStatusChangedSubscriber } from './skill-status-changed.subscriber';
 import { TaskCreatedSubscriber } from './task-created.subscriber';
@@ -34,6 +36,7 @@ export class NotificationEventSubscriptions implements OnModuleInit {
         private readonly bugReportedSubscriber: BugReportedSubscriber,
         private readonly bugStatusChangedSubscriber: BugStatusChangedSubscriber,
         private readonly bugCommentPostedSubscriber: BugCommentPostedSubscriber,
+        private readonly passwordResetRequestedSubscriber: PasswordResetRequestedSubscriber,
     ) {}
 
     onModuleInit(): void {
@@ -56,6 +59,10 @@ export class NotificationEventSubscriptions implements OnModuleInit {
         this.registry.subscribe(BUG_REPORTED_EVENT_TYPE, this.bugReportedSubscriber);
         this.registry.subscribe(BUG_STATUS_CHANGED_EVENT_TYPE, this.bugStatusChangedSubscriber);
         this.registry.subscribe(BUG_COMMENT_POSTED_EVENT_TYPE, this.bugCommentPostedSubscriber);
+        this.registry.subscribe(
+            PASSWORD_RESET_REQUESTED_EVENT_TYPE,
+            this.passwordResetRequestedSubscriber,
+        );
         this.registry.subscribe(SKILL_STATUS_CHANGED_EVENT_TYPE, this.skillStatusChangedSubscriber);
     }
 }
