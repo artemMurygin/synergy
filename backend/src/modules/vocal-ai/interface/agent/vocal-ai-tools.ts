@@ -1,189 +1,202 @@
 import { tool } from 'langchain';
 import { z } from 'zod';
 import type { AgentRunContext } from '../../../../shared/agent-capability';
-import { ArgumentInvalidError, BaseError } from '../../../../shared/errors';
-import type {
-    CallDetailView,
-    GetCallDetailUseCase,
-    NamedCallSummary,
-    NamedCallTag,
-    NamedGroupScore,
-    NamedMetricScore,
-} from '../../application/use-cases/get-call-detail.use-case';
-import type { GetCallStatsUseCase } from '../../application/use-cases/get-call-stats.use-case';
-import type { GetCallTranscriptUseCase } from '../../application/use-cases/get-call-transcript.use-case';
-import type { ListCallsUseCase } from '../../application/use-cases/list-calls.use-case';
-import type { Call } from '../../domain/entities/call.entity';
-import type { CallTranscriptLine } from '../../domain/entities/call-transcript-line.entity';
+import type { AggregateCallsUseCase } from '../../application/analytics/aggregate-calls.use-case';
+import type { GetCallSectionsUseCase } from '../../application/analytics/get-call-sections.use-case';
+import type { LookupReferenceUseCase } from '../../application/analytics/lookup-reference.use-case';
+import type { ResolveCallFilterResult } from '../../application/analytics/resolve-call-filter.use-case';
+import type { SearchCallsUseCase } from '../../application/analytics/search-calls.use-case';
+import type { AggregateRow, CallSearchItem } from '../../domain/analytics/analytics-results';
+import { AnalyticsQueryTimeoutError, CallNotFoundError } from '../../domain/errors';
 import { CallId } from '../../domain/value-objects/call-id.value-object';
-import { VocalAiErrorCode } from '../../domain/errors';
-import type { CallFilter } from '../../domain/ports/call-repository.port';
+import {
+    AggregateInput,
+    GetCallInput,
+    LookupInput,
+    SearchCallsInput,
+    describeDomainError,
+    formatValidationError,
+    toAggregationSpec,
+    toResolveInput,
+    toSearchSpec,
+    toSectionsSpec,
+} from './analytics-tool-schemas';
+import { ToolResponseBudget } from './tool-response-budget';
 
 /**
  * Deps of the vocal-ai agent tools. There is no field for `VocalAiGatewayPort` here at all:
- * list_calls and get_call_stats can only reach the local store through these use cases.
+ * every tool reads the local store through these use cases only.
  */
 export interface VocalAiToolsDeps {
-    readonly listCalls: ListCallsUseCase;
-    readonly getCallDetail: GetCallDetailUseCase;
-    readonly getCallTranscript: GetCallTranscriptUseCase;
-    readonly getCallStats: GetCallStatsUseCase;
+    readonly lookupReference: LookupReferenceUseCase;
+    readonly aggregateCalls: AggregateCallsUseCase;
+    readonly searchCalls: SearchCallsUseCase;
+    readonly getCallSections: GetCallSectionsUseCase;
+    /** `VOCAL_AI_TOOL_RESPONSE_MAX_CHARS`. */
+    readonly responseMaxChars: number;
 }
 
-/** A value the tool shows to the model as an error: plain text, never a stack trace. */
-class ToolInputError extends Error {}
+export const VOCAL_AI_TOOL_NAMES = [
+    'vocal_ai_lookup',
+    'vocal_ai_aggregate',
+    'vocal_ai_search_calls',
+    'vocal_ai_get_call',
+] as const;
 
-function json(value: unknown): string {
-    return JSON.stringify(value);
-}
+const TIMEOUT_TEXT =
+    'Запрос слишком тяжёлый: сузьте период или фильтр (сотрудник, проект, метрика).';
 
-function parseIsoDate(raw: string | undefined, fieldLabel: string): Date | undefined {
-    if (raw === undefined) return undefined;
-    const date = new Date(raw);
-    if (Number.isNaN(date.getTime())) {
-        throw new ToolInputError(
-            `Некорректная дата «${raw}» в поле ${fieldLabel}: нужна дата и время в формате ISO 8601, например 2026-02-01T09:00:00Z`,
-        );
+const FILTER_DESCRIPTION =
+    'Фильтр звонков `filter` (все поля необязательны, условия соединяются через И, значения внутри одного условия через ИЛИ; пустой фильтр = все звонки): ' +
+    'projectIds[]; employees[] (ФИО или managerId, разрешаются автоматически; при неоднозначности придёт список кандидатов); departments[] (id или название); ' +
+    'period {from, to, by: created|completed|scored} (даты YYYY-MM-DD по Москве, to включает весь день); callTypes[]; durationSeconds {min,max}; ' +
+    'scorePercent {min,max} (балл звонка в процентах); score {min,max}; problem (проблемный звонок); ' +
+    'metrics[] {metricId, scorePercent?, score?, status?: failed|passed|exception}; metricGroups[] {groupId, scorePercent{min,max}}; ' +
+    'tags {anyOf, allOf, noneOf: id значений тегов}; fields {field1..field6, fieldAi: string[]}; hasTranscript; ' +
+    'text {query, in: summaries|metric_reasons|transcript[], summaryTypeIds?}. Массивы не длиннее 50, лишние поля отклоняются. ' +
+    'Неизвестные id и имена сначала найди через vocal_ai_lookup.';
+
+const LOOKUP_DESCRIPTION =
+    'Справочник для разрешения имён в id: сотрудники (ФИО, managerId, проекты, число звонков), отделы (число сопоставленных сотрудников), проекты, метрики, группы метрик, теги и их значения, типы саммари, поля подключения. ' +
+    'Вход: kind (employee|department|project|metric|metric_group|tag|summary_type|field), query (часть названия, может быть пустой), projectId (необязательно). До 20 записей. ' +
+    'Пример: {"kind":"employee","query":"Иванов"}. Внешний VocalAI API не вызывается.';
+
+const AGGREGATE_DESCRIPTION =
+    'Серверная агрегация звонков с группировкой: считай статистику здесь, а не перебором звонков. ' +
+    'Вход: filter, groupBy[] (до 2 без повторов: employee, department, project, day, week, month, call_type, metric, metric_group, tag, field1..field6, fieldAi), ' +
+    'measures[] (calls, avg_score_pct, min_score_pct, max_score_pct, problem_share, avg_duration, sum_duration; для метрики: metric_avg_score, metric_avg_pct, metric_fail_share, exceptions, exceptions_share; для тега: tag_share), ' +
+    'metricId (нужен показателям метрики без groupBy metric), tagId (нужен groupBy tag и tag_share), having[] {measure,min,max}, sort {by,dir}, limit (по умолчанию 50, максимум 500), minCalls. ' +
+    'Ответ: rows, totals (итог по всему набору), totalRows, echo (как понят фильтр), unsupportedProblemRuleProjects. ' +
+    `${FILTER_DESCRIPTION} ` +
+    'Пример: {"filter":{"period":{"from":"2026-01-01","to":"2026-01-31"}},"groupBy":["employee"],"measures":["calls","avg_score_pct"],"sort":{"by":"avg_score_pct","dir":"asc"},"limit":10}. Внешний VocalAI API не вызывается.';
+
+const SEARCH_DESCRIPTION =
+    'Поиск звонков по фильтру с выбором полей и страницей. По умолчанию: id, дата, сотрудник, проект, балл %. ' +
+    'Вход: filter, include[] (tags|metrics|groups|summaries), sort {by: date|score, dir}, limit (по умолчанию 20, максимум 100), offset. ' +
+    'Ответ: calls, total, echo; при filter.text — фрагменты (snippets) для звонков страницы. Номера клиентов не возвращаются. ' +
+    `${FILTER_DESCRIPTION} ` +
+    'Пример: {"filter":{"scorePercent":{"max":50},"text":{"query":"скидка","in":["transcript"]}},"include":["metrics"],"limit":20}. Внешний VocalAI API не вызывается.';
+
+const GET_CALL_DESCRIPTION =
+    'Карточка одного звонка по разделам. Вход: callId, sections[] (main|metrics|groups|tags|summaries|transcript; по умолчанию main), ' +
+    'transcript {mode: full|around_metric|around_query, metricId (для around_metric), query (для around_query), window 0..10 (по умолчанию 2)}. ' +
+    'around_* возвращают до 60 реплик вокруг места, full до 400 реплик с усечением. Если транскрипция ещё не загружена, вернётся not_loaded. ' +
+    'Пример: {"callId":12345,"sections":["metrics","transcript"],"transcript":{"mode":"around_metric","metricId":"m1","window":2}}. Внешний VocalAI API не вызывается.';
+
+type Json = Record<string, unknown>;
+
+/** Ключевые слова JSON Schema, которые langchain проверил бы сам и бросил бы исключение. */
+const VALIDATION_KEYWORDS = new Set([
+    'additionalProperties',
+    'maximum',
+    'minimum',
+    'exclusiveMinimum',
+    'exclusiveMaximum',
+    'maxItems',
+    'minItems',
+    'maxLength',
+    'minLength',
+    'pattern',
+    'format',
+    'required',
+]);
+
+/**
+ * Схема для модели без жёсткой проверки на стороне langchain: ошибки входа тул возвращает
+ * читаемым текстом сам (zod strict внутри). Ограничения остаются в описании поля.
+ */
+function loosen(node: unknown): unknown {
+    if (Array.isArray(node)) return node.map(loosen);
+    if (node === null || typeof node !== 'object') return node;
+    const source = node as Json;
+    const out: Json = {};
+    for (const [key, value] of Object.entries(source)) {
+        if (VALIDATION_KEYWORDS.has(key) || key === 'enum') continue;
+        out[key] = key === 'properties' ? loosenProperties(value as Json) : loosen(value);
     }
-    return date;
+    if (Array.isArray(source.enum)) {
+        const hint = `Допустимо: ${source.enum.map(String).join(', ')}`;
+        out.description =
+            typeof out.description === 'string' ? `${out.description}. ${hint}` : hint;
+    }
+    return out;
 }
 
-/** Turns a domain failure into text the model can relay; unknown failures are not swallowed. */
-function explain(error: unknown): string {
-    if (error instanceof ToolInputError) return error.message;
-    if (error instanceof BaseError) {
-        switch (error.code) {
-            case VocalAiErrorCode.CallNotFound:
-                return 'Звонок не найден в локальном хранилище';
-            case VocalAiErrorCode.TranscriptNotLoaded:
-                return 'Транскрипция ещё не загружена: звонок найден, но его детализация не синхронизирована. Попробуйте позже';
-            default:
-                if (error instanceof ArgumentInvalidError) {
-                    return `Некорректное значение: ${error.message}`;
-                }
-        }
+function loosenProperties(properties: Json): Json {
+    return Object.fromEntries(Object.entries(properties).map(([k, v]) => [k, loosen(v)]));
+}
+
+const jsonSchema = (schema: z.ZodType): Json =>
+    loosen(z.toJSONSchema(schema, { io: 'input', unrepresentable: 'any' })) as Json;
+
+function presentRow(row: AggregateRow): Json {
+    return {
+        dim: row.dimensions,
+        label: row.labels,
+        calls: row.calls,
+        m: row.measures,
+        ...(row.unmatchedCalls === undefined ? {} : { unmatched: row.unmatchedCalls }),
+    };
+}
+
+function presentCall(item: CallSearchItem): Json {
+    return Object.fromEntries(
+        Object.entries({
+            id: item.id,
+            date: item.callCreatedAt,
+            employee: item.employee,
+            project: item.projectTitle ?? item.projectId,
+            scorePct: item.scorePercent,
+            durationSec: item.durationSeconds,
+            problem: item.problem,
+            tags: item.tags,
+            metrics: item.metrics,
+            groups: item.groups,
+            summaries: item.summaries,
+            snippets: item.snippets,
+        }).filter(([, v]) => v !== undefined),
+    );
+}
+
+/** Ранние ответы резолвера фильтра: текст модели вместо выполнения запроса. */
+function presentResolveFailure(result: Exclude<ResolveCallFilterResult, { kind: 'ok' }>): Json {
+    switch (result.kind) {
+        case 'ambiguous':
+            return {
+                status: 'ambiguous',
+                message: `Имя «${result.name}» неоднозначно, запрос не выполнен. Уточните у пользователя, кого именно он имеет в виду, и повторите с managerId или полным ФИО.`,
+                name: result.name,
+                candidates: result.candidates.map((c) => ({
+                    fullName: c.fullName,
+                    managerId: c.managerId,
+                    calls: c.calls,
+                })),
+            };
+        case 'not_found':
+            return {
+                status: 'not_found',
+                message: `Не найдено (${result.what}): ${result.values.join(', ')}. Проверьте написание или найдите id через vocal_ai_lookup.`,
+                what: result.what,
+                values: result.values,
+            };
+        case 'org_structure_missing':
+            return {
+                status: 'org_structure_missing',
+                message:
+                    'Оргструктура не загружена: фильтр и группировка по отделам недоступны. Используйте сотрудников или проекты.',
+            };
     }
+}
+
+/** Domain failures become text for the model; anything unknown is not swallowed. */
+function explain(error: unknown): Json {
+    if (error instanceof AnalyticsQueryTimeoutError) return { error: TIMEOUT_TEXT };
+    if (error instanceof CallNotFoundError) {
+        return { error: 'Звонок не найден в локальном хранилище' };
+    }
+    const domain = describeDomainError(error);
+    if (domain !== null) return { error: domain };
     throw error;
-}
-
-const callFilterSchema = z.object({
-    projectId: z.string().optional().describe('Идентификатор проекта VocalAI'),
-    manager: z.string().optional().describe('Имя менеджера (оператора)'),
-    callDateFrom: z
-        .string()
-        .optional()
-        .describe('Начало диапазона дат звонка, ISO 8601, например 2026-01-01T00:00:00Z'),
-    callDateTo: z
-        .string()
-        .optional()
-        .describe('Конец диапазона дат звонка, ISO 8601, например 2026-02-01T00:00:00Z'),
-    totalScoreMin: z.number().optional().describe('Минимальная общая оценка звонка'),
-    totalScoreMax: z.number().optional().describe('Максимальная общая оценка звонка'),
-    tagId: z.string().optional().describe('Идентификатор тега'),
-    metricId: z.string().optional().describe('Идентификатор метрики чек-листа'),
-    limit: z.number().int().positive().optional().describe('Максимальное число звонков в ответе'),
-    offset: z.number().int().nonnegative().optional().describe('Смещение для постраничного вывода'),
-});
-
-type CallFilterArgs = z.infer<typeof callFilterSchema>;
-
-function toFilter(input: CallFilterArgs): CallFilter {
-    const callDateFrom = parseIsoDate(input.callDateFrom, 'callDateFrom');
-    const callDateTo = parseIsoDate(input.callDateTo, 'callDateTo');
-    return {
-        ...(input.projectId === undefined ? {} : { projectId: input.projectId }),
-        ...(input.manager === undefined ? {} : { manager: input.manager }),
-        ...(callDateFrom === undefined ? {} : { callDateFrom }),
-        ...(callDateTo === undefined ? {} : { callDateTo }),
-        ...(input.totalScoreMin === undefined ? {} : { totalScoreMin: input.totalScoreMin }),
-        ...(input.totalScoreMax === undefined ? {} : { totalScoreMax: input.totalScoreMax }),
-        ...(input.tagId === undefined ? {} : { tagId: input.tagId }),
-        ...(input.metricId === undefined ? {} : { metricId: input.metricId }),
-        ...(input.limit === undefined ? {} : { limit: input.limit }),
-        ...(input.offset === undefined ? {} : { offset: input.offset }),
-    };
-}
-
-function presentCall(call: Call): Record<string, unknown> {
-    return {
-        callId: call.callId.value,
-        projectId: call.projectId,
-        manager: call.manager,
-        client: call.client,
-        callType: call.callType,
-        callCreatedAt: call.callCreatedAt?.toISOString() ?? null,
-        callCompletedAt: call.callCompletedAt?.toISOString() ?? null,
-        durationSeconds: call.durationSeconds,
-        totalScore: call.totalScore,
-        maxScore: call.maxScore,
-    };
-}
-
-function presentMetricScore({ score, title }: NamedMetricScore): Record<string, unknown> {
-    return {
-        metricId: score.metricId,
-        metricTitle: title,
-        groupId: score.metricGroupId,
-        scoreValue: score.scoreValue,
-        maxScore: score.maxScore,
-        isSumScore: score.isSumScore,
-        reason: score.reason,
-        recommendations: score.recommendations,
-        isException: score.isException,
-    };
-}
-
-function presentGroupScore({ score, name }: NamedGroupScore): Record<string, unknown> {
-    return {
-        groupId: score.groupId,
-        groupName: name,
-        scoreSum: score.scoreSum,
-        scoreSumMax: score.scoreSumMax,
-    };
-}
-
-function presentTag({ tag, title, value, description }: NamedCallTag): Record<string, unknown> {
-    return {
-        tagId: tag.tagId,
-        tagTitle: title,
-        tagValueId: tag.tagValueId,
-        value,
-        valueDescription: description,
-    };
-}
-
-function presentSummary({ summary, title }: NamedCallSummary): Record<string, unknown> {
-    return {
-        summaryTypeId: summary.summaryTypeId,
-        summaryTitle: title,
-        summaryText: summary.summaryText,
-    };
-}
-
-function presentCallDetail(detail: CallDetailView): Record<string, unknown> {
-    return {
-        callId: detail.callId.value,
-        projectId: detail.projectId,
-        manager: detail.manager,
-        client: detail.client,
-        callType: detail.callType,
-        totalScore: detail.totalScore,
-        maxScore: detail.maxScore,
-        metricScores: detail.metricScores.map(presentMetricScore),
-        groupScores: detail.groupScores.map(presentGroupScore),
-        tags: detail.tags.map(presentTag),
-        summaries: detail.summaries.map(presentSummary),
-    };
-}
-
-function presentTranscriptLine(line: CallTranscriptLine): Record<string, unknown> {
-    return {
-        speakerName: line.speakerName,
-        speakerRole: line.speakerRole,
-        startTimeSeconds: line.startTimeSeconds,
-        endTimeSeconds: line.endTimeSeconds,
-        text: line.text,
-    };
 }
 
 /**
@@ -193,91 +206,125 @@ function presentTranscriptLine(line: CallTranscriptLine): Record<string, unknown
  */
 // eslint-disable-next-line @typescript-eslint/explicit-function-return-type -- tool() generics are inferred per tool
 export function createVocalAiTools(deps: VocalAiToolsDeps, _ctx: AgentRunContext) {
-    const listCalls = tool(
-        async (input) => {
+    const fit = (payload: unknown): string =>
+        ToolResponseBudget.fit(payload, deps.responseMaxChars);
+
+    const vocalAiLookup = tool(
+        async (raw: unknown) => {
+            const parsed = LookupInput.safeParse(raw);
+            if (!parsed.success)
+                return fit({ error: formatValidationError(parsed.error, LookupInput) });
             try {
-                const filter = toFilter(input);
-                const { calls, totalCount, truncated } = await deps.listCalls.execute(filter);
-                if (calls.length === 0) {
-                    return json({
-                        total: totalCount,
-                        truncated,
-                        calls: [],
-                        message: 'Звонков не найдено',
-                    });
-                }
-                return json({ total: totalCount, truncated, calls: calls.map(presentCall) });
+                const { kind, query, projectId } = parsed.data;
+                const items = await deps.lookupReference.execute(kind, query, projectId);
+                return fit({
+                    items: items.map((i) => ({ id: i.id, name: i.name, ...(i.extra ?? {}) })),
+                    total: items.length,
+                    ...(items.length === 0 ? { message: 'Ничего не найдено' } : {}),
+                });
             } catch (error) {
-                return json({ total: 0, truncated: false, calls: [], error: explain(error) });
+                return fit(explain(error));
             }
         },
         {
-            name: 'list_calls',
-            description:
-                'Список звонков из локального хранилища с фильтрацией по проекту, менеджеру, диапазону дат звонка, диапазону общей оценки, тегу и метрике чек-листа, с пагинацией через limit/offset. Все фильтры опциональны и комбинируются через AND. Ответ содержит реальное общее количество подходящих звонков (total) и признак усечения результата лимитом (truncated). Внешний VocalAI API не вызывается.',
-            schema: callFilterSchema,
+            name: 'vocal_ai_lookup',
+            description: LOOKUP_DESCRIPTION,
+            schema: jsonSchema(LookupInput),
         },
     );
 
-    const getCall = tool(
-        async (input) => {
+    const vocalAiAggregate = tool(
+        async (raw: unknown) => {
+            const parsed = AggregateInput.safeParse(raw);
+            if (!parsed.success) {
+                return fit({ error: formatValidationError(parsed.error, AggregateInput) });
+            }
             try {
-                const callId = new CallId(input.callId);
-                const detail = await deps.getCallDetail.execute(callId);
-                return json({ found: true, call: presentCallDetail(detail) });
+                const spec = toAggregationSpec(parsed.data);
+                const result = await deps.aggregateCalls.execute(
+                    toResolveInput(parsed.data.filter),
+                    spec,
+                );
+                if (result.kind !== 'ok') return fit(presentResolveFailure(result));
+                return fit({
+                    rows: result.rows.map(presentRow),
+                    totals: presentRow(result.totals),
+                    total: result.totalRows,
+                    totalRows: result.totalRows,
+                    unsupportedProblemRuleProjects: result.unsupportedProblemRuleProjects,
+                    echo: result.echo.toJSON(),
+                });
             } catch (error) {
-                return json({ found: false, error: explain(error) });
+                return fit(explain(error));
             }
         },
         {
-            name: 'get_call',
-            description:
-                'Детали звонка по идентификатору: метрики чек-листа с названиями, баллы по группам метрик, теги (название и значение), AI-саммари с названиями блоков и общая оценка, без текста транскрипции. Возвращает явную ошибку, если звонок не найден. Внешний VocalAI API не вызывается.',
-            schema: z.object({
-                callId: z.number().int().describe('Идентификатор звонка'),
-            }),
+            name: 'vocal_ai_aggregate',
+            description: AGGREGATE_DESCRIPTION,
+            schema: jsonSchema(AggregateInput),
         },
     );
 
-    const getCallTranscript = tool(
-        async (input) => {
+    const vocalAiSearchCalls = tool(
+        async (raw: unknown) => {
+            const parsed = SearchCallsInput.safeParse(raw);
+            if (!parsed.success) {
+                return fit({ error: formatValidationError(parsed.error, SearchCallsInput) });
+            }
             try {
-                const callId = new CallId(input.callId);
-                const lines = await deps.getCallTranscript.execute(callId);
-                return json({ found: true, lines: lines.map(presentTranscriptLine) });
+                const spec = toSearchSpec(parsed.data);
+                const result = await deps.searchCalls.execute(
+                    toResolveInput(parsed.data.filter),
+                    spec,
+                );
+                if (result.kind !== 'ok') return fit(presentResolveFailure(result));
+                return fit({
+                    calls: result.calls.map(presentCall),
+                    total: result.total,
+                    echo: result.echo.toJSON(),
+                });
             } catch (error) {
-                return json({ found: false, lines: [], error: explain(error) });
+                return fit(explain(error));
             }
         },
         {
-            name: 'get_call_transcript',
-            description:
-                'Полный текст транскрипции звонка по его идентификатору из локального хранилища. Если транскрипция ещё не загружена (детализация звонка не синхронизирована), возвращает сообщение об этом; внешний VocalAI API не вызывается.',
-            schema: z.object({
-                callId: z.number().int().describe('Идентификатор звонка'),
-            }),
+            name: 'vocal_ai_search_calls',
+            description: SEARCH_DESCRIPTION,
+            schema: jsonSchema(SearchCallsInput),
         },
     );
 
-    const getCallStats = tool(
-        async (input) => {
+    const vocalAiGetCall = tool(
+        async (raw: unknown) => {
+            const parsed = GetCallInput.safeParse(raw);
+            if (!parsed.success)
+                return fit({ error: formatValidationError(parsed.error, GetCallInput) });
             try {
-                const filter = toFilter(input);
-                const stats = await deps.getCallStats.execute(filter);
-                return json(stats);
+                const spec = toSectionsSpec(parsed.data);
+                const sections = await deps.getCallSections.execute(
+                    new CallId(parsed.data.callId),
+                    spec,
+                );
+                return fit({
+                    found: true,
+                    callId: sections.callId,
+                    sections: sections.sections,
+                    ...(sections.transcript === undefined
+                        ? {}
+                        : { transcript: sections.transcript }),
+                });
             } catch (error) {
-                return json({ error: explain(error) });
+                return fit({ found: false, ...explain(error) });
             }
         },
         {
-            name: 'get_call_stats',
-            description:
-                'Агрегированная статистика по звонкам (количество звонков, средняя оценка, доля проблемных звонков), отфильтрованным по тем же критериям, что и list_calls. Считается по данным локального хранилища, внешний VocalAI API не вызывается.',
-            schema: callFilterSchema,
+            name: 'vocal_ai_get_call',
+            description: GET_CALL_DESCRIPTION,
+            schema: jsonSchema(GetCallInput),
         },
     );
 
-    return { listCalls, getCall, getCallTranscript, getCallStats };
+    return { vocalAiLookup, vocalAiAggregate, vocalAiSearchCalls, vocalAiGetCall };
 }
 
 export type VocalAiTools = ReturnType<typeof createVocalAiTools>;
