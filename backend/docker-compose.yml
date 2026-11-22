@@ -24,13 +24,13 @@ services:
         - { action: rebuild, path: ./package.json }
 
   postgres:
-    image: pgvector/pgvector:pg17
+    image: paradedb/paradedb:v0.26.8-pg17
     environment:
       POSTGRES_USER: audit
       POSTGRES_PASSWORD: audit
       POSTGRES_DB: audit_agent
     ports: ["127.0.0.1:${POSTGRES_PORT:-5433}:5432"]
-    volumes: [pgdata:/var/lib/postgresql/data]
+    volumes: [pgdata_paradedb:/var/lib/postgresql/data]
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U audit -d audit_agent"]
       interval: 3s
@@ -106,7 +106,7 @@ services:
     depends_on: [prometheus, loki]
 
 volumes:
-  pgdata:
+  pgdata_paradedb:
   mssqldata:
   redisdata:
   miniodata:
