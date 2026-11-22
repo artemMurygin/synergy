@@ -115,7 +115,7 @@ describe('SyncProjectCallsUseCase', () => {
 
         const result = await useCase.execute(PROJECT_ID, now);
 
-        expect(backfillUseCase.execute).toHaveBeenCalledWith(PROJECT_ID);
+        expect(backfillUseCase.execute).toHaveBeenCalledWith(PROJECT_ID, undefined);
         expect(gateway.listCalls).not.toHaveBeenCalled();
         expect(cursorRepository.set).not.toHaveBeenCalled();
         expect(result).toEqual({ syncedCallsCount: 42 });

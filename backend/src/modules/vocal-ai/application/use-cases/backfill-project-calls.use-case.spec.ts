@@ -106,6 +106,38 @@ describe('BackfillProjectCallsUseCase', () => {
         vi.useRealTimers();
     });
 
+    it('stops between pages on shutdown abort, leaving the cursor at the last completed page', async () => {
+        vi.useFakeTimers();
+        vi.setSystemTime(now);
+        const { gateway, cursorRepository, useCase } = createFixture();
+        const shutdown = new AbortController();
+        cursorRepository.set.mockImplementation(() => {
+            shutdown.abort();
+            return Promise.resolve();
+        });
+
+        const resultPromise = useCase.execute(PROJECT_ID, shutdown.signal);
+        await vi.runAllTimersAsync();
+        await resultPromise;
+
+        expect(gateway.listCalls).toHaveBeenCalledTimes(1);
+        expect(cursorRepository.set).toHaveBeenCalledOnce();
+        expect(cursorRepository.set).toHaveBeenCalledWith(PROJECT_ID, new Date(ONE_DAY_MS));
+        vi.useRealTimers();
+    });
+
+    it('does not fetch any page when shutdown was already requested', async () => {
+        const { gateway, cursorRepository, useCase } = createFixture();
+        const shutdown = new AbortController();
+        shutdown.abort();
+
+        const result = await useCase.execute(PROJECT_ID, shutdown.signal);
+
+        expect(result).toEqual({ syncedCallsCount: 0, enqueuedDetails: 0 });
+        expect(gateway.listCalls).not.toHaveBeenCalled();
+        expect(cursorRepository.set).not.toHaveBeenCalled();
+    });
+
     it('pages from the configured backfill start date instead of the epoch', async () => {
         vi.useFakeTimers();
         vi.setSystemTime(now);

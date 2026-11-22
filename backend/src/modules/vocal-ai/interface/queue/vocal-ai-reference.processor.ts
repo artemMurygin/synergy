@@ -1,12 +1,13 @@
-import { Processor, WorkerHost } from '@nestjs/bullmq';
+import { Processor } from '@nestjs/bullmq';
 import { ConfigService } from '@nestjs/config';
 import { PinoLogger } from 'nestjs-pino';
 import type { Env } from '../../../../shared/config/env.schema';
 import { SyncReferenceDataUseCase } from '../../application/use-cases/sync-reference-data.use-case';
+import { GracefulWorkerHost } from '../../../../shared/queue/graceful-worker-host';
 import { QUEUE_NAMES } from '../../infrastructure/queue/queue.constants';
 
 @Processor(QUEUE_NAMES.VOCAL_AI_REFERENCE)
-export class VocalAiReferenceProcessor extends WorkerHost {
+export class VocalAiReferenceProcessor extends GracefulWorkerHost {
     constructor(
         private readonly syncReferenceData: SyncReferenceDataUseCase,
         private readonly config: ConfigService<Env, true>,

@@ -43,12 +43,12 @@ export class SyncProjectCallsUseCase {
         this.logger.setContext(SyncProjectCallsUseCase.name);
     }
 
-    async execute(projectId: string, now: Date): Promise<SyncResult> {
+    async execute(projectId: string, now: Date, signal?: AbortSignal): Promise<SyncResult> {
         await this.ensureReferenceData(projectId);
 
         const lastSyncedAt = await this.cursorRepository.get(projectId);
         if (lastSyncedAt === null) {
-            return this.backfillUseCase.execute(projectId);
+            return this.backfillUseCase.execute(projectId, signal);
         }
 
         const window = new SyncWindow({ fromAt: lastSyncedAt, toAt: now });

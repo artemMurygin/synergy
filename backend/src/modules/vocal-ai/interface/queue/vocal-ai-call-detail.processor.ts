@@ -1,11 +1,12 @@
 import type { OnApplicationBootstrap } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { OnWorkerEvent, Processor, WorkerHost } from '@nestjs/bullmq';
+import { OnWorkerEvent, Processor } from '@nestjs/bullmq';
 import type { Job } from 'bullmq';
 import { PinoLogger } from 'nestjs-pino';
 import type { Env } from '../../../../shared/config/env.schema';
 import { FetchCallDetailUseCase } from '../../application/use-cases/fetch-call-detail.use-case';
 import { CallId } from '../../domain/value-objects/call-id.value-object';
+import { GracefulWorkerHost } from '../../../../shared/queue/graceful-worker-host';
 import { QUEUE_NAMES } from '../../infrastructure/queue/queue.constants';
 
 interface VocalAiCallDetailJobData {
@@ -26,7 +27,10 @@ const DETAIL_RATE_WINDOW_MS = 1000;
 @Processor(QUEUE_NAMES.VOCAL_AI_CALL_DETAIL, {
     limiter: { max: 1, duration: DETAIL_RATE_WINDOW_MS },
 })
-export class VocalAiCallDetailProcessor extends WorkerHost implements OnApplicationBootstrap {
+export class VocalAiCallDetailProcessor
+    extends GracefulWorkerHost
+    implements OnApplicationBootstrap
+{
     constructor(
         private readonly fetchCallDetail: FetchCallDetailUseCase,
         private readonly logger: PinoLogger,

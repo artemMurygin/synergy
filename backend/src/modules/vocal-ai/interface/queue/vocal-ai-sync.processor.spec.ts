@@ -53,7 +53,17 @@ describe('VocalAiSyncProcessor', () => {
         const result = await processor.process(createJob('project-1', 0, 3));
 
         expect(result).toEqual({ syncedCallsCount: 3 });
-        expect(execute).toHaveBeenCalledWith('project-1', expect.any(Date));
+        expect(execute).toHaveBeenCalledWith('project-1', expect.any(Date), undefined);
+    });
+
+    it('passes the job abort signal to the sync use case so a shutdown can stop the backfill', async () => {
+        const { execute, processor } = createFixture();
+        execute.mockResolvedValue({ syncedCallsCount: 0 });
+        const shutdown = new AbortController();
+
+        await processor.process(createJob('project-1', 0, 3), 'token', shutdown.signal);
+
+        expect(execute).toHaveBeenCalledWith('project-1', expect.any(Date), shutdown.signal);
     });
 
     it('logs the result on success', async () => {

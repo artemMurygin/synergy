@@ -14,8 +14,18 @@ export const BACKFILL_FROM_AT = Symbol('BACKFILL_FROM_AT');
 
 const BACKFILL_PAGE_DELAY_MS = 1000;
 
-function delay(ms: number): Promise<void> {
-    return new Promise((resolve) => setTimeout(resolve, ms));
+function delay(ms: number, signal?: AbortSignal): Promise<void> {
+    return new Promise((resolve) => {
+        const timer = setTimeout(resolve, ms);
+        signal?.addEventListener(
+            'abort',
+            () => {
+                clearTimeout(timer);
+                resolve();
+            },
+            { once: true },
+        );
+    });
 }
 
 export interface BackfillResult {
@@ -43,13 +53,20 @@ export class BackfillProjectCallsUseCase {
      * page, so the next cycle resumes as a normal incremental sync from there instead of
      * restarting the whole history from the epoch.
      */
-    async execute(projectId: string): Promise<BackfillResult> {
+    async execute(projectId: string, signal?: AbortSignal): Promise<BackfillResult> {
         const now = new Date();
         let syncedCallsCount = 0;
         let enqueuedDetails = 0;
         let pageFromAt = this.backfillFromAt;
 
         while (pageFromAt.getTime() < now.getTime()) {
+            if (signal?.aborted === true) {
+                this.logger.info(
+                    { projectId, syncedCallsCount, enqueuedDetails },
+                    'Project backfill interrupted by shutdown, resuming next cycle',
+                );
+                return { syncedCallsCount, enqueuedDetails };
+            }
             const pageToAt = new Date(
                 Math.min(pageFromAt.getTime() + this.pageWindowMs, now.getTime()),
             );
@@ -86,7 +103,7 @@ export class BackfillProjectCallsUseCase {
             pageFromAt = pageToAt;
 
             if (pageFromAt.getTime() < now.getTime()) {
-                await delay(BACKFILL_PAGE_DELAY_MS);
+                await delay(BACKFILL_PAGE_DELAY_MS, signal);
             }
         }
 

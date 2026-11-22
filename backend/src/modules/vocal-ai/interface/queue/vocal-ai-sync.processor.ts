@@ -1,10 +1,11 @@
-import { OnWorkerEvent, Processor, WorkerHost } from '@nestjs/bullmq';
+import { OnWorkerEvent, Processor } from '@nestjs/bullmq';
 import type { Job } from 'bullmq';
 import { PinoLogger } from 'nestjs-pino';
 import {
     SyncProjectCallsUseCase,
     type SyncResult,
 } from '../../application/use-cases/sync-project-calls.use-case';
+import { GracefulWorkerHost } from '../../../../shared/queue/graceful-worker-host';
 import { QUEUE_NAMES } from '../../infrastructure/queue/queue.constants';
 
 interface VocalAiSyncJobData {
@@ -16,7 +17,7 @@ type VocalAiSyncJob = Pick<Job<VocalAiSyncJobData>, 'id' | 'attemptsMade' | 'opt
 const DEFAULT_ATTEMPTS = 1;
 
 @Processor(QUEUE_NAMES.VOCAL_AI_SYNC)
-export class VocalAiSyncProcessor extends WorkerHost {
+export class VocalAiSyncProcessor extends GracefulWorkerHost {
     constructor(
         private readonly syncProjectCalls: SyncProjectCallsUseCase,
         private readonly logger: PinoLogger,
@@ -25,9 +26,9 @@ export class VocalAiSyncProcessor extends WorkerHost {
         this.logger.setContext(VocalAiSyncProcessor.name);
     }
 
-    async process(job: VocalAiSyncJob): Promise<SyncResult> {
+    async process(job: VocalAiSyncJob, _token?: string, signal?: AbortSignal): Promise<SyncResult> {
         const { projectId } = job.data;
-        const result = await this.syncProjectCalls.execute(projectId, new Date());
+        const result = await this.syncProjectCalls.execute(projectId, new Date(), signal);
         this.logger.info(
             { projectId, syncedCallsCount: result.syncedCallsCount },
             'Vocal AI project sync completed',
