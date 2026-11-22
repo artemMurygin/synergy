@@ -74,7 +74,7 @@ export function ProgramCarousel({ title, columns, rows }: ProgramCarouselProps) 
       <div
         ref={setStrip}
         role="list"
-        className="flex w-full max-w-full snap-x snap-mandatory touch-pan-x gap-2 overflow-x-auto overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        className="flex w-full max-w-full snap-x snap-mandatory gap-2 overflow-x-auto overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
       >
         {rows.map((row, index) => (
           <ProgramMiniCard

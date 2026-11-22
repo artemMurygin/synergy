@@ -29,19 +29,18 @@ describe('catalog ProgramList', () => {
     expect(catalog.validateProps('ProgramList', { columns: [], rows: [] }).length).toBeGreaterThan(0)
   })
 
-  it('rejects visibleRows out of 1..20 or not an integer', () => {
-    for (const visibleRows of [0, 21, 2.5]) {
-      expect(catalog.validateProps('ProgramList', { ...list, visibleRows }).length).toBeGreaterThan(0)
+  it('does not reject visibleRows out of range or a wrong format: the renderer normalizes them', () => {
+    for (const visibleRows of [0, 21, 2.5, 30]) {
+      expect(catalog.validateProps('ProgramList', { ...list, visibleRows })).toEqual([])
     }
-    expect(catalog.validateProps('ProgramList', { ...list, visibleRows: 1 })).toEqual([])
-    expect(catalog.validateProps('ProgramList', { ...list, visibleRows: 20 })).toEqual([])
+    const badFormat = { ...list, columns: [{ key: 'a', label: 'A', format: 'currency' }] }
+    expect(catalog.validateProps('ProgramList', badFormat)).toEqual([])
+    const noTitle = { ...list, rows: [{ values: {} }, ...list.rows] }
+    expect(catalog.validateProps('ProgramList', noTitle)).toEqual([])
   })
 
-  it('rejects a wrong column format and rows without title', () => {
-    const badFormat = { ...list, columns: [{ key: 'a', label: 'A', format: 'currency' }] }
-    expect(catalog.validateProps('ProgramList', badFormat).length).toBeGreaterThan(0)
-    const noTitle = { ...list, rows: [{ values: {} }] }
-    expect(catalog.validateProps('ProgramList', noTitle).length).toBeGreaterThan(0)
+  it('the example does not repeat the row title as a column', () => {
+    expect(buildSpecWidgetsPrompt()).not.toContain('"key":"name"')
   })
 })
 

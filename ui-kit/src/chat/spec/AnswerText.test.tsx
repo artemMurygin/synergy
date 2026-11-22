@@ -217,4 +217,22 @@ describe('AnswerText: ProgramList и ProgramCard', () => {
     expect(screen.queryByRole('table')).toBeNull()
     expect(screen.getByRole('group', { name: 'Список' })).toBeTruthy()
   })
+
+  it('частично некорректный список: битая строка пропущена, остальное показано', () => {
+    const props = {
+      title: 'Частично',
+      columns: [{ key: 'a', label: 'Колонка', format: 'currency' }],
+      rows: [{ title: 'Первая', values: { a: 'x' } }, { values: { a: 'y' } }, { title: 'Третья', values: { a: 'z' } }],
+      visibleRows: 30,
+    }
+    const text = specBlock([
+      patch({ op: 'add', path: '/root', value: 'p' }),
+      patch({ op: 'add', path: '/elements/p', value: { type: 'ProgramList', props, children: [] } }),
+    ])
+    render(<AnswerText text={text} />)
+    expect(screen.queryByRole('note')).toBeNull()
+    expect(screen.getByRole('table', { name: 'Частично' })).toBeTruthy()
+    expect(screen.getByText('Первая')).toBeTruthy()
+    expect(screen.getByText('Третья')).toBeTruthy()
+  })
 })

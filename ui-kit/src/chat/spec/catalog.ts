@@ -30,12 +30,11 @@ export const catalog = defineCatalog({
             description: 'Columns in display order; the most important first',
             items: {
               type: 'object',
-              required: ['key', 'label'],
               properties: {
                 key: { type: 'string', description: 'Key of the value in each row' },
                 label: { type: 'string', description: 'Column header' },
-                align: { type: 'string', enum: ['left', 'right'] },
-                format: { type: 'string', enum: FORMATS },
+                align: { type: 'string', description: 'left or right' },
+                format: { type: 'string', description: 'One of: text, number, rub, percent (default text)' },
               },
             },
           },
@@ -44,9 +43,12 @@ export const catalog = defineCatalog({
             description: 'Programs, one row each',
             items: {
               type: 'object',
-              required: ['title', 'values'],
               properties: {
-                title: { type: 'string', description: 'Program name, used for the details button' },
+                title: {
+                  type: 'string',
+                  description:
+                    'Program name, required; shown as the first column (table) or the card heading, so do not repeat it in columns',
+                },
                 id: { type: 'string', description: 'Program identifier from the data' },
                 values: {
                   type: 'object',
@@ -57,10 +59,9 @@ export const catalog = defineCatalog({
             },
           },
           visibleRows: {
-            type: 'integer',
-            minimum: 1,
-            maximum: 20,
-            description: 'How many rows are visible before the rest is collapsed (table only, default 3)',
+            type: 'number',
+            description:
+              'How many rows are visible before the rest is collapsed (table only, whole number 1 to 20, default 3)',
           },
         },
       },
@@ -111,7 +112,7 @@ export const SPEC_EXAMPLE = [
   '',
   '```spec',
   '{"op":"add","path":"/root","value":"programs"}',
-  '{"op":"add","path":"/elements/programs","value":{"type":"ProgramList","props":{"title":"Matching programs","columns":[{"key":"name","label":"Program"},{"key":"price","label":"Price per year","format":"rub"}],"rows":[{"title":"Marketing","id":"P-101","values":{"name":"Marketing","price":240000}},{"title":"Law","id":"P-102","values":{"name":"Law","price":210000}}],"visibleRows":3},"children":[]}}',
+  '{"op":"add","path":"/elements/programs","value":{"type":"ProgramList","props":{"title":"Matching programs","columns":[{"key":"price","label":"Price per year","format":"rub"},{"key":"form","label":"Form"}],"rows":[{"title":"Marketing","id":"P-101","values":{"price":240000,"form":"Full-time"}},{"title":"Law","id":"P-102","values":{"price":210000,"form":"Part-time"}}],"visibleRows":3},"children":[]}}',
   '```',
 ].join('\n')
 

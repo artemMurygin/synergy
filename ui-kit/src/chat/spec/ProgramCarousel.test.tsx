@@ -158,7 +158,7 @@ describe('ProgramCarousel', () => {
   it('does not widen the column: the strip scrolls on the X axis only', () => {
     const { strip } = setup()
     expect(strip.className).toContain('overflow-x-auto')
-    expect(strip.className).toContain('touch-pan-x')
+    expect(strip.className).not.toContain('touch-pan-x')
     expect(screen.getByRole('group').className).toContain('min-w-0')
   })
 
