@@ -20,7 +20,7 @@
 - Тесты с реальной БД (миграции, `postgres-*.repositories.spec.ts`) пропускаются без `PROGRAMS_ETL_TEST_ADMIN_URL`. Локально:
   - PostgreSQL поднят локально на `localhost:5432`. Admin URL — `POSTGRES_URL` из `backend/.env` с базой `/postgres` вместо рабочей;
   - запуск: `PROGRAMS_ETL_TEST_ADMIN_URL="$(grep '^POSTGRES_URL=' .env | cut -d= -f2- | sed -E 's#/[^/?]+(\?|$)#/postgres\1#')" npx vitest run <путь>`;
-  - тестовой PostgreSQL нужны расширения `vector` и `pg_search` (ParadeDB) и `shared_preload_libraries = 'pg_search'` (миграция 044 бинарники не ставит; без них падают все DB-тесты, применяющие миграции). Dev-БД из `docker compose` (ParadeDB, порт 5433, `npm run infra:up`) их содержит;
+  - тестовой PostgreSQL нужны расширения `vector` и `pg_search` (ParadeDB) и `shared_preload_libraries = 'pg_search'` (миграция 047 бинарники не ставит; без них падают все DB-тесты, применяющие миграции). Dev-БД из `docker compose` (ParadeDB, порт 5433, `npm run infra:up`) их содержит;
   - проверка сервера: `SELECT name, default_version FROM pg_available_extensions WHERE name IN ('vector','pg_search');`. Если база не отвечает или расширений нет — не подбирай другие URL: верни, что DB-тесты не прогнаны.
 - Порядок проверки: `npx vitest run <свои файлы>` → `npm run typecheck` → `npm run lint`; полный `npm test` — один раз в конце.
 
@@ -41,21 +41,31 @@
 - Пометка справочная: права по отделу не проверяются. Удаление отдела каскадно (`ON DELETE CASCADE`) снимает пометки.
 - Контракт с порталом: `interface/http/guides-contract.spec.ts` (фикстуры `portal/src/test/contract/{guide-responses,product-departments-response,catalog-departments-response}.json`, обновление `UPDATE_CONTRACT=1`).
 
+## Восстановление пароля (`src/modules/auth`)
+
+Запрос сотрудника на сброс пароля через администратора. Таблица `auth_password_reset_requests` (миграция `046`; откат: `DROP TABLE auth_password_reset_requests;`): `id`, `user_id`, `status`, `comment`, `created_at`, `last_requested_at`, `closed_at`, `closed_by`; частичный уникальный индекс `UNIQUE (user_id) WHERE status='open'`, индекс `(status, created_at)`.
+
+- Статусы и переходы: `open` -> `completed` (админ сбросил пароль), `rejected` (админ отклонил), `cancelled` (сотрудника уволили, `closed_by` пуст). Повторный запрос при открытом обновляет `last_requested_at` и комментарий (touch), второго запроса и события нет.
+- Эндпоинты: `POST /auth/password-reset-requests` `{ login, comment? }` (публичный, всегда 202 `{ status: 'accepted' }`, в том числе для неизвестного/уволенного логина; 400 на невалидное тело; 429 + `Retry-After`; лимиты как у входа, но отдельные ключи `reset:login:*` / `reset-ip:*`); `GET /admin/password-reset-requests` (admin, только открытые, `limit`, `page` с 0, `employeeId`); `POST /admin/password-reset-requests/:id/reject` (admin; 404 `PASSWORD_RESET_REQUEST_NOT_FOUND`, 409 `PASSWORD_RESET_REQUEST_CLOSED`); `POST /admin/employees/:id/reset-password` (admin; 200 `{ employee, temporaryPassword }`; 404 нет сотрудника, 409 `EMPLOYEE_DISMISSED`, 409 `OWN_PASSWORD_RESET_FORBIDDEN`). Сброс отзывает все сессии, требует смены пароля при входе и закрывает открытый запрос; временный пароль в логи не попадает (`*.temporaryPassword` в редакции).
+- Событие `auth.password_reset_requested` `{ requestId, userId, requestedAt }` (только при создании запроса). Уведомление `password-reset.requested` (цель `employee`, id сотрудника) получают активные администраторы, кроме самого сотрудника.
+- Увольнение сотрудника отменяет его открытый запрос.
+- Контракт с порталом: `interface/http/password-reset-contract.spec.ts` (фикстура `portal/src/test/contract/password-reset-responses.json`, обновление `UPDATE_CONTRACT=1`).
+
 ## Каталог программ (`price-policy-rag`)
 
 Таблицы каталога программ и курсов и поисковые документы. Код приложения не создаётся: потребитель (загрузчик) — следующий change `price-policy-rag`. Подробности: `openspec/changes/programs-catalog-core/design.md`, маппинг колонок листа — `openspec/changes/programs-catalog-core/field-mapping.md`.
 
 | Миграция | Содержимое |
 |---|---|
-| 044 `catalog_extensions` | расширения `vector`, `pg_search` |
-| 045 `catalog_dictionaries` | справочники `program_levels`, `study_formats`, `admission_bases`, `course_kinds` с начальными значениями |
-| 046 `catalog_programs` | `organisation`, `qualification_project`, `program_info`, `programs`, `program_offers`, `offer_prices` |
-| 047 `catalog_courses` | `course_info`, `courses`, `course_offers`, `course_prices` |
-| 048 `catalog_search_documents` | `search_documents` (BM25 `paradedb`, `vector(1536)` + HNSW) |
+| 047 `catalog_extensions` | расширения `vector`, `pg_search` |
+| 048 `catalog_dictionaries` | справочники `program_levels`, `study_formats`, `admission_bases`, `course_kinds` с начальными значениями |
+| 049 `catalog_programs` | `organisation`, `qualification_project`, `program_info`, `programs`, `program_offers`, `offer_prices` |
+| 050 `catalog_courses` | `course_info`, `courses`, `course_offers`, `course_prices` |
+| 051 `catalog_search_documents` | `search_documents` (BM25 `paradedb`, `vector(1536)` + HNSW) |
 
 - Расширения `vector` и `pg_search` должны быть установлены на сервере заранее (`shared_preload_libraries = 'pg_search'`, перезапуск); проверка — запрос из раздела «Тесты».
-- Откат (design.md, Migration Plan): откатить приложение, затем вручную `DROP TABLE search_documents, course_prices, course_offers, courses, course_info, offer_prices, program_offers, programs, program_info, qualification_project, organisation, course_kinds, admission_bases, study_formats, program_levels;` и `DELETE FROM schema_migrations WHERE name BETWEEN '044' AND '049';`. Расширения можно оставить.
-- Migration Plan: 1) до мержа поставить `vector` и `pg_search` на локальную БД 5432 и прод; 2) dev: `docker compose up -d postgres` поднимает ParadeDB на новом volume `pgdata_paradedb`, приложение применяет `001`–`048`; 3) деплой: `044`–`048` применяются при старте, таблицы пустые до первого запуска загрузчика; 4) откат — см. выше.
+- Откат (design.md, Migration Plan): откатить приложение, затем вручную `DROP TABLE search_documents, course_prices, course_offers, courses, course_info, offer_prices, program_offers, programs, program_info, qualification_project, organisation, course_kinds, admission_bases, study_formats, program_levels;` и `DELETE FROM schema_migrations WHERE name BETWEEN '047' AND '052';`. Расширения можно оставить.
+- Migration Plan: 1) до мержа поставить `vector` и `pg_search` на локальную БД 5432 и прод; 2) dev: `docker compose up -d postgres` поднимает ParadeDB на новом volume `pgdata_paradedb`, приложение применяет `001`–`051`; 3) деплой: `047`–`051` применяются при старте, таблицы пустые до первого запуска загрузчика; 4) откат — см. выше.
 
 ## Прочее
 

@@ -27,6 +27,21 @@ describe('LOG_REDACT_PATHS', () => {
         expect(output).not.toContain('webhook-secret-value');
     });
 
+    it('hides the temporary password of a password reset response', () => {
+        const lines: string[] = [];
+        const logger = pino(
+            { redact: { paths: [...LOG_REDACT_PATHS], censor: '[Redacted]' } },
+            { write: (line: string) => lines.push(line) },
+        );
+
+        logger.info({ res: { body: { temporaryPassword: 'Temp-Secret-42' } } });
+        logger.info({ body: { temporaryPassword: 'Temp-Secret-43' } });
+
+        const output = lines.join('');
+        expect(output).not.toContain('Temp-Secret-42');
+        expect(output).not.toContain('Temp-Secret-43');
+    });
+
     it('hides the download token from the query and the url', () => {
         const lines: string[] = [];
         const logger = pino(

@@ -42,6 +42,7 @@ const REPORT: StoredFileView = {
     uploadedAt: new Date('2026-01-10T12:00:00Z'),
     expiresAt: null,
     deletedAt: null,
+    pinned: false,
 };
 
 let tasks: InMemoryTaskRepository;

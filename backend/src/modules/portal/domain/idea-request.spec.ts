@@ -4,23 +4,41 @@ import {
     InvalidRejectReasonError,
     RequestAlreadyDecidedError,
     RequestAlreadyTakenError,
+    RequestAttachmentNotFoundError,
+    RequestAttachmentNotOwnedError,
     RequestNotTakenError,
 } from './errors';
 import { EffortHours } from './effort-hours';
 import { Frequency } from './frequency';
+import { DetailText } from './detail-text';
+import { IdeaDetails } from './idea-details';
 import { IdeaRequest, type CreateIdeaRequestInput } from './idea-request';
+import { PriorUsage } from './prior-usage';
+import { ProcessText } from './process-text';
+import { RequestAttachments } from './request-attachments';
 import { RequestTitle } from './request-title';
 
 const T0 = new Date('2026-01-01T10:00:00Z');
 const T1 = new Date('2026-01-02T10:00:00Z');
 const T2 = new Date('2026-01-03T10:00:00Z');
 
+function details(): IdeaDetails {
+    return IdeaDetails.of({
+        desiredOutcome: ProcessText.of('Акты сверяются сами'),
+        dataSources: DetailText.of('1С'),
+        companyBenefit: DetailText.of('Экономия времени'),
+        priorUsage: PriorUsage.of({ used: false }),
+    });
+}
+
 function input(overrides: Partial<CreateIdeaRequestInput> = {}): CreateIdeaRequestInput {
     return {
         id: 'r1',
         authorId: 'u1',
         title: RequestTitle.of('Сверка актов'),
-        description: 'Сверяем акты вручную',
+        currentProcess: ProcessText.of('Сверяем акты вручную'),
+        details: details(),
+        attachments: RequestAttachments.of(['f1', 'f2']),
         frequency: Frequency.of(5, 'week'),
         minutesPerRun: 20,
         peopleCount: 3,
@@ -36,17 +54,13 @@ describe('IdeaRequest', () => {
         expect(request.statusKind).toBe('new');
         expect(request.authorId).toBe('u1');
         expect(request.title.value).toBe('Сверка актов');
-        expect(request.description).toBe('Сверяем акты вручную');
+        expect(request.currentProcess.value).toBe('Сверяем акты вручную');
+        expect(request.details).toEqual(details());
+        expect(request.attachments.fileIds).toEqual(['f1', 'f2']);
         expect(request.frequency.count).toBe(5);
         expect(request.minutesPerRun).toBe(20);
         expect(request.peopleCount).toBe(3);
         expect(request.createdAt).toEqual(T0);
-    });
-
-    it('rejects a blank description', () => {
-        expect(() => IdeaRequest.create(input({ description: '   ' }))).toThrow(
-            ArgumentInvalidError,
-        );
     });
 
     it.each([0, -1, 1.5, Number.NaN])('rejects minutesPerRun %s', (bad) => {
@@ -187,5 +201,61 @@ describe('IdeaRequest', () => {
             updatedAt: T1,
         });
         expect(request.decision.kind).toBe('accepted');
+    });
+
+    it('restore допускает заявку без анкеты v2 (старая заявка)', () => {
+        const { details: _details, ...rest } = input();
+        const request = IdeaRequest.restore({
+            ...rest,
+            details: null,
+            attachments: RequestAttachments.empty(),
+            decision: { kind: 'new' },
+            createdAt: T0,
+            updatedAt: T0,
+        });
+        expect(request.details).toBeNull();
+        expect(request.attachments.fileIds).toEqual([]);
+    });
+
+    describe('removeAttachment', () => {
+        it('автор убирает вложение, остальные остаются по порядку', () => {
+            const request = IdeaRequest.create(
+                input({ attachments: RequestAttachments.of(['f1', 'f2', 'f3']) }),
+            );
+            request.removeAttachment('u1', 'f2');
+            expect(request.attachments.fileIds).toEqual(['f1', 'f3']);
+        });
+
+        it('не автор: RequestAttachmentNotOwnedError, вложения не меняются', () => {
+            const request = IdeaRequest.create(input());
+            expect(() => {
+                request.removeAttachment('dev1', 'f1');
+            }).toThrow(RequestAttachmentNotOwnedError);
+            expect(request.attachments.fileIds).toEqual(['f1', 'f2']);
+        });
+
+        it('нет среди вложений: RequestAttachmentNotFoundError', () => {
+            const request = IdeaRequest.create(input());
+            expect(() => {
+                request.removeAttachment('u1', 'zzz');
+            }).toThrow(RequestAttachmentNotFoundError);
+        });
+
+        it('работает в любом статусе, решение не меняется', () => {
+            const request = IdeaRequest.create(input());
+            request.take('dev1', T1);
+            request.reject('нет данных', 'dev1', T2);
+            request.removeAttachment('u1', 'f1');
+            expect(request.attachments.fileIds).toEqual(['f2']);
+            expect(request.statusKind).toBe('rejected');
+        });
+    });
+
+    it('take, accept и reject не трогают анкету и вложения', () => {
+        const request = IdeaRequest.create(input());
+        request.take('dev1', T1);
+        request.accept('s1', EffortHours.of(8), 'dev1', T2);
+        expect(request.details).toEqual(details());
+        expect(request.attachments.fileIds).toEqual(['f1', 'f2']);
     });
 });

@@ -2,11 +2,18 @@ import { useState, type FormEvent, type ReactNode } from 'react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
+import { ChipRadioGroup } from '@/components/ui/chip-radio-group'
 import { controlClass } from '@/components/ui/form-field'
 import { cn } from '@/lib/utils'
 import type { IdeaRequest } from '@/lib/schemas'
 import { parseRequestForm, type RequestFormErrors, type RequestFormValues } from '../model/requests.schema'
+import { submitNotice } from '../model/requests.errors'
+import { useAttachments } from '../model/use-attachments'
 import { useSubmitRequest } from '../model/use-submit-request'
+import { AttachmentPicker } from './AttachmentPicker'
+import { PriorUsageField } from './PriorUsageField'
+
+const TEXTAREA = 'min-h-[100px] field-sizing-content min-[640px]:min-h-0 min-[640px]:field-sizing-fixed'
 
 const PERIODS = [
   { value: 'day', label: 'в день', genitive: 'в день', perMonth: 22 },
@@ -14,7 +21,18 @@ const PERIODS = [
   { value: 'month', label: 'в месяц', genitive: 'в месяц', perMonth: 1 }
 ] as const
 
-const EMPTY: RequestFormValues = { title: '', description: '', count: '', period: 'week', minutesPerRun: '', peopleCount: '' }
+const EMPTY: RequestFormValues = { title: '',
+  currentProcess: '',
+  desiredOutcome: '',
+  dataSources: '',
+  companyBenefit: '',
+  count: '',
+  period: 'week',
+  minutesPerRun: '',
+  peopleCount: '',
+  priorUsage: '',
+  priorUsageDetails: ''
+}
 
 const STEPS = [
   { title: 'Разработчик рассмотрит заявку', note: 'Обычно 2–3 рабочих дня' },
@@ -97,21 +115,36 @@ export function RequestForm({ onSubmitted, onCancel }: { onSubmitted: (request: 
   const [values, setValues] = useState<RequestFormValues>(EMPTY)
   const [errors, setErrors] = useState<RequestFormErrors>({})
   const submit = useSubmitRequest()
+  const attachments = useAttachments()
+  const hasFailedFiles = attachments.items.some((item) => item.state === 'error')
+  const notice = submit.error ? submitNotice(submit.error) : null
 
-  const set = (field: keyof RequestFormValues) => (value: string) => setValues((v) => ({ ...v, [field]: value }))
+  const set = (field: keyof RequestFormValues) => (value: string) => setValues((v) => ({ ...v, [field]: value }) as RequestFormValues)
   const savings = estimateSavings(values)
   const errorCount = Object.keys(errors).length
 
   function handleSubmit(event: FormEvent) {
     event.preventDefault()
-    const parsed = parseRequestForm(values)
+    if (attachments.isUploading) return
+    const parsed = parseRequestForm(values, attachments.uploadedFileIds)
     if (!parsed.ok) {
       setErrors(parsed.errors)
       return
     }
     setErrors({})
     // on failure the values stay in state: the form is never cleared here
-    submit.mutate(parsed.data, { onSuccess: onSubmitted })
+    submit.mutate(parsed.data, {
+      onSuccess: (request) => {
+        attachments.reset()
+        onSubmitted(request)
+      },
+      onError: (error) => {
+        const failure = submitNotice(error)
+        if (!failure) return
+        // the server names the culprit file in the fileId field of the error body
+        if (error.fileId) attachments.markUnavailable(error.fileId, failure.fileMessage)
+      }
+    })
   }
 
   return (
@@ -150,19 +183,44 @@ export function RequestForm({ onSubmitted, onCancel }: { onSubmitted: (request: 
               <line x1="12" x2="12.01" y1="16" y2="16" />
             </Icon>
             <div className="flex min-w-0 flex-1 flex-col gap-1">
-              <p className="text-[13px] font-semibold text-ink">Не удалось отправить идею</p>
-              <p className="text-xs leading-[1.4] text-ink-80">{submit.error.message}</p>
+              <p className="text-[13px] font-semibold text-ink">{notice ? notice.banner.title : 'Не удалось отправить идею'}</p>
+              <p className="text-xs leading-[1.4] text-ink-80">
+                {notice ? (notice.banner.text ?? 'Уберите отмеченный файл и прикрепите его заново. Остальные поля и файлы сохранены.') : submit.error.message}
+              </p>
             </div>
+            {notice ? (
+              <button type="button" onClick={handleSubmit} className="text-[13px] font-semibold text-brand-red">
+                Повторить
+              </button>
+            ) : null}
           </div>
         ) : null}
         <Input label="Название" value={values.title} error={errors.title} onChange={(e) => set('title')(e.target.value)} />
         <Textarea
-          label="Описание процесса"
-          hint="как это делается сейчас"
-          className="h-[132px] min-[640px]:h-[120px]"
-          value={values.description}
-          error={errors.description}
-          onChange={(e) => set('description')(e.target.value)}
+          label="Как сейчас"
+          hint="как процесс устроен сейчас, по шагам"
+          className={cn(TEXTAREA, 'min-[640px]:h-[120px]')}
+          value={values.currentProcess}
+          error={errors.currentProcess}
+          onChange={(e) => set('currentProcess')(e.target.value)}
+        />
+        <Textarea
+          label="Как хотелось бы"
+          hint="какой результат нужен в итоге"
+          placeholder="Например: агент сам сверяет акты и присылает список расхождений с суммами — мне остаётся проверить спорные"
+          className={cn(TEXTAREA, 'min-[640px]:h-[100px]')}
+          value={values.desiredOutcome}
+          error={errors.desiredOutcome}
+          onChange={(e) => set('desiredOutcome')(e.target.value)}
+        />
+        <Textarea
+          label="Источники данных"
+          hint="откуда агент возьмёт данные"
+          placeholder="Например: 1С «Бухгалтерия» — акты сверки; Google-таблица «Поставщики 2026»; письма поставщиков на почте закупок"
+          className={cn(TEXTAREA, 'min-[640px]:h-[100px]')}
+          value={values.dataSources}
+          error={errors.dataSources}
+          onChange={(e) => set('dataSources')(e.target.value)}
         />
         <fieldset className="flex flex-col gap-2">
           <legend className="mb-2 text-[13px] font-semibold text-ink">Как часто</legend>
@@ -176,27 +234,15 @@ export function RequestForm({ onSubmitted, onCancel }: { onSubmitted: (request: 
               onChange={(e) => set('count')(e.target.value)}
               className={cn(controlClass, 'h-[52px] min-[640px]:w-24')}
             />
-            <div role="radiogroup" aria-label="Период" className="flex gap-2">
-              {PERIODS.map((p) => (
-                <label
-                  key={p.value}
-                  className={cn(
-                    'flex h-11 flex-1 cursor-pointer items-center justify-center rounded-pill border border-border-strong bg-surface px-[18px] text-sm font-medium text-ink has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring min-[640px]:h-[52px] min-[640px]:flex-none',
-                    values.period === p.value && 'border-ink bg-ink text-surface'
-                  )}
-                >
-                  <input
-                    type="radio"
-                    name="period"
-                    className="sr-only"
-                    value={p.value}
-                    checked={values.period === p.value}
-                    onChange={() => set('period')(p.value)}
-                  />
-                  {p.label}
-                </label>
-              ))}
-            </div>
+            <ChipRadioGroup
+              name="period"
+              label="Период"
+              stretch
+              options={PERIODS}
+              value={values.period}
+              onChange={set('period')}
+              className="[&>label]:min-[640px]:flex-none"
+            />
           </div>
           {errors.count ? <FieldError id="count-error">{errors.count}</FieldError> : null}
           {errors.period ? <FieldError id="period-error">{errors.period}</FieldError> : null}
@@ -217,17 +263,49 @@ export function RequestForm({ onSubmitted, onCancel }: { onSubmitted: (request: 
             onChange={(e) => set('peopleCount')(e.target.value)}
           />
         </div>
+        <div className="flex flex-col gap-2">
+          <Textarea
+            label="Выгода для компании"
+            hint="что изменится, кроме сэкономленных часов"
+            placeholder="Например: меньше ошибок в оплатах, месяц закрываем на 2 дня раньше, сотрудники не отвлекаются на рутину"
+            className={cn(TEXTAREA, 'min-[640px]:h-[100px]')}
+            value={values.companyBenefit}
+            error={errors.companyBenefit}
+            onChange={(e) => set('companyBenefit')(e.target.value)}
+          />
+          <p className="text-xs leading-[1.4] text-ink-60">
+            Сэкономленные часы считаем сами по частоте и времени — оценка <span className="max-[1023px]:hidden">справа</span>
+            <span className="min-[1024px]:hidden">выше</span>. Здесь напишите то, чего в часах не видно.
+          </p>
+        </div>
+        <PriorUsageField
+          value={values.priorUsage}
+          details={values.priorUsageDetails}
+          errors={errors}
+          onChange={(next) => setValues((v) => ({ ...v, priorUsage: next.value, priorUsageDetails: next.details }))}
+        />
+        <AttachmentPicker
+          attachments={attachments.items}
+          rejected={attachments.rejected}
+          onAdd={attachments.add}
+          onRemove={attachments.remove}
+          disabled={submit.isPending}
+        />
         <div className="flex flex-col gap-3 pt-1 min-[640px]:flex-row min-[640px]:items-center min-[640px]:pt-2">
-          <p className="hidden min-w-0 flex-1 items-center gap-1.5 text-xs text-ink-60 min-[640px]:flex">
+          <p className="flex min-w-0 flex-1 items-center gap-1.5 text-xs text-ink-60">
             <Icon className="size-3.5 text-ink-40">
               <rect width="18" height="11" x="3" y="11" rx="2" ry="2" />
               <path d="M7 11V7a5 5 0 0 1 10 0v4" />
             </Icon>
-            Заявку увидят только вы и разработчики
+            {attachments.isUploading
+              ? 'Дождитесь загрузки файлов — потом можно отправить'
+              : hasFailedFiles
+                ? 'Файлы с ошибкой не уйдут в заявку'
+                : 'Заявку увидят только вы и разработчики'}
           </p>
           <Button
             type="submit"
-            disabled={submit.isPending}
+            disabled={submit.isPending || attachments.isUploading}
             className="max-[639px]:w-full min-[640px]:order-2"
           >
             {submit.isPending ? 'Отправляем…' : 'Отправить идею'}

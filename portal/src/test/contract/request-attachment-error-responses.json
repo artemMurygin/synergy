@@ -1,0 +1,50 @@
+[
+  {
+    "name": "not found",
+    "response": {
+      "statusCode": 404,
+      "message": "Attachment file 7f1c2d3e-4a5b-4c6d-8e7f-9a0b1c2d3e4f not found",
+      "error": "PORTAL_ATTACHMENT_NOT_FOUND",
+      "correlationId": "unknown",
+      "requestId": "unknown",
+      "code": "PORTAL_ATTACHMENT_NOT_FOUND",
+      "fileId": "7f1c2d3e-4a5b-4c6d-8e7f-9a0b1c2d3e4f"
+    }
+  },
+  {
+    "name": "gone",
+    "response": {
+      "statusCode": 410,
+      "message": "Attachment file 7f1c2d3e-4a5b-4c6d-8e7f-9a0b1c2d3e4f is gone",
+      "error": "PORTAL_ATTACHMENT_GONE",
+      "correlationId": "unknown",
+      "requestId": "unknown",
+      "code": "PORTAL_ATTACHMENT_GONE",
+      "fileId": "7f1c2d3e-4a5b-4c6d-8e7f-9a0b1c2d3e4f"
+    }
+  },
+  {
+    "name": "kind not allowed",
+    "response": {
+      "statusCode": 400,
+      "message": "Attachment file 7f1c2d3e-4a5b-4c6d-8e7f-9a0b1c2d3e4f has a kind that cannot be attached",
+      "error": "PORTAL_ATTACHMENT_KIND_NOT_ALLOWED",
+      "correlationId": "unknown",
+      "requestId": "unknown",
+      "code": "PORTAL_ATTACHMENT_KIND_NOT_ALLOWED",
+      "fileId": "7f1c2d3e-4a5b-4c6d-8e7f-9a0b1c2d3e4f"
+    }
+  },
+  {
+    "name": "in use",
+    "response": {
+      "statusCode": 409,
+      "message": "Attachment file 7f1c2d3e-4a5b-4c6d-8e7f-9a0b1c2d3e4f is already in use",
+      "error": "PORTAL_ATTACHMENT_IN_USE",
+      "correlationId": "unknown",
+      "requestId": "unknown",
+      "code": "PORTAL_ATTACHMENT_IN_USE",
+      "fileId": "7f1c2d3e-4a5b-4c6d-8e7f-9a0b1c2d3e4f"
+    }
+  }
+]

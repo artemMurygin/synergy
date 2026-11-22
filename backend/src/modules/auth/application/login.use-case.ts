@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
+import { TransactionRunnerPort } from '../../../database/postgres/transaction-runner.port';
 import { AuthSession } from '../domain/auth-session';
 import { InvalidCredentialsError } from '../domain/errors';
 import { Login } from '../domain/login';
@@ -23,6 +24,7 @@ export class LoginUseCase {
         private readonly refreshTokens: RefreshTokenFactory,
         private readonly clock: Clock,
         private readonly settings: AuthSettings,
+        private readonly tx: TransactionRunnerPort,
     ) {}
 
     async execute(rawLogin: string, password: string): Promise<TokenPair> {
@@ -44,20 +46,35 @@ export class LoginUseCase {
             now,
             firstToken: issued.token,
         });
-        await this.sessions.save(session);
+        const signedIn = await this.tx.run(async () => {
+            // The hash was checked without a lock; a reset or dismissal committed since then must
+            // win, otherwise a session opened with the old password would outlive the reset.
+            const current = await this.users.findByIdForUpdate(user.id);
+            if (!this.isUnchanged(user, current)) throw new InvalidCredentialsError();
+            await this.sessions.save(session);
+            return current;
+        });
 
         const access = this.accessTokens.sign({
-            sub: user.id,
+            sub: signedIn.id,
             sid: session.id,
-            mcp: user.mustChangePassword,
-            rol: await this.users.findRoles(user.id),
+            mcp: signedIn.mustChangePassword,
+            rol: await this.users.findRoles(signedIn.id),
         });
         return {
             access: access.token,
             expiresIn: access.expiresIn,
             refresh: issued.secret,
-            mustChangePassword: user.mustChangePassword,
+            mustChangePassword: signedIn.mustChangePassword,
         };
+    }
+
+    private isUnchanged(verified: User, current: User | null): current is User {
+        return (
+            current !== null &&
+            current.canSignIn() &&
+            current.passwordHash.value === verified.passwordHash.value
+        );
     }
 
     private async findUser(rawLogin: string): Promise<User | null> {

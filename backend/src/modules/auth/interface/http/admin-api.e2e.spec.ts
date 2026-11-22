@@ -17,6 +17,7 @@ import {
     FakeAdminLock,
     FakeDepartments,
     FakeEmployeeQuery,
+    FakePasswordResetRequests,
     FakeProfiles,
     FakeSessions,
     FakeUsers,
@@ -35,6 +36,8 @@ import { AuthSessionRepository } from '../../domain/ports/auth-session-repositor
 import { Clock } from '../../domain/ports/clock.port';
 import { DepartmentRepository } from '../../domain/ports/department-repository.port';
 import { EmployeeQuery } from '../../domain/ports/employee-query.port';
+import { ResetEmployeePasswordUseCase } from '../../application/reset-employee-password.use-case';
+import { PasswordResetRequestRepositoryPort } from '../../domain/ports/password-reset-request-repository.port';
 import { PasswordGenerator } from '../../domain/ports/password-generator.port';
 import { PasswordHasher } from '../../domain/ports/password-hasher.port';
 import { UserProfileRepository } from '../../domain/ports/user-profile-repository.port';
@@ -83,6 +86,11 @@ describe('administration API (end to end)', () => {
                 { provide: PasswordHasher, useValue: fakeHasher },
                 { provide: PasswordGenerator, useClass: RandomPasswordGenerator },
                 { provide: Clock, useValue: fakeClock },
+                {
+                    provide: PasswordResetRequestRepositoryPort,
+                    useValue: new FakePasswordResetRequests(),
+                },
+                ResetEmployeePasswordUseCase,
                 ActiveAdminGuard,
                 ProvisionEmployee,
                 ListEmployeesUseCase,

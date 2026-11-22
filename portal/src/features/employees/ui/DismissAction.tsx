@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
@@ -14,12 +14,14 @@ export interface DismissActionProps {
   success?: 'dismissed' | 'restored'
   lastAdminError?: boolean
   error?: string
+  /** "Сбросить пароль" next to "Уволить" of an active employee (not shown for a dismissed one) */
+  resetAction?: ReactNode
 }
 
 const icon = { 'aria-hidden': true, viewBox: '0 0 24 24', className: 'size-[18px]', fill: 'none', stroke: 'currentColor', strokeWidth: 2, strokeLinecap: 'round', strokeLinejoin: 'round' } as const
 
 /* Card "Доступ": "Уволить" asks first (alertdialog, focus on "Отмена"), "Вернуть" does not. There is no "Удалить". */
-export function DismissAction({ employee, isSelf, onDismiss, onRestore, success, lastAdminError, error }: DismissActionProps) {
+export function DismissAction({ employee, isSelf, onDismiss, onRestore, success, lastAdminError, error, resetAction }: DismissActionProps) {
   const [confirming, setConfirming] = useState(false)
   const [dismissing, setDismissing] = useState(false)
   const [restoring, setRestoring] = useState(false)
@@ -48,27 +50,31 @@ export function DismissAction({ employee, isSelf, onDismiss, onRestore, success,
   }
 
   return (
-    <section className="flex flex-col gap-3 rounded-lg border border-border bg-surface p-5 sm:p-6">
+    <section className="@container flex flex-col gap-3 rounded-lg border border-border bg-surface p-5 sm:p-6">
       <h2 className="font-display text-xl font-bold text-ink">Доступ</h2>
       {success === 'dismissed' ? <Alert tone="success">Сотрудник уволен</Alert> : null}
       {success === 'restored' ? <Alert tone="success">Доступ возвращён. Пароль прежний</Alert> : null}
       {employee.isActive ? (
         <>
-          <p className="text-sm text-ink-80">Сотрудник может входить в портал</p>
+          <p className="text-sm text-ink-80">{resetAction ? 'Сотрудник может входить в портал. Сброс пароля завершит все его сессии' : 'Сотрудник может входить в портал'}</p>
           {lastAdminError ? (
             <Alert tone="error" title={LAST_ADMIN_TITLE}>
               {LAST_ADMIN_TEXT}
             </Alert>
           ) : null}
           {error ? <Alert tone="error">{error}</Alert> : null}
-          <Button variant="outline" size="sm" className="h-11 w-full self-start text-brand-red sm:w-auto" onClick={() => setConfirming(true)}>
-            <svg {...icon}>
-              <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
-              <circle cx="9" cy="7" r="4" />
-              <path d="m17 8 5 5M22 8l-5 5" />
-            </svg>
-            Уволить
-          </Button>
+          {/* one row when both fit, otherwise they wrap; full width on a narrow card */}
+          <div className="flex flex-wrap gap-2">
+            {resetAction}
+            <Button variant="outline" size="sm" className="h-11 w-full px-4 text-brand-red @min-[300px]:w-auto" onClick={() => setConfirming(true)}>
+              <svg {...icon}>
+                <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+                <circle cx="9" cy="7" r="4" />
+                <path d="m17 8 5 5M22 8l-5 5" />
+              </svg>
+              Уволить
+            </Button>
+          </div>
           <ConfirmDialog
             open={confirming}
             title={`Уволить ${employee.fullName}?`}
@@ -99,7 +105,7 @@ export function DismissAction({ employee, isSelf, onDismiss, onRestore, success,
             </Alert>
           ) : null}
           {error ? <Alert tone="error">{error}</Alert> : null}
-          <Button variant="outline" size="sm" className="h-11 w-full self-start sm:w-auto" disabled={restoring} onClick={() => void restore()}>
+          <Button variant="outline" size="sm" className="h-11 w-full self-start px-4 @min-[300px]:w-auto" disabled={restoring} onClick={() => void restore()}>
             <svg {...icon}>
               <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
               <circle cx="9" cy="7" r="4" />

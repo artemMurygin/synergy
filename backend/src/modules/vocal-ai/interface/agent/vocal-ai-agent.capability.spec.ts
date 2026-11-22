@@ -1,0 +1,53 @@
+import type { BaseChatModel } from '@langchain/core/language_models/chat_models';
+import { describe, expect, it } from 'vitest';
+import { VOCAL_AI_AGENT_SYSTEM_PROMPT, VocalAiAgentCapability } from './vocal-ai-agent.capability';
+import type { VocalAiToolsDeps } from './vocal-ai-tools';
+
+const capability = new VocalAiAgentCapability({} as VocalAiToolsDeps, {} as BaseChatModel);
+
+const TOOL_NAMES = [
+    'vocal_ai_lookup',
+    'vocal_ai_aggregate',
+    'vocal_ai_search_calls',
+    'vocal_ai_get_call',
+];
+const OLD_TOOL_NAMES = ['list_calls', 'get_call_stats', 'get_call_transcript'];
+
+describe('VocalAiAgentCapability prompt and description', () => {
+    it('names the four new tools in the prompt in the order lookup, aggregate, search_calls, get_call', () => {
+        const positions = TOOL_NAMES.map((name) => VOCAL_AI_AGENT_SYSTEM_PROMPT.indexOf(name));
+        expect(positions.every((p) => p >= 0)).toBe(true);
+        expect([...positions].sort((a, b) => a - b)).toEqual(positions);
+    });
+
+    it('forbids iterating over calls to compute statistics', () => {
+        expect(VOCAL_AI_AGENT_SYSTEM_PROMPT).toMatch(/не перебирай звонки/i);
+        expect(VOCAL_AI_AGENT_SYSTEM_PROMPT).toContain('vocal_ai_aggregate');
+    });
+
+    it('explains that several employees are a group and the breakdown is groupBy employee', () => {
+        expect(VOCAL_AI_AGENT_SYSTEM_PROMPT).toMatch(/несколько сотрудников/i);
+        expect(VOCAL_AI_AGENT_SYSTEM_PROMPT).toContain('groupBy employee');
+    });
+
+    it('says what to do on ambiguous and org_structure_missing', () => {
+        expect(VOCAL_AI_AGENT_SYSTEM_PROMPT).toContain('ambiguous');
+        expect(VOCAL_AI_AGENT_SYSTEM_PROMPT).toContain('org_structure_missing');
+    });
+
+    it('reminds about percentages and problem calls', () => {
+        expect(VOCAL_AI_AGENT_SYSTEM_PROMPT).toMatch(/процент/i);
+        expect(VOCAL_AI_AGENT_SYSTEM_PROMPT).toMatch(/проблемн/i);
+    });
+
+    it.each([
+        ['prompt', VOCAL_AI_AGENT_SYSTEM_PROMPT],
+        ['description', capability.description],
+    ])('does not mention removed tools in the %s', (_label, text) => {
+        for (const old of OLD_TOOL_NAMES) expect(text).not.toContain(old);
+    });
+
+    it('mentions the new tools in the description', () => {
+        for (const name of TOOL_NAMES) expect(capability.description).toContain(name);
+    });
+});

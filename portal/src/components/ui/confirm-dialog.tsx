@@ -23,10 +23,12 @@ export interface ConfirmDialogProps {
   icon?: ReactNode
   /** Extra block under the description (the "Warning" slot of ConfirmDialog / Master) */
   children?: ReactNode
+  /** Below 640px the buttons stack with the action on top (sheet of the attachment delete confirmation) */
+  actionFirstOnNarrow?: boolean
 }
 
 /* ConfirmDialog / Master: alertdialog, focus starts on the safe "Отмена" button, the action is the primary button */
-export function ConfirmDialog({ open, title, description, confirmLabel, cancelLabel = 'Отмена', onConfirm, onCancel, pending, icon, children }: ConfirmDialogProps) {
+export function ConfirmDialog({ open, title, description, confirmLabel, cancelLabel = 'Отмена', onConfirm, onCancel, pending, icon, children, actionFirstOnNarrow }: ConfirmDialogProps) {
   return (
     <Dialog
       open={open}
@@ -41,7 +43,7 @@ export function ConfirmDialog({ open, title, description, confirmLabel, cancelLa
           <Button variant="outline" size="sm" className="h-11 disabled:bg-surface disabled:text-ink disabled:opacity-50" data-autofocus disabled={pending} onClick={onCancel}>
             {cancelLabel}
           </Button>
-          <Button size="sm" className="h-11 disabled:bg-brand-red disabled:text-surface disabled:opacity-60" disabled={pending} onClick={onConfirm}>
+          <Button size="sm" className={`h-11 ${actionFirstOnNarrow ? 'max-sm:order-first max-sm:h-12 ' : ''}disabled:bg-brand-red disabled:text-surface disabled:opacity-60`} disabled={pending} onClick={onConfirm}>
             {confirmLabel}
           </Button>
         </>

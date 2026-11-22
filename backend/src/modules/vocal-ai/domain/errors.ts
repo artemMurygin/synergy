@@ -14,6 +14,7 @@ export const VocalAiErrorCode = {
     CallNotFound: 'VOCAL_AI_CALL_NOT_FOUND',
     RemoteCallNotFound: 'VOCAL_AI_REMOTE_CALL_NOT_FOUND',
     TranscriptNotLoaded: 'VOCAL_AI_TRANSCRIPT_NOT_LOADED',
+    AnalyticsQueryTimeout: 'VOCAL_AI_ANALYTICS_QUERY_TIMEOUT',
 } as const;
 
 /** `lineIndex` of the transcript lines is not a contiguous, monotonically increasing sequence from 0. */
@@ -60,5 +61,14 @@ export class TranscriptNotLoadedError extends ConflictError {
 
     constructor(callId: CallId) {
         super(`Transcript of call ${String(callId.value)} is not loaded yet`);
+    }
+}
+
+/** Аналитический SQL-запрос превысил `statement_timeout` (слишком тяжёлый запрос). */
+export class AnalyticsQueryTimeoutError extends BaseError {
+    readonly code: string = VocalAiErrorCode.AnalyticsQueryTimeout;
+
+    constructor(message = 'Analytics query exceeded statement timeout') {
+        super(message);
     }
 }

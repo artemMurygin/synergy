@@ -7,12 +7,17 @@ import type { DepartmentView } from '../domain/department-view';
 import type { Email } from '../domain/email';
 import type { EmployeeProfile } from '../domain/employee-profile';
 import type { EmployeeListFilter, EmployeeView } from '../domain/employee-view';
+import { PasswordResetRequestAlreadyOpenError } from '../domain/errors';
 import type { Login } from '../domain/login';
 import { PasswordHash } from '../domain/password-hash';
+import type { PasswordResetRequest } from '../domain/password-reset-request';
+import type { PasswordResetRequestView } from '../domain/password-reset-request-view';
 import { AdminLock } from '../domain/ports/admin-lock.port';
 import type { AuthSessionRepository } from '../domain/ports/auth-session-repository.port';
 import { DepartmentRepository } from '../domain/ports/department-repository.port';
 import { EmployeeQuery } from '../domain/ports/employee-query.port';
+import { PasswordResetRequestQueryPort } from '../domain/ports/password-reset-request-query.port';
+import { PasswordResetRequestRepositoryPort } from '../domain/ports/password-reset-request-repository.port';
 import { UserProfileRepository } from '../domain/ports/user-profile-repository.port';
 import type { UserRepository } from '../domain/ports/user-repository.port';
 import type { Role } from '../domain/role';
@@ -55,6 +60,7 @@ export class FakeUsers implements UserRepository {
         Promise.resolve([...this.byId.values()].find((u) => u.login.equals(login)) ?? null),
     );
     findById = vi.fn((id: string) => Promise.resolve(this.byId.get(id) ?? null));
+    findByIdForUpdate = vi.fn((id: string) => Promise.resolve(this.byId.get(id) ?? null));
     save = vi.fn((user: User) => {
         this.byId.set(user.id, user);
         return Promise.resolve();
@@ -282,4 +288,71 @@ export class FakeEmployeeQuery extends EmployeeQuery {
                 .length,
         };
     }
+}
+
+/** In-memory password reset requests; a second open request of an employee conflicts like the unique index. */
+export class FakePasswordResetRequests extends PasswordResetRequestRepositoryPort {
+    readonly byId = new Map<string, PasswordResetRequest>();
+    findOpenByUserIdForUpdate = vi.fn((userId: string) =>
+        Promise.resolve(
+            [...this.byId.values()].find((r) => r.userId === userId && r.status === 'open') ?? null,
+        ),
+    );
+    findByIdForUpdate = vi.fn((id: string) => Promise.resolve(this.byId.get(id) ?? null));
+    save = vi.fn((request: PasswordResetRequest) => {
+        const conflict =
+            request.status === 'open' &&
+            [...this.byId.values()].some(
+                (r) => r.id !== request.id && r.userId === request.userId && r.status === 'open',
+            );
+        if (conflict) return Promise.reject(new PasswordResetRequestAlreadyOpenError());
+        this.byId.set(request.id, request);
+        return Promise.resolve();
+    });
+}
+
+/** In-memory read model joined from the fake requests and the fake employee query. */
+export class FakePasswordResetRequestQuery extends PasswordResetRequestQueryPort {
+    constructor(
+        private readonly requests: FakePasswordResetRequests,
+        private readonly employees: FakeEmployeeQuery,
+    ) {
+        super();
+    }
+
+    private async view(request: PasswordResetRequest): Promise<PasswordResetRequestView | null> {
+        const employee = await this.employees.findById(request.userId);
+        if (employee === null) return null;
+        return {
+            id: request.id,
+            status: request.status,
+            employee: {
+                id: employee.id,
+                login: employee.login,
+                fullName: employee.fullName,
+                department: employee.department,
+            },
+            comment: request.comment?.value ?? null,
+            createdAt: request.createdAt,
+            lastRequestedAt: request.lastRequestedAt,
+            closedAt: request.closedAt,
+        };
+    }
+
+    listOpen = vi.fn(async (filter: { limit: number; offset: number; employeeId?: string }) => {
+        const open = [...this.requests.byId.values()]
+            .filter((r) => r.status === 'open')
+            .filter((r) => filter.employeeId === undefined || r.userId === filter.employeeId)
+            .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
+        const views: PasswordResetRequestView[] = [];
+        for (const request of open.slice(filter.offset, filter.offset + filter.limit)) {
+            const view = await this.view(request);
+            if (view !== null) views.push(view);
+        }
+        return { items: views, total: open.length };
+    });
+    findById = vi.fn(async (id: string) => {
+        const request = this.requests.byId.get(id);
+        return request === undefined ? null : await this.view(request);
+    });
 }

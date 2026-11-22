@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { TransactionRunnerPort } from '../../../database/postgres/transaction-runner.port';
 import { DomainEventPublisherPort } from '../../../shared/ddd';
+import { FilePinnedError } from '../domain/errors';
 import { FilesClockPort } from '../domain/ports/clock.port';
 import { ObjectStoragePort } from '../domain/ports/object-storage.port';
 import { StoredFileRepositoryPort } from '../domain/ports/stored-file-repository.port';
@@ -23,6 +24,8 @@ export class DeleteFileUseCase {
         await this.transactions.run(async () => {
             const file = assertOwned(await this.files.findByIdForUpdate(fileId), ownerId, fileId);
             if (file.isDeleted()) return;
+            // Закреплённый файл удаляет только API сущности; объект в хранилище не трогаем.
+            if (file.isPinned) throw new FilePinnedError(file.id);
             await this.storage.delete(file.storageKey);
             file.markDeleted(this.clock.now(), 'owner');
             await this.files.save(file);

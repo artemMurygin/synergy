@@ -4,7 +4,12 @@
     "response": {
       "id": "r1",
       "title": "Сверка актов",
-      "description": "Описание",
+      "currentProcess": "Описание",
+      "desiredOutcome": null,
+      "dataSources": null,
+      "companyBenefit": null,
+      "priorUsage": null,
+      "attachments": [],
       "frequency": {
         "count": 1,
         "period": "day"
@@ -33,7 +38,12 @@
     "response": {
       "id": "r1",
       "title": "Сверка актов",
-      "description": "Описание",
+      "currentProcess": "Описание",
+      "desiredOutcome": null,
+      "dataSources": null,
+      "companyBenefit": null,
+      "priorUsage": null,
+      "attachments": [],
       "frequency": {
         "count": 1,
         "period": "day"
@@ -66,7 +76,12 @@
     "response": {
       "id": "r1",
       "title": "Сверка актов",
-      "description": "Описание",
+      "currentProcess": "Описание",
+      "desiredOutcome": null,
+      "dataSources": null,
+      "companyBenefit": null,
+      "priorUsage": null,
+      "attachments": [],
       "frequency": {
         "count": 1,
         "period": "day"
@@ -99,7 +114,12 @@
     "response": {
       "id": "r1",
       "title": "Сверка актов",
-      "description": "Описание",
+      "currentProcess": "Описание",
+      "desiredOutcome": null,
+      "dataSources": null,
+      "companyBenefit": null,
+      "priorUsage": null,
+      "attachments": [],
       "frequency": {
         "count": 1,
         "period": "day"
@@ -136,7 +156,12 @@
     "response": {
       "id": "r1",
       "title": "Сверка актов",
-      "description": "Описание",
+      "currentProcess": "Описание",
+      "desiredOutcome": null,
+      "dataSources": null,
+      "companyBenefit": null,
+      "priorUsage": null,
+      "attachments": [],
       "frequency": {
         "count": 1,
         "period": "day"
@@ -173,7 +198,12 @@
     "response": {
       "id": "r1",
       "title": "Сверка актов",
-      "description": "Описание",
+      "currentProcess": "Описание",
+      "desiredOutcome": null,
+      "dataSources": null,
+      "companyBenefit": null,
+      "priorUsage": null,
+      "attachments": [],
       "frequency": {
         "count": 1,
         "period": "day"
@@ -210,7 +240,12 @@
     "response": {
       "id": "r1",
       "title": "Сверка актов",
-      "description": "Описание",
+      "currentProcess": "Описание",
+      "desiredOutcome": null,
+      "dataSources": null,
+      "companyBenefit": null,
+      "priorUsage": null,
+      "attachments": [],
       "frequency": {
         "count": 1,
         "period": "day"
@@ -247,7 +282,12 @@
     "response": {
       "id": "r1",
       "title": "Сверка актов",
-      "description": "Описание",
+      "currentProcess": "Описание",
+      "desiredOutcome": null,
+      "dataSources": null,
+      "companyBenefit": null,
+      "priorUsage": null,
+      "attachments": [],
       "frequency": {
         "count": 1,
         "period": "day"
@@ -280,11 +320,115 @@
     }
   },
   {
+    "name": "v2 with prior usage and three attachments",
+    "response": {
+      "id": "r1",
+      "title": "Сверка актов",
+      "currentProcess": "Описание",
+      "desiredOutcome": "Акты сверяются автоматически",
+      "dataSources": "Выгрузка из 1С",
+      "companyBenefit": "Экономия 20 часов в месяц",
+      "priorUsage": {
+        "used": true,
+        "details": "Пробовали макросы в Excel"
+      },
+      "attachments": [
+        {
+          "fileId": "f1",
+          "name": "акты.xlsx",
+          "mediaType": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+          "kind": "document",
+          "sizeBytes": 20480,
+          "status": "active"
+        },
+        {
+          "fileId": "f2",
+          "name": "схема.png",
+          "mediaType": "image/png",
+          "kind": "image",
+          "sizeBytes": 3072,
+          "status": "active"
+        },
+        {
+          "fileId": "f3",
+          "name": "регламент.pdf",
+          "mediaType": "application/pdf",
+          "kind": "document",
+          "sizeBytes": 102400,
+          "status": "deleted"
+        }
+      ],
+      "frequency": {
+        "count": 1,
+        "period": "day"
+      },
+      "minutesPerRun": 10,
+      "peopleCount": 1,
+      "status": {
+        "code": "new",
+        "label": "Новая"
+      },
+      "author": {
+        "id": "a1",
+        "login": "anna",
+        "fullName": "Иванова Анна"
+      },
+      "reviewer": null,
+      "takenAt": null,
+      "effortHours": null,
+      "rejectReason": null,
+      "skill": null,
+      "createdAt": "2026-11-06T10:00:00.000Z"
+    }
+  },
+  {
+    "name": "v2 without prior usage and attachments",
+    "response": {
+      "id": "r1",
+      "title": "Сверка актов",
+      "currentProcess": "Описание",
+      "desiredOutcome": "Отчёт по расписанию",
+      "dataSources": "CRM",
+      "companyBenefit": "Меньше ошибок",
+      "priorUsage": {
+        "used": false,
+        "details": null
+      },
+      "attachments": [],
+      "frequency": {
+        "count": 1,
+        "period": "day"
+      },
+      "minutesPerRun": 10,
+      "peopleCount": 1,
+      "status": {
+        "code": "new",
+        "label": "Новая"
+      },
+      "author": {
+        "id": "a1",
+        "login": "anna",
+        "fullName": "Иванова Анна"
+      },
+      "reviewer": null,
+      "takenAt": null,
+      "effortHours": null,
+      "rejectReason": null,
+      "skill": null,
+      "createdAt": "2026-11-06T10:00:00.000Z"
+    }
+  },
+  {
     "name": "accepted before estimates existed",
     "response": {
       "id": "r1",
       "title": "Сверка актов",
-      "description": "Описание",
+      "currentProcess": "Описание",
+      "desiredOutcome": null,
+      "dataSources": null,
+      "companyBenefit": null,
+      "priorUsage": null,
+      "attachments": [],
       "frequency": {
         "count": 1,
         "period": "day"

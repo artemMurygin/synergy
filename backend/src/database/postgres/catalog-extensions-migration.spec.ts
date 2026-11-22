@@ -13,7 +13,7 @@ function withDatabase(url: string, database: string): string {
     return parsed.toString();
 }
 
-describe.skipIf(adminUrl === undefined)('044_catalog_extensions migration', () => {
+describe.skipIf(adminUrl === undefined)('047_catalog_extensions migration', () => {
     const dbName = `catalog_ext_mig_${randomUUID().replace(/-/g, '').slice(0, 12)}`;
     let dbUrl: string;
     let client: Client;

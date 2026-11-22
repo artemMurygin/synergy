@@ -10,6 +10,7 @@ import { JwtAccessTokenService } from '../../../../auth/infrastructure/jwt-acces
 import { registerAuthErrorStatuses } from '../../../../auth/interface/auth-error-status';
 import { JwtAuthGuard } from '../../../../auth/interface/http/jwt-auth.guard';
 import { RolesGuard } from '../../../../auth/interface/http/roles.guard';
+import { registerFileErrorStatuses } from '../../../../files/interface/files-error-status';
 import { registerPortalErrorStatuses } from '../../portal-error-status';
 
 export const USER_ID = '0b9a7c2e-1d3f-4a5b-8c6d-7e8f90a1b2c3';
@@ -36,6 +37,7 @@ export async function startHttpFixture(options: {
 }): Promise<HttpFixture> {
     registerAuthErrorStatuses();
     registerPortalErrorStatuses();
+    registerFileErrorStatuses();
     const tokens = new JwtAccessTokenService({
         secret: SECRET,
         ttlSeconds: 900,

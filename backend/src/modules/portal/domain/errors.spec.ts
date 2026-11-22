@@ -11,6 +11,11 @@ import {
     CommentEditWindowExpiredError,
     CommentNotFoundError,
     CommentNotOwnedError,
+    RequestAttachmentGoneError,
+    RequestAttachmentInUseError,
+    RequestAttachmentKindNotAllowedError,
+    RequestAttachmentNotFoundError,
+    RequestAttachmentNotOwnedError,
     DepartmentNotFoundError,
     InvalidRejectReasonError,
     InvalidSkillTransitionError,
@@ -68,6 +73,27 @@ describe('portal domain errors', () => {
         expect(findErrorStatus(PortalErrorCode.CommentNotFound)).toBe(HttpStatus.NOT_FOUND);
         expect(findErrorStatus(PortalErrorCode.CommentNotOwned)).toBe(HttpStatus.FORBIDDEN);
         expect(findErrorStatus(PortalErrorCode.CommentEditExpired)).toBe(HttpStatus.CONFLICT);
+    });
+
+    it('attachment errors carry their codes', () => {
+        expect(new RequestAttachmentNotFoundError('f1').code).toBe('PORTAL_ATTACHMENT_NOT_FOUND');
+        expect(new RequestAttachmentGoneError('f1').code).toBe('PORTAL_ATTACHMENT_GONE');
+        expect(new RequestAttachmentKindNotAllowedError('f1').code).toBe(
+            'PORTAL_ATTACHMENT_KIND_NOT_ALLOWED',
+        );
+        expect(new RequestAttachmentInUseError('f1').code).toBe('PORTAL_ATTACHMENT_IN_USE');
+        expect(new RequestAttachmentNotOwnedError('f1').code).toBe('PORTAL_ATTACHMENT_NOT_OWNED');
+    });
+
+    it('attachment error codes are mapped to HTTP statuses', () => {
+        registerPortalErrorStatuses();
+        expect(findErrorStatus(PortalErrorCode.AttachmentNotFound)).toBe(HttpStatus.NOT_FOUND);
+        expect(findErrorStatus(PortalErrorCode.AttachmentGone)).toBe(HttpStatus.GONE);
+        expect(findErrorStatus(PortalErrorCode.AttachmentKindNotAllowed)).toBe(
+            HttpStatus.BAD_REQUEST,
+        );
+        expect(findErrorStatus(PortalErrorCode.AttachmentInUse)).toBe(HttpStatus.CONFLICT);
+        expect(findErrorStatus(PortalErrorCode.AttachmentNotOwned)).toBe(HttpStatus.FORBIDDEN);
     });
 
     it('bug errors carry their codes', () => {

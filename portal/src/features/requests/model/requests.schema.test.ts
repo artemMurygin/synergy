@@ -1,11 +1,21 @@
 import { describe, expect, it } from 'vitest'
 import { requestSchema } from '@/lib/schemas'
 import { REQUEST_BADGE_CLASS, REQUEST_STATUS_LABEL } from '@/lib/status-labels'
-import { parseRequestForm, type RequestFormValues } from './requests.schema'
+import {
+  DETAIL_TEXT_MAX_LENGTH,
+  PROCESS_TEXT_MAX_LENGTH,
+  parseRequestForm,
+  type RequestFormValues
+} from './requests.schema'
 
 const valid: RequestFormValues = {
   title: 'Сверка актов',
-  description: 'Сверяю акты вручную',
+  currentProcess: 'Сверяю акты вручную',
+  desiredOutcome: 'Акты сверяются сами',
+  dataSources: '1С',
+  companyBenefit: 'Меньше ошибок',
+  priorUsage: 'no',
+  priorUsageDetails: '',
   count: '5',
   period: 'week',
   minutesPerRun: '20',
@@ -18,18 +28,71 @@ describe('parseRequestForm', () => {
       ok: true,
       data: {
         title: 'Сверка актов',
-        description: 'Сверяю акты вручную',
+        currentProcess: 'Сверяю акты вручную',
+        desiredOutcome: 'Акты сверяются сами',
+        dataSources: '1С',
+        companyBenefit: 'Меньше ошибок',
+        priorUsage: { used: false },
         frequency: { count: 5, period: 'week' },
         minutesPerRun: 20,
-        peopleCount: 3
+        peopleCount: 3,
+        attachmentFileIds: []
       }
     })
   })
 
-  it('trims title and description', () => {
-    const result = parseRequestForm({ ...valid, title: '  Акты  ', description: ' текст ' })
+  it('puts the attachment ids into the body', () => {
+    const result = parseRequestForm(valid, ['f1', 'f2'])
+    expect(result.ok && result.data.attachmentFileIds).toEqual(['f1', 'f2'])
+  })
+
+  it('trims text fields', () => {
+    const result = parseRequestForm({ ...valid, title: '  Акты  ', currentProcess: ' текст ', dataSources: ' 1С ' })
     expect(result.ok && result.data.title).toBe('Акты')
-    expect(result.ok && result.data.description).toBe('текст')
+    expect(result.ok && result.data.currentProcess).toBe('текст')
+    expect(result.ok && result.data.dataSources).toBe('1С')
+  })
+
+  it('sends details for "yes" and drops them for "no"', () => {
+    const yes = parseRequestForm({ ...valid, priorUsage: 'yes', priorUsageDetails: ' Макросы ' })
+    expect(yes.ok && yes.data.priorUsage).toEqual({ used: true, details: 'Макросы' })
+    const no = parseRequestForm({ ...valid, priorUsage: 'no', priorUsageDetails: 'осталось' })
+    expect(no.ok && no.data.priorUsage).toEqual({ used: false })
+  })
+
+  it('asks to choose yes or no when there is no answer', () => {
+    const result = parseRequestForm({ ...valid, priorUsage: '' })
+    expect(!result.ok && result.errors.priorUsage).toBe('Выберите «Да» или «Нет»')
+  })
+
+  it('reports "yes" without details at the details field', () => {
+    const result = parseRequestForm({ ...valid, priorUsage: 'yes', priorUsageDetails: '  ' })
+    expect(!result.ok && Object.keys(result.errors)).toEqual(['priorUsageDetails'])
+  })
+
+  it.each(['currentProcess', 'desiredOutcome', 'dataSources', 'companyBenefit'] as const)('reports an empty %s', (field) => {
+    const result = parseRequestForm({ ...valid, [field]: ' ' })
+    expect(!result.ok && result.errors[field]).toBeTruthy()
+  })
+
+  it.each([
+    ['currentProcess', PROCESS_TEXT_MAX_LENGTH],
+    ['desiredOutcome', PROCESS_TEXT_MAX_LENGTH],
+    ['dataSources', DETAIL_TEXT_MAX_LENGTH],
+    ['companyBenefit', DETAIL_TEXT_MAX_LENGTH]
+  ] as const)('limits %s to %i characters', (field, max) => {
+    expect(parseRequestForm({ ...valid, [field]: 'а'.repeat(max) }).ok).toBe(true)
+    const result = parseRequestForm({ ...valid, [field]: 'а'.repeat(max + 1) })
+    expect(!result.ok && result.errors[field]).toBeTruthy()
+  })
+
+  it('limits the details to 2000 characters', () => {
+    const result = parseRequestForm({ ...valid, priorUsage: 'yes', priorUsageDetails: 'а'.repeat(2001) })
+    expect(!result.ok && result.errors.priorUsageDetails).toBeTruthy()
+  })
+
+  it('has the limits of the backend', () => {
+    expect([PROCESS_TEXT_MAX_LENGTH, DETAIL_TEXT_MAX_LENGTH]).toEqual([10000, 2000])
   })
 
   it('reports an empty title (spaces only) at the title field', () => {
@@ -37,11 +100,6 @@ describe('parseRequestForm', () => {
     expect(result.ok).toBe(false)
     expect(!result.ok && result.errors.title).toBeTruthy()
     expect(!result.ok && Object.keys(result.errors)).toEqual(['title'])
-  })
-
-  it('reports an empty description', () => {
-    const result = parseRequestForm({ ...valid, description: '' })
-    expect(!result.ok && result.errors.description).toBeTruthy()
   })
 
   it.each(['0', '-1', '2.5', '', 'abc'])('rejects %j as minutes per run', (value) => {
@@ -74,7 +132,12 @@ describe('request response schema (reviewer fields)', () => {
   const base = {
     id: 'r1',
     title: 't',
-    description: 'd',
+    currentProcess: 'd',
+    desiredOutcome: null,
+    dataSources: null,
+    companyBenefit: null,
+    priorUsage: null,
+    attachments: [],
     frequency: { count: 1, period: 'day' },
     minutesPerRun: 1,
     peopleCount: 1,

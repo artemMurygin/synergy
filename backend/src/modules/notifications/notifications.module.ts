@@ -21,6 +21,7 @@ import { NotificationCreationMetricsPort } from './application/ports/notificatio
 import { RealtimeConnectionMetricsPort } from './application/ports/realtime-connection-metrics.port';
 import { UserRealtimeEmitterPort } from './application/ports/user-realtime-emitter.port';
 import { BugCommentPostedSubscriber } from './application/bug-comment-posted.subscriber';
+import { PasswordResetRequestedSubscriber } from './application/password-reset-requested.subscriber';
 import { BugReportedSubscriber } from './application/bug-reported.subscriber';
 import { BugStatusChangedSubscriber } from './application/bug-status-changed.subscriber';
 import { RequestDecidedSubscriber } from './application/request-decided.subscriber';
@@ -71,6 +72,7 @@ import { UserRealtimeEmitter } from './interface/ws/user-realtime-emitter';
         BugReportedSubscriber,
         BugStatusChangedSubscriber,
         BugCommentPostedSubscriber,
+        PasswordResetRequestedSubscriber,
         SkillStatusChangedSubscriber,
         NotificationEventSubscriptions,
         NotificationChannelSubscriptions,

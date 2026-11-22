@@ -1,0 +1,156 @@
+{
+  "groups": [
+    {
+      "agent": {
+        "id": "g1",
+        "name": "Ассистент"
+      },
+      "products": [
+        {
+          "id": "p1",
+          "slug": "control-center",
+          "name": "Control Center"
+        },
+        {
+          "id": "p2",
+          "slug": "manager-helper",
+          "name": "Manager Helper"
+        }
+      ],
+      "skills": [
+        {
+          "id": "s1",
+          "name": "Черновик ответа",
+          "description": "Описание навыка",
+          "status": "planned",
+          "nextStatuses": [
+            "in_dev"
+          ],
+          "agent": {
+            "id": "g1",
+            "name": "Ассистент"
+          },
+          "products": [
+            {
+              "id": "p1",
+              "slug": "control-center",
+              "name": "Control Center"
+            },
+            {
+              "id": "p2",
+              "slug": "manager-helper",
+              "name": "Manager Helper"
+            }
+          ],
+          "requestsCount": 0,
+          "createdAt": "2026-11-01T10:00:00.000Z",
+          "statusChangedAt": "2026-11-05T10:00:00.000Z",
+          "launchedAt": null,
+          "archivedAt": null
+        },
+        {
+          "id": "s2",
+          "name": "Разбор писем",
+          "description": "Описание навыка",
+          "status": "testing",
+          "nextStatuses": [
+            "launched",
+            "rework"
+          ],
+          "agent": {
+            "id": "g1",
+            "name": "Ассистент"
+          },
+          "products": [
+            {
+              "id": "p1",
+              "slug": "control-center",
+              "name": "Control Center"
+            },
+            {
+              "id": "p2",
+              "slug": "manager-helper",
+              "name": "Manager Helper"
+            }
+          ],
+          "requestsCount": 2,
+          "createdAt": "2026-11-01T10:00:00.000Z",
+          "statusChangedAt": "2026-11-05T10:00:00.000Z",
+          "launchedAt": null,
+          "archivedAt": null
+        },
+        {
+          "id": "s3",
+          "name": "Сводка встречи",
+          "description": "Описание навыка",
+          "status": "launched",
+          "nextStatuses": [
+            "rework"
+          ],
+          "agent": {
+            "id": "g1",
+            "name": "Ассистент"
+          },
+          "products": [
+            {
+              "id": "p1",
+              "slug": "control-center",
+              "name": "Control Center"
+            },
+            {
+              "id": "p2",
+              "slug": "manager-helper",
+              "name": "Manager Helper"
+            }
+          ],
+          "requestsCount": 0,
+          "createdAt": "2026-11-01T10:00:00.000Z",
+          "statusChangedAt": "2026-11-05T10:00:00.000Z",
+          "launchedAt": "2026-11-03T10:00:00.000Z",
+          "archivedAt": null
+        }
+      ]
+    },
+    {
+      "agent": {
+        "id": "g2",
+        "name": "Аудитор"
+      },
+      "products": [
+        {
+          "id": "p1",
+          "slug": "control-center",
+          "name": "Control Center"
+        }
+      ],
+      "skills": [
+        {
+          "id": "s4",
+          "name": "Проверка договора",
+          "description": "Описание навыка",
+          "status": "planned",
+          "nextStatuses": [
+            "in_dev"
+          ],
+          "agent": {
+            "id": "g2",
+            "name": "Аудитор"
+          },
+          "products": [
+            {
+              "id": "p1",
+              "slug": "control-center",
+              "name": "Control Center"
+            }
+          ],
+          "requestsCount": 0,
+          "createdAt": "2026-11-01T10:00:00.000Z",
+          "statusChangedAt": "2026-11-05T10:00:00.000Z",
+          "launchedAt": null,
+          "archivedAt": null
+        }
+      ]
+    }
+  ],
+  "total": 4
+}

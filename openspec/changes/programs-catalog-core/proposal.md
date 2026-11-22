@@ -4,7 +4,7 @@
 
 ## What Changes
 
-- Миграции PostgreSQL (`backend/db/migrations/044`–`048`) для таблиц ядра. Состав таблиц и полей взят из файла решений без добавлений:
+- Миграции PostgreSQL (`backend/db/migrations/047`–`051`) для таблиц ядра. Состав таблиц и полей взят из файла решений без добавлений:
   - `organisation`;
   - `programs`, `program_info`, `qualification_project`, `program_offers` → `offer_prices`;
   - `courses`, `course_info`, `course_offers` → `course_prices`;
@@ -14,7 +14,7 @@
 - В dev-окружении (`backend/docker-compose.yml`) образ `pgvector/pgvector:pg17` меняется на образ ParadeDB на PostgreSQL 17. Он содержит `pg_search` и pgvector. Данные переезжают на новый volume.
 - Артефакт `field-mapping.md`: «колонка листа (ID в строке 5) → таблица.поле», что уходит в `notes`, что не переносится и почему, правила нормализации для загрузчика.
 - В design.md зафиксирован контракт для загрузчика: шаблон `summary` и правило пересчёта эмбеддингов по `content_hash`.
-- Требования к локальной тестовой БД (порт 5432) и проду: расширения ставит инфраструктура до применения миграции 044.
+- Требования к локальной тестовой БД (порт 5432) и проду: расширения ставит инфраструктура до применения миграции 047.
 
 ### Non-goals (следующие change)
 
@@ -37,9 +37,9 @@
 
 ## Impact
 
-- `backend/db/migrations/044_catalog_extensions.sql` … `048_catalog_search_documents.sql` — новые миграции. Они применяются при старте приложения во всех окружениях.
+- `backend/db/migrations/047_catalog_extensions.sql` … `051_catalog_search_documents.sql` — новые миграции. Они применяются при старте приложения во всех окружениях.
 - `backend/src/database/postgres/catalog-*-migration.spec.ts` — тесты миграций на реальной БД.
 - `backend/docker-compose.yml` — сервис `postgres`: образ ParadeDB, новый volume.
 - `backend/CLAUDE.md` — требование к БД (ParadeDB, расширения) и описание таблиц каталога.
-- **BREAKING (инфраструктура).** После миграции 044 приложение и все DB-тесты (`PROGRAMS_ETL_TEST_ADMIN_URL`) запускаются только на PostgreSQL, где доступны `vector` и `pg_search`. Без них миграция падает и приложение не стартует. Локальную БД на 5432 и прод нужно подготовить заранее (design.md D6, Migration Plan).
+- **BREAKING (инфраструктура).** После миграции 047 приложение и все DB-тесты (`PROGRAMS_ETL_TEST_ADMIN_URL`) запускаются только на PostgreSQL, где доступны `vector` и `pg_search`. Без них миграция падает и приложение не стартует. Локальную БД на 5432 и прод нужно подготовить заранее (design.md D6, Migration Plan).
 - Зависимости npm не меняются.

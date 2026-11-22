@@ -13,7 +13,12 @@ import {
 import { GetFileUseCase } from '../../application/get-file.use-case';
 import type { StoredFileView } from '../../application/stored-file-view';
 import { UploadFileUseCase } from '../../application/upload-file.use-case';
-import { FileGoneError, FileTooLargeError, UnsupportedMediaTypeError } from '../../domain/errors';
+import {
+    FileGoneError,
+    FilePinnedError,
+    FileTooLargeError,
+    UnsupportedMediaTypeError,
+} from '../../domain/errors';
 import { FilesController } from './files.controller';
 import { type HttpFixture, startHttpFixture, USER_ID } from './testing/http-fixture';
 
@@ -40,6 +45,7 @@ const view: StoredFileView = {
     uploadedAt: new Date('2026-11-06T10:00:00.000Z'),
     expiresAt: new Date('2026-12-06T10:00:00.000Z'),
     deletedAt: null,
+    pinned: false,
 };
 
 describe('FilesController', () => {
@@ -133,6 +139,7 @@ describe('FilesController', () => {
                 uploadedAt: '2026-11-06T10:00:00.000Z',
                 expiresAt: '2026-12-06T10:00:00.000Z',
                 deletedAt: null,
+                pinned: false,
             });
             const [input] = upload.execute.mock.calls[0] as [{ ownerId: string; fileName: string }];
             expect(input.ownerId).toBe(USER_ID);
@@ -292,6 +299,18 @@ describe('FilesController', () => {
             expect(getFile.execute).toHaveBeenCalledWith({ ownerId: USER_ID, fileId: FILE_ID });
         });
 
+        it('exposes pinned for a pinned file', async () => {
+            getFile.execute.mockResolvedValue({ ...view, pinned: true, expiresAt: null });
+
+            const response = await fetch(`${fixture.base}/files/${FILE_ID}`, {
+                headers: fixture.bearer(),
+            });
+
+            expect(z.object({ pinned: z.boolean() }).parse(await response.json()).pinned).toBe(
+                true,
+            );
+        });
+
         it('answers 404 for a file of another user', async () => {
             getFile.execute.mockRejectedValue(new FileNotFoundError(FILE_ID));
 
@@ -326,6 +345,31 @@ describe('FilesController', () => {
             expect((await remove()).status).toBe(204);
             expect((await remove()).status).toBe(204);
             expect(deleteFile.execute).toHaveBeenCalledWith({ ownerId: USER_ID, fileId: FILE_ID });
+        });
+    });
+
+    describe('DELETE /files/:id of a pinned file', () => {
+        it('answers 409 FILE_PINNED', async () => {
+            deleteFile.execute.mockRejectedValue(new FilePinnedError(FILE_ID));
+
+            const response = await fetch(`${fixture.base}/files/${FILE_ID}`, {
+                method: 'DELETE',
+                headers: fixture.bearer(),
+            });
+
+            expect(response.status).toBe(409);
+            expect(await codeOf(response)).toBe('FILE_PINNED');
+        });
+
+        it('still answers 404 for a non-owner', async () => {
+            deleteFile.execute.mockRejectedValue(new FileNotFoundError(FILE_ID));
+
+            const response = await fetch(`${fixture.base}/files/${FILE_ID}`, {
+                method: 'DELETE',
+                headers: fixture.bearer(),
+            });
+
+            expect(response.status).toBe(404);
         });
     });
 

@@ -13,7 +13,6 @@ import {
     CallRepositoryPort,
     type CallFilter,
     type CallReferenceNames,
-    type CallStats,
     type PendingCallDetail,
 } from '../../domain/ports/call-repository.port';
 import { Call } from '../../domain/entities/call.entity';
@@ -29,7 +28,6 @@ import { CallId } from '../../domain/value-objects/call-id.value-object';
 import { CallSpeechStats } from '../../domain/value-objects/call-speech-stats.value-object';
 import { replaceTranscriptLines } from './slonik-call-transcript.repository';
 
-const PROBLEMATIC_SCORE_RATIO_THRESHOLD = 0.5;
 const DEFAULT_FIND_BY_FILTER_LIMIT = 200;
 const MAX_FIND_BY_FILTER_LIMIT = 500;
 const NUMERIC_ID = /^\d+$/;
@@ -120,14 +118,6 @@ const summaryRow = z.object({
     summary_type_id: z.string(),
     summary_text: z.string(),
 });
-
-const statsRow = z.object({
-    count: z.number(),
-    average_score: z.number().nullable(),
-    problematic_count: z.number(),
-});
-
-const countRow = z.object({ count: z.number() });
 
 const detailVersionRow = z.object({
     call_id: z.bigint(),
@@ -511,38 +501,6 @@ export class CallRepository extends CallRepositoryPort {
                 summaries.get(row.call_id) ?? [],
             ),
         );
-    }
-
-    async countByFilter(filter: CallFilter): Promise<number> {
-        const executor = this.transactions.executor();
-        const where = buildWhere(filter);
-        const row = await executor.one(sql.unsafe`
-            SELECT count(*)::int AS count
-            FROM vocal_ai_calls c
-            WHERE ${where}`);
-        return countRow.parse(row).count;
-    }
-
-    async aggregateStats(filter: CallFilter): Promise<CallStats> {
-        const executor = this.transactions.executor();
-        const where = buildWhere(filter);
-        const row = await executor.one(sql.unsafe`
-            SELECT
-                count(*)::int AS count,
-                avg(c.total_score)::float8 AS average_score,
-                count(*) FILTER (
-                    WHERE c.total_score IS NOT NULL AND c.max_score IS NOT NULL
-                        AND c.max_score > 0
-                        AND (c.total_score / c.max_score) < ${PROBLEMATIC_SCORE_RATIO_THRESHOLD}
-                )::int AS problematic_count
-            FROM vocal_ai_calls c
-            WHERE ${where}`);
-        const parsed = statsRow.parse(row);
-        return {
-            callCount: parsed.count,
-            averageScore: parsed.average_score,
-            problematicShare: parsed.count === 0 ? 0 : parsed.problematic_count / parsed.count,
-        };
     }
 
     async findReferenceNames(callId: CallId): Promise<CallReferenceNames> {

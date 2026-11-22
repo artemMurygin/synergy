@@ -22,6 +22,11 @@ export const PortalErrorCode = {
     InvalidBugTransition: 'PORTAL_BUG_INVALID_TRANSITION',
     AgentNotInProduct: 'PORTAL_AGENT_NOT_IN_PRODUCT',
     DepartmentNotFound: 'PORTAL_DEPARTMENT_NOT_FOUND',
+    AttachmentNotFound: 'PORTAL_ATTACHMENT_NOT_FOUND',
+    AttachmentGone: 'PORTAL_ATTACHMENT_GONE',
+    AttachmentKindNotAllowed: 'PORTAL_ATTACHMENT_KIND_NOT_ALLOWED',
+    AttachmentInUse: 'PORTAL_ATTACHMENT_IN_USE',
+    AttachmentNotOwned: 'PORTAL_ATTACHMENT_NOT_OWNED',
 } as const;
 
 /** Статус навыка можно сменить только по таблице переходов (HTTP 409). */
@@ -219,5 +224,56 @@ export class DepartmentNotFoundError extends BaseError {
 
     constructor(readonly departmentId: string) {
         super(`Department ${departmentId} not found`);
+    }
+}
+
+/** Уточнение про прежние попытки: обязательно при «да», запрещено при «нет» (HTTP 400). */
+export class InvalidPriorUsageError extends ArgumentInvalidError {}
+
+/** Вложений больше предела или есть повторы (HTTP 400). */
+export class InvalidRequestAttachmentsError extends ArgumentInvalidError {}
+
+/** Файла нет или он чужой / не относится к заявке (HTTP 404). */
+export class RequestAttachmentNotFoundError extends BaseError {
+    readonly code = PortalErrorCode.AttachmentNotFound;
+
+    constructor(readonly fileId: string) {
+        super(`Attachment file ${fileId} not found`);
+    }
+}
+
+/** Файл удалён или истёк (HTTP 410). */
+export class RequestAttachmentGoneError extends BaseError {
+    readonly code = PortalErrorCode.AttachmentGone;
+
+    constructor(readonly fileId: string) {
+        super(`Attachment file ${fileId} is gone`);
+    }
+}
+
+/** Вид файла не подходит для вложения, например запись (HTTP 400). */
+export class RequestAttachmentKindNotAllowedError extends BaseError {
+    readonly code = PortalErrorCode.AttachmentKindNotAllowed;
+
+    constructor(readonly fileId: string) {
+        super(`Attachment file ${fileId} has a kind that cannot be attached`);
+    }
+}
+
+/** Файл уже закреплён за другой заявкой (HTTP 409). */
+export class RequestAttachmentInUseError extends BaseError {
+    readonly code = PortalErrorCode.AttachmentInUse;
+
+    constructor(readonly fileId: string) {
+        super(`Attachment file ${fileId} is already in use`);
+    }
+}
+
+/** Удалить вложение может только автор заявки (HTTP 403). */
+export class RequestAttachmentNotOwnedError extends BaseError {
+    readonly code = PortalErrorCode.AttachmentNotOwned;
+
+    constructor(readonly fileId: string) {
+        super(`Attachment file ${fileId} belongs to another user's request`);
     }
 }

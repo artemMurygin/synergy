@@ -69,6 +69,7 @@ describe.skipIf(adminUrl === undefined)('013_auth migration', () => {
         );
         expect(rows.map((r) => r.table_name).sort()).toEqual([
             'auth_departments',
+            'auth_password_reset_requests',
             'auth_refresh_tokens',
             'auth_sessions',
             'auth_user_profiles',

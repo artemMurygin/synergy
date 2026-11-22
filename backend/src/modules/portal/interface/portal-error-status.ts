@@ -24,5 +24,10 @@ export function registerPortalErrorStatuses(): void {
         [PortalErrorCode.InvalidBugTransition]: HttpStatus.CONFLICT,
         [PortalErrorCode.AgentNotInProduct]: HttpStatus.BAD_REQUEST,
         [PortalErrorCode.DepartmentNotFound]: HttpStatus.NOT_FOUND,
+        [PortalErrorCode.AttachmentNotFound]: HttpStatus.NOT_FOUND,
+        [PortalErrorCode.AttachmentGone]: HttpStatus.GONE,
+        [PortalErrorCode.AttachmentKindNotAllowed]: HttpStatus.BAD_REQUEST,
+        [PortalErrorCode.AttachmentInUse]: HttpStatus.CONFLICT,
+        [PortalErrorCode.AttachmentNotOwned]: HttpStatus.FORBIDDEN,
     });
 }

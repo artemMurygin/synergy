@@ -42,7 +42,7 @@ const COURSE_FORMATS = [
     'course_self_education',
 ];
 
-describe.skipIf(adminUrl === undefined)('045_catalog_dictionaries migration', () => {
+describe.skipIf(adminUrl === undefined)('048_catalog_dictionaries migration', () => {
     const dbName = `catalog_dict_mig_${randomUUID().replace(/-/g, '').slice(0, 12)}`;
     let dbUrl: string;
     let client: Client;

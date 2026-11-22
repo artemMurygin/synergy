@@ -4,6 +4,8 @@ import { ChangeSkillStatusUseCase } from '../../application/change-skill-status.
 import { ArchiveSkillUseCase } from '../../application/archive-skill.use-case';
 import { ListAgentsUseCase } from '../../application/list-agents.use-case';
 import { ListSkillsUseCase } from '../../application/list-skills.use-case';
+import { GetSkillUseCase } from '../../application/get-skill.use-case';
+import { ListSkillsByAgentUseCase } from '../../application/list-skills-by-agent.use-case';
 import type { SkillView } from '../../application/skill-view';
 import {
     AgentArchivedError,
@@ -21,6 +23,8 @@ const USER = '0b9a7c2e-1d3f-4a5b-8c6d-7e8f90a1b2c3';
 
 const listAgents = { execute: vi.fn() };
 const listSkills = { execute: vi.fn() };
+const getSkill = { execute: vi.fn() };
+const listByAgent = { execute: vi.fn() };
 const createSkill = { execute: vi.fn() };
 const changeStatus = { execute: vi.fn() };
 const archiveSkill = { archive: vi.fn(), restore: vi.fn() };
@@ -49,6 +53,8 @@ describe('SkillsController', () => {
             providers: [
                 { provide: ListAgentsUseCase, useValue: listAgents },
                 { provide: ListSkillsUseCase, useValue: listSkills },
+                { provide: GetSkillUseCase, useValue: getSkill },
+                { provide: ListSkillsByAgentUseCase, useValue: listByAgent },
                 { provide: CreateSkillUseCase, useValue: createSkill },
                 { provide: ChangeSkillStatusUseCase, useValue: changeStatus },
                 { provide: ArchiveSkillUseCase, useValue: archiveSkill },
@@ -78,6 +84,11 @@ describe('SkillsController', () => {
             },
         ]);
         listSkills.execute.mockResolvedValue({ items: [skill], total: 1 });
+        getSkill.execute.mockResolvedValue({ ...skill, requests: null });
+        listByAgent.execute.mockResolvedValue({
+            groups: [{ agent: skill.agent, products: skill.products, skills: [skill] }],
+            total: 1,
+        });
         createSkill.execute.mockResolvedValue(skill);
         changeStatus.execute.mockResolvedValue({ ...skill, status: 'in_dev' });
         archiveSkill.archive.mockResolvedValue({
@@ -122,6 +133,97 @@ describe('SkillsController', () => {
 
         it('answers 401 without a token', async () => {
             expect((await call('GET', '/portal/agents', undefined, {})).status).toBe(401);
+        });
+    });
+
+    describe('GET /portal/skills/by-agent', () => {
+        it('returns groups and total for a developer, not routed as :id', async () => {
+            const response = await call('GET', '/portal/skills/by-agent');
+
+            expect(response.status).toBe(200);
+            const body = (await response.json()) as {
+                groups: { agent: unknown; skills: { id: string }[] }[];
+                total: number;
+            };
+            expect(body.total).toBe(1);
+            expect(body.groups[0]?.agent).toEqual({ id: AGENT_ID, name: 'Ассистент' });
+            expect(body.groups[0]?.skills[0]?.id).toBe(SKILL_ID);
+            expect(getSkill.execute).not.toHaveBeenCalled();
+        });
+
+        it('answers 403 for an employee and 401 without a token', async () => {
+            const employee = fixture.bearer();
+            expect((await call('GET', '/portal/skills/by-agent', undefined, employee)).status).toBe(
+                403,
+            );
+            expect((await call('GET', '/portal/skills/by-agent', undefined, {})).status).toBe(401);
+            expect(listByAgent.execute).not.toHaveBeenCalled();
+        });
+    });
+
+    describe('GET /portal/skills/:id', () => {
+        it('returns the card for any signed-in user and passes roles to the use case', async () => {
+            const response = await call(
+                'GET',
+                `/portal/skills/${SKILL_ID}`,
+                undefined,
+                fixture.bearer(),
+            );
+
+            expect(response.status).toBe(200);
+            expect(await response.json()).toMatchObject({
+                id: SKILL_ID,
+                requestsCount: 2,
+                requests: null,
+            });
+            expect(getSkill.execute).toHaveBeenCalledWith({
+                skillId: SKILL_ID,
+                roles: [],
+            });
+        });
+
+        it('serialises linked requests for a developer', async () => {
+            getSkill.execute.mockResolvedValue({
+                ...skill,
+                requests: [
+                    {
+                        id: 'r1',
+                        title: 'Заявка',
+                        author: { id: USER, login: 'ivanov', fullName: 'Иванов Иван' },
+                        createdAt: new Date('2026-11-01T10:00:00.000Z'),
+                    },
+                ],
+            });
+
+            const body = (await (await call('GET', `/portal/skills/${SKILL_ID}`)).json()) as {
+                requests: unknown;
+            };
+
+            expect(body.requests).toEqual([
+                {
+                    id: 'r1',
+                    title: 'Заявка',
+                    author: { id: USER, login: 'ivanov', fullName: 'Иванов Иван' },
+                    createdAt: '2026-11-01T10:00:00.000Z',
+                },
+            ]);
+        });
+
+        it('answers 404 PORTAL_SKILL_NOT_FOUND when the skill is not visible', async () => {
+            getSkill.execute.mockRejectedValue(new SkillNotFoundError(SKILL_ID));
+
+            const response = await call('GET', `/portal/skills/${SKILL_ID}`);
+
+            expect(response.status).toBe(404);
+            expect(await response.json()).toMatchObject({ code: 'PORTAL_SKILL_NOT_FOUND' });
+        });
+
+        it('answers 400 for a non-UUID id and 401 without a token', async () => {
+            expect((await call('GET', '/portal/skills/not-a-uuid')).status).toBe(400);
+            expect((await call('GET', `/portal/skills/${SKILL_ID}`, undefined, {})).status).toBe(
+                401,
+            );
+            expect(getSkill.execute).not.toHaveBeenCalled();
         });
     });
 

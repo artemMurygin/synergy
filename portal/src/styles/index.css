@@ -101,6 +101,7 @@
   --radius-2xl: 32px;
   --radius-pill: 100px;
   --shadow-red: 0 8px 4px #66000033;
+  --shadow-card: 8px 0 24px #0000000f;
 }
 
 @layer base {
@@ -122,3 +123,14 @@
   }
 }
 
+
+@keyframes sheet-in {
+  from {
+    transform: translateX(32px);
+    opacity: 0;
+  }
+  to {
+    transform: translateX(0);
+    opacity: 1;
+  }
+}

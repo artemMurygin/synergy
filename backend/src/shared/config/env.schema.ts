@@ -78,6 +78,9 @@ export const envSchema = z
         VOCAL_AI_DETAIL_SWEEP_BATCH: z.coerce.number().int().positive().default(500),
         // Cron (Europe/Moscow) полной синхронизации справочников VocalAI
         VOCAL_AI_REFERENCE_SYNC_CRON: z.string().min(1).default('0 3 * * *'),
+        // Тулы аналитики речи: statement_timeout запросов (мс) и бюджет размера ответа тула (символы)
+        VOCAL_AI_ANALYTICS_STATEMENT_TIMEOUT_MS: positiveInt(5000),
+        VOCAL_AI_TOOL_RESPONSE_MAX_CHARS: positiveInt(12000),
         TELEGRAM_BOT_TOKEN: z.string().optional(),
         TELEGRAM_BOT_USERNAME: z.string().regex(TELEGRAM_BOT_USERNAME_PATTERN).optional(),
         TELEGRAM_UPDATES_MODE: z.enum(['webhook', 'polling', 'off']).default('off'),
@@ -166,6 +169,7 @@ export const envSchema = z
 
         FILES_MAX_RECORDING_MB: positiveInt(1024),
         FILES_MAX_DOCUMENT_MB: positiveInt(50),
+        FILES_MAX_IMAGE_MB: positiveInt(20),
         FILES_DOCUMENT_RETENTION_DAYS: positiveInt(30),
         FILES_RECORDING_RETENTION_DAYS: positiveInt(1),
         FILES_MAX_HOLD_DAYS: positiveInt(7),

@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { Link, type To } from 'react-router'
 import { Badge } from '@/components/ui/badge'
 import { formatDate } from '@/lib/format'
 import type { CatalogAgent } from '@/lib/schemas'
@@ -10,8 +11,8 @@ const SVG = { 'aria-hidden': true, viewBox: '0 0 24 24', fill: 'none', stroke: '
 
 const COLUMNS = 'min-[768px]:grid min-[768px]:grid-cols-[minmax(0,1fr)_160px_140px] min-[768px]:items-center min-[768px]:gap-4'
 
-/** Agent card: header (name, products one per row with their departments, derived status, `actions` slot), the `guide` slot above the skills and the list of its skills. */
-export function AgentCard({ agent, actions, guide }: { agent: CatalogAgent; actions?: ReactNode; guide?: ReactNode }) {
+/** Agent card (skills are links to `skillHref(id)` when given): header (name, products one per row with their departments, derived status, `actions` slot), the `guide` slot above the skills and the list of its skills. */
+export function AgentCard({ agent, actions, guide, skillHref, linkState }: { agent: CatalogAgent; actions?: ReactNode; guide?: ReactNode; skillHref?: (id: string) => To; linkState?: unknown }) {
   return (
     <div className="flex flex-col gap-4 min-[768px]:gap-6">
       <div className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-3.5 rounded-lg border border-border bg-surface p-5 min-[768px]:grid-cols-[auto_1fr_auto] min-[768px]:gap-x-5 min-[768px]:gap-y-2 min-[768px]:p-6">
@@ -62,7 +63,15 @@ export function AgentCard({ agent, actions, guide }: { agent: CatalogAgent; acti
               {agent.skills.map((skill) => (
                 <li key={skill.id} className={`flex flex-col gap-2 border-b border-border px-4 py-3.5 last:border-b-0 min-[768px]:px-5 min-[768px]:py-3 ${COLUMNS}`}>
                   <div className="flex min-w-0 flex-col gap-0.5">
-                    <p className="text-[15px] font-semibold text-ink">{skill.name}</p>
+                    <p className="text-[15px] font-semibold text-ink">
+                      {skillHref ? (
+                        <Link to={skillHref(skill.id)} state={linkState} className="hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
+                          {skill.name}
+                        </Link>
+                      ) : (
+                        skill.name
+                      )}
+                    </p>
                     <p className="text-[13px] leading-[1.4] text-ink-60 min-[768px]:text-xs">{skill.description}</p>
                   </div>
                   <div className="flex items-center gap-2.5 min-[768px]:contents">

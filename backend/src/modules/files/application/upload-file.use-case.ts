@@ -91,9 +91,14 @@ export class UploadFileUseCase {
     }
 
     private maxBytes(kind: FileKind): number {
-        return kind === 'recording'
-            ? this.settings.maxRecordingBytes
-            : this.settings.maxDocumentBytes;
+        switch (kind) {
+            case 'recording':
+                return this.settings.maxRecordingBytes;
+            case 'image':
+                return this.settings.maxImageBytes;
+            case 'document':
+                return this.settings.maxDocumentBytes;
+        }
     }
 
     private async compensate(file: StoredFile): Promise<void> {

@@ -1,7 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useSessionStore } from '@/features/auth'
+import employeeDetail from '@/test/contract/skill-detail-employee-response.json'
+import byAgent from '@/test/contract/skills-by-agent-response.json'
 import { agentFixture, json, page, skillFixture, stubFetch } from '@/test/helpers'
-import { changeSkillStatus, listAgents, listSkills } from './skills.api'
+import { changeSkillStatus, getSkill, listAgents, listSkills, listSkillsByAgent } from './skills.api'
 
 beforeEach(() => {
   useSessionStore.setState(useSessionStore.getInitialState())
@@ -40,5 +42,19 @@ describe('skills.api', () => {
   it('listAgents also accepts a paged answer', async () => {
     stubFetch(() => json(page([agentFixture])))
     expect(await listAgents()).toEqual([agentFixture])
+  })
+
+  it('getSkill requests the skill by id and parses the detail', async () => {
+    const { calls } = stubFetch(() => json(employeeDetail))
+    const skill = await getSkill('s 1')
+    expect(calls[0]).toMatchObject({ method: 'GET', path: '/portal/skills/s%201' })
+    expect(skill.requests).toBeNull()
+  })
+
+  it('listSkillsByAgent requests the grouped list', async () => {
+    const { calls } = stubFetch(() => json(byAgent))
+    const answer = await listSkillsByAgent()
+    expect(calls[0]).toMatchObject({ method: 'GET', path: '/portal/skills/by-agent' })
+    expect(answer.groups.length).toBeGreaterThan(0)
   })
 })

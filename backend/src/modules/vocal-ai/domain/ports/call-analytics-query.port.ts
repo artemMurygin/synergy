@@ -1,0 +1,42 @@
+import type { CallId } from '../value-objects/call-id.value-object';
+import type {
+    AggregateRow,
+    CallSearchItem,
+    CallSections,
+    EmployeeCandidate,
+    LookupItem,
+    LookupKind,
+} from '../analytics/analytics-results';
+import type { AggregationSpec } from '../analytics/aggregation-spec.value-object';
+import type { CallFilter } from '../analytics/call-filter.value-object';
+import type { CallSectionsSpec } from '../analytics/call-sections-spec.value-object';
+import type { OrgSnapshot } from '../analytics/org-snapshot';
+import type { SearchSpec } from '../analytics/search-spec.value-object';
+
+/** Только чтение локального хранилища; HTTP к VocalAI и запись не используются. */
+export interface CallAnalyticsQueryPort {
+    aggregate(
+        filter: CallFilter,
+        spec: AggregationSpec,
+        org: OrgSnapshot | null,
+    ): Promise<{ rows: AggregateRow[]; totals: AggregateRow; totalRows: number }>;
+    search(
+        filter: CallFilter,
+        spec: SearchSpec,
+    ): Promise<{ calls: CallSearchItem[]; total: number }>;
+    getSections(callId: CallId, spec: CallSectionsSpec): Promise<CallSections | null>;
+    findEmployees(query: string, limit: number): Promise<EmployeeCandidate[]>;
+    /** Есть ли среди звонков хоть один сотрудник с ключом из списка (email lower-case). */
+    anyEmployeeKnown(keys: readonly string[]): Promise<boolean>;
+    lookupReference(
+        kind: Exclude<LookupKind, 'employee' | 'department'>,
+        query: string,
+        projectId: string | undefined,
+        limit: number,
+    ): Promise<LookupItem[]>;
+    unsupportedProblemRuleProjects(
+        filter: CallFilter,
+    ): Promise<{ projectId: string; title: string }[]>;
+}
+
+export const CALL_ANALYTICS_QUERY_PORT = Symbol('CallAnalyticsQueryPort');

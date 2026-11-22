@@ -8,7 +8,7 @@ import { SKILL_BADGE_CLASS, SKILL_STATUS_LABEL } from '@/lib/status-labels'
 import { skillErrorMessage, useChangeSkillStatus } from '../model/use-change-skill-status'
 
 /* The transition buttons are named by the target status; "rework" always comes first, as in the design */
-const ACTION_LABEL: Record<SkillStatus, string> = {
+export const ACTION_LABEL: Record<SkillStatus, string> = {
   planned: 'Запланировано',
   in_dev: 'В разработку',
   testing: 'На тестирование',
@@ -18,7 +18,7 @@ const ACTION_LABEL: Record<SkillStatus, string> = {
 
 const time = (iso: string) => new Date(iso).getTime()
 
-function Undo() {
+export function Undo() {
   return (
     <svg aria-hidden="true" viewBox="0 0 24 24" className="size-[18px]" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
       <path d="M9 14 4 9l5-5" />
@@ -27,7 +27,7 @@ function Undo() {
   )
 }
 
-function ArrowRight() {
+export function ArrowRight() {
   return (
     <svg aria-hidden="true" viewBox="0 0 24 24" className="size-[18px]" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
       <path d="M5 12h14" />

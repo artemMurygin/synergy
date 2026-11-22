@@ -1,11 +1,19 @@
 import { useMemo, useState } from 'react'
 import { Button } from '@/components/ui/button'
-import { groupByStatus, RoadmapBoard } from '@/features/catalog'
+import { SegmentedControl } from '@/components/ui/segmented-control'
+import { AgentLanesBoard, groupByAgent, groupByStatus, RoadmapBoard } from '@/features/catalog'
+import { SkillPanel, useSkillPanelParam } from '@/features/skills'
 import { controlClass } from '@/components/ui/form-field'
 import { SELECT_CHEVRON_STYLE, selectArrowClass } from '@/components/ui/select'
 import type { Catalog } from '@/lib/schemas'
 import { cn } from '@/lib/utils'
 import { useCatalog } from './use-catalog'
+import { useViewParam } from './use-view-param'
+
+const VIEW_OPTIONS = [
+  { value: 'skills', label: 'По навыкам' },
+  { value: 'agents', label: 'По агентам' }
+] as const
 
 const ALL = ''
 
@@ -106,7 +114,10 @@ export function RoadmapPage() {
   const query = useCatalog()
   const [productId, setProductId] = useState(ALL)
   const catalog = query.data
+  const { view, setView } = useViewParam()
+  const { hrefFor, linkState } = useSkillPanelParam()
   const groups = useMemo(() => (catalog ? groupByStatus(catalog, productId || undefined) : []), [catalog, productId])
+  const agentGroups = useMemo(() => (catalog ? groupByAgent(catalog, productId || undefined) : []), [catalog, productId])
   return (
     <section className="flex flex-col gap-4 min-[768px]:gap-6">
       <header className="flex flex-col gap-1 min-[768px]:gap-1.5">
@@ -123,10 +134,21 @@ export function RoadmapPage() {
         <ErrorState onRetry={() => void query.refetch()} />
       ) : (
         <>
-          <ProductFilter products={catalog.products} value={productId} onChange={setProductId} />
-          <RoadmapBoard groups={groups} />
+          <div className="flex flex-col gap-4 min-[768px]:flex-row min-[768px]:items-center min-[768px]:justify-between">
+            <SegmentedControl
+              aria-label="Вид роадмапа"
+              options={VIEW_OPTIONS}
+              value={view}
+              onChange={setView}
+              className="min-[768px]:w-auto"
+              fullWidth
+            />
+            <ProductFilter products={catalog.products} value={productId} onChange={setProductId} />
+          </div>
+          {view === 'agents' ? <AgentLanesBoard groups={agentGroups} skillHref={hrefFor} linkState={linkState} /> : <RoadmapBoard groups={groups} skillHref={hrefFor} linkState={linkState} />}
         </>
       )}
+      <SkillPanel />
     </section>
   )
 }

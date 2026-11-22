@@ -207,7 +207,11 @@ export class FakeUserDirectory extends UserDirectoryPort {
 
     developerIds: string[] = [];
 
+    adminIds: string[] = [];
+
     developersRequested = 0;
+
+    adminsRequested = 0;
 
     failure: Error | null = null;
 
@@ -215,6 +219,12 @@ export class FakeUserDirectory extends UserDirectoryPort {
         this.developersRequested += 1;
         if (this.failure !== null) return Promise.reject(this.failure);
         return Promise.resolve([...this.developerIds]);
+    }
+
+    listActiveAdminIds(): Promise<string[]> {
+        this.adminsRequested += 1;
+        if (this.failure !== null) return Promise.reject(this.failure);
+        return Promise.resolve([...this.adminIds]);
     }
 
     findFullNameById(userId: string): Promise<string | null> {

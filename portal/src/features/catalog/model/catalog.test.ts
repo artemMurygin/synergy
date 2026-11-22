@@ -7,7 +7,7 @@ import { createTestClient, json, queryWrapper, stubFetch } from '@/test/helpers'
 import { catalogFixture } from './catalog.fixtures'
 import { catalogQuery } from './catalog.queries'
 import { useSetProductDepartments } from './use-set-product-departments'
-import { groupByStatus, selectAgent } from './roadmap'
+import { groupByAgent, groupByStatus, selectAgent } from './roadmap'
 
 beforeEach(() => {
   useSessionStore.setState(useSessionStore.getInitialState())
@@ -66,6 +66,37 @@ describe('groupByStatus', () => {
 
   it('returns empty groups for a product without agents', () => {
     expect(groupByStatus(catalogFixture, 'p-web').every((g) => g.skills.length === 0)).toBe(true)
+  })
+})
+
+describe('groupByAgent', () => {
+  it('makes one group per agent, also for an agent of two products, sorted by name (ru)', () => {
+    expect(groupByAgent(catalogFixture).map((g) => g.agent.name)).toEqual(['Ассистент', 'Аналитик звонков'].sort((a, b) => a.localeCompare(b, 'ru')))
+  })
+
+  it('counts skills per status, launched and total', () => {
+    const g = groupByAgent(catalogFixture).find((x) => x.agent.id === 'a-assistant')!
+    expect(g.products.map((p) => p.name)).toEqual(['Control Center', 'Telegram-бот'])
+    expect(g.status).toBe('working')
+    expect(g.total).toBe(2)
+    expect(g.launched).toBe(1)
+    expect(g.skillsByStatus.planned.map((s) => s.id)).toEqual(['s2'])
+    expect(g.skillsByStatus.launched[0]).toMatchObject({ id: 's1', agent: { id: 'a-assistant' } })
+    expect(g.skillsByStatus.testing).toEqual([])
+  })
+
+  it('keeps the agents of the chosen product only', () => {
+    expect(groupByAgent(catalogFixture, 'p-tg').map((g) => g.agent.id)).toEqual(['a-assistant'])
+    expect(groupByAgent(catalogFixture, 'p-web')).toEqual([])
+  })
+
+  it('keeps an agent without skills as 0 of 0', () => {
+    const empty = { ...catalogFixture.products[0]!.agents[1]!, id: 'a-empty', name: 'Пустой', skills: [] }
+    const catalog = { products: [{ ...catalogFixture.products[0]!, agents: [empty] }] }
+    const g = groupByAgent(catalog)[0]!
+    expect(g.total).toBe(0)
+    expect(g.launched).toBe(0)
+    expect(Object.values(g.skillsByStatus).every((l) => l.length === 0)).toBe(true)
   })
 })
 

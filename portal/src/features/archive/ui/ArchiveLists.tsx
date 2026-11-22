@@ -11,8 +11,8 @@ import { restoreErrorMessage, useRestoreAgent, useRestoreSkill } from '../model/
 type ArchivedAgent = Archive['agents'][number]
 type ArchivedSkill = Archive['skills'][number]
 
-const AGENT_COLUMNS = 'lg:grid-cols-[minmax(0,1fr)_220px_140px_190px]'
-const SKILL_COLUMNS = 'lg:grid-cols-[minmax(0,1fr)_220px_150px_140px_190px]'
+const AGENT_COLUMNS = '@min-[1000px]:grid-cols-[minmax(0,1fr)_220px_140px_190px]'
+const SKILL_COLUMNS = '@min-[1000px]:grid-cols-[minmax(0,1fr)_220px_150px_140px_190px]'
 
 const productNames = (products: ProductRef[]) => products.map((p) => p.name).join(', ')
 
@@ -50,12 +50,12 @@ const SparklesGlyph = ({ className }: { className?: string }) => (
 )
 
 function IconBox({ children }: { children: ReactNode }) {
-  return <span className="hidden size-9 shrink-0 items-center justify-center rounded-md bg-surface-sunken text-ink-60 lg:flex">{children}</span>
+  return <span className="hidden size-9 shrink-0 items-center justify-center rounded-md bg-surface-sunken text-ink-60 @min-[1000px]:flex">{children}</span>
 }
 
 function RestoreButton({ pending, onClick, label }: { pending: boolean; onClick: () => void; label: string }) {
   return (
-    <Button variant="outline" size="sm" disabled={pending} onClick={onClick} aria-label={`Восстановить: ${label}`} className="max-lg:h-11 max-lg:w-full lg:w-[178px]">
+    <Button variant="outline" size="sm" disabled={pending} onClick={onClick} aria-label={`Восстановить: ${label}`} className="@max-[999px]:h-11 @max-[999px]:w-full @min-[1000px]:w-[178px]">
       <Glyph>
         <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
         <path d="M3 3v5h5" />
@@ -65,13 +65,13 @@ function RestoreButton({ pending, onClick, label }: { pending: boolean; onClick:
   )
 }
 
-const DATE_CLASS = 'text-[13px] font-medium text-ink-60 max-lg:text-xs max-lg:font-normal'
-const ROW_CLASS = 'flex flex-col gap-2 border-b border-border px-4 py-3.5 last:border-b-0 lg:grid lg:items-center lg:gap-4 lg:px-5 lg:py-0 lg:h-[68px]'
+const DATE_CLASS = 'text-[13px] font-medium text-ink-60 @max-[999px]:text-xs @max-[999px]:font-normal'
+const ROW_CLASS = 'flex flex-col gap-2 border-b border-border px-4 py-3.5 last:border-b-0 @min-[1000px]:grid @min-[1000px]:items-center @min-[1000px]:gap-4 @min-[1000px]:px-5 @min-[1000px]:py-0 @min-[1000px]:h-[68px]'
 
 function ArchivedDate({ iso }: { iso: string }) {
   return (
     <p className={DATE_CLASS}>
-      <span className="lg:hidden">в архиве с </span>
+      <span className="@min-[1000px]:hidden">в архиве с </span>
       {formatDate(iso)}
     </p>
   )
@@ -88,7 +88,7 @@ function ListHead({ title, count }: { title: string; count: number }) {
 
 function TableHead({ columns, labels }: { columns: string; labels: string[] }) {
   return (
-    <div aria-hidden="true" className={cn('hidden h-[34px] items-center gap-4 bg-surface-alt px-5 text-[11px] font-bold uppercase tracking-wide text-ink-60 lg:grid', columns)}>
+    <div aria-hidden="true" className={cn('hidden h-[34px] items-center gap-4 bg-surface-alt px-5 text-[11px] font-bold uppercase tracking-wide text-ink-60 @min-[1000px]:grid', columns)}>
       {labels.map((label, i) => (
         <span key={label || String(i)}>{label}</span>
       ))}
@@ -110,20 +110,20 @@ function AgentRow({ agent }: { agent: ArchivedAgent }) {
   const restore = useRestoreAgent()
   return (
     <li className={cn(ROW_CLASS, AGENT_COLUMNS)}>
-      <div className="flex min-w-0 items-center gap-3 max-lg:contents">
+      <div className="flex min-w-0 items-center gap-3 @max-[999px]:contents">
         <IconBox>
           <BotGlyph />
         </IconBox>
-        <div className="flex min-w-0 flex-col gap-0.5 max-lg:contents">
-          <p className="text-[15px] font-semibold leading-[18px] text-ink max-lg:order-1">{agent.name}</p>
-          <p className="text-xs text-ink-60 max-lg:order-3 max-lg:text-[13px] max-lg:font-medium max-lg:text-ink-80">{skillsBackText(agent.skillsCount)}</p>
+        <div className="flex min-w-0 flex-col gap-0.5 @max-[999px]:contents">
+          <p className="text-[15px] font-semibold leading-[18px] text-ink @max-[999px]:order-1">{agent.name}</p>
+          <p className="text-xs text-ink-60 @max-[999px]:order-3 @max-[999px]:text-[13px] @max-[999px]:font-medium @max-[999px]:text-ink-80">{skillsBackText(agent.skillsCount)}</p>
         </div>
       </div>
-      <p className="text-[13px] font-medium text-ink-60 max-lg:order-2 max-lg:font-normal">{productNames(agent.products)}</p>
-      <div className="max-lg:order-4">
+      <p className="text-[13px] font-medium text-ink-60 @max-[999px]:order-2 @max-[999px]:font-normal">{productNames(agent.products)}</p>
+      <div className="@max-[999px]:order-4">
         <ArchivedDate iso={agent.archivedAt} />
       </div>
-      <div className="max-lg:order-5">
+      <div className="@max-[999px]:order-5">
         <RestoreButton pending={restore.isPending} onClick={() => restore.mutate(agent.id)} label={agent.name} />
         {restore.isError ? <p role="alert" className="mt-1 text-xs text-brand-red">{restoreErrorMessage(restore.error)}</p> : null}
       </div>
@@ -140,12 +140,12 @@ function SkillRow({ skill, failed, onRestore, pending }: { skill: ArchivedSkill;
         </IconBox>
         <p className="text-[15px] font-semibold leading-[18px] text-ink">{skill.name}</p>
       </div>
-      <div className="flex min-w-0 flex-col gap-0.5 max-lg:flex-row max-lg:flex-wrap max-lg:gap-x-1">
-        <p className="text-[13px] font-medium text-ink max-lg:font-normal max-lg:text-ink-60">{skill.agent.name}</p>
-        <span aria-hidden="true" className="hidden text-[13px] text-ink-60 max-lg:inline">·</span>
-        <p className="text-xs text-ink-60 max-lg:text-[13px]">{productNames(skill.products)}</p>
+      <div className="flex min-w-0 flex-col gap-0.5 @max-[999px]:flex-row @max-[999px]:flex-wrap @max-[999px]:gap-x-1">
+        <p className="text-[13px] font-medium text-ink @max-[999px]:font-normal @max-[999px]:text-ink-60">{skill.agent.name}</p>
+        <span aria-hidden="true" className="hidden text-[13px] text-ink-60 @max-[999px]:inline">·</span>
+        <p className="text-xs text-ink-60 @max-[999px]:text-[13px]">{productNames(skill.products)}</p>
       </div>
-      <div className="flex items-center justify-between max-lg:gap-2 lg:contents">
+      <div className="flex items-center justify-between @max-[999px]:gap-2 @min-[1000px]:contents">
         <div>
           <Badge tone="neutral" className={SKILL_BADGE_CLASS[skill.status]}>
             {SKILL_STATUS_LABEL[skill.status]}
@@ -188,7 +188,7 @@ export function ArchiveLists({ archive }: { archive: Archive }) {
   }
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="@container flex flex-col gap-6">
       <section aria-label="Архивные агенты" className="flex flex-col gap-3">
         <ListHead title="Агенты" count={agents.length} />
         {agents.length === 0 ? (

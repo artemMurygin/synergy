@@ -84,6 +84,23 @@ describe('PurgeExpiredFilesUseCase', () => {
         expect(files.save).toHaveBeenCalledTimes(1);
     });
 
+    it('does not delete a pinned file, even one pinned after the selection', async () => {
+        const pinned = seed('application/pdf');
+        pinned.pin(NOW);
+        const raced = seed('application/pdf');
+        files.findExpired.mockImplementationOnce(() => {
+            raced.pin(NOW);
+            return Promise.resolve([raced]);
+        });
+
+        const result = await purge.execute(daysAfter(NOW, 365));
+
+        expect(result).toEqual({ deleted: 0, failed: 0 });
+        expect(storage.delete).not.toHaveBeenCalled();
+        expect(files.byId.get(pinned.id)?.status).toBe('active');
+        expect(files.byId.get(raced.id)?.status).toBe('active');
+    });
+
     it('deletes a recording one day after its hold was released', async () => {
         const file = seed('audio/mpeg');
         file.releaseHold(daysAfter(NOW, 1), policy);

@@ -38,7 +38,8 @@ export class ChangePasswordUseCase {
         next: string,
     ): Promise<TokenPair> {
         return this.tx.run(async () => {
-            const user = await this.users.findById(userId);
+            // The user row before the session: the lock order of the reset and the dismissal.
+            const user = await this.users.findByIdForUpdate(userId);
             if (user?.canSignIn() !== true) throw new InvalidCredentialsError();
             const session = await this.sessions.findByIdForUpdate(sessionId);
             const presented = session?.userId === userId ? session.activeToken() : null;

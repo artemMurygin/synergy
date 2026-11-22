@@ -1,0 +1,4 @@
+{
+  "url": "https://api.example.com/files/f1/content?token=abc",
+  "expiresAt": "2026-11-06T10:05:00.000Z"
+}

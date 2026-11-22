@@ -67,6 +67,12 @@ export class SlonikUserRepository extends UserRepository {
         return row === null ? null : toUser(row);
     }
 
+    async findByIdForUpdate(id: string): Promise<User | null> {
+        const row = await this.tx.executor().maybeOne(sql.unsafe`
+            SELECT ${COLUMNS} FROM auth_users WHERE id = ${id} FOR UPDATE`);
+        return row === null ? null : toUser(row);
+    }
+
     async save(user: User): Promise<void> {
         try {
             await this.tx.executor().query(sql.unsafe`

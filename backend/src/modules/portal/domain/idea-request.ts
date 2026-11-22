@@ -3,8 +3,13 @@ import { ArgumentInvalidError } from '../../../shared/errors';
 import {
     RequestAlreadyDecidedError,
     RequestAlreadyTakenError,
+    RequestAttachmentNotFoundError,
+    RequestAttachmentNotOwnedError,
     RequestNotTakenError,
 } from './errors';
+import type { IdeaDetails } from './idea-details';
+import type { ProcessText } from './process-text';
+import type { RequestAttachments } from './request-attachments';
 import { RejectReason } from './reject-reason';
 import { RequestDecision, type RequestStatusKind } from './request-decision';
 import type { EffortHours } from './effort-hours';
@@ -16,7 +21,10 @@ export class InvalidIdeaRequestError extends ArgumentInvalidError {}
 export interface IdeaRequestProps {
     authorId: string;
     title: RequestTitle;
-    description: string;
+    currentProcess: ProcessText;
+    /** null у заявок, поданных до расширения анкеты. */
+    details: IdeaDetails | null;
+    attachments: RequestAttachments;
     frequency: Frequency;
     minutesPerRun: number;
     peopleCount: number;
@@ -27,7 +35,10 @@ export interface CreateIdeaRequestInput {
     id: string;
     authorId: string;
     title: RequestTitle;
-    description: string;
+    currentProcess: ProcessText;
+    /** Новая заявка всегда с полной анкетой. */
+    details: IdeaDetails;
+    attachments: RequestAttachments;
     frequency: Frequency;
     minutesPerRun: number;
     peopleCount: number;
@@ -50,7 +61,9 @@ export class IdeaRequest extends AggregateRoot<IdeaRequestProps> {
             props: {
                 authorId: input.authorId,
                 title: input.title,
-                description: input.description,
+                currentProcess: input.currentProcess,
+                details: input.details,
+                attachments: input.attachments,
                 frequency: input.frequency,
                 minutesPerRun: input.minutesPerRun,
                 peopleCount: input.peopleCount,
@@ -71,8 +84,16 @@ export class IdeaRequest extends AggregateRoot<IdeaRequestProps> {
         return this.props.title;
     }
 
-    get description(): string {
-        return this.props.description;
+    get currentProcess(): ProcessText {
+        return this.props.currentProcess;
+    }
+
+    get details(): IdeaDetails | null {
+        return this.props.details;
+    }
+
+    get attachments(): RequestAttachments {
+        return this.props.attachments;
     }
 
     get frequency(): Frequency {
@@ -93,6 +114,16 @@ export class IdeaRequest extends AggregateRoot<IdeaRequestProps> {
 
     get statusKind(): RequestStatusKind {
         return this.props.decision.kind;
+    }
+
+    /** Автор убирает своё вложение; в любом статусе заявки. */
+    removeAttachment(actorId: string, fileId: string): void {
+        if (actorId !== this.props.authorId) throw new RequestAttachmentNotOwnedError(fileId);
+        if (!this.props.attachments.includes(fileId)) {
+            throw new RequestAttachmentNotFoundError(fileId);
+        }
+        this.props.attachments = this.props.attachments.without(fileId);
+        this.touch();
     }
 
     /** Взять в работу: только из `new`. */
@@ -141,9 +172,6 @@ export class IdeaRequest extends AggregateRoot<IdeaRequestProps> {
     }
 
     validate(): void {
-        if (this.props.description.trim().length === 0) {
-            throw new InvalidIdeaRequestError('Request description must not be empty');
-        }
         assertPositiveInteger(this.props.minutesPerRun, 'minutesPerRun');
         assertPositiveInteger(this.props.peopleCount, 'peopleCount');
     }

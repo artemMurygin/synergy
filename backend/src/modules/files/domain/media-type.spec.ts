@@ -34,6 +34,13 @@ describe('MediaType', () => {
         expect(MediaType.of(mime).kind).toBe('recording');
     });
 
+    it.each([['image/png'], ['image/jpeg'], ['image/jpg'], ['image/webp']])(
+        'treats %s as an image',
+        (mime) => {
+            expect(MediaType.of(mime).kind).toBe('image');
+        },
+    );
+
     it('normalises case and drops parameters', () => {
         expect(MediaType.of('Text/CSV; charset=utf-8').mime).toBe('text/csv');
     });
@@ -42,7 +49,9 @@ describe('MediaType', () => {
         ['application/x-msdownload'],
         ['application/zip'],
         ['application/x-cfb'],
-        ['image/png'],
+        ['image/gif'],
+        ['image/svg+xml'],
+        ['image/heic'],
         [''],
     ])('rejects %j outside the allow list', (mime) => {
         expect(() => MediaType.of(mime)).toThrow(UnsupportedMediaTypeError);
@@ -50,7 +59,8 @@ describe('MediaType', () => {
 
     it('reports whether a mime is allowed', () => {
         expect(MediaType.isAllowed('application/pdf')).toBe(true);
-        expect(MediaType.isAllowed('image/png')).toBe(false);
+        expect(MediaType.isAllowed('image/png')).toBe(true);
+        expect(MediaType.isAllowed('image/gif')).toBe(false);
     });
 
     it('exposes every allowed type with its kind', () => {

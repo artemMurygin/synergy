@@ -1,5 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
-import type { DownloadLink } from '../../application/create-download-link.use-case';
+import type { DownloadLink } from '../../application/download-link';
 import type { StoredFileView } from '../../application/stored-file-view';
 import { FILE_KINDS, type FileKind } from '../../domain/file-kind';
 import { STORED_FILE_STATUSES, type StoredFileStatus } from '../../domain/stored-file';
@@ -42,6 +42,11 @@ export class StoredFileResponse {
     @ApiProperty({ type: String, nullable: true, example: null })
     readonly deletedAt: string | null;
 
+    @ApiProperty({
+        description: 'Pinned to an entity: stored indefinitely, deleted via the entity',
+    })
+    readonly pinned: boolean;
+
     constructor(view: StoredFileView) {
         this.id = view.id;
         this.name = view.name;
@@ -53,6 +58,7 @@ export class StoredFileResponse {
         this.uploadedAt = view.uploadedAt.toISOString();
         this.expiresAt = view.expiresAt?.toISOString() ?? null;
         this.deletedAt = view.deletedAt?.toISOString() ?? null;
+        this.pinned = view.pinned;
     }
 }
 

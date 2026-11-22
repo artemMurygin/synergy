@@ -44,7 +44,7 @@ sequenceDiagram
     participant DB as PostgreSQL (ParadeDB)
     App->>M: migrate(POSTGRES_URL)
     M->>DB: pg_advisory_lock, schema_migrations
-    loop 044..048
+    loop 047..051
         M->>DB: BEGIN; SQL файла; INSERT schema_migrations; COMMIT
         DB-->>M: ошибка (нет pg_search) → ROLLBACK, старт падает
     end

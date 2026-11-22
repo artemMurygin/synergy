@@ -1,10 +1,10 @@
 import { cleanup, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { Link, MemoryRouter, Route, Routes } from 'react-router'
+import { Link, MemoryRouter, Route, Routes, useLocation } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useSessionStore } from '@/features/auth'
 import { catalogFixture } from '@/features/catalog/model/catalog.fixtures'
-import { createTestClient, json, queryWrapper, stubFetch } from '@/test/helpers'
+import { createTestClient, json, queryWrapper, skillFixture, stubFetch, type FetchCall } from '@/test/helpers'
 import { RoadmapPage } from './RoadmapPage'
 
 beforeEach(() => {
@@ -16,11 +16,21 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-function renderPage() {
+function Loc() {
+  const l = useLocation()
+  return <output data-testid="loc">{l.pathname + l.search}</output>
+}
+
+const detail = { ...skillFixture, id: 's1', name: 'Сводка встречи', status: 'launched' as const, nextStatuses: [], requests: null }
+const withDetail = (call: FetchCall) => (call.path === '/portal/skills/s1' ? json(detail) : json(catalogFixture))
+const loc = () => screen.getByTestId('loc').textContent
+
+function renderPage(entry = '/roadmap') {
   const Wrapper = queryWrapper(createTestClient())
   render(
     <Wrapper>
-      <MemoryRouter initialEntries={['/roadmap']}>
+      <MemoryRouter initialEntries={[entry]}>
+        <Loc />
         <Routes>
           <Route path="/roadmap" element={<RoadmapPage />} />
           <Route path="/catalog/agents/:id" element={<Link to="/roadmap">agent card</Link>} />
@@ -49,16 +59,63 @@ describe('RoadmapPage', () => {
     const links = screen.getAllByRole('link', { name: /Сводка встречи/ })
     expect(links).toHaveLength(1)
     const link = within(group('Запущено')).getByRole('link', { name: /Сводка встречи/ })
-    expect(link.getAttribute('href')).toBe('/catalog/agents/a-assistant')
+    expect(link.getAttribute('href')).toBe('/roadmap?skill=s1')
     expect(within(link).getByText('Ассистент')).toBeTruthy()
     expect(within(link).getByText('Control Center, Telegram-бот')).toBeTruthy()
   })
 
-  it('opens the agent card from a skill', async () => {
+  it('opens the skill panel from a skill and keeps the product filter', async () => {
+    stubFetch(withDetail)
+    renderPage()
+    await screen.findByRole('region', { name: 'Запущено' })
+    const filter = screen.getByRole('group', { name: 'Продукт' })
+    await userEvent.click(within(filter).getByRole('button', { name: 'Telegram-бот' }))
+    await userEvent.click(screen.getByRole('link', { name: /Сводка встречи/ }))
+    expect(loc()).toBe('/roadmap?skill=s1')
+    expect(await screen.findByRole('dialog', { name: 'Сводка встречи' })).toBeTruthy()
+    expect(within(screen.getByRole('group', { name: 'Продукт' })).getByRole('button', { name: 'Telegram-бот' }).getAttribute('aria-pressed')).toBe('true')
+  })
+
+  it('goes to the agent card from the panel', async () => {
+    stubFetch(withDetail)
+    renderPage('/roadmap?skill=s1')
+    const dialog = await screen.findByRole('dialog', { name: 'Сводка встречи' })
+    await userEvent.click(within(dialog).getByRole('link', { name: /Ассистент/ }))
+    expect(await screen.findByText('agent card')).toBeTruthy()
+  })
+
+  it('shows "По навыкам" by default and switches to the agent lanes with ?view=agents, keeping the filter', async () => {
     stubFetch(() => json(catalogFixture))
     renderPage()
-    await userEvent.click(await screen.findByRole('link', { name: /Разбор звонка/ }))
-    expect(await screen.findByText('agent card')).toBeTruthy()
+    await screen.findByRole('region', { name: 'Запущено' })
+    const sw = screen.getByRole('group', { name: 'Вид роадмапа' })
+    expect(within(sw).getByRole('button', { name: 'По навыкам' }).getAttribute('aria-pressed')).toBe('true')
+    await userEvent.click(within(screen.getByRole('group', { name: 'Продукт' })).getByRole('button', { name: 'Telegram-бот' }))
+    await userEvent.click(within(sw).getByRole('button', { name: 'По агентам' }))
+    expect(loc()).toBe('/roadmap?view=agents')
+    expect(screen.getByTestId('agent-lanes')).toBeTruthy()
+    expect(screen.queryByRole('region', { name: 'Запущено' })).toBeNull()
+    expect(screen.queryByText('Аналитик звонков')).toBeNull()
+    expect(within(screen.getByTestId('agent-lanes')).getByRole('link', { name: 'Ассистент' })).toBeTruthy()
+    await userEvent.click(within(sw).getByRole('button', { name: 'По навыкам' }))
+    expect(loc()).toBe('/roadmap')
+    expect(await screen.findByRole('region', { name: 'Запущено' })).toBeTruthy()
+  })
+
+  it('opens /roadmap?view=agents&skill=s1 with the lanes and the panel', async () => {
+    stubFetch(withDetail)
+    renderPage('/roadmap?view=agents&skill=s1')
+    expect(await screen.findByRole('dialog', { name: 'Сводка встречи' })).toBeTruthy()
+    expect(await screen.findByTestId('agent-lanes')).toBeTruthy()
+  })
+
+  it('a skill in the lanes opens the panel and keeps view=agents', async () => {
+    stubFetch(withDetail)
+    renderPage('/roadmap?view=agents')
+    const lanes = await screen.findByTestId('agent-lanes')
+    await userEvent.click(within(lanes).getByRole('link', { name: /Сводка встречи/ }))
+    expect(loc()).toBe('/roadmap?view=agents&skill=s1')
+    expect(await screen.findByRole('dialog', { name: 'Сводка встречи' })).toBeTruthy()
   })
 
   it('shows an empty group', async () => {

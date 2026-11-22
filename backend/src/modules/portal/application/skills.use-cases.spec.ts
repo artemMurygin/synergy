@@ -8,7 +8,7 @@ import { CreateSkillUseCase } from './create-skill.use-case';
 import { ListSkillsUseCase } from './list-skills.use-case';
 import type { Agent } from '../domain/agent';
 import { toSkillView } from './skill-view';
-import { createPortalFixture, type PortalFixture } from './test-doubles';
+import { createPortalFixture, sampleIdeaFields, type PortalFixture } from './test-doubles';
 import { EffortHours } from '../domain/effort-hours';
 
 interface Setup extends PortalFixture {
@@ -139,7 +139,7 @@ describe('ListSkillsUseCase', () => {
                 id,
                 authorId: 'u',
                 title: RequestTitle.of('T'),
-                description: 'D',
+                ...sampleIdeaFields(),
                 frequency: Frequency.of(1, 'day'),
                 minutesPerRun: 1,
                 peopleCount: 1,

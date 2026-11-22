@@ -2,7 +2,7 @@
 
 ## Scope
 
-Только слой хранения backend: миграции PostgreSQL `044`–`048` для ядра каталога и поисковых документов, расширения `vector` и `pg_search`, образ dev-БД. Кода приложения (domain, application, infrastructure, interface) в этом change нет: таблицы пишет и читает загрузчик следующего change в модуле `backend/src/modules/price-policy-rag/` (design.md D2).
+Только слой хранения backend: миграции PostgreSQL `047`–`051` для ядра каталога и поисковых документов, расширения `vector` и `pg_search`, образ dev-БД. Кода приложения (domain, application, infrastructure, interface) в этом change нет: таблицы пишет и читает загрузчик следующего change в модуле `backend/src/modules/price-policy-rag/` (design.md D2).
 
 ---
 
@@ -14,22 +14,22 @@
 
 | Name | Status | Миграция (файл) | Ключевые поля | Назначение |
 |---|---|---|---|---|
-| program_levels | new | `backend/db/migrations/045_catalog_dictionaries.sql` | id, code, name | уровни программ (seed 6) |
-| study_formats | new | `045_catalog_dictionaries.sql` | id, code, name | формы обучения программ и курсов (seed 12 + 12) |
-| admission_bases | new | `045_catalog_dictionaries.sql` | id, code, name | базы поступления (seed 4) |
-| course_kinds | new | `045_catalog_dictionaries.sql` | id, code, name | виды курсов (seed 10) |
-| organisation | new | `backend/db/migrations/046_catalog_programs.sql` | id, name, notes | вузы и держатели курсов |
-| qualification_project | new | `046_catalog_programs.sql` | id, faculty, name, price, … , notes | курсы проекта «Квалификация» |
-| program_info | new | `046_catalog_programs.sql` | id + 15 разделов | описание программы |
-| programs | new | `046_catalog_programs.sql` | id, organization_id, program_level_id, …, program_info_id, notes | программа |
-| program_offers | new | `046_catalog_programs.sql` | id, program_id, study_format_id, admission_base_id, duration, notes | вариант обучения |
-| offer_prices | new | `046_catalog_programs.sql` | id, offer_id, period, kind, amount | цена варианта |
-| course_info | new | `backend/db/migrations/047_catalog_courses.sql` | id + 11 разделов | описание курса |
-| courses | new | `047_catalog_courses.sql` | id, organization_id, course_kind_id, name, …, course_info_id, notes | курс |
-| course_offers | new | `047_catalog_courses.sql` | id, course_id, tariff, study_format_id, duration, hours, notes | тариф/вариант курса |
-| course_prices | new | `047_catalog_courses.sql` | id, course_offer_id, kind, amount | цена варианта курса |
-| search_documents | new | `backend/db/migrations/048_catalog_search_documents.sql` | (owner_type, owner_id) PK, summary, content_hash, search_tsv, embedding vector(1536), embedding_model, updated_at | поисковый документ, индексы ParadeDB и HNSW |
-| extensions vector, pg_search | new | `backend/db/migrations/044_catalog_extensions.sql` | — | расширения поиска |
+| program_levels | new | `backend/db/migrations/048_catalog_dictionaries.sql` | id, code, name | уровни программ (seed 6) |
+| study_formats | new | `048_catalog_dictionaries.sql` | id, code, name | формы обучения программ и курсов (seed 12 + 12) |
+| admission_bases | new | `048_catalog_dictionaries.sql` | id, code, name | базы поступления (seed 4) |
+| course_kinds | new | `048_catalog_dictionaries.sql` | id, code, name | виды курсов (seed 10) |
+| organisation | new | `backend/db/migrations/049_catalog_programs.sql` | id, name, notes | вузы и держатели курсов |
+| qualification_project | new | `049_catalog_programs.sql` | id, faculty, name, price, … , notes | курсы проекта «Квалификация» |
+| program_info | new | `049_catalog_programs.sql` | id + 15 разделов | описание программы |
+| programs | new | `049_catalog_programs.sql` | id, organization_id, program_level_id, …, program_info_id, notes | программа |
+| program_offers | new | `049_catalog_programs.sql` | id, program_id, study_format_id, admission_base_id, duration, notes | вариант обучения |
+| offer_prices | new | `049_catalog_programs.sql` | id, offer_id, period, kind, amount | цена варианта |
+| course_info | new | `backend/db/migrations/050_catalog_courses.sql` | id + 11 разделов | описание курса |
+| courses | new | `050_catalog_courses.sql` | id, organization_id, course_kind_id, name, …, course_info_id, notes | курс |
+| course_offers | new | `050_catalog_courses.sql` | id, course_id, tariff, study_format_id, duration, hours, notes | тариф/вариант курса |
+| course_prices | new | `050_catalog_courses.sql` | id, course_offer_id, kind, amount | цена варианта курса |
+| search_documents | new | `backend/db/migrations/051_catalog_search_documents.sql` | (owner_type, owner_id) PK, summary, content_hash, search_tsv, embedding vector(1536), embedding_model, updated_at | поисковый документ, индексы ParadeDB и HNSW |
+| extensions vector, pg_search | new | `backend/db/migrations/047_catalog_extensions.sql` | — | расширения поиска |
 
 Полные определения колонок — design.md D5, D7.
 

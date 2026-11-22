@@ -23,7 +23,7 @@ function basis(position: number): string {
     return vec(values);
 }
 
-describe.skipIf(adminUrl === undefined)('048_catalog_search_documents migration', () => {
+describe.skipIf(adminUrl === undefined)('051_catalog_search_documents migration', () => {
     const dbName = `catalog_sd_mig_${randomUUID().replace(/-/g, '').slice(0, 12)}`;
     let dbUrl: string;
     let client: Client;

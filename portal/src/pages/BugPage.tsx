@@ -46,11 +46,13 @@ export function BugPage() {
   // the catalog hides archived agents; until it is loaded the name stays plain text
   const agentArchived = !catalog.data || !selectAgent(catalog.data, bug.agent.id)
   return (
-    <BugDetails
-      bug={bug}
-      agentArchived={agentArchived}
-      actions={roles.includes('developer') ? <BugStatusActions bug={bug} /> : undefined}
-      comments={<CommentsSection subject="bugs" subjectId={id} />}
-    />
+    <div className="w-full max-w-[960px]">
+      <BugDetails
+        bug={bug}
+        agentArchived={agentArchived}
+        actions={roles.includes('developer') ? <BugStatusActions bug={bug} /> : undefined}
+        comments={<CommentsSection subject="bugs" subjectId={id} />}
+      />
+    </div>
   )
 }

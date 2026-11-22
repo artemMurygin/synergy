@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { apiClient, setAccessTokenProvider, type RequestOptions } from '@/lib/api-client'
+import { apiClient, setAccessTokenProvider, type RequestOptions, type UploadOptions } from '@/lib/api-client'
 import { ApiError } from '@/lib/errors'
 import { profileSchema, type Profile } from '@/lib/schemas'
 import { useSessionStore } from './model/session.store'
@@ -11,16 +11,19 @@ export type AuthErrorCode = 'INVALID_CREDENTIALS' | 'RATE_LIMITED' | 'UNAVAILABL
 export class AuthError extends Error {
   readonly code: AuthErrorCode
   readonly cause: ApiError
+  /** Seconds until a retry is allowed (RATE_LIMITED with a `Retry-After` header). */
+  readonly retryAfterSeconds?: number
 
   constructor(code: AuthErrorCode, cause: ApiError) {
     super(cause.message)
     this.name = 'AuthError'
     this.code = code
     this.cause = cause
+    if (code === 'RATE_LIMITED' && cause.retryAfterSeconds !== null) this.retryAfterSeconds = cause.retryAfterSeconds
   }
 }
 
-function toAuthError(error: unknown): unknown {
+export function toAuthError(error: unknown): unknown {
   if (!(error instanceof ApiError)) return error
   if (error.kind === 'unavailable') return new AuthError('UNAVAILABLE', error)
   if (error.kind === 'unauthorized') return new AuthError('INVALID_CREDENTIALS', error)
@@ -53,6 +56,11 @@ const coordinator = createRefreshCoordinator({
 /** A request to the API that refreshes the session once when the access token has expired. */
 export function authorizedRequest<T = undefined>(path: string, options?: RequestOptions<T>): Promise<T> {
   return coordinator.run(() => apiClient.request<T>(path, options))
+}
+
+/** An upload that refreshes the session once on an expired token and repeats the upload. */
+export function authorizedUpload<T>(path: string, form: FormData, options: UploadOptions<T>): Promise<T> {
+  return coordinator.run(() => apiClient.upload<T>(path, form, options))
 }
 
 export async function login(loginName: string, password: string): Promise<Profile> {

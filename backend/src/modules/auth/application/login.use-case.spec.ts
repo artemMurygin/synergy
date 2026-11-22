@@ -13,6 +13,7 @@ import {
     fakeHasher,
     fakeSettings,
     fakeTokens,
+    fakeTx,
 } from './test-doubles';
 
 function setup() {
@@ -30,16 +31,18 @@ function setup() {
             passwordChangedAt: NOW,
         }),
     );
+    const sessions = new FakeSessions();
     const useCase = new LoginUseCase(
         users,
-        new FakeSessions(),
+        sessions,
         fakeHasher,
         tokens.access as never,
         tokens.refresh as never,
         fakeClock,
         fakeSettings,
+        fakeTx,
     );
-    return { useCase, users, tokens };
+    return { useCase, users, sessions, tokens };
 }
 
 describe('LoginUseCase roles', () => {
@@ -71,5 +74,56 @@ describe('LoginUseCase dismissed employee', () => {
         await expect(useCase.execute('ivan', 'secret-pass')).rejects.toBeInstanceOf(
             InvalidCredentialsError,
         );
+    });
+});
+
+describe('LoginUseCase against a concurrent reset', () => {
+    function restored(hash: string, isActive = true) {
+        return User.restore({
+            id: 'u1',
+            login: Login.of('ivan'),
+            passwordHash: PasswordHash.of(hash),
+            mustChangePassword: true,
+            isActive,
+            createdAt: NOW,
+            passwordChangedAt: NOW,
+        });
+    }
+
+    it('locks the user row before saving the session, inside one transaction', async () => {
+        const { useCase, users, sessions } = setup();
+        const order: string[] = [];
+        users.findByIdForUpdate.mockImplementationOnce((id: string) => {
+            order.push(`user:${String(fakeTx.isInTransaction())}`);
+            return Promise.resolve(users.byId.get(id) ?? null);
+        });
+        sessions.save.mockImplementationOnce(() => {
+            order.push(`session:${String(fakeTx.isInTransaction())}`);
+            return Promise.resolve();
+        });
+
+        await useCase.execute('ivan', 'secret-pass');
+
+        expect(order).toEqual(['user:true', 'session:true']);
+    });
+
+    it('refuses the old password when a reset committed after the hash check', async () => {
+        const { useCase, users, sessions } = setup();
+        users.findByIdForUpdate.mockResolvedValueOnce(restored('hash:Temp-Secret-42'));
+
+        await expect(useCase.execute('ivan', 'secret-pass')).rejects.toBeInstanceOf(
+            InvalidCredentialsError,
+        );
+        expect(sessions.save).not.toHaveBeenCalled();
+    });
+
+    it('refuses when a dismissal committed after the hash check', async () => {
+        const { useCase, users, sessions } = setup();
+        users.findByIdForUpdate.mockResolvedValueOnce(restored('hash:secret-pass', false));
+
+        await expect(useCase.execute('ivan', 'secret-pass')).rejects.toBeInstanceOf(
+            InvalidCredentialsError,
+        );
+        expect(sessions.save).not.toHaveBeenCalled();
     });
 });

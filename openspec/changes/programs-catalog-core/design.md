@@ -2,7 +2,7 @@
 
 - Зачем нужен change — см. proposal.md, раздел Why. Состав сущностей и полей — `openspec/explore/catalog-core-decisions.md` (дальше «файл решений»). Этот документ его не меняет, а переводит в схему PostgreSQL.
 - Миграции: `backend/db/migrations/NNN_<name>.sql`, последняя — `043`. Мигратор (`src/database/postgres/migrator.ts`) применяет каждый файл в своей транзакции (`BEGIN … COMMIT`) через `pg` при старте приложения во всех окружениях, включая прод. Сиды из `db/seeds` применяются только вне production.
-- Тесты миграций: `src/database/postgres/*-migration.spec.ts`. Тест создаёт свою базу через `PROGRAMS_ETL_TEST_ADMIN_URL` (локальная PostgreSQL на 5432) и прогоняет `migrate()` целиком или `migrateBefore()`. Около 50 тестов применяют все миграции. Значит, после `044` им всем нужен сервер с `vector` и `pg_search`.
+- Тесты миграций: `src/database/postgres/*-migration.spec.ts`. Тест создаёт свою базу через `PROGRAMS_ETL_TEST_ADMIN_URL` (локальная PostgreSQL на 5432) и прогоняет `migrate()` целиком или `migrateBefore()`. Около 50 тестов применяют все миграции. Значит, после `047` им всем нужен сервер с `vector` и `pg_search`.
 - Миграции 004–011 старого programs ETL (таблицы `organization`, `program`, `offer`, `price`, `content_chunk` с `vector(1536)` и др.) удалены коммитом `56b3f8f`. На базах, где их когда-то применили, эти таблицы и расширение `vector` могут остаться. Имена новых таблиц с ними не пересекаются.
 - `backend/src/modules/price-policy-rag/` сейчас содержит только исследование источников (`schema-proposal.md`, `tabels-links/`). NestJS-модуля там нет.
 - Dev-БД в `backend/docker-compose.yml`: `pgvector/pgvector:pg17`, volume `pgdata`, порт 5433.
@@ -26,15 +26,15 @@
 
 ## Decisions
 
-### D1. Пять миграций, номера 044–048
+### D1. Пять миграций, номера 047–051
 
 | Файл | Содержимое |
 |---|---|
-| `044_catalog_extensions.sql` | `CREATE EXTENSION IF NOT EXISTS vector;` затем `CREATE EXTENSION IF NOT EXISTS pg_search;` (сначала `vector`, потому что `pg_search` от него зависит) |
-| `045_catalog_dictionaries.sql` | 4 справочника и seed (D4) |
-| `046_catalog_programs.sql` | `organisation`, `qualification_project`, `program_info`, `programs`, `program_offers`, `offer_prices` |
-| `047_catalog_courses.sql` | `course_info`, `courses`, `course_offers`, `course_prices` |
-| `048_catalog_search_documents.sql` | `search_documents`, индекс ParadeDB, HNSW |
+| `047_catalog_extensions.sql` | `CREATE EXTENSION IF NOT EXISTS vector;` затем `CREATE EXTENSION IF NOT EXISTS pg_search;` (сначала `vector`, потому что `pg_search` от него зависит) |
+| `048_catalog_dictionaries.sql` | 4 справочника и seed (D4) |
+| `049_catalog_programs.sql` | `organisation`, `qualification_project`, `program_info`, `programs`, `program_offers`, `offer_prices` |
+| `050_catalog_courses.sql` | `course_info`, `courses`, `course_offers`, `course_prices` |
+| `051_catalog_search_documents.sql` | `search_documents`, индекс ParadeDB, HNSW |
 
 Почему не одна миграция: расширения отделены, как просил пользователь («первая миграция ядра»). Остальное разбито по сущностям, чтобы группы tasks.md были маленькими и проверялись своим тестом. В шапке каждого файла — комментарий с назначением и строкой отката (`-- Откат: DROP TABLE …`), как в существующих миграциях.
 
@@ -61,7 +61,7 @@
 
 ### D4. Справочники и seed — в миграции, не в `db/seeds`
 
-Seed нужен и в проде: без него загрузчик не свяжет вариант с формой обучения. `db/seeds` в production не применяется, поэтому `INSERT` лежат в `045`.
+Seed нужен и в проде: без него загрузчик не свяжет вариант с формой обучения. `db/seeds` в production не применяется, поэтому `INSERT` лежат в `048`.
 
 **program_levels** (code — name):
 АСП — Аспирантура; БАК — Бакалавриат; МАГ — Магистратура; СПО — Среднее профессиональное образование; СПЦ — Специалитет; ОРД — Ординатура.
@@ -156,12 +156,12 @@ Seed нужен и в проде: без него загрузчик не свя
 
 ### D6. Расширения и окружения
 
-- Миграция `044` создаёт расширения, но установить их бинарники она не может. Требования по окружениям:
+- Миграция `047` создаёт расширения, но установить их бинарники она не может. Требования по окружениям:
 
 | Окружение | Что нужно | Кто делает |
 |---|---|---|
 | dev (`docker-compose`, 5433) | образ ParadeDB (D11) | этот change |
-| локальная тестовая БД (5432, `PROGRAMS_ETL_TEST_ADMIN_URL`) | на сервере установлены pgvector и `pg_search` (ParadeDB той же мажорной версии PostgreSQL), `shared_preload_libraries` содержит `pg_search`, сервер перезапущен | разработчик или инфраструктура, до применения `044` |
+| локальная тестовая БД (5432, `PROGRAMS_ETL_TEST_ADMIN_URL`) | на сервере установлены pgvector и `pg_search` (ParadeDB той же мажорной версии PostgreSQL), `shared_preload_libraries` содержит `pg_search`, сервер перезапущен | разработчик или инфраструктура, до применения `047` |
 | прод | то же: пакеты pgvector и `pg_search`, `shared_preload_libraries = 'pg_search'`, перезапуск. Роль мигратора может выполнить `CREATE EXTENSION` (суперпользователь), либо расширения заранее создаёт администратор | инфраструктура, до деплоя |
 
 - Проверка готовности на любом сервере: `SELECT name, default_version FROM pg_available_extensions WHERE name IN ('vector','pg_search');` — нужны обе строки, плюс `SHOW shared_preload_libraries;`.
@@ -271,13 +271,13 @@ Seed нужен и в проде: без него загрузчик не свя
   - Версии `vector` в двух образах могут не совпасть. Если в старой базе стоит более новая версия, `CREATE EXTENSION`/`ALTER EXTENSION` упадёт.
   - Другая glibc в базовом образе даёт предупреждения о версии collation.
   - → Новый volume `pgdata_paradedb` (D11). Dev-данные при этом не переносятся. Если нужны — `pg_dump` со старого контейнера и `pg_restore` в новый.
-- **[Все DB-тесты зависят от `pg_search`]** После `044` около 50 тестов миграций и репозиториев падают на сервере без `pg_search`.
+- **[Все DB-тесты зависят от `pg_search`]** После `047` около 50 тестов миграций и репозиториев падают на сервере без `pg_search`.
   - → Задача 1.2 проверяет локальную БД на 5432 до написания миграций. Если расширений нет, группа блокируется, требование уходит инфраструктуре (D6).
   - → Финальная группа прогоняет все DB-тесты на чистом ParadeDB.
-- **[Прод не стартует]** Мигратор применяет `044` при старте приложения. Без пакетов на сервере старт падает на миграции.
+- **[Прод не стартует]** Мигратор применяет `047` при старте приложения. Без пакетов на сервере старт падает на миграции.
   - → Migration Plan, шаг 1: расширения ставятся до деплоя, готовность проверяется запросом из D6.
-- **[Синтаксис ParadeDB зависит от версии]** `USING paradedb` и приведение `::pdb.simple(...)` появились в 0.25–0.26. На старом `pg_search` миграция `048` упадёт.
-  - → Тег образа закреплён (D11). Требование к проду и 5432 — та же или более новая версия `pg_search`. Тест `048` проверяет поиск по словоформе.
+- **[Синтаксис ParadeDB зависит от версии]** `USING paradedb` и приведение `::pdb.simple(...)` появились в 0.25–0.26. На старом `pg_search` миграция `051` упадёт.
+  - → Тег образа закреплён (D11). Требование к проду и 5432 — та же или более новая версия `pg_search`. Тест `051` проверяет поиск по словоформе.
 - **[Индексы внутри транзакции мигратора]** `CREATE INDEX … USING paradedb` и `USING hnsw` выполняются внутри `BEGIN`.
   - → Обычный (не `CONCURRENTLY`) `CREATE INDEX` в транзакции допустим. Таблица новая и пустая. Тест прогоняет мигратор как есть.
 - **[Нет естественных ключей]** ПРГ- и КРС-идентификаторы не хранятся, уникальности по названию нет. Повторная загрузка без своей стратегии сопоставления создаст дубли.
@@ -292,12 +292,12 @@ Seed нужен и в проде: без него загрузчик не свя
 1. **Инфраструктура (до мержа):**
    - локальная БД 5432 и прод получают pgvector и `pg_search` с `shared_preload_libraries = 'pg_search'` и перезапуском;
    - проверка — запрос из D6;
-   - на проде расширения можно создать заранее под суперпользователем, тогда `044` пройдёт как no-op.
-2. **Dev:** `docker compose up -d postgres` поднимает ParadeDB на новом volume. Приложение при старте применяет `001`–`048`.
-3. **Деплой:** миграции `044`–`048` применяются при старте. Таблицы пустые до первого запуска загрузчика.
+   - на проде расширения можно создать заранее под суперпользователем, тогда `047` пройдёт как no-op.
+2. **Dev:** `docker compose up -d postgres` поднимает ParadeDB на новом volume. Приложение при старте применяет `001`–`051`.
+3. **Деплой:** миграции `047`–`051` применяются при старте. Таблицы пустые до первого запуска загрузчика.
 4. **Откат:** приложение откатывается на предыдущую версию. Затем вручную:
    - `DROP TABLE search_documents, course_prices, course_offers, courses, course_info, offer_prices, program_offers, programs, program_info, qualification_project, organisation, course_kinds, admission_bases, study_formats, program_levels;`
-   - `DELETE FROM schema_migrations WHERE name BETWEEN '044' AND '049';`
+   - `DELETE FROM schema_migrations WHERE name BETWEEN '047' AND '052';`
    - расширения можно оставить: на них никто больше не опирается. `DROP EXTENSION pg_search; DROP EXTENSION vector;` — только если на базе нет других пользователей `vector`.
 
 ## Open Questions

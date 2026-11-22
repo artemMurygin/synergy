@@ -8,6 +8,8 @@ export abstract class LoginThrottlerLimits {
 }
 
 export const loginSubject = (login: string): string => `login:${login.trim().toLowerCase()}`;
+export const passwordResetSubject = (login: string): string =>
+    `reset:login:${login.trim().toLowerCase()}`;
 export const userSubject = (userId: string): string => `user:${userId}`;
 
 /**
@@ -23,11 +25,11 @@ export class LoginThrottler {
         private readonly limits: LoginThrottlerLimits,
     ) {}
 
-    async acquire(subject: string, ip: string): Promise<void> {
+    async acquire(subject: string, ip: string, ipKeySpace = 'ip'): Promise<void> {
         let states;
         try {
             states = await Promise.all(
-                this.keys(subject, ip).map((key) =>
+                this.keys(subject, ip, ipKeySpace).map((key) =>
                     this.store.increment(key, this.limits.windowMs),
                 ),
             );
@@ -41,15 +43,17 @@ export class LoginThrottler {
         throw new RateLimitedError(Math.max(1, Math.ceil(waitMs / 1000)));
     }
 
-    async release(subject: string, ip: string): Promise<void> {
+    async release(subject: string, ip: string, ipKeySpace = 'ip'): Promise<void> {
         try {
-            await Promise.all(this.keys(subject, ip).map((key) => this.store.decrement(key)));
+            await Promise.all(
+                this.keys(subject, ip, ipKeySpace).map((key) => this.store.decrement(key)),
+            );
         } catch (error) {
             this.logger.error(`Attempt store unavailable: ${String(error)}`);
         }
     }
 
-    private keys(subject: string, ip: string): string[] {
-        return [subject, `ip:${ip}`];
+    private keys(subject: string, ip: string, ipKeySpace: string): string[] {
+        return [subject, `${ipKeySpace}:${ip}`];
     }
 }

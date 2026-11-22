@@ -4,13 +4,16 @@ import { PinoLogger } from 'nestjs-pino';
 import { PostgresModule } from '../../database/postgres/postgres.module';
 import type { Env } from '../../shared/config/env.schema';
 import { DomainEventRegistry } from '../../shared/outbox/application/domain-event-registry';
+import { CreateDownloadLinkForProcessingUseCase } from './application/create-download-link-for-processing.use-case';
 import { CreateDownloadLinkUseCase } from './application/create-download-link.use-case';
 import { DeleteFileUseCase } from './application/delete-file.use-case';
+import { DeletePinnedFileUseCase } from './application/delete-pinned-file.use-case';
 import { DownloadFileContentUseCase } from './application/download-file-content.use-case';
 import { FindOwnedFilesUseCase } from './application/find-owned-files.use-case';
 import { GetFileUseCase } from './application/get-file.use-case';
 import { HoldFileUseCase } from './application/hold-file.use-case';
 import { OpenFileForProcessingUseCase } from './application/open-file-for-processing.use-case';
+import { PinFilesUseCase } from './application/pin-files.use-case';
 import { PurgeExpiredFilesUseCase } from './application/purge-expired-files.use-case';
 import { ReleaseFileHoldUseCase } from './application/release-file-hold.use-case';
 import { StoreGeneratedFileUseCase } from './application/store-generated-file.use-case';
@@ -51,6 +54,9 @@ import { FilesController } from './interface/http/files.controller';
         ReleaseFileHoldUseCase,
         StoreGeneratedFileUseCase,
         FindOwnedFilesUseCase,
+        PinFilesUseCase,
+        DeletePinnedFileUseCase,
+        CreateDownloadLinkForProcessingUseCase,
         FilesPurgeProcessor,
         FilesPurgeScheduler,
         { provide: FilesSettingsPort, useClass: FilesSettings },
@@ -101,6 +107,10 @@ import { FilesController } from './interface/http/files.controller';
         FindOwnedFilesUseCase,
         // Имя и дата загрузки записи для документов встречи, в том числе после удаления.
         GetFileUseCase,
+        // Закрепление файлов за сущностью (заявки портала): в транзакции вызывающего.
+        PinFilesUseCase,
+        DeletePinnedFileUseCase,
+        CreateDownloadLinkForProcessingUseCase,
     ],
 })
 export class FilesModule implements OnModuleInit {

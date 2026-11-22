@@ -9,6 +9,8 @@ import {
 import { ConfigService } from '@nestjs/config';
 import { APP_GUARD } from '@nestjs/core';
 import { Redis } from 'ioredis';
+import { DomainEventRegistry } from '../../shared/outbox/application/domain-event-registry';
+import { registerAuthEvents } from './contracts/register-auth-events';
 import { PostgresModule } from '../../database/postgres/postgres.module';
 import type { Env } from '../../shared/config/env.schema';
 import { ChangePasswordUseCase } from './application/change-password.use-case';
@@ -16,6 +18,8 @@ import { FindActiveUserUseCase } from './application/find-active-user.use-case';
 import { GetCurrentUserUseCase } from './application/get-current-user.use-case';
 import { ListActiveUsersUseCase } from './application/list-active-users.use-case';
 import { LoginThrottler, LoginThrottlerLimits } from './application/login-throttler';
+import { SubmitPasswordResetRequestUseCase } from './application/submit-password-reset-request.use-case';
+import { PasswordResetThrottlerGuard } from './interface/http/password-reset-throttler.guard';
 import { LoginUseCase } from './application/login.use-case';
 import { LogoutUseCase } from './application/logout.use-case';
 import { RefreshSessionUseCase } from './application/refresh-session.use-case';
@@ -31,6 +35,7 @@ import { GetEmployeeUseCase } from './application/get-employee.use-case';
 import { ListDepartmentsUseCase } from './application/list-departments.use-case';
 import { ListEmployeesUseCase } from './application/list-employees.use-case';
 import { ReplaceEmployeeRolesUseCase } from './application/replace-employee-roles.use-case';
+import { ResetEmployeePasswordUseCase } from './application/reset-employee-password.use-case';
 import { RestoreEmployeeUseCase } from './application/restore-employee.use-case';
 import { UpdateDepartmentUseCase } from './application/update-department.use-case';
 import { UpdateEmployeeProfileUseCase } from './application/update-employee-profile.use-case';
@@ -38,11 +43,16 @@ import { AdminLock } from './domain/ports/admin-lock.port';
 import { PgAdminLock } from './infrastructure/pg-admin-lock';
 import { AdminDepartmentsController } from './interface/http/admin-departments.controller';
 import { AdminEmployeesController } from './interface/http/admin-employees.controller';
+import { AdminPasswordResetRequestsController } from './interface/http/admin-password-reset-requests.controller';
+import { ListOpenPasswordResetRequestsUseCase } from './application/list-open-password-reset-requests.use-case';
+import { RejectPasswordResetRequestUseCase } from './application/reject-password-reset-request.use-case';
 import { AccessTokenService } from './domain/ports/access-token-service.port';
 import { AuthSessionRepository } from './domain/ports/auth-session-repository.port';
 import { AuthSettings } from './domain/ports/auth-settings.port';
 import { Clock } from './domain/ports/clock.port';
 import { LoginAttemptStore } from './domain/ports/login-attempt-store.port';
+import { PasswordResetRequestQueryPort } from './domain/ports/password-reset-request-query.port';
+import { PasswordResetRequestRepositoryPort } from './domain/ports/password-reset-request-repository.port';
 import { PasswordGenerator } from './domain/ports/password-generator.port';
 import { PasswordHasher } from './domain/ports/password-hasher.port';
 import { RefreshTokenFactory } from './domain/ports/refresh-token-factory.port';
@@ -58,6 +68,8 @@ import {
 } from './infrastructure/env-auth-http-settings';
 import { EnvAuthSettings, parseTtlMs } from './infrastructure/env-auth-settings';
 import { JwtAccessTokenService } from './infrastructure/jwt-access-token.service';
+import { PasswordResetRequestQuery } from './infrastructure/password-reset-request.query';
+import { PasswordResetRequestRepository } from './infrastructure/password-reset-request.repository';
 import { RandomPasswordGenerator } from './infrastructure/random-password-generator';
 import { RedisLoginAttemptStore } from './infrastructure/redis-login-attempt-store';
 import { SlonikAuthSessionRepository } from './infrastructure/slonik-auth-session.repository';
@@ -93,6 +105,7 @@ class RedisLifecycle implements OnApplicationShutdown {
         AuthController,
         UsersController,
         AdminEmployeesController,
+        AdminPasswordResetRequestsController,
         AdminDepartmentsController,
     ],
     providers: [
@@ -113,12 +126,19 @@ class RedisLifecycle implements OnApplicationShutdown {
         ReplaceEmployeeRolesUseCase,
         DismissEmployeeUseCase,
         RestoreEmployeeUseCase,
+        ResetEmployeePasswordUseCase,
+        ListOpenPasswordResetRequestsUseCase,
+        RejectPasswordResetRequestUseCase,
         ListDepartmentsUseCase,
         CreateDepartmentUseCase,
         UpdateDepartmentUseCase,
         DeleteDepartmentUseCase,
         LoginThrottler,
         LoginThrottlerGuard,
+        PasswordResetThrottlerGuard,
+        SubmitPasswordResetRequestUseCase,
+        { provide: PasswordResetRequestRepositoryPort, useClass: PasswordResetRequestRepository },
+        { provide: PasswordResetRequestQueryPort, useClass: PasswordResetRequestQuery },
         OriginGuard,
         RolesGuard,
         RefreshCookieService,
@@ -177,10 +197,19 @@ class RedisLifecycle implements OnApplicationShutdown {
         // Active only where @Roles() is present; runs after authentication.
         { provide: APP_GUARD, useClass: RolesGuard },
     ],
-    exports: [AccessTokenService, FindActiveUserUseCase, RolesGuard],
+    exports: [
+        AccessTokenService,
+        FindActiveUserUseCase,
+        RolesGuard,
+        ListEmployeesUseCase,
+        ListDepartmentsUseCase,
+    ],
 })
 export class AuthModule implements OnModuleInit {
+    constructor(private readonly events: DomainEventRegistry) {}
+
     onModuleInit(): void {
         registerAuthErrorStatuses();
+        registerAuthEvents(this.events);
     }
 }

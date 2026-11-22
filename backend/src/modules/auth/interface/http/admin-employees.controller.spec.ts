@@ -5,15 +5,18 @@ import { DismissEmployeeUseCase } from '../../application/dismiss-employee.use-c
 import { GetEmployeeUseCase } from '../../application/get-employee.use-case';
 import { ListEmployeesUseCase } from '../../application/list-employees.use-case';
 import { ReplaceEmployeeRolesUseCase } from '../../application/replace-employee-roles.use-case';
+import { ResetEmployeePasswordUseCase } from '../../application/reset-employee-password.use-case';
 import { RestoreEmployeeUseCase } from '../../application/restore-employee.use-case';
 import { UpdateEmployeeProfileUseCase } from '../../application/update-employee-profile.use-case';
 import type { EmployeeView } from '../../domain/employee-view';
 import {
     DepartmentNotFoundError,
     EmailTakenError,
+    EmployeeDismissedError,
     EmployeeNotFoundError,
     LastAdminError,
     LoginTakenError,
+    OwnPasswordResetForbiddenError,
 } from '../../domain/errors';
 import { AdminEmployeesController } from './admin-employees.controller';
 import { type AdminHttpFixture, startAdminHttpFixture } from './testing/admin-http-fixture';
@@ -26,6 +29,7 @@ const useCases = {
     roles: { execute: vi.fn() },
     dismiss: { execute: vi.fn() },
     restore: { execute: vi.fn() },
+    reset: { execute: vi.fn() },
 };
 
 const ID = randomUUID();
@@ -64,6 +68,7 @@ describe('AdminEmployeesController', () => {
                 { provide: ReplaceEmployeeRolesUseCase, useValue: useCases.roles },
                 { provide: DismissEmployeeUseCase, useValue: useCases.dismiss },
                 { provide: RestoreEmployeeUseCase, useValue: useCases.restore },
+                { provide: ResetEmployeePasswordUseCase, useValue: useCases.reset },
             ],
         });
     });
@@ -85,6 +90,10 @@ describe('AdminEmployeesController', () => {
         useCases.roles.execute.mockResolvedValue(employee({ roles: ['developer'] }));
         useCases.dismiss.execute.mockResolvedValue(employee({ isActive: false }));
         useCases.restore.execute.mockResolvedValue(employee());
+        useCases.reset.execute.mockResolvedValue({
+            employee: employee(),
+            temporaryPassword: 'Temp-Pass-2',
+        });
         useCases.create.execute.mockResolvedValue({
             employee: employee(),
             temporaryPassword: 'Temp-Pass-1',
@@ -114,6 +123,7 @@ describe('AdminEmployeesController', () => {
             ['PUT', `/${ID}/roles`, { roles: [] }],
             ['POST', `/${ID}/dismiss`],
             ['POST', `/${ID}/restore`],
+            ['POST', `/${ID}/reset-password`],
         ];
 
         it.each(routes)('%s %s answers 401 without a token', async (method, path, body) => {
@@ -502,6 +512,65 @@ describe('AdminEmployeesController', () => {
 
         it('has no way to delete an employee', async () => {
             expect((await call('DELETE', `/${ID}`)).status).toBe(404);
+        });
+    });
+
+    describe('POST /admin/employees/:id/reset-password', () => {
+        it('answers 200 with the employee and the temporary password, like the creation', async () => {
+            const res = await call('POST', `/${ID}/reset-password`);
+            expect(res.status).toBe(200);
+            expect(await res.json()).toEqual({
+                employee: {
+                    id: ID,
+                    login: 'ivanov',
+                    lastName: 'Иванов',
+                    firstName: 'Иван',
+                    middleName: null,
+                    fullName: 'Иванов Иван',
+                    department: null,
+                    position: null,
+                    email: null,
+                    scrmEmployeeId: null,
+                    roles: [],
+                    isActive: true,
+                },
+                temporaryPassword: 'Temp-Pass-2',
+            });
+        });
+
+        it('passes the signed-in admin as the actor', async () => {
+            const actorId = randomUUID();
+            await call('POST', `/${ID}/reset-password`, {
+                headers: fixture.bearer({ userId: actorId }),
+            });
+            expect(useCases.reset.execute).toHaveBeenCalledWith({ actorId, userId: ID });
+        });
+
+        it('answers 400 for a malformed id', async () => {
+            const res = await call('POST', '/not-a-uuid/reset-password');
+            expect(res.status).toBe(400);
+            expect(useCases.reset.execute).not.toHaveBeenCalled();
+        });
+
+        it('answers 409 OWN_PASSWORD_RESET_FORBIDDEN for the own password', async () => {
+            useCases.reset.execute.mockRejectedValue(new OwnPasswordResetForbiddenError());
+            const res = await call('POST', `/${ID}/reset-password`);
+            expect(res.status).toBe(409);
+            expect(await res.json()).toMatchObject({ code: 'OWN_PASSWORD_RESET_FORBIDDEN' });
+        });
+
+        it('answers 409 EMPLOYEE_DISMISSED for a dismissed employee', async () => {
+            useCases.reset.execute.mockRejectedValue(new EmployeeDismissedError());
+            const res = await call('POST', `/${ID}/reset-password`);
+            expect(res.status).toBe(409);
+            expect(await res.json()).toMatchObject({ code: 'EMPLOYEE_DISMISSED' });
+        });
+
+        it('answers 404 for an unknown employee', async () => {
+            useCases.reset.execute.mockRejectedValue(new EmployeeNotFoundError());
+            const res = await call('POST', `/${ID}/reset-password`);
+            expect(res.status).toBe(404);
+            expect(await res.json()).toMatchObject({ code: 'EMPLOYEE_NOT_FOUND' });
         });
     });
 });

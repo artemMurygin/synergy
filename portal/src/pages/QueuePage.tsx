@@ -98,7 +98,7 @@ function formatDecimal(n: number): string {
 }
 
 const ROW_GRID =
-  'md:grid md:grid-cols-[minmax(0,1fr)_190px_170px_120px_110px_112px] md:items-center md:gap-4'
+  '@min-[1000px]:grid @min-[1000px]:grid-cols-[minmax(0,1fr)_190px_170px_120px_110px_112px] @min-[1000px]:items-center @min-[1000px]:gap-4'
 
 function Stat({ value, label, note, alert }: { value: string; label: string; note: string; alert?: boolean }) {
   return (
@@ -189,7 +189,7 @@ export function QueuePage() {
               alert={longWait > 0}
             />
           </div>
-          <div className="relative overflow-hidden rounded-2xl bg-surface after:pointer-events-none after:absolute after:inset-0 after:rounded-2xl after:border after:border-border">
+          <div className="@container relative overflow-hidden rounded-2xl bg-surface after:pointer-events-none after:absolute after:inset-0 after:rounded-2xl after:border after:border-border">
             <div
               aria-hidden="true"
               className={`${ROW_GRID} hidden h-[34px] border-b border-border bg-surface-alt px-5 text-[11px] font-bold leading-[14px] uppercase tracking-[0.08em] text-ink-60`}
@@ -206,11 +206,11 @@ export function QueuePage() {
                 const wait = waits[i] ?? 0
                 const urgent = wait > LONG_WAIT_DAYS * DAY
                 return (
-                  <li key={request.id} className="border-b border-border last:border-b-0 md:h-[68px]">
+                  <li key={request.id} className="border-b border-border last:border-b-0 @min-[1000px]:h-[68px]">
                     <Link
                       to={`/requests/${request.id}`}
                       aria-label={request.title}
-                      className={`${ROW_GRID} flex flex-col gap-2 px-5 py-4 hover:bg-surface-alt md:h-full md:pb-0 md:pt-px focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring`}
+                      className={`${ROW_GRID} flex flex-col gap-2 px-5 py-4 hover:bg-surface-alt @min-[1000px]:h-full @min-[1000px]:pb-0 @min-[1000px]:pt-px focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring`}
                     >
                       <span className="flex min-w-0 flex-col gap-[3px]">
                         <span className="break-words text-[15px] font-semibold leading-[18px] text-ink">{request.title}</span>
@@ -229,7 +229,7 @@ export function QueuePage() {
                         >
                           {initials(request.author.fullName)}
                         </span>
-                        <span title={request.author.fullName} className="min-w-0 break-words text-[13px] font-medium text-ink md:truncate">
+                        <span title={request.author.fullName} className="min-w-0 break-words text-[13px] font-medium text-ink @min-[1000px]:truncate">
                           {request.author.fullName}
                         </span>
                       </span>
@@ -241,7 +241,7 @@ export function QueuePage() {
                         </time>
                       </span>
                       <span
-                        className={`inline-flex h-9 items-center justify-center rounded-lg px-6 text-[15px] font-semibold md:w-[111px] md:justify-self-end md:px-0 ${
+                        className={`inline-flex h-9 items-center justify-center rounded-lg px-6 text-[15px] font-semibold @min-[1000px]:w-[111px] @min-[1000px]:justify-self-end @min-[1000px]:px-0 ${
                           i === 0
                             ? 'bg-primary text-primary-foreground shadow-red'
                             : 'border border-border-strong bg-surface text-ink'

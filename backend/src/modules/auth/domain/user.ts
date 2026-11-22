@@ -74,4 +74,11 @@ export class User {
         this.props.mustChangePassword = false;
         this.props.passwordChangedAt = now;
     }
+
+    /** Admin reset: a new temporary password, the employee must change it at the next sign-in. */
+    resetToTemporaryPassword(hash: PasswordHash, now: Date): void {
+        this.props.passwordHash = hash;
+        this.props.mustChangePassword = true;
+        this.props.passwordChangedAt = now;
+    }
 }

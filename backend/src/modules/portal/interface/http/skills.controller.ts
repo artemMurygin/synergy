@@ -21,7 +21,9 @@ import {
 import { ArchiveSkillUseCase } from '../../application/archive-skill.use-case';
 import { ChangeSkillStatusUseCase } from '../../application/change-skill-status.use-case';
 import { CreateSkillUseCase } from '../../application/create-skill.use-case';
+import { GetSkillUseCase } from '../../application/get-skill.use-case';
 import { ListAgentsUseCase } from '../../application/list-agents.use-case';
+import { ListSkillsByAgentUseCase } from '../../application/list-skills-by-agent.use-case';
 import { ListSkillsUseCase } from '../../application/list-skills.use-case';
 import { userOf } from './user-of';
 import {
@@ -32,7 +34,13 @@ import {
     type ListSkillsQuery,
     listSkillsQuerySchema,
 } from './skills.schemas';
-import { AgentResponse, SkillListResponse, SkillResponse } from './skills.responses';
+import {
+    AgentResponse,
+    SkillDetailResponse,
+    SkillListResponse,
+    SkillResponse,
+    SkillsByAgentResponse,
+} from './skills.responses';
 
 const errorResponse = (status: HttpStatus, description: string): MethodDecorator =>
     ApiResponse({ status, description, type: ApiErrorResponse });
@@ -49,6 +57,8 @@ export class SkillsController {
     constructor(
         private readonly listAgentsUseCase: ListAgentsUseCase,
         private readonly listSkillsUseCase: ListSkillsUseCase,
+        private readonly listSkillsByAgentUseCase: ListSkillsByAgentUseCase,
+        private readonly getSkillUseCase: GetSkillUseCase,
         private readonly createSkillUseCase: CreateSkillUseCase,
         private readonly changeSkillStatus: ChangeSkillStatusUseCase,
         private readonly archiveSkill: ArchiveSkillUseCase,
@@ -81,6 +91,36 @@ export class SkillsController {
             page: query.page,
         });
         return new SkillListResponse(result, query);
+    }
+
+    @Get('skills/by-agent')
+    @Roles('developer')
+    @ApiOperation({ summary: 'All visible skills grouped by agent, no paging (developer)' })
+    @ApiResponse({ status: HttpStatus.OK, type: SkillsByAgentResponse })
+    @forbidden
+    @unauthorized
+    async byAgent(): Promise<SkillsByAgentResponse> {
+        return new SkillsByAgentResponse(await this.listSkillsByAgentUseCase.execute());
+    }
+
+    @Get('skills/:id')
+    @ApiOperation({
+        summary:
+            'Skill card; linked requests only for developer, null otherwise (any signed-in user)',
+    })
+    @ApiResponse({ status: HttpStatus.OK, type: SkillDetailResponse })
+    @badRequest
+    @notFound
+    @unauthorized
+    async findOne(
+        @CurrentUser() user: AuthenticatedUser | undefined,
+        @Param('id', ParseUUIDPipe) id: string,
+    ): Promise<SkillDetailResponse> {
+        const view = await this.getSkillUseCase.execute({
+            skillId: id,
+            roles: userOf(user).roles,
+        });
+        return new SkillDetailResponse(view);
     }
 
     @Post('skills')

@@ -9,6 +9,18 @@ export { useUpdateEmployee } from './model/use-update-employee'
 export { useReplaceRoles } from './model/use-replace-roles'
 export { useDismissEmployee } from './model/use-dismiss-employee'
 export { useRestoreEmployee } from './model/use-restore-employee'
+export { useResetPassword } from './model/use-reset-password'
+export { useRejectPasswordResetRequest } from './model/use-reject-password-reset-request'
+export { PASSWORD_RESET_REQUESTS_KEY, openPasswordResetRequestsQuery, openPasswordResetRequestsCountQuery } from './model/password-reset.queries'
+export { PASSWORD_RESET_REQUESTS_PAGE_SIZE } from './model/password-reset.api'
+export {
+  passwordResetErrorCode,
+  passwordResetErrorNotice,
+  RESET_PASSWORD_CONFIRM,
+  REJECT_REQUEST_CONFIRM
+} from './model/password-reset.errors'
+export type { PasswordResetErrorCode, PasswordResetNotice, PasswordResetConfirmTexts } from './model/password-reset.errors'
+export type { PasswordResetRequest, PasswordResetRequestsPage, ResetPasswordResult } from './model/password-reset.schema'
 export type {
   CreatedEmployee,
   CreateEmployeeInput,
@@ -25,5 +37,8 @@ export { EmployeeForm } from './ui/EmployeeForm'
 export type { EmployeeFormErrors, EmployeeFormProps } from './ui/EmployeeForm'
 export { RolesEditor } from './ui/RolesEditor'
 export { DismissAction } from './ui/DismissAction'
+export { PasswordResetRequestsBlock } from './ui/PasswordResetRequestsBlock'
+export { PasswordResetRequestBanner } from './ui/PasswordResetRequestBanner'
+export { ResetPasswordAction } from './ui/ResetPasswordAction'
 export { TemporaryPasswordDialog } from './ui/TemporaryPasswordDialog'
 export { ROLE_LABEL } from './ui/role-labels'

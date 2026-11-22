@@ -37,6 +37,13 @@ export class ApiErrorResponse {
     })
     readonly retryAfterSeconds?: number;
 
+    @ApiProperty({
+        required: false,
+        example: '7f1c2d3e-4a5b-4c6d-8e7f-9a0b1c2d3e4f',
+        description: 'File errors (PORTAL_ATTACHMENT_*, FILE_*): the id of the file at fault',
+    })
+    readonly fileId?: string;
+
     constructor(props: ApiErrorResponse) {
         this.statusCode = props.statusCode;
         this.message = props.message;
@@ -46,5 +53,6 @@ export class ApiErrorResponse {
         if (props.code !== undefined) this.code = props.code;
         if (props.violations !== undefined) this.violations = props.violations;
         if (props.retryAfterSeconds !== undefined) this.retryAfterSeconds = props.retryAfterSeconds;
+        if (props.fileId !== undefined) this.fileId = props.fileId;
     }
 }
