@@ -4,6 +4,8 @@ export type AnswerSegment =
 
 const SPEC_FENCE_OPEN = /^\s*```spec\s*$/
 const FENCE_CLOSE = /^\s*```\s*$/
+/** Start of an opening line that is still being typed: `, ``, ```, ```s ... ```spe. */
+const PARTIAL_OPEN = /^\s*(`|``|```|```s|```sp|```spe)$/
 const PATCH_LINE = /^\s*\{"op"/
 const HAS_SPEC = /```spec|^\s*\{"op"/m
 
@@ -15,9 +17,10 @@ export function hasSpecBlocks(text: string): boolean {
 /**
  * Splits an answer into prose and spec blocks, keeping their order.
  * generative-frame merges all prose and all patches of an answer, so the position of a widget is lost there.
+ * While streaming, an incomplete opening line at the very end is hidden.
  * A block is a ```spec fence (an unclosed one runs to the end of the text) or a run of bare patch lines.
  */
-export function splitAnswer(text: string): AnswerSegment[] {
+export function splitAnswer(text: string, streaming = false): AnswerSegment[] {
   const segments: AnswerSegment[] = []
   let prose: string[] = []
   let block: string[] | null = null
@@ -34,7 +37,8 @@ export function splitAnswer(text: string): AnswerSegment[] {
     bare = false
   }
 
-  for (const line of text.split('\n')) {
+  const lines = text.split('\n')
+  for (const [index, line] of lines.entries()) {
     if (block) {
       if (bare) {
         if (PATCH_LINE.test(line)) {
@@ -57,6 +61,8 @@ export function splitAnswer(text: string): AnswerSegment[] {
       flushProse()
       block = [line]
       bare = true
+    } else if (streaming && index === lines.length - 1 && PARTIAL_OPEN.test(line)) {
+      // the opening line of a block is not typed out yet: do not flash it as prose
     } else {
       prose.push(line)
     }

@@ -150,7 +150,8 @@ describe('AgentProfileFactory', () => {
             create(new ClientProfileRegistry(), true).build('manager-app', ctx);
 
             expect(promptOf()).toContain(SPEC_WIDGETS_PROMPT);
-            expect(promptOf()).toContain('Table');
+            expect(promptOf()).toContain('ProgramList');
+            expect(promptOf()).toContain('поля по колонкам');
         });
 
         it('keeps the orchestrator prompt unchanged when the flag is off', () => {

@@ -6,7 +6,7 @@ import { splitAnswer } from './split-answer'
 
 const patch = (value: object) => JSON.stringify(value)
 
-function tableBlock(id: string, title: string, extra = ''): string {
+function tableBlock(id: string, title: string, extra = '', component = 'ProgramList'): string {
   return [
     '```spec',
     patch({ op: 'add', path: '/root', value: id }),
@@ -14,8 +14,8 @@ function tableBlock(id: string, title: string, extra = ''): string {
       op: 'add',
       path: `/elements/${id}`,
       value: {
-        type: 'Table',
-        props: { title, columns: [{ key: 'a', label: 'Колонка' }], rows: [{ a: 'значение' }] },
+        type: component,
+        props: { title, columns: [{ key: 'a', label: 'Колонка' }], rows: [{ title: 'Программа', values: { a: 'значение' } }] },
         children: [],
       },
     }),
@@ -24,6 +24,10 @@ function tableBlock(id: string, title: string, extra = ''): string {
   ]
     .filter((line) => line !== '')
     .join('\n')
+}
+
+function specBlock(lines: string[]): string {
+  return ['```spec', ...lines, '```'].join('\n')
 }
 
 describe('library behaviour (inline mode)', () => {
@@ -104,5 +108,62 @@ describe('AnswerText', () => {
     const { container } = render(<AnswerText text={'Текст\n```spec\nмусор\n```\nхвост'} />)
     expect(container.querySelector('pre code')?.textContent).toBe('мусор')
     expect(screen.getByText('хвост')).toBeTruthy()
+  })
+
+  it('draws a block bubble across the whole column, a plain answer keeps the narrow one', () => {
+    const plain = render(<AnswerText text="Просто текст" />)
+    expect(plain.container.firstElementChild?.className).toContain('max-w-[85%]')
+    plain.unmount()
+    const { container } = render(<AnswerText text={tableBlock('t1', 'Итоги')} />)
+    const bubble = container.firstElementChild
+    expect(bubble?.className).toContain('w-full')
+    expect(bubble?.className).not.toContain('max-w-[85%]')
+  })
+
+  it('does not flash an incomplete opening line while streaming', () => {
+    const { container } = render(<AnswerText text={'Вывод\n``'} streaming />)
+    expect(container.textContent).toBe('Вывод')
+  })
+
+  describe('placeholders', () => {
+    it('replaces an unknown component with a neutral placeholder', () => {
+      render(<AnswerText text={`До\n${tableBlock('t1', 'X', '', 'Chart')}\nПосле`} />)
+      expect(screen.getByRole('note').textContent).toContain('Не удалось показать блок')
+      expect(screen.getByText('До')).toBeTruthy()
+      expect(screen.getByText('После')).toBeTruthy()
+    })
+
+    it('replaces a block with invalid data with a placeholder', () => {
+      const text = specBlock([
+        patch({ op: 'add', path: '/root', value: 'p' }),
+        patch({ op: 'add', path: '/elements/p', value: { type: 'ProgramList', props: { columns: 'нет' }, children: [] } }),
+      ])
+      render(<AnswerText text={text} />)
+      expect(screen.getByRole('note')).toBeTruthy()
+    })
+
+    it('shows the source as code when the finished block has no usable content', () => {
+      const { container } = render(<AnswerText text={'```spec\nмусор\n```'} />)
+      expect(container.querySelector('pre code')?.textContent).toBe('мусор')
+      expect(screen.queryByRole('note')).toBeNull()
+    })
+
+    it('shows HTML in values as text', () => {
+      const text = specBlock([
+        patch({ op: 'add', path: '/root', value: 'p' }),
+        patch({
+          op: 'add',
+          path: '/elements/p',
+          value: {
+            type: 'ProgramList',
+            props: { columns: [{ key: 'a', label: 'К' }], rows: [{ title: 'Т', values: { a: '<img src=x onerror=alert(1)>' } }] },
+            children: [],
+          },
+        }),
+      ])
+      const { container } = render(<AnswerText text={text} />)
+      expect(container.querySelector('img')).toBeNull()
+      expect(screen.getByText('<img src=x onerror=alert(1)>')).toBeTruthy()
+    })
   })
 })

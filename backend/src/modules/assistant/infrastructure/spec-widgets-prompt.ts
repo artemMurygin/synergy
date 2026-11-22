@@ -1,5 +1,5 @@
 /**
- * Generated from ui-kit/src/chat/spec/catalog.ts (spike); regenerate when the catalog changes.
+ * Generated from ui-kit/src/chat/spec/catalog.ts; regenerate when the catalog changes.
  * Spec-mode instruction for the orchestrator: how to answer with widget blocks (inline mode).
  */
 export const SPEC_WIDGETS_PROMPT = `# Declarative UI
@@ -25,12 +25,22 @@ Write your reply as usual and put the patch lines in a fenced block that starts 
 
 Use only these types.
 
-### Table
-Table of data. Use it to compare items or to list 3 or more rows with the same fields. Do not use it for a single value or a short list that reads fine as a sentence.
-props: { title?: string; columns: ({ key: string; label: string; align?: "left" | "right"; format?: "text" | "number" | "currency" | "percent" })[]; rows: object[] }
-  - title: Short caption above the table
-  - columns: Columns in display order
-  - rows: Rows as objects keyed by column key; at most 200 are shown
+### ProgramList
+List of education programs as a table (a carousel on narrow screens). Use it to compare or list 2 or more programs with the same fields. Each row has a button that asks for details of the program. Do not use it for a single program or a short list that reads fine as a sentence.
+props: { title?: string; columns: ({ key: string; label: string; align?: "left" | "right"; format?: "text" | "number" | "rub" | "percent" })[]; rows: { title: string; id?: string; values: object }[]; visibleRows?: integer }
+  - title: Short caption above the list
+  - columns: Columns in display order; the most important first
+  - rows: Programs, one row each
+  - visibleRows: How many rows are visible before the rest is collapsed (table only, default 3)
+children: none
+
+### ProgramCard
+Card with the details of one program: title, subtitle, fields and optional sections. Use it when the answer is about a single program.
+props: { title: string; subtitle?: string; fields: ({ label: string; value: string | number | null; format?: "text" | "number" | "rub" | "percent" })[]; sections?: ({ title: string; fields: ({ label: string; value: string | number | null; format?: "text" | "number" | "rub" | "percent" })[] })[] }
+  - title: Program name
+  - subtitle: Short line under the title, for example the program id
+  - fields: Main fields
+  - sections: Groups of fields with a heading
 children: none
 
 ## Actions
@@ -62,19 +72,19 @@ Any prop or action param, or any value nested inside one, may be an expression o
 - Every id in \`children\` or \`slots\` must be added as an element; every element except the root must be someone's child.
 - Give props literal values unless they depend on state; keep data (rows, series) in props or \`/state\`, not in text.
 - Open with a heading that names the answer and its one-line takeaway, then give each part of the answer its own section.
-- Compare options attribute by attribute in a \`Table\`.
 - Keep the tree shallow and give every element a job: no filler, and no decoration that adds nothing.
-- The root element is always a Table; the only type you may use is Table. Never use Stack, Heading, Text, Button or any other type, and ignore any rule above that asks for a heading or sections.
-- Write the conclusion as plain text first, then add the table block.
-- No more than two tables per answer.
+- The only types you may use are ProgramList and ProgramCard; the root element is one of them. Ignore any rule above that asks for another type, a heading or sections.
+- Write the conclusion as plain text first, then add the block.
+- No more than two ProgramList blocks per answer.
 - Take numbers only from the data you have; never invent values.
-- Do not repeat the table rows in the text line by line.
+- Put the most important columns first.
+- Do not repeat the rows in the text line by line.
 
 ## Example
 
-Top managers by revenue:
+Two programs match your request:
 
 \`\`\`spec
-{"op":"add","path":"/root","value":"managers"}
-{"op":"add","path":"/elements/managers","value":{"type":"Table","props":{"title":"Revenue by manager","columns":[{"key":"name","label":"Manager"},{"key":"sum","label":"Revenue","format":"currency"}],"rows":[{"name":"Ivanov","sum":1200000},{"name":"Petrov","sum":950000}]},"children":[]}}
+{"op":"add","path":"/root","value":"programs"}
+{"op":"add","path":"/elements/programs","value":{"type":"ProgramList","props":{"title":"Matching programs","columns":[{"key":"name","label":"Program"},{"key":"price","label":"Price per year","format":"rub"}],"rows":[{"title":"Marketing","id":"P-101","values":{"name":"Marketing","price":240000}},{"title":"Law","id":"P-102","values":{"name":"Law","price":210000}}],"visibleRows":3},"children":[]}}
 \`\`\``;

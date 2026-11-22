@@ -1,17 +1,17 @@
-import type { ChatModelAdapter } from '@assistant-ui/react'
-import { render, screen } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
+import type { AssistantRuntime, ChatModelAdapter } from '@assistant-ui/react'
+import { render, screen, waitFor } from '@testing-library/react'
+import { describe, expect, it, vi } from 'vitest'
 import { Composer } from '../Composer'
 import { useComposerAttachments } from '../attachments/use-composer-attachments'
 import { RuntimeHarness, Sender, fakePort } from '../test-helpers'
 import { Thread } from '../Thread'
 
-function Subject() {
+function Subject({ onRetry = () => undefined }: { onRetry?: () => void }) {
   const attachments = useComposerAttachments(fakePort().port)
   return (
     <Thread
       serverRunning={false}
-      onRetry={() => undefined}
+      onRetry={onRetry}
       onCancel={() => undefined}
       composer={<Composer attachments={attachments} />}
     />
@@ -26,11 +26,11 @@ const ANSWER = [
     op: 'add',
     path: '/elements/tbl',
     value: {
-      type: 'Table',
+      type: 'ProgramList',
       props: {
         title: 'Продажи',
         columns: [{ key: 'name', label: 'Менеджер' }, { key: 'sum', label: 'Сумма', format: 'number' }],
-        rows: [{ name: 'Иванов', sum: 5 }],
+        rows: [{ title: 'Иванов', values: { name: 'Иванов', sum: 5 } }],
       },
       children: [],
     },
@@ -47,7 +47,7 @@ const adapter: ChatModelAdapter = {
 }
 
 describe('AssistantMessage with spec widgets', () => {
-  it('shows the table between the two text bubbles', async () => {
+  it('shows the table between the two text parts of one bubble', async () => {
     const { container } = render(
       <RuntimeHarness adapter={adapter}>
         <Sender text="Кто лидирует?" />
@@ -59,5 +59,66 @@ describe('AssistantMessage with spec widgets', () => {
       el.tagName === 'TABLE' ? 'table' : el.textContent,
     )
     expect(order).toEqual(['Лидирует Иванов.', 'table', 'Остальные ниже плана.'])
+    const table = screen.getByRole('table', { name: 'Продажи' })
+    expect(table.closest('.markdown')).toBeNull()
+    const bubble = table.closest('[class*="bg-surface-alt"]')
+    expect(bubble?.querySelectorAll('.markdown')).toHaveLength(2)
+    expect(container.querySelectorAll('[class*="w-full"][class*="bg-surface-alt"]')).toHaveLength(1)
+  })
+
+  it('keeps shown blocks and text of a failed run and retries the whole message', async () => {
+    const onRetry = vi.fn()
+    const failing: ChatModelAdapter = {
+      async *run() {
+        await Promise.resolve()
+        yield { content: [{ type: 'text', text: ANSWER }] }
+        throw new Error('Агент вернул ошибку')
+      },
+    }
+    const { container } = render(
+      <RuntimeHarness adapter={failing}>
+        <Sender text="Кто лидирует?" />
+        <Subject onRetry={onRetry} />
+      </RuntimeHarness>,
+    )
+    const alert = await screen.findByRole('alert')
+    expect(alert.textContent).toContain('Агент вернул ошибку')
+    expect(screen.getByRole('table', { name: 'Продажи' })).toBeTruthy()
+    expect(container.textContent).toContain('Лидирует Иванов.')
+    expect(screen.getAllByRole('alert')).toHaveLength(1)
+    screen.getByRole('button', { name: 'Повторить' }).click()
+    expect(onRetry).toHaveBeenCalledTimes(1)
+  })
+
+  it('keeps shown blocks of a stopped run and marks the whole message as stopped', async () => {
+    let runtime: AssistantRuntime | undefined
+    const hanging: ChatModelAdapter = {
+      async *run({ abortSignal }) {
+        yield { content: [{ type: 'text', text: ANSWER }] }
+        await new Promise<void>((resolve) => {
+          abortSignal.addEventListener('abort', () => {
+            resolve()
+          })
+        })
+      },
+    }
+    render(
+      <RuntimeHarness
+        adapter={hanging}
+        onRuntime={(r) => {
+          runtime = r
+        }}
+      >
+        <Sender text="Кто лидирует?" />
+        <Subject />
+      </RuntimeHarness>,
+    )
+    await screen.findByRole('table', { name: 'Продажи' })
+    runtime?.thread.cancelRun()
+    expect(await screen.findByText('Ответ остановлен')).toBeTruthy()
+    await waitFor(() => {
+      expect(screen.getByRole('table', { name: 'Продажи' })).toBeTruthy()
+    })
+    expect(screen.getAllByText('Ответ остановлен')).toHaveLength(1)
   })
 })

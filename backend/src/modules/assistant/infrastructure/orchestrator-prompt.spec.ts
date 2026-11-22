@@ -27,8 +27,30 @@ describe('buildOrchestratorPrompt', () => {
         const base = buildOrchestratorPrompt(capabilities);
         const prompt = buildOrchestratorPrompt(capabilities, { specWidgets: true });
 
-        expect(prompt).toBe(`${base}\n\n${SPEC_WIDGETS_PROMPT}`);
-        expect(prompt).toContain('Table');
+        expect(prompt.startsWith(`${base}\n\n${SPEC_WIDGETS_PROMPT}`)).toBe(true);
+        expect(prompt.startsWith(`${base}\n\n`)).toBe(true);
+        expect(prompt).toContain('ProgramList');
         expect(prompt).toContain('```spec');
+    });
+
+    describe('program list instruction', () => {
+        const on = (): string => buildOrchestratorPrompt(capabilities, { specWidgets: true });
+
+        it('asks the specialist to return programs structurally', () => {
+            expect(on()).toMatch(/специалист.*по подбору программ/i);
+            expect(on()).toContain('идентификатор');
+            expect(on()).toContain('название');
+            expect(on()).toMatch(/поля по колонкам/);
+        });
+
+        it('forbids retelling numbers from memory and puts important columns first', () => {
+            expect(on()).toContain('ProgramList');
+            expect(on()).toMatch(/без пересказа цифр по памяти/);
+            expect(on()).toMatch(/важные колонки.*первыми/);
+        });
+
+        it('does not add it when the flag is off', () => {
+            expect(buildOrchestratorPrompt(capabilities)).not.toContain('поля по колонкам');
+        });
     });
 });

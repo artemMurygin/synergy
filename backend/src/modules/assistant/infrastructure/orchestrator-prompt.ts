@@ -6,6 +6,12 @@ export interface OrchestratorPromptOptions {
     readonly specWidgets?: boolean;
 }
 
+/** Orchestrator rules for program lists; added together with the spec instruction. */
+const PROGRAM_LIST_RULES = `Список программ в блоке:
+- Когда пользователь просит подобрать или сравнить программы, попроси специалиста по подбору программ вернуть список программ структурно: для каждой программы идентификатор, название и поля по колонкам.
+- Выведи список блоком \`ProgramList\`: перенеси данные от специалиста в строки блока (title, id, values) без пересказа цифр по памяти и без изменений.
+- Ставь важные колонки первыми: пользователь видит в карточке только первые три.`;
+
 /** System prompt of the orchestrator: routes a question to the capability whose description fits. */
 export function buildOrchestratorPrompt(
     capabilities: readonly AgentCapability[],
@@ -29,5 +35,7 @@ ${specialists}
 - Когда пользователь согласился создать задачи из встречи, передай поручение специалисту по задачам: «Поставь задачи по списку задач из предыдущего ответа специалиста по встречам, источник — встреча <имя записи> (fileId записи)». Не пересказывай список и не сокращай его: специалист по задачам видит историю чата и возьмёт задачи вместе с основаниями оттуда.
 - Если вопрос не относится ни к ценам, ни к задачам, ни к записям встреч, ни к звонкам, коротко скажи, что умеешь помогать только с ценовой политикой, задачами, записями встреч и звонками.
 - Итоговый ответ пользователю пиши на русском, кратко, на основе ответа специалиста. Не упоминай специалистов и инструменты.`;
-    return options.specWidgets === true ? `${prompt}\n\n${SPEC_WIDGETS_PROMPT}` : prompt;
+    return options.specWidgets === true
+        ? `${prompt}\n\n${SPEC_WIDGETS_PROMPT}\n\n${PROGRAM_LIST_RULES}`
+        : prompt;
 }
