@@ -1,25 +1,13 @@
 import { parseSpecStream } from 'generative-frame/spec'
-import { SpecRenderer, type SpecComponentProps, type SpecPlaceholderProps } from 'generative-frame/spec/react'
+import { SpecRenderer, type SpecPlaceholderProps } from 'generative-frame/spec/react'
 import { useMemo } from 'react'
 import { MarkdownText } from '../MarkdownText'
 import { catalog } from './catalog'
 import { hasSpecBlocks, splitAnswer } from './split-answer'
-import { toProgramListData } from './program-data'
-import { TableWidget } from './TableWidget'
+import { ProgramCard } from './ProgramCard'
+import { ProgramList } from './ProgramList'
 
-/** Temporary bridge: ProgramList is drawn by the spike table until ProgramList/ProgramCard land (group 6). */
-function ProgramListBridge(component: SpecComponentProps) {
-  const data = toProgramListData(component.props)
-  if (!data) return null
-  return (
-    <TableWidget
-      {...component}
-      props={{ title: data.title, columns: data.columns, rows: data.rows.map((row) => row.values) }}
-    />
-  )
-}
-
-const COMPONENTS = { ProgramList: ProgramListBridge }
+const COMPONENTS = { ProgramList, ProgramCard }
 
 /** Neutral stand-in for an element that cannot be drawn: unknown component or invalid data. */
 function BlockStub({ reason }: SpecPlaceholderProps) {

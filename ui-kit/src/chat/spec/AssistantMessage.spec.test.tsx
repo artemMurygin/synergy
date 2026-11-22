@@ -1,6 +1,7 @@
 import type { AssistantRuntime, ChatModelAdapter } from '@assistant-ui/react'
 import { render, screen, waitFor } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
+import { LayoutModeProvider } from '../../layout/layout-mode'
 import { Composer } from '../Composer'
 import { useComposerAttachments } from '../attachments/use-composer-attachments'
 import { RuntimeHarness, Sender, fakePort } from '../test-helpers'
@@ -120,5 +121,19 @@ describe('AssistantMessage with spec widgets', () => {
       expect(screen.getByRole('table', { name: 'Продажи' })).toBeTruthy()
     })
     expect(screen.getAllByText('Ответ остановлен')).toHaveLength(1)
+  })
+
+  it('ответ из истории даёт ту же раскладку, что поток', async () => {
+    const { container } = render(
+      <LayoutModeProvider mode="mobile">
+        <RuntimeHarness adapter={adapter}>
+          <Sender text="Кто лидирует?" />
+          <Subject />
+        </RuntimeHarness>
+      </LayoutModeProvider>,
+    )
+    expect(await screen.findByRole('group', { name: 'Продажи' })).toBeTruthy()
+    expect(screen.queryByRole('table')).toBeNull()
+    expect(container.textContent).toContain('Лидирует Иванов.')
   })
 })

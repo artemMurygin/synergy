@@ -1,6 +1,7 @@
 import { render, screen } from '@testing-library/react'
 import { parseSpecStream } from 'generative-frame/spec'
 import { describe, expect, it } from 'vitest'
+import { LayoutModeProvider } from '../../layout/layout-mode'
 import { AnswerText } from './AnswerText'
 import { splitAnswer } from './split-answer'
 
@@ -24,6 +25,17 @@ function tableBlock(id: string, title: string, extra = '', component = 'ProgramL
   ]
     .filter((line) => line !== '')
     .join('\n')
+}
+
+function cardBlock(id: string, title: string): string {
+  return specBlock([
+    patch({ op: 'add', path: '/root', value: id }),
+    patch({
+      op: 'add',
+      path: `/elements/${id}`,
+      value: { type: 'ProgramCard', props: { title, subtitle: 'КРС-1', fields: [{ label: 'Форма', value: 'Очно' }] }, children: [] },
+    }),
+  ])
 }
 
 function specBlock(lines: string[]): string {
@@ -165,5 +177,44 @@ describe('AnswerText', () => {
       expect(container.querySelector('img')).toBeNull()
       expect(screen.getByText('<img src=x onerror=alert(1)>')).toBeTruthy()
     })
+  })
+})
+
+describe('AnswerText: ProgramList и ProgramCard', () => {
+  it('текст, список, текст: список между двумя абзацами в одном пузыре', () => {
+    const { container } = render(<AnswerText text={`До\n${tableBlock('t1', 'Список')}\nПосле`} />)
+    const order = Array.from(container.querySelectorAll('.markdown, table')).map((el) =>
+      el.tagName === 'TABLE' ? 'table' : el.textContent,
+    )
+    expect(order).toEqual(['До', 'table', 'После'])
+  })
+
+  it('список и карточка в одном ответе', () => {
+    render(<AnswerText text={`${tableBlock('t1', 'Список')}\nмежду\n${cardBlock('c1', 'Менеджмент')}`} />)
+    expect(screen.getByRole('table', { name: 'Список' })).toBeTruthy()
+    expect(screen.getByRole('heading', { name: 'Менеджмент' })).toBeTruthy()
+  })
+
+  it('Table из спайка больше не в каталоге: заглушка', () => {
+    render(<AnswerText text={tableBlock('t1', 'X', '', 'Table')} />)
+    expect(screen.getByRole('note')).toBeTruthy()
+  })
+
+  it('один и тот же текст: desktop даёт таблицу, mobile карусель', () => {
+    const text = tableBlock('t1', 'Список')
+    const desktop = render(
+      <LayoutModeProvider mode="desktop">
+        <AnswerText text={text} />
+      </LayoutModeProvider>,
+    )
+    expect(screen.getByRole('table')).toBeTruthy()
+    desktop.unmount()
+    render(
+      <LayoutModeProvider mode="mobile">
+        <AnswerText text={text} />
+      </LayoutModeProvider>,
+    )
+    expect(screen.queryByRole('table')).toBeNull()
+    expect(screen.getByRole('group', { name: 'Список' })).toBeTruthy()
   })
 })
