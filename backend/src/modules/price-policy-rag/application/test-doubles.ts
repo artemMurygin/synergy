@@ -1,3 +1,4 @@
+import type { IdGenerator } from './id-generator';
 import { CATALOG_TABLE_NAMES, type CatalogPlan, type TableCounts } from '../domain/catalog-plan';
 import type { SourceGrid } from '../domain/catalog-source';
 import { CatalogNotEmptyError, EmbeddingRequestError } from '../domain/errors';
@@ -204,4 +205,12 @@ export class FakeEmbeddingClient extends EmbeddingClientPort {
             totalTokens: texts.length * (this.options.tokensPerText ?? 10),
         });
     }
+}
+
+export function createSequentialIdGenerator(): IdGenerator {
+    let counter = 0;
+    return () => {
+        counter += 1;
+        return `id-${String(counter)}`;
+    };
 }

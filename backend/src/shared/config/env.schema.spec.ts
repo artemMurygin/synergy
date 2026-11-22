@@ -641,3 +641,18 @@ describe('validateEnv vocal-ai analytics tool settings', () => {
         expect(() => validateEnv({ ...REQUIRED_ENV, [name]: value })).toThrow(name);
     });
 });
+
+describe('validateEnv CATALOG_EMBEDDING_MODEL', () => {
+    it('uses default model when variable is absent', () => {
+        expect(validateEnv(REQUIRED_ENV).CATALOG_EMBEDDING_MODEL).toBe(
+            'openai/text-embedding-3-small',
+        );
+    });
+
+    it('uses the provided model', () => {
+        expect(
+            validateEnv({ ...REQUIRED_ENV, CATALOG_EMBEDDING_MODEL: 'vendor/model-x' })
+                .CATALOG_EMBEDDING_MODEL,
+        ).toBe('vendor/model-x');
+    });
+});
