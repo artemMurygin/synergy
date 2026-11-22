@@ -8,8 +8,6 @@ import { TransactionRunner } from '../../database/postgres/transaction-runner';
 import { createCardDto } from './application/test-support/call-card-dto';
 import { BackfillProjectCallsUseCase } from './application/use-cases/backfill-project-calls.use-case';
 import { FetchCallDetailUseCase } from './application/use-cases/fetch-call-detail.use-case';
-import { GetCallDetailUseCase } from './application/use-cases/get-call-detail.use-case';
-import { GetCallTranscriptUseCase } from './application/use-cases/get-call-transcript.use-case';
 import { SyncProjectCallsUseCase } from './application/use-cases/sync-project-calls.use-case';
 import { SyncReferenceDataUseCase } from './application/use-cases/sync-reference-data.use-case';
 import { MetricGroup } from './domain/entities/reference/metric-group.entity';
@@ -365,11 +363,6 @@ describe.skipIf(adminUrl === undefined)('vocal-ai module integration', () => {
             logger,
         );
         const fetchCallDetail = new FetchCallDetailUseCase(gateway, callRepository, logger);
-        const getCallDetail = new GetCallDetailUseCase(callRepository);
-        const getCallTranscript = new GetCallTranscriptUseCase(
-            callRepository,
-            transcriptRepository,
-        );
 
         // 1. Первая синхронизация: справочники, затем backfill списка и постановка детализации.
         expect(await referenceRepository.isProjectReferenceSynced(PROJECT_ID)).toBe(false);
@@ -382,7 +375,7 @@ describe.skipIf(adminUrl === undefined)('vocal-ai module integration', () => {
         ]);
 
         // До детализации транскрипция недоступна, баллы групп не записаны.
-        await expect(getCallTranscript.execute(new CallId(CALL_ID))).rejects.toThrow();
+        expect(await transcriptRepository.findByCallId(new CallId(CALL_ID))).toBeNull();
         const groupScoresBefore = await client.query(
             'SELECT 1 FROM vocal_ai_call_group_scores WHERE call_id = $1',
             [CALL_ID],
@@ -401,18 +394,30 @@ describe.skipIf(adminUrl === undefined)('vocal-ai module integration', () => {
         expect(groupScores.rowCount).toBe(1);
 
         // 3. Агентские чтения: названия из справочников и реплики.
-        const detail = await getCallDetail.execute(new CallId(CALL_ID));
-        expect(detail.metricScores.map((entry) => entry.title)).toEqual(['Приветствие']);
-        expect(detail.groupScores.map((entry) => entry.name)).toEqual(['Приветствие и контакт']);
-        expect(detail.summaries.map((entry) => entry.title)).toEqual(['Итог звонка']);
-        expect(detail.tags.map((entry) => entry.title)).toEqual(['Тема', 'Тема']);
-        expect(detail.tags.map((entry) => entry.value).sort()).toEqual([
+        const call = (
+            await callRepository.findByFilter({ callId: new CallId(CALL_ID), limit: 1 })
+        )[0];
+        const names = await callRepository.findReferenceNames(new CallId(CALL_ID));
+        expect(call.metricScores.map((s) => names.metricTitles.get(s.metricId))).toEqual([
+            'Приветствие',
+        ]);
+        expect(call.groupScores.map((s) => names.groupNames.get(s.groupId))).toEqual([
+            'Приветствие и контакт',
+        ]);
+        expect(call.summaries.map((s) => names.summaryTitles.get(s.summaryTypeId))).toEqual([
+            'Итог звонка',
+        ]);
+        expect(call.tags.map((t) => names.tagTitles.get(t.tagId))).toEqual(['Тема', 'Тема']);
+        expect(call.tags.map((t) => names.tagValues.get(t.tagValueId)?.value).sort()).toEqual([
             'Значение 611',
             'Значение 612',
         ]);
 
-        const lines = await getCallTranscript.execute(new CallId(CALL_ID));
-        expect(lines.map((line) => line.text)).toEqual(['Добрый день!', 'Здравствуйте']);
+        const transcript = await transcriptRepository.findByCallId(new CallId(CALL_ID));
+        expect(transcript?.lines.map((line) => line.text)).toEqual([
+            'Добрый день!',
+            'Здравствуйте',
+        ]);
 
         // 4. Звонок с метрикой вне справочника сохранён, запись справочника создана.
         const unknownMetric = await client.query(

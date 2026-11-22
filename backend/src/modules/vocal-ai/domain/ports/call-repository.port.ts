@@ -18,12 +18,6 @@ export interface CallFilter {
     offset?: number;
 }
 
-export interface CallStats {
-    callCount: number;
-    averageScore: number | null;
-    problematicShare: number;
-}
-
 export interface PendingCallDetail {
     callId: number;
     version: CallDetailVersion;
@@ -70,8 +64,4 @@ export abstract class CallRepositoryPort {
     abstract findReferenceNames(callId: CallId): Promise<CallReferenceNames>;
 
     abstract findByFilter(filter: CallFilter): Promise<Call[]>;
-
-    abstract countByFilter(filter: CallFilter): Promise<number>;
-
-    abstract aggregateStats(filter: CallFilter): Promise<CallStats>;
 }

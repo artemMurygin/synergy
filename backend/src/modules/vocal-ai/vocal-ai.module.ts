@@ -17,10 +17,6 @@ import { GetCallSectionsUseCase } from './application/analytics/get-call-section
 import { LookupReferenceUseCase } from './application/analytics/lookup-reference.use-case';
 import { SearchCallsUseCase } from './application/analytics/search-calls.use-case';
 import { FetchCallDetailUseCase } from './application/use-cases/fetch-call-detail.use-case';
-import { GetCallDetailUseCase } from './application/use-cases/get-call-detail.use-case';
-import { GetCallStatsUseCase } from './application/use-cases/get-call-stats.use-case';
-import { GetCallTranscriptUseCase } from './application/use-cases/get-call-transcript.use-case';
-import { ListCallsUseCase } from './application/use-cases/list-calls.use-case';
 import {
     SyncProjectCallsUseCase,
     VOCAL_AI_DETAIL_SWEEP_BATCH,
@@ -166,10 +162,6 @@ function createVocalAiHttpClient(baseUrl: string): VocalAiHttpClient {
         SyncReferenceDataUseCase,
         FetchCallDetailUseCase,
         SyncProjectCallsUseCase,
-        ListCallsUseCase,
-        GetCallDetailUseCase,
-        GetCallTranscriptUseCase,
-        GetCallStatsUseCase,
         VocalAiSyncScheduler,
         VocalAiSyncProcessor,
         VocalAiCallDetailProcessor,
