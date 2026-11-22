@@ -14,13 +14,32 @@ function withDatabase(url: string, database: string): string {
 }
 
 const PROGRAM_FORMATS = [
-    'pko', 'pko_online', 'pvo_full', 'pvo_mixed', 'pvd_full', 'pvd_mixed',
-    'distance', 'distance_tutor', 'hybrid', 'tf', 'pvdr', 'pzo',
+    'pko',
+    'pko_online',
+    'pvo_full',
+    'pvo_mixed',
+    'pvd_full',
+    'pvd_mixed',
+    'distance',
+    'distance_tutor',
+    'hybrid',
+    'tf',
+    'pvdr',
+    'pzo',
 ];
 const COURSE_FORMATS = [
-    'course_do', 'course_do_self', 'course_online', 'course_online_recorded', 'course_online_live',
-    'course_online_3_modules', 'course_offline', 'course_correspondence', 'course_non_academic_online',
-    'course_family_attached', 'course_family_unattached', 'course_self_education',
+    'course_do',
+    'course_do_self',
+    'course_online',
+    'course_online_recorded',
+    'course_online_live',
+    'course_online_3_modules',
+    'course_offline',
+    'course_correspondence',
+    'course_non_academic_online',
+    'course_family_attached',
+    'course_family_unattached',
+    'course_self_education',
 ];
 
 describe.skipIf(adminUrl === undefined)('045_catalog_dictionaries migration', () => {
@@ -29,7 +48,9 @@ describe.skipIf(adminUrl === undefined)('045_catalog_dictionaries migration', ()
     let client: Client;
 
     const codes = async (table: string): Promise<string[]> =>
-        (await client.query<{ code: string }>(`SELECT code FROM ${table}`)).rows.map((r) => r.code).sort();
+        (await client.query<{ code: string }>(`SELECT code FROM ${table}`)).rows
+            .map((r) => r.code)
+            .sort();
     const sorted = (list: string[]): string[] => [...list].sort();
 
     beforeAll(async () => {
@@ -54,7 +75,9 @@ describe.skipIf(adminUrl === undefined)('045_catalog_dictionaries migration', ()
     it.each(['program_levels', 'study_formats', 'admission_bases', 'course_kinds'])(
         'rejects duplicate code in %s with 23505',
         async (table) => {
-            const [{ code }] = (await client.query<{ code: string }>(`SELECT code FROM ${table} LIMIT 1`)).rows;
+            const [{ code }] = (
+                await client.query<{ code: string }>(`SELECT code FROM ${table} LIMIT 1`)
+            ).rows;
             await expect(
                 client.query(`INSERT INTO ${table} (code, name) VALUES ($1, 'дубль')`, [code]),
             ).rejects.toMatchObject({ code: '23505' });
@@ -68,7 +91,12 @@ describe.skipIf(adminUrl === undefined)('045_catalog_dictionaries migration', ()
     });
 
     it('has SMALLINT identity id and NOT NULL code and name', async () => {
-        const { rows } = await client.query<{ table_name: string; column_name: string; data_type: string; is_nullable: string }>(
+        const { rows } = await client.query<{
+            table_name: string;
+            column_name: string;
+            data_type: string;
+            is_nullable: string;
+        }>(
             `SELECT table_name, column_name, data_type, is_nullable FROM information_schema.columns
              WHERE table_name IN ('program_levels','study_formats','admission_bases','course_kinds')`,
         );
@@ -80,7 +108,9 @@ describe.skipIf(adminUrl === undefined)('045_catalog_dictionaries migration', ()
     });
 
     it('seeds program_levels', async () => {
-        expect(await codes('program_levels')).toEqual(sorted(['АСП', 'БАК', 'МАГ', 'СПО', 'СПЦ', 'ОРД']));
+        expect(await codes('program_levels')).toEqual(
+            sorted(['АСП', 'БАК', 'МАГ', 'СПО', 'СПЦ', 'ОРД']),
+        );
     });
 
     it('seeds admission_bases', async () => {
@@ -95,14 +125,29 @@ describe.skipIf(adminUrl === undefined)('045_catalog_dictionaries migration', ()
 
     it('seeds course_kinds', async () => {
         expect(await codes('course_kinds')).toEqual(
-            sorted(['ПП', 'ПК', 'ДПО', 'MBA', 'ПО', 'ДО', 'лагерь', 'курс', 'пакет', 'мастер-класс']),
+            sorted([
+                'ПП',
+                'ПК',
+                'ДПО',
+                'MBA',
+                'ПО',
+                'ДО',
+                'лагерь',
+                'курс',
+                'пакет',
+                'мастер-класс',
+            ]),
         );
     });
 
     it('seeds names', async () => {
-        const pko = await client.query(`SELECT name FROM study_formats WHERE code = 'pko'`);
+        const pko = await client.query<{ name: string }>(
+            `SELECT name FROM study_formats WHERE code = 'pko'`,
+        );
         expect(pko.rows[0].name).toBe('ПКО — программа классического обучения');
-        const g9 = await client.query(`SELECT name FROM admission_bases WHERE code = 'grade9'`);
+        const g9 = await client.query<{ name: string }>(
+            `SELECT name FROM admission_bases WHERE code = 'grade9'`,
+        );
         expect(g9.rows[0].name).toBe('9 кл.');
     });
 });

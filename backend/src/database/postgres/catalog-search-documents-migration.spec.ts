@@ -65,7 +65,9 @@ describe.skipIf(adminUrl === undefined)('048_catalog_search_documents migration'
         it('rejects a duplicate (owner_type, owner_id) with 23505', async () => {
             const ownerId = randomUUID();
             await insertDoc('program', ownerId, 'Дизайн');
-            await expect(insertDoc('program', ownerId, 'Другое')).rejects.toMatchObject({ code: '23505' });
+            await expect(insertDoc('program', ownerId, 'Другое')).rejects.toMatchObject({
+                code: '23505',
+            });
         });
 
         it('allows the same owner_id for different owner_type', async () => {
@@ -95,7 +97,12 @@ describe.skipIf(adminUrl === undefined)('048_catalog_search_documents migration'
         it('saves a document without embedding and fills search_tsv', async () => {
             const ownerId = randomUUID();
             await insertDoc('course', ownerId, 'Курсы для дизайнеров интерьера');
-            const { rows } = await client.query(
+            const { rows } = await client.query<{
+                embedding: unknown;
+                embedding_model: string | null;
+                tsv: string;
+                updated_at: Date;
+            }>(
                 `SELECT embedding, embedding_model, search_tsv::text AS tsv, updated_at
                  FROM search_documents WHERE owner_type = 'course' AND owner_id = $1`,
                 [ownerId],
@@ -109,7 +116,7 @@ describe.skipIf(adminUrl === undefined)('048_catalog_search_documents migration'
 
     describe('BM25 index', () => {
         it('exists with access method paradedb or bm25', async () => {
-            const { rows } = await client.query(
+            const { rows } = await client.query<{ amname: string }>(
                 `SELECT am.amname FROM pg_class c JOIN pg_am am ON am.oid = c.relam
                  WHERE c.relname = 'search_documents_bm25_idx'`,
             );
@@ -120,7 +127,7 @@ describe.skipIf(adminUrl === undefined)('048_catalog_search_documents migration'
         it('finds a document with the word form "дизайнеры" by the query "дизайнер"', async () => {
             const ownerId = randomUUID();
             await insertDoc('program', ownerId, 'Подготовка дизайнеры интерьеров и графики');
-            const { rows } = await client.query(
+            const { rows } = await client.query<{ owner_id: string }>(
                 `SELECT owner_id FROM search_documents WHERE summary ||| 'дизайнер'`,
             );
             expect(rows.map((r: { owner_id: string }) => r.owner_id)).toContain(ownerId);
@@ -129,7 +136,7 @@ describe.skipIf(adminUrl === undefined)('048_catalog_search_documents migration'
 
     describe('HNSW index', () => {
         it('is present in pg_indexes with USING hnsw', async () => {
-            const { rows } = await client.query(
+            const { rows } = await client.query<{ indexdef: string }>(
                 `SELECT indexdef FROM pg_indexes WHERE indexname = 'search_documents_embedding_hnsw_idx'`,
             );
             expect(rows).toHaveLength(1);
@@ -146,9 +153,9 @@ describe.skipIf(adminUrl === undefined)('048_catalog_search_documents migration'
         it('returns the nearest of three documents by cosine distance', async () => {
             const ids = [randomUUID(), randomUUID(), randomUUID()];
             for (const [i, ownerId] of ids.entries()) {
-                await insertDoc('course', ownerId, `Документ ${i}`, basis(100 + i), 'm');
+                await insertDoc('course', ownerId, `Документ ${String(i)}`, basis(100 + i), 'm');
             }
-            const { rows } = await client.query(
+            const { rows } = await client.query<{ owner_id: string }>(
                 `SELECT owner_id FROM search_documents WHERE embedding IS NOT NULL AND owner_id = ANY($2::uuid[])
                  ORDER BY embedding <=> $1 LIMIT 1`,
                 [basis(101), ids],
