@@ -53,7 +53,7 @@
 
 ## Каталог программ (`price-policy-rag`)
 
-Таблицы каталога программ и курсов и поисковые документы. Код приложения не создаётся: потребитель (загрузчик) — следующий change `price-policy-rag`. Подробности: `openspec/changes/programs-catalog-core/design.md`, маппинг колонок листа — `openspec/changes/programs-catalog-core/field-mapping.md`.
+Таблицы каталога программ и курсов и поисковые документы. Код загрузчика — в `src/modules/price-policy-rag/` (подраздел «Загрузчик»). Подробности: `openspec/changes/programs-catalog-core/design.md`, маппинг колонок листа — `openspec/changes/programs-catalog-core/field-mapping.md`.
 
 | Миграция | Содержимое |
 |---|---|
@@ -66,6 +66,22 @@
 - Расширения `vector` и `pg_search` должны быть установлены на сервере заранее (`shared_preload_libraries = 'pg_search'`, перезапуск); проверка — запрос из раздела «Тесты».
 - Откат (design.md, Migration Plan): откатить приложение, затем вручную `DROP TABLE search_documents, course_prices, course_offers, courses, course_info, offer_prices, program_offers, programs, program_info, qualification_project, organisation, course_kinds, admission_bases, study_formats, program_levels;` и `DELETE FROM schema_migrations WHERE name BETWEEN '047' AND '052';`. Расширения можно оставить.
 - Migration Plan: 1) до мержа поставить `vector` и `pg_search` на локальную БД 5432 и прод; 2) dev: `docker compose up -d postgres` поднимает ParadeDB на новом volume `pgdata_paradedb`, приложение применяет `001`–`051`; 3) деплой: `047`–`051` применяются при старте, таблицы пустые до первого запуска загрузчика; 4) откат — см. выше.
+
+### Загрузчик
+
+Разовая загрузка каталога из Google-таблиц в БД. Логика — `src/modules/price-policy-rag/` (domain/application/infrastructure), точка входа — `scripts/catalog-load/cli.ts`; модуль не подключён в AppModule, `process.env` в модуле не читается. Подробности и решения D1–D14: `openspec/changes/programs-catalog-load/design.md`.
+
+- Команда: `npm run catalog:load -- [--dry-run] [--replace] [--skip-embeddings] [--embeddings-only]`.
+  - `--dry-run` — без БД и без OpenRouter, только отчёт.
+  - `--replace` — перезаливка непустых таблиц (`TRUNCATE` без CASCADE); эмбеддинги переносятся по `content_hash` и модели.
+  - `--skip-embeddings` — записать данные без расчёта эмбеддингов.
+  - `--embeddings-only` — досчитать недостающие эмбеддинги, источники не читаются; несовместим с остальными флагами.
+- Коды выхода: 0 — успех; 1 — валидация, источник, БД, эмбеддинги, неизвестный флаг или несовместимые флаги; 2 — `CatalogNotEmptyError` (таблицы не пусты, нужен `--replace`).
+- Отчёт: консольная сводка и JSON `src/modules/price-policy-rag/data/catalog-load/<ISO-время>-<режим>.json` (каталог в `.gitignore`; секретов и «Демо-доступ» в отчёте нет).
+- Переменные окружения: `GOOGLE_SERVICE_ACCOUNT_KEY_FILE`, `OPENROUTER_API_KEY`, `OPENROUTER_BASE_URL`, `CATALOG_EMBEDDING_MODEL` (по умолчанию `openai/text-embedding-3-small`, вектор 1536).
+- Порядок первого запуска: 1) применить миграции `047`–`051`; 2) `npm run catalog:load -- --dry-run` и проверить отчёт; 3) `npm run catalog:load` (запись и эмбеддинги); 4) если эмбеддинги не досчитались (сеть, лимиты, нет ключа) — `npm run catalog:load -- --embeddings-only`.
+- Справочники (`program_levels`, `study_formats`, `admission_bases`, `course_kinds`) загрузчик не трогает: коды резолвятся из БД, расхождение с seed `048` — ошибка.
+- DB-тесты загрузчика (ParadeDB): `PROGRAMS_ETL_TEST_ADMIN_URL=postgresql://audit:audit@127.0.0.1:5433/postgres npx vitest run src/modules/price-policy-rag`; без переменной пропускаются.
 
 ## Прочее
 
