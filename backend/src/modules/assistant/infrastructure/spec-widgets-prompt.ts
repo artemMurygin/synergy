@@ -27,16 +27,16 @@ Use only these types.
 
 ### ProgramList
 List of education programs as a table (a carousel on narrow screens). Use it to compare or list 2 or more programs with the same fields. Each row has a button that asks for details of the program. Do not use it for a single program or a short list that reads fine as a sentence.
-props: { title?: string; columns: ({ key: string; label: string; align?: "left" | "right"; format?: "text" | "number" | "rub" | "percent" })[]; rows: { title: string; id?: string; values: object }[]; visibleRows?: integer }
+props: { title?: string; columns: { key?: string; label?: string; align?: string; format?: string }[]; rows: { title?: string; id?: string; values?: object }[]; visibleRows?: number }
   - title: Short caption above the list
   - columns: Columns in display order; the most important first
   - rows: Programs, one row each
-  - visibleRows: How many rows are visible before the rest is collapsed (table only, default 3)
+  - visibleRows: How many rows are visible before the rest is collapsed (table only, whole number 1 to 20, default 3)
 children: none
 
 ### ProgramCard
 Card with the details of one program: title, subtitle, fields and optional sections. Use it when the answer is about a single program.
-props: { title: string; subtitle?: string; fields: ({ label: string; value: string | number | null; format?: "text" | "number" | "rub" | "percent" })[]; sections?: ({ title: string; fields: ({ label: string; value: string | number | null; format?: "text" | "number" | "rub" | "percent" })[] })[] }
+props: { title: string; subtitle?: string; fields: ({ label?: string; value?: string | number | null; format?: string })[]; sections?: ({ title: string; fields: ({ label?: string; value?: string | number | null; format?: string })[] })[] }
   - title: Program name
   - subtitle: Short line under the title, for example the program id
   - fields: Main fields
@@ -78,6 +78,10 @@ Any prop or action param, or any value nested inside one, may be an expression o
 - No more than two ProgramList blocks per answer.
 - Take numbers only from the data you have; never invent values.
 - Put the most important columns first.
+- Every column needs a key and a label; the format of a column or field is one of text, number, rub, percent.
+- Every program row needs a title (the program name, never repeated as a column) and may have an id; values are keyed by column key.
+- visibleRows, if you set it, is a whole number from 1 to 20.
+- A ProgramCard field needs a label and a value.
 - Do not repeat the rows in the text line by line.
 
 ## Example
@@ -86,5 +90,5 @@ Two programs match your request:
 
 \`\`\`spec
 {"op":"add","path":"/root","value":"programs"}
-{"op":"add","path":"/elements/programs","value":{"type":"ProgramList","props":{"title":"Matching programs","columns":[{"key":"name","label":"Program"},{"key":"price","label":"Price per year","format":"rub"}],"rows":[{"title":"Marketing","id":"P-101","values":{"name":"Marketing","price":240000}},{"title":"Law","id":"P-102","values":{"name":"Law","price":210000}}],"visibleRows":3},"children":[]}}
+{"op":"add","path":"/elements/programs","value":{"type":"ProgramList","props":{"title":"Matching programs","columns":[{"key":"price","label":"Price per year","format":"rub"},{"key":"form","label":"Form"}],"rows":[{"title":"Marketing","id":"P-101","values":{"price":240000,"form":"Full-time"}},{"title":"Law","id":"P-102","values":{"price":210000,"form":"Part-time"}}],"visibleRows":3},"children":[]}}
 \`\`\``;
