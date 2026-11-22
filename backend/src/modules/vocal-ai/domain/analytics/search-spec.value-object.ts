@@ -47,7 +47,8 @@ export class SearchSpec {
                     `sort.by: допустимы ${SEARCH_SORT_FIELDS.join(', ')}, получено ${props.sort.by}`,
                 );
             }
-            if (props.sort.dir !== 'asc' && props.sort.dir !== 'desc') {
+            const direction: string = props.sort.dir;
+            if (direction !== 'asc' && direction !== 'desc') {
                 throw new ArgumentInvalidError('sort.dir: допустимы asc, desc');
             }
         }
@@ -56,11 +57,11 @@ export class SearchSpec {
             (!Number.isInteger(props.limit) || props.limit < 1 || props.limit > SEARCH_MAX_LIMIT)
         ) {
             throw new ArgumentInvalidError(
-                `limit: целое от 1 до ${SEARCH_MAX_LIMIT}, получено ${props.limit}`,
+                `limit: целое от 1 до ${String(SEARCH_MAX_LIMIT)}, получено ${String(props.limit)}`,
             );
         }
         if (props.offset !== undefined && (!Number.isInteger(props.offset) || props.offset < 0)) {
-            throw new ArgumentInvalidError(`offset: целое >= 0, получено ${props.offset}`);
+            throw new ArgumentInvalidError(`offset: целое >= 0, получено ${String(props.offset)}`);
         }
         return new SearchSpec(props);
     }

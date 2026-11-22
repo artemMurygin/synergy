@@ -35,6 +35,7 @@ export interface FieldsCondition {
     field6?: string[];
     fieldAi?: string[];
 }
+const FIELD_KEYS = ['field1', 'field2', 'field3', 'field4', 'field5', 'field6', 'fieldAi'] as const;
 export interface TextCondition {
     query: string;
     in: TextScope[];
@@ -66,14 +67,16 @@ export interface CallFilterProps {
 function checkArray(name: string, values: readonly unknown[] | undefined): void {
     if (values !== undefined && values.length > CALL_FILTER_MAX_ARRAY) {
         throw new ArgumentInvalidError(
-            `${name}: не более ${CALL_FILTER_MAX_ARRAY} значений, получено ${values.length}`,
+            `${name}: не более ${String(CALL_FILTER_MAX_ARRAY)} значений, получено ${String(values.length)}`,
         );
     }
 }
 
 function checkRange(name: string, range: NumberRange | undefined): void {
     if (range?.min !== undefined && range.max !== undefined && range.min > range.max) {
-        throw new ArgumentInvalidError(`${name}: min (${range.min}) больше max (${range.max})`);
+        throw new ArgumentInvalidError(
+            `${name}: min (${String(range.min)}) больше max (${String(range.max)})`,
+        );
     }
 }
 
@@ -161,8 +164,8 @@ export class CallFilter {
         checkArray('tags.anyOf', props.tags?.anyOf);
         checkArray('tags.allOf', props.tags?.allOf);
         checkArray('tags.noneOf', props.tags?.noneOf);
-        for (const [key, values] of Object.entries(props.fields ?? {})) {
-            checkArray(`fields.${key}`, values);
+        for (const key of FIELD_KEYS) {
+            checkArray(`fields.${key}`, props.fields?.[key]);
         }
 
         checkRange('durationSeconds', props.durationSeconds);

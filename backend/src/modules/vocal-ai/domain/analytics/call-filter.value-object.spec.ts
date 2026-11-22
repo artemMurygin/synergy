@@ -3,8 +3,9 @@ import { ArgumentInvalidError } from '../../../../shared/errors';
 import { CallFilter } from './call-filter.value-object';
 import { EmployeeKey } from './employee-key.value-object';
 
-const bad = (props: Parameters<typeof CallFilter.create>[0]) =>
+const bad = (props: Parameters<typeof CallFilter.create>[0]): void => {
     expect(() => CallFilter.create(props)).toThrow(ArgumentInvalidError);
+};
 
 describe('CallFilter', () => {
     it('allows an empty filter, period.by defaults to created', () => {
@@ -55,15 +56,17 @@ describe('CallFilter', () => {
     });
 
     it('limits arrays to 50 values', () => {
-        const many = (n: number) => Array.from({ length: n }, (_, i) => `v${i}`);
+        const many = (n: number): string[] => Array.from({ length: n }, (_, i) => `v${String(i)}`);
         expect(() => CallFilter.create({ projectIds: many(50) })).not.toThrow();
         bad({ projectIds: many(51) });
         bad({ callTypes: many(51) });
         bad({ tags: { anyOf: many(51) } });
         bad({ fields: { field1: many(51) } });
-        bad({ metrics: Array.from({ length: 51 }, (_, i) => ({ metricId: `m${i}` })) });
+        bad({ metrics: Array.from({ length: 51 }, (_, i) => ({ metricId: `m${String(i)}` })) });
         bad({
-            employeeKeys: Array.from({ length: 51 }, (_, i) => EmployeeKey.fromCall(`e${i}@x.test`, null)),
+            employeeKeys: Array.from({ length: 51 }, (_, i) =>
+                EmployeeKey.fromCall(`e${String(i)}@x.test`, null),
+            ),
         });
     });
 

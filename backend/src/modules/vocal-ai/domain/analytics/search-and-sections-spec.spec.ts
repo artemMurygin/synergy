@@ -24,8 +24,9 @@ describe('SearchSpec', () => {
     });
 
     it('rejects invalid values', () => {
-        const bad = (p: unknown) =>
+        const bad = (p: unknown): void => {
             expect(() => SearchSpec.create(p as never)).toThrow(ArgumentInvalidError);
+        };
         bad({ limit: 101 });
         bad({ limit: 0 });
         bad({ offset: -1 });
@@ -47,7 +48,7 @@ describe('CallSectionsSpec', () => {
     });
 
     it('around_metric requires metricId', () => {
-        const bad = () =>
+        const bad = (): CallSectionsSpec =>
             CallSectionsSpec.create({
                 sections: ['transcript'],
                 transcript: { mode: 'around_metric' },

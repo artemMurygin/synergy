@@ -33,7 +33,11 @@ describe('LookupReferenceUseCase', () => {
         const res = await useCase.execute('employee', 'иванов');
         expect(query.findEmployeesCalls).toEqual(['иванов']);
         expect(res).toHaveLength(1);
-        expect(res[0]).toMatchObject({ id: 'a@example.test', name: 'Иванов Иван', kind: 'employee' });
+        expect(res[0]).toMatchObject({
+            id: 'a@example.test',
+            name: 'Иванов Иван',
+            kind: 'employee',
+        });
         expect(res[0].extra).toMatchObject({ calls: 4 });
     });
 
@@ -64,12 +68,17 @@ describe('LookupReferenceUseCase', () => {
     });
 
     it('ограничивает результат 20 записями', async () => {
-        const many = Array.from({ length: 30 }, (_, i) => emp(`Сотрудник ${i}`, `e${i}@example.test`));
+        const many = Array.from({ length: 30 }, (_, i) =>
+            emp(`Сотрудник ${String(i)}`, `e${String(i)}@example.test`),
+        );
         const query = new FakeCallAnalyticsQuery({ employees: many });
         const useCase = new LookupReferenceUseCase(query, new FakeOrgStructure(ORG));
         expect((await useCase.execute('employee', 'сотрудник')).length).toBeLessThanOrEqual(20);
         const depts = OrgSnapshot.create({
-            departments: Array.from({ length: 30 }, (_, i) => ({ id: `d${i}`, name: `Отдел ${i}` })),
+            departments: Array.from({ length: 30 }, (_, i) => ({
+                id: `d${String(i)}`,
+                name: `Отдел ${String(i)}`,
+            })),
             departmentByEmail: new Map(),
         });
         const uc2 = new LookupReferenceUseCase(query, new FakeOrgStructure(depts));

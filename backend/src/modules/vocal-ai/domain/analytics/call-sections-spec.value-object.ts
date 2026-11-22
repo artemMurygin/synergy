@@ -43,7 +43,10 @@ export class CallSectionsSpec {
     }
 
     static create(props: CallSectionsSpecProps): CallSectionsSpec {
-        const raw = props.sections?.length ? props.sections : ['main' as CallSection];
+        const raw =
+            props.sections !== undefined && props.sections.length > 0
+                ? props.sections
+                : ['main' as CallSection];
         for (const s of raw) {
             if (!(CALL_SECTIONS as readonly string[]).includes(s)) {
                 throw new ArgumentInvalidError(
@@ -61,13 +64,13 @@ export class CallSectionsSpec {
         const window = t.window ?? TRANSCRIPT_DEFAULT_WINDOW;
         if (!Number.isInteger(window) || window < 0 || window > TRANSCRIPT_MAX_WINDOW) {
             throw new ArgumentInvalidError(
-                `transcript.window: целое от 0 до ${TRANSCRIPT_MAX_WINDOW}, получено ${window}`,
+                `transcript.window: целое от 0 до ${String(TRANSCRIPT_MAX_WINDOW)}, получено ${String(window)}`,
             );
         }
-        if (mode === 'around_metric' && !t.metricId) {
+        if (mode === 'around_metric' && (t.metricId === undefined || t.metricId === '')) {
             throw new ArgumentInvalidError('transcript.mode around_metric требует metricId');
         }
-        if (mode === 'around_query' && !t.query?.trim()) {
+        if (mode === 'around_query' && (t.query === undefined || t.query.trim() === '')) {
             throw new ArgumentInvalidError('transcript.mode around_query требует query');
         }
         const transcript: TranscriptSpec = { mode, window };

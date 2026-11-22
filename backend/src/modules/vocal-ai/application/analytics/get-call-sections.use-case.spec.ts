@@ -11,9 +11,9 @@ describe('GetCallSectionsUseCase', () => {
         const query = new FakeCallAnalyticsQuery();
         query.getSections.mockResolvedValue(null);
         const useCase = new GetCallSectionsUseCase(query);
-        await expect(useCase.execute(new CallId(5), CallSectionsSpec.create({}))).rejects.toBeInstanceOf(
-            CallNotFoundError,
-        );
+        await expect(
+            useCase.execute(new CallId(5), CallSectionsSpec.create({})),
+        ).rejects.toBeInstanceOf(CallNotFoundError);
     });
 
     it('возвращает карточку с transcript not_loaded', async () => {

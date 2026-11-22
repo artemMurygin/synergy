@@ -13,11 +13,11 @@ export class EmployeeKey extends ValueObject<string> {
         manager: string | null | undefined,
     ): EmployeeKey {
         const external = managerExternalId?.trim().toLowerCase();
-        if (external) {
+        if (external !== undefined && external !== '') {
             return new EmployeeKey(external);
         }
         const name = manager?.trim().toLowerCase().replaceAll('ё', 'е');
-        if (name) {
+        if (name !== undefined && name !== '') {
             return new EmployeeKey(`name:${name}`);
         }
         throw new ArgumentInvalidError('Employee key needs managerExternalId or manager name');

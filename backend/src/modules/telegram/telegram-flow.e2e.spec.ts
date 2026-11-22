@@ -25,6 +25,8 @@ import {
 } from '../../shared/testing/test-redis';
 import { PostgresModule } from '../../database/postgres/postgres.module';
 import { FindActiveUserUseCase } from '../auth/application/find-active-user.use-case';
+import { ListDepartmentsUseCase } from '../auth/application/list-departments.use-case';
+import { ListEmployeesUseCase } from '../auth/application/list-employees.use-case';
 import { AuthModule } from '../auth/auth.module';
 import { UserRepository } from '../auth/domain/ports/user-repository.port';
 import { AccessTokenService } from '../auth/domain/ports/access-token-service.port';
@@ -89,10 +91,22 @@ const tokens = new JwtAccessTokenService({
         { provide: AccessTokenService, useValue: tokens },
         { provide: UserRepository, useClass: SlonikUserRepository },
         FindActiveUserUseCase,
+        {
+            provide: ListEmployeesUseCase,
+            useValue: {
+                execute: () => Promise.resolve({ items: [], total: 0, limit: 0, page: 1 }),
+            },
+        },
+        { provide: ListDepartmentsUseCase, useValue: { execute: () => Promise.resolve([]) } },
         { provide: APP_GUARD, useClass: JwtAuthGuard },
         { provide: APP_GUARD, useClass: PasswordChangeGuard },
     ],
-    exports: [AccessTokenService, FindActiveUserUseCase],
+    exports: [
+        AccessTokenService,
+        FindActiveUserUseCase,
+        ListEmployeesUseCase,
+        ListDepartmentsUseCase,
+    ],
 })
 class AuthStubModule {}
 

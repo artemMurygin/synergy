@@ -17,7 +17,9 @@ export class AuthOrgStructureAdapter implements OrgStructurePort {
     private inflight: Promise<OrgSnapshot> | null = null;
 
     constructor(
+        @Inject(ListEmployeesUseCase)
         private readonly employees: Pick<ListEmployeesUseCase, 'execute'>,
+        @Inject(ListDepartmentsUseCase)
         private readonly departments: Pick<ListDepartmentsUseCase, 'execute'>,
         @Optional() @Inject(ORG_STRUCTURE_NOW) private readonly now: () => number = Date.now,
     ) {}

@@ -23,7 +23,7 @@ const CALL: CallSearchItem = {
     problem: false,
 };
 
-function setup() {
+function setup(): { query: FakeCallAnalyticsQuery; useCase: SearchCallsUseCase } {
     const query = new FakeCallAnalyticsQuery({
         employees: [
             emp('Иванов Иван Иванович', 'ivanov@example.test'),

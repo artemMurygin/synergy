@@ -2,10 +2,11 @@ import { describe, expect, it } from 'vitest';
 import { ArgumentInvalidError } from '../../../../shared/errors';
 import { AggregationSpec } from './aggregation-spec.value-object';
 
-const bad = (props: Parameters<typeof AggregationSpec.create>[0], message?: string) =>
+const bad = (props: Parameters<typeof AggregationSpec.create>[0], message?: string): void => {
     expect(() => AggregationSpec.create(props)).toThrow(
-        message ? new RegExp(message) : ArgumentInvalidError,
+        message !== undefined && message !== '' ? new RegExp(message) : ArgumentInvalidError,
     );
+};
 
 describe('AggregationSpec', () => {
     it('applies defaults: calls measure, limit 50, minCalls 0', () => {

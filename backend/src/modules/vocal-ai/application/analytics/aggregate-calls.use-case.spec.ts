@@ -28,13 +28,17 @@ const EMPTY_ORG = OrgSnapshot.create({ departments: [], departmentByEmail: new M
 const ROW: AggregateRow = { dimensions: {}, labels: {}, calls: 3, measures: { calls: 3 } };
 const RESULT = { rows: [ROW], totals: ROW, totalRows: 1 };
 
-function setup(org = ORG) {
+function setup(org = ORG): {
+    query: FakeCallAnalyticsQuery;
+    useCase: AggregateCallsUseCase;
+    snapshots: () => number;
+} {
     const query = new FakeCallAnalyticsQuery({ employees: EMPLOYEES });
     query.aggregate.mockResolvedValue(RESULT);
     const orgPort = new FakeOrgStructure(org);
     let snapshots = 0;
     const counting = {
-        snapshot: () => {
+        snapshot: (): Promise<OrgSnapshot> => {
             snapshots += 1;
             return orgPort.snapshot();
         },
@@ -43,7 +47,7 @@ function setup(org = ORG) {
     return { query, useCase, snapshots: () => snapshots };
 }
 
-const spec = (groupBy: ('employee' | 'department')[] = []) =>
+const spec = (groupBy: ('employee' | 'department')[] = []): AggregationSpec =>
     AggregationSpec.create({ groupBy, measures: ['calls'] });
 
 describe('AggregateCallsUseCase', () => {

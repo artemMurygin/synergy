@@ -34,7 +34,7 @@ export interface AggregationSpecProps {
     minCalls?: number;
 }
 
-const unsuitable = (detail: string) =>
+const unsuitable = (detail: string): ArgumentInvalidError =>
     new ArgumentInvalidError(`Неподходящий показатель: ${detail}`);
 
 /** Параметры серверной агрегации; проверяет совместимость группировок и показателей. */
@@ -50,7 +50,11 @@ export class AggregationSpec {
 
     private constructor(props: AggregationSpecProps) {
         this.groupBy = [...(props.groupBy ?? [])];
-        this.measures = [...(props.measures?.length ? props.measures : ['calls' as Measure])];
+        this.measures = [
+            ...(props.measures !== undefined && props.measures.length > 0
+                ? props.measures
+                : ['calls' as Measure]),
+        ];
         this.metricId = props.metricId;
         this.tagId = props.tagId;
         this.having = (props.having ?? []).map((h) => ({ ...h }));
@@ -69,7 +73,7 @@ export class AggregationSpec {
         const groupBy = props.groupBy ?? [];
         if (groupBy.length > AGGREGATION_MAX_GROUP_BY) {
             throw new ArgumentInvalidError(
-                `groupBy: не более ${AGGREGATION_MAX_GROUP_BY} измерений, получено ${groupBy.length}`,
+                `groupBy: не более ${String(AGGREGATION_MAX_GROUP_BY)} измерений, получено ${String(groupBy.length)}`,
             );
         }
         if (new Set(groupBy).size !== groupBy.length) {
@@ -77,16 +81,19 @@ export class AggregationSpec {
         }
         for (const d of groupBy) {
             if (!isDimension(d))
-                throw new ArgumentInvalidError(`groupBy: неизвестное измерение ${d}`);
+                throw new ArgumentInvalidError(`groupBy: неизвестное измерение ${String(d)}`);
         }
 
-        const measures = props.measures?.length ? props.measures : ['calls' as Measure];
+        const measures =
+            props.measures !== undefined && props.measures.length > 0
+                ? props.measures
+                : ['calls' as Measure];
         if (new Set(measures).size !== measures.length) {
             throw new ArgumentInvalidError('measures: показатели не должны повторяться');
         }
         for (const m of measures) {
             if (!isMeasure(m))
-                throw new ArgumentInvalidError(`measures: неизвестный показатель ${m}`);
+                throw new ArgumentInvalidError(`measures: неизвестный показатель ${String(m)}`);
         }
 
         const hasMetricScope = groupBy.includes('metric') || props.metricId !== undefined;
@@ -108,7 +115,7 @@ export class AggregationSpec {
             }
             if (h.min !== undefined && h.max !== undefined && h.min > h.max) {
                 throw new ArgumentInvalidError(
-                    `having[${h.measure}]: min (${h.min}) больше max (${h.max})`,
+                    `having[${h.measure}]: min (${String(h.min)}) больше max (${String(h.max)})`,
                 );
             }
         }
@@ -116,7 +123,8 @@ export class AggregationSpec {
             if (!measures.includes(props.sort.by)) {
                 throw unsuitable(`sort по ${props.sort.by}, который не запрошен в measures`);
             }
-            if (props.sort.dir !== 'asc' && props.sort.dir !== 'desc') {
+            const direction: string = props.sort.dir;
+            if (direction !== 'asc' && direction !== 'desc') {
                 throw new ArgumentInvalidError('sort.dir: допустимы asc, desc');
             }
         }
@@ -128,7 +136,7 @@ export class AggregationSpec {
                 props.limit > AGGREGATION_MAX_LIMIT
             ) {
                 throw new ArgumentInvalidError(
-                    `limit: целое от 1 до ${AGGREGATION_MAX_LIMIT}, получено ${props.limit}`,
+                    `limit: целое от 1 до ${String(AGGREGATION_MAX_LIMIT)}, получено ${String(props.limit)}`,
                 );
             }
         }
@@ -136,7 +144,9 @@ export class AggregationSpec {
             props.minCalls !== undefined &&
             (!Number.isInteger(props.minCalls) || props.minCalls < 0)
         ) {
-            throw new ArgumentInvalidError(`minCalls: целое >= 0, получено ${props.minCalls}`);
+            throw new ArgumentInvalidError(
+                `minCalls: целое >= 0, получено ${String(props.minCalls)}`,
+            );
         }
     }
 }

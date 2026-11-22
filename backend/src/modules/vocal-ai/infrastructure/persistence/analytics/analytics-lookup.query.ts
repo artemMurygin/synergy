@@ -101,6 +101,16 @@ export async function findEmployees(
 
 type ReferenceKind = Exclude<LookupKind, 'employee' | 'department'>;
 
+/** Совпадение по точному id справочника либо по всем токенам названия (id берёт ResolveCallFilterUseCase). */
+function byIdOrTokens(
+    idColumn: FragmentSqlToken,
+    column: FragmentSqlToken,
+    query: string,
+    tokens: string[],
+): FragmentSqlToken {
+    return sql.fragment`(${idColumn}::text = ${query.trim()} OR ${allTokens(column, tokens)})`;
+}
+
 /**
  * Поиск по справочникам: метрики, группы метрик, теги (значения тегов), типы саммари,
  * подписи полей подключения проекта, проекты. Все токены запроса через ILIKE; `projectId` сужает область.
@@ -125,7 +135,7 @@ export async function lookupReference(
                 SELECT m.metric_id::text AS id, m.title AS name,
                        jsonb_build_object('projectId', m.project_id, 'groupId', m.group_id) AS extra
                 FROM vocal_ai_metrics m
-                WHERE ${allTokens(sql.fragment`m.title`, tokens)} AND ${inProject(sql.fragment`m.project_id`)}
+                WHERE ${byIdOrTokens(sql.fragment`m.metric_id`, sql.fragment`m.title`, query, tokens)} AND ${inProject(sql.fragment`m.project_id`)}
                 ORDER BY m.title, m.metric_id LIMIT ${max}`;
             break;
         case 'metric_group':
@@ -133,7 +143,7 @@ export async function lookupReference(
                 SELECT g.group_id::text AS id, g.name AS name,
                        jsonb_build_object('projectId', g.project_id) AS extra
                 FROM vocal_ai_metric_groups g
-                WHERE ${allTokens(sql.fragment`g.name`, tokens)} AND ${inProject(sql.fragment`g.project_id`)}
+                WHERE ${byIdOrTokens(sql.fragment`g.group_id`, sql.fragment`g.name`, query, tokens)} AND ${inProject(sql.fragment`g.project_id`)}
                 ORDER BY g.name, g.group_id LIMIT ${max}`;
             break;
         case 'tag':
@@ -143,7 +153,7 @@ export async function lookupReference(
                                           'projectId', t.project_id) AS extra
                 FROM vocal_ai_tag_values v
                 JOIN vocal_ai_tags t ON t.tag_id = v.tag_id
-                WHERE ${allTokens(sql.fragment`v.value || ' ' || t.title`, tokens)}
+                WHERE ${byIdOrTokens(sql.fragment`v.tag_value_id`, sql.fragment`v.value || ' ' || t.title`, query, tokens)}
                   AND ${inProject(sql.fragment`t.project_id`)}
                 ORDER BY t.title, v.position NULLS LAST, v.value LIMIT ${max}`;
             break;
@@ -152,7 +162,7 @@ export async function lookupReference(
                 SELECT s.summary_type_id::text AS id, s.title AS name,
                        jsonb_build_object('projectId', s.project_id) AS extra
                 FROM vocal_ai_summary_types s
-                WHERE ${allTokens(sql.fragment`s.title`, tokens)}
+                WHERE ${byIdOrTokens(sql.fragment`s.summary_type_id`, sql.fragment`s.title`, query, tokens)}
                   AND (${projectId === undefined ? sql.fragment`TRUE` : sql.fragment`s.project_id IS NULL OR s.project_id = ${projectId}`})
                 ORDER BY s.title, s.summary_type_id LIMIT ${max}`;
             break;
