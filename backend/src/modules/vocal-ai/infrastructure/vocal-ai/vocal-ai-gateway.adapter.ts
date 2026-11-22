@@ -319,7 +319,7 @@ export class VocalAiGateway extends VocalAiGatewayPort {
     }
 
     async getProjectReference(projectId: string): Promise<ProjectReferenceSnapshot> {
-        const query = { project_id: projectId };
+        const query = { projectId };
         const infoBody = await this.getJson({ path: projectInfoPath(projectId) }, 'getProject');
         const checklistBody = await this.getJson(
             { path: CHECKLIST_SETTINGS_PATH, query },

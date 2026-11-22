@@ -718,6 +718,10 @@ describe('VocalAiGateway', () => {
                 '/api/metrics/list',
                 '/api/tags/list',
             ]);
+            const referenceQueries = httpClient.send.mock.calls
+                .slice(3)
+                .map((call) => call[0].query);
+            expect(referenceQueries).toEqual(Array(4).fill({ projectId: '515' }));
             expect(snapshot.project).toMatchObject({
                 projectId: '515',
                 spaceId: 11,
