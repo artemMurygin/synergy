@@ -87,10 +87,12 @@ describe('PasswordResetRequestsBlock', () => {
     expect(document.querySelector('b')).toBeNull()
   })
 
-  it('shows "повторно" when the request was repeated', async () => {
-    server([item('1', 'Иванов Иван', { lastRequestedAt: '2026-11-06T12:30:00.000Z' })])
+  it('shows "повторно в ЧЧ:ММ" when the request was repeated', async () => {
+    const repeatedAt = '2026-11-06T12:30:00.000Z'
+    server([item('1', 'Иванов Иван', { lastRequestedAt: repeatedAt })])
     renderBlock()
-    expect(await screen.findByText(/повторно/)).toBeTruthy()
+    const time = new Date(repeatedAt).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })
+    expect(await screen.findByText(`повторно в ${time}`)).toBeTruthy()
   })
 
   it('an error shows the notice and "Повторить" loads again', async () => {

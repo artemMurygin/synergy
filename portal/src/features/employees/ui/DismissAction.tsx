@@ -50,7 +50,7 @@ export function DismissAction({ employee, isSelf, onDismiss, onRestore, success,
   }
 
   return (
-    <section className="flex flex-col gap-3 rounded-lg border border-border bg-surface p-5 sm:p-6">
+    <section className="@container flex flex-col gap-3 rounded-lg border border-border bg-surface p-5 sm:p-6">
       <h2 className="font-display text-xl font-bold text-ink">Доступ</h2>
       {success === 'dismissed' ? <Alert tone="success">Сотрудник уволен</Alert> : null}
       {success === 'restored' ? <Alert tone="success">Доступ возвращён. Пароль прежний</Alert> : null}
@@ -63,16 +63,17 @@ export function DismissAction({ employee, isSelf, onDismiss, onRestore, success,
             </Alert>
           ) : null}
           {error ? <Alert tone="error">{error}</Alert> : null}
-          <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
-          {resetAction}
-          <Button variant="outline" size="sm" className="h-11 w-full self-start text-brand-red sm:w-auto" onClick={() => setConfirming(true)}>
-            <svg {...icon}>
-              <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
-              <circle cx="9" cy="7" r="4" />
-              <path d="m17 8 5 5M22 8l-5 5" />
-            </svg>
-            Уволить
-          </Button>
+          {/* one row when both fit, otherwise they wrap; full width on a narrow card */}
+          <div className="flex flex-wrap gap-2">
+            {resetAction}
+            <Button variant="outline" size="sm" className="h-11 w-full px-4 text-brand-red @min-[300px]:w-auto" onClick={() => setConfirming(true)}>
+              <svg {...icon}>
+                <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+                <circle cx="9" cy="7" r="4" />
+                <path d="m17 8 5 5M22 8l-5 5" />
+              </svg>
+              Уволить
+            </Button>
           </div>
           <ConfirmDialog
             open={confirming}
@@ -104,7 +105,7 @@ export function DismissAction({ employee, isSelf, onDismiss, onRestore, success,
             </Alert>
           ) : null}
           {error ? <Alert tone="error">{error}</Alert> : null}
-          <Button variant="outline" size="sm" className="h-11 w-full self-start sm:w-auto" disabled={restoring} onClick={() => void restore()}>
+          <Button variant="outline" size="sm" className="h-11 w-full self-start px-4 @min-[300px]:w-auto" disabled={restoring} onClick={() => void restore()}>
             <svg {...icon}>
               <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
               <circle cx="9" cy="7" r="4" />

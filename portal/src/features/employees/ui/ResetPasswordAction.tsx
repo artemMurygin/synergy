@@ -46,11 +46,11 @@ export function ResetPasswordAction({ employee, onReset, onNotice }: ResetPasswo
   return (
     <>
       {notice ? (
-        <Alert tone={notice.tone} title={notice.title}>
+        <Alert tone={notice.tone} title={notice.title} className="basis-full">
           {notice.text}
         </Alert>
       ) : null}
-      <Button variant="outline" size="sm" className="h-11 w-full gap-2 self-start sm:w-auto" onClick={() => setConfirming(true)}>
+      <Button variant="outline" size="sm" className="h-11 w-full px-4 @min-[300px]:w-auto" onClick={() => setConfirming(true)}>
         <KeyIcon />
         Сбросить пароль
       </Button>

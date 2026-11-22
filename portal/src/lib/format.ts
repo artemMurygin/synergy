@@ -26,6 +26,12 @@ export function formatDateTime(iso: string): string {
   return `${day}, ${formatTime(iso)}`
 }
 
+/** «14 ноября в 15:42» — local time, no year. */
+export function formatDateAtTime(iso: string): string {
+  const day = new Date(iso).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' })
+  return `${day} в ${formatTime(iso)}`
+}
+
 /** «184 КБ», «2,1 МБ» — file size for the UI. */
 export function formatFileSize(bytes: number): string {
   if (bytes < 1024) return `${String(bytes)} Б`
