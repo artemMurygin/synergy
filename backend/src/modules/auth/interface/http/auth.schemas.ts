@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { PASSWORD_RESET_COMMENT_MAX_LENGTH } from '../../domain/password-reset-comment';
 
 export const loginRequestSchema = z.object({
     login: z.string().min(1),
@@ -13,6 +14,13 @@ export const changePasswordRequestSchema = z.object({
     currentPassword: z.string().min(1),
     newPassword: z.string().min(1),
 });
+
+export const passwordResetRequestBodySchema = z.object({
+    login: z.string().trim().min(1).max(64),
+    comment: z.string().max(PASSWORD_RESET_COMMENT_MAX_LENGTH).optional(),
+});
+
+export const passwordResetAcceptedResponseSchema = z.object({ status: z.literal('accepted') });
 
 export const tokensResponseSchema = z.object({
     accessToken: z.string(),

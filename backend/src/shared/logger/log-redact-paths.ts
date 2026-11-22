@@ -6,4 +6,6 @@ export const LOG_REDACT_PATHS = [
     'req.query.token',
     '*.password',
     '*.apiKey',
+    '*.temporaryPassword',
+    '*.*.temporaryPassword',
 ] as const;

@@ -6,6 +6,8 @@ import type { EmployeeView } from '../../domain/employee-view';
 import { MAX_LOGIN_LENGTH } from '../../domain/login';
 import { MAX_PERSON_NAME_PART_LENGTH } from '../../domain/person-name';
 import type { DepartmentView } from '../../domain/department-view';
+import type { PasswordResetRequestView } from '../../domain/password-reset-request-view';
+import type { PasswordResetRequestStatus } from '../../domain/password-reset-request-status';
 
 export const MAX_EMPLOYEE_SEARCH_LENGTH = 100;
 export const MAX_POSITION_LENGTH = 200;
@@ -46,6 +48,11 @@ export const listEmployeesQuerySchema = paginationQuerySchema.extend({
     isActive: isActiveParam.optional(),
 });
 export type ListEmployeesQuery = z.infer<typeof listEmployeesQuerySchema>;
+
+export const listPasswordResetRequestsQuerySchema = paginationQuerySchema.extend({
+    employeeId: id.optional(),
+});
+export type ListPasswordResetRequestsQuery = z.infer<typeof listPasswordResetRequestsQuerySchema>;
 
 export const createEmployeeBodySchema = z.object({
     login: z.string().trim().min(1).max(MAX_LOGIN_LENGTH),
@@ -132,5 +139,45 @@ export function toDepartmentResponse(department: DepartmentView): DepartmentResp
                       isActive: department.head.isActive,
                   },
         employeeCount: department.employeeCount,
+    };
+}
+
+/** The wire shape of a password reset request; `status` and `closedAt` only for a closed one. */
+export interface PasswordResetRequestResponse {
+    id: string;
+    employee: {
+        id: string;
+        login: string;
+        fullName: string;
+        department: { id: string; name: string } | null;
+    };
+    comment: string | null;
+    createdAt: string;
+    lastRequestedAt: string;
+    status?: PasswordResetRequestStatus;
+    closedAt?: string | null;
+}
+
+export function toPasswordResetRequestResponse(
+    view: PasswordResetRequestView,
+    options: { withStatus?: boolean } = {},
+): PasswordResetRequestResponse {
+    return {
+        id: view.id,
+        employee: {
+            id: view.employee.id,
+            login: view.employee.login,
+            fullName: view.employee.fullName,
+            department:
+                view.employee.department === null
+                    ? null
+                    : { id: view.employee.department.id, name: view.employee.department.name },
+        },
+        comment: view.comment,
+        createdAt: view.createdAt.toISOString(),
+        lastRequestedAt: view.lastRequestedAt.toISOString(),
+        ...(options.withStatus === true
+            ? { status: view.status, closedAt: view.closedAt?.toISOString() ?? null }
+            : {}),
     };
 }
