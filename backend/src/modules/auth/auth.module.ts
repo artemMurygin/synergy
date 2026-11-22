@@ -9,6 +9,8 @@ import {
 import { ConfigService } from '@nestjs/config';
 import { APP_GUARD } from '@nestjs/core';
 import { Redis } from 'ioredis';
+import { DomainEventRegistry } from '../../shared/outbox/application/domain-event-registry';
+import { registerAuthEvents } from './contracts/register-auth-events';
 import { PostgresModule } from '../../database/postgres/postgres.module';
 import type { Env } from '../../shared/config/env.schema';
 import { ChangePasswordUseCase } from './application/change-password.use-case';
@@ -49,6 +51,7 @@ import { AuthSessionRepository } from './domain/ports/auth-session-repository.po
 import { AuthSettings } from './domain/ports/auth-settings.port';
 import { Clock } from './domain/ports/clock.port';
 import { LoginAttemptStore } from './domain/ports/login-attempt-store.port';
+import { PasswordResetRequestQueryPort } from './domain/ports/password-reset-request-query.port';
 import { PasswordResetRequestRepositoryPort } from './domain/ports/password-reset-request-repository.port';
 import { PasswordGenerator } from './domain/ports/password-generator.port';
 import { PasswordHasher } from './domain/ports/password-hasher.port';
@@ -65,6 +68,7 @@ import {
 } from './infrastructure/env-auth-http-settings';
 import { EnvAuthSettings, parseTtlMs } from './infrastructure/env-auth-settings';
 import { JwtAccessTokenService } from './infrastructure/jwt-access-token.service';
+import { PasswordResetRequestQuery } from './infrastructure/password-reset-request.query';
 import { PasswordResetRequestRepository } from './infrastructure/password-reset-request.repository';
 import { RandomPasswordGenerator } from './infrastructure/random-password-generator';
 import { RedisLoginAttemptStore } from './infrastructure/redis-login-attempt-store';
@@ -134,6 +138,7 @@ class RedisLifecycle implements OnApplicationShutdown {
         PasswordResetThrottlerGuard,
         SubmitPasswordResetRequestUseCase,
         { provide: PasswordResetRequestRepositoryPort, useClass: PasswordResetRequestRepository },
+        { provide: PasswordResetRequestQueryPort, useClass: PasswordResetRequestQuery },
         OriginGuard,
         RolesGuard,
         RefreshCookieService,
@@ -201,7 +206,10 @@ class RedisLifecycle implements OnApplicationShutdown {
     ],
 })
 export class AuthModule implements OnModuleInit {
+    constructor(private readonly events: DomainEventRegistry) {}
+
     onModuleInit(): void {
         registerAuthErrorStatuses();
+        registerAuthEvents(this.events);
     }
 }

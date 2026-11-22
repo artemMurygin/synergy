@@ -7,7 +7,7 @@ export interface PasswordResetRequestInput {
   comment?: string
 }
 
-const acceptedSchema = z.object({ status: z.literal('accepted') })
+export const acceptedSchema = z.object({ status: z.literal('accepted') })
 
 /** Public request to reset a password: no token, no session refresh; the server answers the same for any login. */
 export async function requestPasswordReset(input: PasswordResetRequestInput): Promise<{ status: 'accepted' }> {
