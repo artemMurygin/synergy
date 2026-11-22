@@ -1,0 +1,74 @@
+import { describe, expect, it } from 'vitest';
+import { ArgumentInvalidError } from '../../../../shared/errors';
+import { CallFilter } from './call-filter.value-object';
+import { EmployeeKey } from './employee-key.value-object';
+
+const bad = (props: Parameters<typeof CallFilter.create>[0]) =>
+    expect(() => CallFilter.create(props)).toThrow(ArgumentInvalidError);
+
+describe('CallFilter', () => {
+    it('allows an empty filter, period.by defaults to created', () => {
+        const f = CallFilter.empty();
+        expect(f.projectIds).toEqual([]);
+        expect(f.period.by).toBe('created');
+        expect(f.tags).toEqual({ anyOf: [], allOf: [], noneOf: [] });
+        expect(f.isEmpty()).toBe(true);
+    });
+
+    it('keeps provided conditions', () => {
+        const f = CallFilter.create({
+            projectIds: ['p1'],
+            employeeKeys: [EmployeeKey.fromCall('a@x.test', null)],
+            period: { from: new Date('2026-01-01'), to: new Date('2026-02-01'), by: 'scored' },
+            scorePercent: { min: 10, max: 90 },
+            problem: true,
+            metrics: [{ metricId: 'm1', status: 'failed' }],
+            text: { query: 'цена', in: ['transcript'] },
+        });
+        expect(f.period.by).toBe('scored');
+        expect(f.isEmpty()).toBe(false);
+        expect(f.metrics[0].metricId).toBe('m1');
+    });
+
+    it('rejects min > max for ranges', () => {
+        bad({ scorePercent: { min: 5, max: 1 } });
+        bad({ score: { min: 5, max: 1 } });
+        bad({ durationSeconds: { min: 5, max: 1 } });
+        bad({ metrics: [{ metricId: 'm1', scorePercent: { min: 5, max: 1 } }] });
+        bad({ metrics: [{ metricId: 'm1', score: { min: 5, max: 1 } }] });
+        bad({ metricGroups: [{ groupId: 'g1', scorePercent: { min: 5, max: 1 } }] });
+    });
+
+    it('accepts min == max', () => {
+        expect(() => CallFilter.create({ scorePercent: { min: 5, max: 5 } })).not.toThrow();
+    });
+
+    it('requires from < to', () => {
+        bad({ period: { from: new Date('2026-02-01'), to: new Date('2026-01-01') } });
+        bad({ period: { from: new Date('2026-02-01'), to: new Date('2026-02-01') } });
+        expect(() => CallFilter.create({ period: { from: new Date('2026-01-01') } })).not.toThrow();
+    });
+
+    it('requires non-empty text.in and text.query', () => {
+        bad({ text: { query: 'x', in: [] } });
+        bad({ text: { query: '  ', in: ['summaries'] } });
+    });
+
+    it('limits arrays to 50 values', () => {
+        const many = (n: number) => Array.from({ length: n }, (_, i) => `v${i}`);
+        expect(() => CallFilter.create({ projectIds: many(50) })).not.toThrow();
+        bad({ projectIds: many(51) });
+        bad({ callTypes: many(51) });
+        bad({ tags: { anyOf: many(51) } });
+        bad({ fields: { field1: many(51) } });
+        bad({ metrics: Array.from({ length: 51 }, (_, i) => ({ metricId: `m${i}` })) });
+        bad({
+            employeeKeys: Array.from({ length: 51 }, (_, i) => EmployeeKey.fromCall(`e${i}@x.test`, null)),
+        });
+    });
+
+    it('rejects overlap between tags.allOf and tags.noneOf', () => {
+        bad({ tags: { allOf: ['t1', 't2'], noneOf: ['t2'] } });
+        expect(() => CallFilter.create({ tags: { allOf: ['t1'], noneOf: ['t2'] } })).not.toThrow();
+    });
+});

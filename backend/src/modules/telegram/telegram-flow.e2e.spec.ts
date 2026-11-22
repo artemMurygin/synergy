@@ -403,6 +403,8 @@ describe.skipIf(adminUrl === undefined)('telegram flow (modules wired end to end
                             VOCAL_AI_DETAIL_BACKOFF_MS: 5000,
                             VOCAL_AI_DETAIL_SWEEP_BATCH: 500,
                             VOCAL_AI_REFERENCE_SYNC_CRON: '0 3 * * *',
+                            VOCAL_AI_ANALYTICS_STATEMENT_TIMEOUT_MS: 5000,
+                            VOCAL_AI_TOOL_RESPONSE_MAX_CHARS: 12000,
                         }),
                     ],
                 }),
