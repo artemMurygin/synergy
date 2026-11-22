@@ -122,9 +122,14 @@ function parseHours(raw: string | null): HoursParse {
     return { value: null, unparsed: raw };
 }
 
+function agrees<T>(a: T | null, b: T | null): boolean {
+    return a === null || b === null || a === b;
+}
+
 class GroupMapper {
     private readonly warnings: CatalogWarning[] = [];
-    private readonly variants = new Map<string, VariantDraft>();
+    /** Совместимые строки с одним «тариф|форма» сливаются; расходящиеся остаются дублем для валидатора. */
+    private readonly variants: VariantDraft[] = [];
 
     constructor(private readonly group: CourseGroup) {}
 
@@ -133,7 +138,7 @@ class GroupMapper {
     }
 
     draftedVariants(): VariantDraft[] {
-        return [...this.variants.values()];
+        return [...this.variants];
     }
 
     private get records(): readonly SourceRecord[] {
@@ -340,21 +345,29 @@ class GroupMapper {
             readonly noteLines: readonly (string | null)[];
         },
     ): void {
-        const key = `${tariff}|${formatCode ?? ''}`;
-        let draft = this.variants.get(key);
-        if (!draft) {
-            draft = {
-                tariff,
-                formatCode,
-                duration: null,
-                hours: null,
-                noteLines: [],
-                prices: new Map(),
-            };
-            this.variants.set(key, draft);
-        }
-        draft.duration ??= data.duration;
         const hours = parseHours(data.hoursRaw);
+        const compatible = this.variants.find(
+            (existing) =>
+                existing.tariff === tariff &&
+                existing.formatCode === formatCode &&
+                agrees(existing.duration, data.duration) &&
+                agrees(existing.hours, hours.value) &&
+                data.prices.amounts.every(
+                    ([kind, amount]) => (existing.prices.get(kind) ?? amount) === amount,
+                ),
+        );
+        // Расхождение значений при одинаковых тарифе и форме не сливаем: отдельный вариант
+        // даст дубль course_offers, и валидатор откажет в записи с ID строк (спека «Дубль варианта»).
+        const draft: VariantDraft = compatible ?? {
+            tariff,
+            formatCode,
+            duration: null,
+            hours: null,
+            noteLines: [],
+            prices: new Map(),
+        };
+        if (compatible === undefined) this.variants.push(draft);
+        draft.duration ??= data.duration;
         draft.hours ??= hours.value;
         const extraLines = [...data.noteLines, ...data.prices.noteLines];
         if (hours.unparsed !== null) {

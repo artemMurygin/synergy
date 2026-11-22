@@ -6,7 +6,17 @@ const LABELS_ROW_INDEX = 3;
 const FIELD_IDS_ROW_INDEX = 4;
 const FIRST_DATA_ROW_INDEX = 5;
 const EMPTY_CELL: SourceCell = { value: '', links: [] };
-const QUALIFICATION_REQUIRED_HEADERS = ['факультет', 'название'];
+const QUALIFICATION_REQUIRED_HEADERS = [
+    'факультет',
+    'название',
+    'речевой модуль вход',
+    'стоимость',
+    'варианты оплаты',
+    'срок обучения',
+    'презентация',
+    'учебный план',
+    'бриф',
+];
 const QUALIFICATION_IGNORED_HEADERS = ['демо-доступ'];
 
 export interface ParsedSheet {

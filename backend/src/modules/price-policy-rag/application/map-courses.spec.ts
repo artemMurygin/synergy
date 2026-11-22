@@ -8,6 +8,7 @@ import { OrganisationRegistry } from './organisation-registry';
 import { parseSheet } from './parse-sheet';
 import { COURSES_SHEET } from './sheet-specs';
 import { createSequentialIdGenerator } from './test-doubles';
+import { validateCatalogPlan } from './validate-catalog-plan';
 
 const REGISTRY = '1b-10-short-courses';
 
@@ -495,6 +496,47 @@ describe('mapCourses: варианты и цены', () => {
             expect(part.courseOffers).toHaveLength(1);
             expect(part.courseOffers[0]?.studyFormatCode).toBeNull();
         });
+    });
+});
+
+describe('mapCourses: дубль варианта в склеенном курсе', () => {
+    it('строки с одинаковыми тарифом и формой не сливаются: валидатор видит дубль, значения не теряются', () => {
+        const base = {
+            'service.batch': REGISTRY,
+            'product.price': '10000',
+            'product.format': 'ДО',
+        };
+        const { part } = run([
+            {
+                records: [
+                    record('КРС-1', {
+                        ...base,
+                        'product.hours': '16',
+                        'product.price_installment': '1000',
+                    }),
+                    record('КРС-2', {
+                        ...base,
+                        'product.hours': '72',
+                        'product.price_installment': '2000',
+                    }),
+                ],
+            },
+        ]);
+        expect(part.courseOffers).toHaveLength(2);
+        expect(part.courseOffers.map((offer) => offer.hours).sort()).toEqual([16, 72]);
+        const plan = {
+            organisations: [],
+            qualificationProjects: [],
+            programInfos: [],
+            programs: [],
+            programOffers: [],
+            offerPrices: [],
+            ...part,
+            searchDocuments: [],
+        };
+        const { errors } = validateCatalogPlan(plan);
+        const dup = errors.find((error) => error.rule === 'duplicate-course-offer');
+        expect(dup?.sourceIds).toEqual(expect.arrayContaining(['КРС-1', 'КРС-2']));
     });
 });
 

@@ -135,6 +135,18 @@ describe('mapPrograms: программы и нормализация', () => {
         );
     });
 
+    it('notes: «Презентация клиенту» сохраняет URL ссылки ячейки (правило 9)', () => {
+        const base = record('ПРГ-4', { ...BASE, 'program.material.presentation': 'ИП' });
+        const cells = new Map(base.cells);
+        cells.set('program.material.presentation', {
+            value: 'ИП',
+            links: [{ text: 'ИП', url: 'https://x/ip.pdf' }],
+        });
+        const row: SourceRecord = { ...base, cells };
+        const part = run([row]);
+        expect(part.programs[0].notes).toBe('Презентация клиенту: ИП: https://x/ip.pdf');
+    });
+
     it('организации: общий реестр, org_about -> setNotes', () => {
         const ids = createSequentialIdGenerator();
         const registry = new OrganisationRegistry(ids);

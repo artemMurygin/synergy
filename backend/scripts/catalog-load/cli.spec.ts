@@ -27,7 +27,10 @@ interface Harness {
     closed: () => number;
 }
 
-function harness(config: Partial<CliConfig> = {}, grids = { programs, courses, qualificationProjects: qualification }): Harness {
+function harness(
+    config: Partial<CliConfig> = {},
+    grids = { programs, courses, qualificationProjects: qualification },
+): Harness {
     const store = new InMemoryCatalogStore();
     const source = new InMemoryCatalogSource(grids);
     const client = new FakeEmbeddingClient();
@@ -65,7 +68,18 @@ function harness(config: Partial<CliConfig> = {}, grids = { programs, courses, q
         log: (line) => logs.push(line),
         error: (line) => errors.push(line),
     };
-    return { deps, store, source, client, logs, errors, reports, openStore, createClient, closed: () => closed };
+    return {
+        deps,
+        store,
+        source,
+        client,
+        logs,
+        errors,
+        reports,
+        openStore,
+        createClient,
+        closed: () => closed,
+    };
 }
 
 describe('runCatalogLoad', () => {
@@ -132,7 +146,9 @@ describe('runCatalogLoad', () => {
     it('нет OPENROUTER_API_KEY: данные записаны, код 1, подсказка про --embeddings-only', async () => {
         const h = harness({ openrouterApiKey: undefined });
         expect(await runCatalogLoad([], h.deps)).toBe(1);
-        expect(h.errors.join('\n')).toContain('OPENROUTER_API_KEY не задан, досчитайте эмбеддинги через --embeddings-only');
+        expect(h.errors.join('\n')).toContain(
+            'OPENROUTER_API_KEY не задан, досчитайте эмбеддинги через --embeddings-only',
+        );
         expect((await h.store.countCatalogRows()).programs).toBeGreaterThan(0);
         expect(h.reports).toHaveLength(1);
     });
@@ -161,7 +177,10 @@ describe('runCatalogLoad', () => {
     });
 
     it('ошибка валидации (нет колонки): код 1, сообщение без стека', async () => {
-        const h = harness({}, { programs: { rows: [] }, courses, qualificationProjects: qualification });
+        const h = harness(
+            {},
+            { programs: { rows: [] }, courses, qualificationProjects: qualification },
+        );
         expect(await runCatalogLoad(['--dry-run'], h.deps)).toBe(1);
         expect(h.errors.join('\n')).not.toContain('    at ');
     });
@@ -173,5 +192,45 @@ describe('runCatalogLoad', () => {
         };
         expect(await runCatalogLoad(['--dry-run'], h.deps)).toBe(1);
         expect(h.errors.join('\n')).toContain('GOOGLE_SERVICE_ACCOUNT_KEY_FILE');
+    });
+
+    it('отчёт пишется при каждом неудачном прогоне', async () => {
+        // CatalogNotEmptyError (код 2)
+        const notEmpty = harness();
+        await runCatalogLoad(['--skip-embeddings'], notEmpty.deps);
+        notEmpty.reports.length = 0;
+        expect(await runCatalogLoad([], notEmpty.deps)).toBe(2);
+        expect(notEmpty.reports).toHaveLength(1);
+        expect(notEmpty.reports[0]?.content).toContain('CatalogNotEmptyError');
+
+        // нет колонки
+        const missing = harness(
+            {},
+            { programs: { rows: [] }, courses, qualificationProjects: qualification },
+        );
+        expect(await runCatalogLoad(['--dry-run'], missing.deps)).toBe(1);
+        expect(missing.reports).toHaveLength(1);
+
+        // сбой источника
+        const broken = harness();
+        broken.deps.createSource = () => {
+            throw new Error('нет ключа');
+        };
+        expect(await runCatalogLoad(['--dry-run'], broken.deps)).toBe(1);
+        expect(broken.reports).toHaveLength(1);
+
+        // --embeddings-only без ключа
+        const noKey = harness({ openrouterApiKey: undefined });
+        expect(await runCatalogLoad(['--embeddings-only'], noKey.deps)).toBe(1);
+        expect(noKey.reports).toHaveLength(1);
+    });
+
+    it('сбой выборки документов для эмбеддингов: отчёт с записанными строками сохранён', async () => {
+        const h = harness();
+        h.store.findDocumentsWithoutEmbedding = () => Promise.reject(new Error('БД упала'));
+        expect(await runCatalogLoad([], h.deps)).toBe(1);
+        expect(h.reports).toHaveLength(1);
+        expect(h.reports[0]?.content).toContain('БД упала');
+        expect(h.reports[0]?.content).toContain('written');
     });
 });

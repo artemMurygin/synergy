@@ -112,6 +112,16 @@ describe('parseSheet', () => {
         }
     });
 
+    it('переименован переносимый ID program.material.up: MissingColumnsError (D4)', () => {
+        const column = columnOf(programsGrid, 'program.material.up');
+        const rows = programsGrid.rows.map((row, index) =>
+            index === 4
+                ? row.map((item, i) => (i === column ? cell('program.material.curriculum') : item))
+                : row,
+        );
+        expect(() => parseSheet({ rows }, PROGRAMS_SHEET)).toThrow(/program\.material\.up/);
+    });
+
     it('неизвестные ID попадают в unknownColumns', () => {
         const rows = programsGrid.rows.map((row, index) =>
             index === 4 ? [...row, cell('program.new_field')] : row,
@@ -157,6 +167,13 @@ describe('parseQualificationSheet', () => {
     it('нет колонки «Название»: MissingColumnsError', () => {
         const rows = qualificationGrid.rows.map((row, index) =>
             index === 0 ? row.map((item) => (item.value === 'Название' ? cell('Имя') : item)) : row,
+        );
+        expect(() => parseQualificationSheet({ rows })).toThrow(MissingColumnsError);
+    });
+
+    it('нет колонки «Бриф»: MissingColumnsError (D4: все нужные заголовки обязательны)', () => {
+        const rows = qualificationGrid.rows.map((row, index) =>
+            index === 0 ? row.map((item) => (item.value === 'Бриф' ? cell('Другое') : item)) : row,
         );
         expect(() => parseQualificationSheet({ rows })).toThrow(MissingColumnsError);
     });

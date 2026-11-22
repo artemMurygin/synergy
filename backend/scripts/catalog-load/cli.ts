@@ -17,7 +17,10 @@ import {
     CatalogNotEmptyError,
     CatalogValidationFailedError,
 } from '../../src/modules/price-policy-rag/domain/errors';
-import type { EmbeddingsSummary, LoadReport } from '../../src/modules/price-policy-rag/domain/load-report';
+import type {
+    EmbeddingsSummary,
+    LoadReport,
+} from '../../src/modules/price-policy-rag/domain/load-report';
 import type { CatalogSourcePort } from '../../src/modules/price-policy-rag/domain/ports/catalog-source.port';
 import { CatalogStorePort } from '../../src/modules/price-policy-rag/domain/ports/catalog-store.port';
 import type { EmbeddingClientPort } from '../../src/modules/price-policy-rag/domain/ports/embedding-client.port';
@@ -27,7 +30,10 @@ import { validateEnv } from '../../src/shared/config/env.schema';
 import { serviceAccountTokenProvider } from '../programs-unified/google-auth';
 import { GoogleSheetsGateway } from '../programs-unified/google-sheets-gateway';
 import { parseCatalogLoadArgs, type CatalogLoadArgs } from './args';
-import { QUALIFICATION_BOOK_ID, SUMMARY_BOOK_ID } from '../../src/modules/price-policy-rag/application/sheet-specs';
+import {
+    QUALIFICATION_BOOK_ID,
+    SUMMARY_BOOK_ID,
+} from '../../src/modules/price-policy-rag/application/sheet-specs';
 import { SheetCatalogSource } from './sheet-catalog-source';
 
 const BACKEND_DIR = resolve(__dirname, '../..');
@@ -61,7 +67,8 @@ export interface CliDeps {
     debug?: boolean;
 }
 
-const NO_API_KEY_MESSAGE = 'OPENROUTER_API_KEY не задан, досчитайте эмбеддинги через --embeddings-only';
+const NO_API_KEY_MESSAGE =
+    'OPENROUTER_API_KEY не задан, досчитайте эмбеддинги через --embeddings-only';
 
 function modeOf(args: CatalogLoadArgs): string {
     if (args.embeddingsOnly) return 'embeddings-only';
@@ -100,6 +107,31 @@ function reportError(deps: CliDeps, error: unknown): void {
     if (deps.debug === true && error instanceof Error && error.stack) deps.error(error.stack);
 }
 
+/** Отчёт неудачного прогона: спека требует JSON и сводку после каждого прогона. Сбой записи отчёта код выхода не меняет. */
+async function reportFailure(
+    deps: CliDeps,
+    mode: string,
+    error: unknown,
+    extra: Record<string, unknown> = {},
+): Promise<void> {
+    const message = error instanceof Error ? error.message : String(error);
+    try {
+        const path = await saveReport(deps, mode, {
+            mode,
+            startedAt: deps.now().toISOString(),
+            status: 'failed',
+            error: { name: error instanceof Error ? error.name : 'Error', message },
+            ...extra,
+        });
+        deps.log(`Прогон завершился ошибкой: ${message}`);
+        deps.log(`Отчёт: ${path}`);
+    } catch (saveError) {
+        deps.error(
+            `Не удалось сохранить отчёт: ${saveError instanceof Error ? saveError.message : String(saveError)}`,
+        );
+    }
+}
+
 function embeddingsLine(e: EmbeddingsSummary): string {
     return `Эмбеддинги: переиспользовано ${String(e.reused)}, посчитано ${String(e.computed)}, не посчитано ${String(e.remaining)}, токенов ${String(e.totalTokens)}`;
 }
@@ -108,6 +140,7 @@ async function runEmbeddingsOnly(deps: CliDeps): Promise<number> {
     const config = deps.loadConfig();
     if (!config.openrouterApiKey) {
         deps.error(NO_API_KEY_MESSAGE);
+        await reportFailure(deps, 'embeddings-only', new Error(NO_API_KEY_MESSAGE));
         return 1;
     }
     const opened = await deps.openStore(config);
@@ -139,9 +172,13 @@ async function runLoad(args: CatalogLoadArgs, deps: CliDeps): Promise<number> {
     const embeddingModel = config?.embeddingModel ?? DEFAULT_EMBEDDING_MODEL;
     const opened = config === null ? null : await deps.openStore(config);
     try {
-        const useCase = new LoadCatalogUseCase(deps.createSource(), opened?.store ?? new NoDatabaseStore(), {
-            embeddingModel,
-        });
+        const useCase = new LoadCatalogUseCase(
+            deps.createSource(),
+            opened?.store ?? new NoDatabaseStore(),
+            {
+                embeddingModel,
+            },
+        );
         let report: LoadReport;
         try {
             report = await useCase.execute({
@@ -156,8 +193,7 @@ async function runLoad(args: CatalogLoadArgs, deps: CliDeps): Promise<number> {
                 deps.error(error.message);
                 return 1;
             }
-            reportError(deps, error);
-            return error instanceof CatalogNotEmptyError ? 2 : 1;
+            throw error;
         }
 
         let exitCode = 0;
@@ -168,10 +204,30 @@ async function runLoad(args: CatalogLoadArgs, deps: CliDeps): Promise<number> {
                 pendingError = NO_API_KEY_MESSAGE;
                 exitCode = 1;
             } else {
-                const result = await new ComputeEmbeddingsUseCase(
-                    opened.store,
-                    deps.createEmbeddingClient(config, config.openrouterApiKey),
-                ).execute({ model: embeddingModel });
+                let result: Awaited<ReturnType<ComputeEmbeddingsUseCase['execute']>>;
+                try {
+                    result = await new ComputeEmbeddingsUseCase(
+                        opened.store,
+                        deps.createEmbeddingClient(config, config.openrouterApiKey),
+                    ).execute({ model: embeddingModel });
+                } catch (error) {
+                    // Каталог уже записан и закоммичен: отчёт с числом записанных строк не теряем.
+                    reportError(deps, error);
+                    deps.log(formatReportSummary(report));
+                    deps.log(
+                        `Отчёт: ${await saveReport(deps, mode, {
+                            ...report,
+                            embeddings: {
+                                reused: report.embeddings?.reused ?? 0,
+                                computed: 0,
+                                remaining: 0,
+                                totalTokens: 0,
+                                error: error instanceof Error ? error.message : String(error),
+                            },
+                        })}`,
+                    );
+                    return 1;
+                }
                 finalReport = {
                     ...report,
                     embeddings: {
@@ -210,7 +266,8 @@ export async function runCatalogLoad(argv: readonly string[], deps: CliDeps): Pr
         return args.embeddingsOnly ? await runEmbeddingsOnly(deps) : await runLoad(args, deps);
     } catch (error) {
         reportError(deps, error);
-        return 1;
+        await reportFailure(deps, modeOf(args), error);
+        return error instanceof CatalogNotEmptyError ? 2 : 1;
     }
 }
 
@@ -226,7 +283,10 @@ function productionDeps(): CliDeps {
             };
         },
         createSource: () => {
-            const tokens = serviceAccountTokenProvider(process.env.GOOGLE_SERVICE_ACCOUNT_KEY_FILE, BACKEND_DIR);
+            const tokens = serviceAccountTokenProvider(
+                process.env.GOOGLE_SERVICE_ACCOUNT_KEY_FILE,
+                BACKEND_DIR,
+            );
             return new SheetCatalogSource({
                 summary: new GoogleSheetsGateway(SUMMARY_BOOK_ID, tokens),
                 qualification: new GoogleSheetsGateway(QUALIFICATION_BOOK_ID, tokens),
@@ -269,4 +329,3 @@ if (process.argv[1] !== undefined && resolve(process.argv[1]) === __filename) {
         process.exitCode = 1;
     });
 }
-

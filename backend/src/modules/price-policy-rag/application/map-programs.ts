@@ -235,8 +235,13 @@ export function mapPrograms(
 
         for (const fieldId of PROGRAM_NOTE_FIELDS) {
             const cell = record.cells.get(fieldId);
-            if (cell)
-                noteEntries.push({ label: labelOf(record, fieldId, fieldId), value: cell.value });
+            if (!cell) continue;
+            // Правило 9: «Презентация клиенту» состоит из гиперссылок, URL нельзя терять.
+            const value =
+                fieldId === 'program.material.presentation'
+                    ? (material(record, fieldId) ?? '')
+                    : cell.value;
+            noteEntries.push({ label: labelOf(record, fieldId, fieldId), value });
         }
 
         const faculty = text(record, 'program.faculty');
