@@ -104,22 +104,22 @@
 
 ## Diagrams
 
-Miro MCP недоступен в этой сессии (claude.ai Miro и плагин `miro` — ECONNRESET). Исходники трёх диаграмм лежат в [`diagrams.md`](diagrams.md) (Mermaid) и переносятся на доску https://miro.com/app/board/uXjVENAqLog=/ (доска change `vocal-ai-sync-agent`) отдельными фреймами при восстановлении подключения; после этого ссылки ниже заменяются ссылками на фреймы.
+Доска: https://miro.com/app/board/uXjVENAqLog=/ (общая доска изменений VocalAI). Исходники — [`diagrams.md`](diagrams.md).
 
 ### 1. Domain Entity Interaction
 Агрегат `Call` владеет `CallMetricScore`, `CallGroupScore`, `CallTag`, `CallSummary` и VO `CallFileInfo`/`CallSpeechStats`/`CallCustomFields`/`CallDetailVersion`; `CallTranscript` — отдельный агрегат. Справочный агрегат `ProjectReferenceSnapshot` (`ReferenceProject` → `MetricGroup`, `Metric` → `MetricGrade`, `Tag` → `TagValue`, `SummaryType`), иерархия `ReferenceCampaign` → `ReferenceSpace` → `ReferenceProject`. Дочерние сущности звонка ссылаются на справочник по id.
 
-Miro link: `ожидает переноса` — исходник: [diagrams.md → 1](diagrams.md#1-domain-entity-interaction)
+Miro link: https://miro.com/app/board/uXjVENAqLog=/?moveToWidget=3458764691197582470
 
 ### 2. External Modules Interaction
 Модуль `vocal-ai`: три BullMQ-очереди (`vocal-ai-sync`, `vocal-ai-call-detail`, `vocal-ai-reference`) на общем Redis; исходящие HTTP к VocalAI API и SSO Синергии; общий PostgreSQL; модуль `assistant` вызывает тулы агента (только БД).
 
-Miro link: `ожидает переноса` — исходник: [diagrams.md → 2](diagrams.md#2-external-modules-interaction)
+Miro link: https://miro.com/app/board/uXjVENAqLog=/?moveToWidget=3458764691197582471
 
 ### 3. Layer Interaction — от триггера до ответа
 Потоки: (A) справочники — `VocalAiReferenceScheduler → VocalAiReferenceProcessor → SyncReferenceDataUseCase → VocalAiGateway → ReferenceRepository`; (B) звонки — `VocalAiSyncProcessor → SyncProjectCallsUseCase → VocalAiGateway.listCalls ×2 → CallRepository.saveFromList → CallDetailQueue.enqueue (+ sweep) → курсор`; (C) детализация — `VocalAiCallDetailProcessor (limiter) → FetchCallDetailUseCase → VocalAiGateway.getCallDetail → CallRepository.saveDetail`, 404 → пометка; (D) тул транскрипции — `VocalAiTools → GetCallTranscriptUseCase → CallTranscriptRepository`, без внешнего API.
 
-Miro link: `ожидает переноса` — исходник: [diagrams.md → 3](diagrams.md#3-layer-interaction)
+Miro link: https://miro.com/app/board/uXjVENAqLog=/?moveToWidget=3458764691197582472
 
 ---
 
@@ -127,5 +127,5 @@ Miro link: `ожидает переноса` — исходник: [diagrams.md 
 - [x] Названия entity/aggregate/VO согласованы
 - [x] Названия и сигнатуры ключевых методов сервисов согласованы
 - [x] Слои (pages/features/components), структура model/ui и паттерны фронта согласованы — N/A, фронтенда нет
-- [x] Диаграммы взаимодействия отражают ожидаемую реализацию (на доску Miro перенести после восстановления подключения)
+- [x] Диаграммы взаимодействия отражают ожидаемую реализацию
 - [x] Пользователь подтвердил переход к tasks.md
