@@ -14,6 +14,13 @@ export interface AggregateRow {
     unmatchedCalls?: number;
 }
 
+export type SnippetSource = 'summary' | 'metric_reason' | 'transcript';
+
+export interface CallSnippet {
+    source: SnippetSource;
+    text: string;
+}
+
 export interface CallSearchItem {
     id: string;
     callCreatedAt: string | null;
@@ -21,12 +28,15 @@ export interface CallSearchItem {
     projectId: string | null;
     projectTitle: string | null;
     scorePercent: number | null;
+    durationSeconds: number | null;
+    /** Проблемный звонок по правилу проекта; null, если правило не вычисляется. */
+    problem: boolean | null;
     tags?: { tagId: string; tagName: string; valueId: string; value: string }[];
     metrics?: { metricId: string; name: string; score: number | null; maxScore: number | null }[];
     groups?: { groupId: string; name: string; scorePercent: number | null }[];
     summaries?: { typeId: string; type: string; text: string }[];
-    /** Фрагменты `ts_headline` (<= 3 на звонок, <= 160 символов). */
-    snippets?: string[];
+    /** Фрагменты `ts_headline` (<= 3 на звонок, <= 160 символов) с источником. */
+    snippets?: CallSnippet[];
 }
 
 export type TranscriptSection =

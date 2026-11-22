@@ -177,7 +177,13 @@ class RedisLifecycle implements OnApplicationShutdown {
         // Active only where @Roles() is present; runs after authentication.
         { provide: APP_GUARD, useClass: RolesGuard },
     ],
-    exports: [AccessTokenService, FindActiveUserUseCase, RolesGuard],
+    exports: [
+        AccessTokenService,
+        FindActiveUserUseCase,
+        RolesGuard,
+        ListEmployeesUseCase,
+        ListDepartmentsUseCase,
+    ],
 })
 export class AuthModule implements OnModuleInit {
     onModuleInit(): void {

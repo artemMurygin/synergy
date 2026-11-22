@@ -14,6 +14,8 @@ import { AuthSessionRepository } from './domain/ports/auth-session-repository.po
 import { UserRepository } from './domain/ports/user-repository.port';
 import { SeedDirectoryUseCase } from './application/seed-users.use-case';
 import { AuthModule } from './auth.module';
+import { ListDepartmentsUseCase } from './application/list-departments.use-case';
+import { ListEmployeesUseCase } from './application/list-employees.use-case';
 import { AUTH_REDIS } from './auth.tokens';
 import { InMemoryLoginAttemptStore } from './interface/http/testing/in-memory-login-attempt-store';
 import { InMemoryTransactionRunner } from '../../database/postgres/testing/in-memory-transaction-runner';
@@ -109,6 +111,13 @@ describe('AuthModule', () => {
             body: JSON.stringify(body),
         });
     }
+
+    it('exports the directory use cases for other modules', () => {
+        const exported = Reflect.getMetadata('exports', AuthModule) as unknown[];
+        expect(exported).toEqual(
+            expect.arrayContaining([ListEmployeesUseCase, ListDepartmentsUseCase]),
+        );
+    });
 
     it('keeps every route closed by default, including ones from other modules', async () => {
         const response = await fetch(`${base}/probe`);
