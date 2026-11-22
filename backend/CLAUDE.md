@@ -20,7 +20,8 @@
 - Тесты с реальной БД (миграции, `postgres-*.repositories.spec.ts`) пропускаются без `PROGRAMS_ETL_TEST_ADMIN_URL`. Локально:
   - PostgreSQL поднят локально на `localhost:5432`. Admin URL — `POSTGRES_URL` из `backend/.env` с базой `/postgres` вместо рабочей;
   - запуск: `PROGRAMS_ETL_TEST_ADMIN_URL="$(grep '^POSTGRES_URL=' .env | cut -d= -f2- | sed -E 's#/[^/?]+(\?|$)#/postgres\1#')" npx vitest run <путь>`;
-  - Docker (`npm run infra:up`, порт 5433) для тестов не нужен. Если база на 5432 не отвечает — не подбирай другие URL: верни, что DB-тесты не прогнаны.
+  - тестовой PostgreSQL нужны расширения `vector` и `pg_search` (ParadeDB) и `shared_preload_libraries = 'pg_search'` (миграция 044 бинарники не ставит; без них падают все DB-тесты, применяющие миграции). Dev-БД из `docker compose` (ParadeDB, порт 5433, `npm run infra:up`) их содержит;
+  - проверка сервера: `SELECT name, default_version FROM pg_available_extensions WHERE name IN ('vector','pg_search');`. Если база не отвечает или расширений нет — не подбирай другие URL: верни, что DB-тесты не прогнаны.
 - Порядок проверки: `npx vitest run <свои файлы>` → `npm run typecheck` → `npm run lint`; полный `npm test` — один раз в конце.
 
 ## Баги портала (`src/modules/portal`)
@@ -39,6 +40,22 @@
 - Эндпоинты (префикс `/portal`): `GET /agents/:id/guide` (любой вошедший; архивный агент -> 404); `PUT /agents/:id/guide` `{ body }` (developer; trim, пусто -> удаление, >50000 -> 400, архив -> 409 `PORTAL_AGENT_ARCHIVED`); `PUT /products/:id/departments` `{ departmentIds }` (admin; замена набора целиком, id отделов текстовые, неизвестный отдел -> 404 `PORTAL_DEPARTMENT_NOT_FOUND`). `GET /catalog` отдаёт `departments` у продукта и у продуктов агента.
 - Пометка справочная: права по отделу не проверяются. Удаление отдела каскадно (`ON DELETE CASCADE`) снимает пометки.
 - Контракт с порталом: `interface/http/guides-contract.spec.ts` (фикстуры `portal/src/test/contract/{guide-responses,product-departments-response,catalog-departments-response}.json`, обновление `UPDATE_CONTRACT=1`).
+
+## Каталог программ (`price-policy-rag`)
+
+Таблицы каталога программ и курсов и поисковые документы. Код приложения не создаётся: потребитель (загрузчик) — следующий change `price-policy-rag`. Подробности: `openspec/changes/programs-catalog-core/design.md`, маппинг колонок листа — `openspec/changes/programs-catalog-core/field-mapping.md`.
+
+| Миграция | Содержимое |
+|---|---|
+| 044 `catalog_extensions` | расширения `vector`, `pg_search` |
+| 045 `catalog_dictionaries` | справочники `program_levels`, `study_formats`, `admission_bases`, `course_kinds` с начальными значениями |
+| 046 `catalog_programs` | `organisation`, `qualification_project`, `program_info`, `programs`, `program_offers`, `offer_prices` |
+| 047 `catalog_courses` | `course_info`, `courses`, `course_offers`, `course_prices` |
+| 048 `catalog_search_documents` | `search_documents` (BM25 `paradedb`, `vector(1536)` + HNSW) |
+
+- Расширения `vector` и `pg_search` должны быть установлены на сервере заранее (`shared_preload_libraries = 'pg_search'`, перезапуск); проверка — запрос из раздела «Тесты».
+- Откат (design.md, Migration Plan): откатить приложение, затем вручную `DROP TABLE search_documents, course_prices, course_offers, courses, course_info, offer_prices, program_offers, programs, program_info, qualification_project, organisation, course_kinds, admission_bases, study_formats, program_levels;` и `DELETE FROM schema_migrations WHERE name BETWEEN '044' AND '049';`. Расширения можно оставить.
+- Migration Plan: 1) до мержа поставить `vector` и `pg_search` на локальную БД 5432 и прод; 2) dev: `docker compose up -d postgres` поднимает ParadeDB на новом volume `pgdata_paradedb`, приложение применяет `001`–`048`; 3) деплой: `044`–`048` применяются при старте, таблицы пустые до первого запуска загрузчика; 4) откат — см. выше.
 
 ## Прочее
 
