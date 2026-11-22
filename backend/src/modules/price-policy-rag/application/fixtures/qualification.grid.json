@@ -1,0 +1,472 @@
+{
+ "rows": [
+  [
+   {
+    "value": "Факультет",
+    "links": []
+   },
+   {
+    "value": "Название",
+    "links": []
+   },
+   {
+    "value": "Речевой модуль (вход)\nуточнение",
+    "links": []
+   },
+   {
+    "value": "Стоимость",
+    "links": []
+   },
+   {
+    "value": "Варианты оплаты",
+    "links": []
+   },
+   {
+    "value": "Срок обучения",
+    "links": []
+   },
+   {
+    "value": "Презентация",
+    "links": []
+   },
+   {
+    "value": "Учебный план",
+    "links": []
+   },
+   {
+    "value": "Бриф",
+    "links": []
+   },
+   {
+    "value": "Демо-доступ",
+    "links": []
+   }
+  ],
+  [
+   {
+    "value": "ФАКУЛЬТЕТ ПЕДАГОГИКИ",
+    "links": []
+   },
+   {
+    "value": "Комьюнити-менеджмент",
+    "links": []
+   },
+   {
+    "value": "Здравствуйте, это тестовый речевой модуль.",
+    "links": []
+   },
+   {
+    "value": "80 000",
+    "links": []
+   },
+   {
+    "value": "Единовременно или в рассрочку",
+    "links": []
+   },
+   {
+    "value": "3 мес",
+    "links": []
+   },
+   {
+    "value": "Презентация",
+    "links": [
+     {
+      "text": "Презентация",
+      "url": "https://example.com/pres/1"
+     }
+    ]
+   },
+   {
+    "value": "Учебный план",
+    "links": [
+     {
+      "text": "Учебный план",
+      "url": "https://example.com/plan/1"
+     }
+    ]
+   },
+   {
+    "value": "Бриф",
+    "links": [
+     {
+      "text": "Бриф",
+      "url": "https://example.com/brief/1"
+     }
+    ]
+   },
+   {
+    "value": "Логин: demo@example.com\nПароль: fake",
+    "links": []
+   }
+  ],
+  [
+   {
+    "value": "ФАКУЛЬТЕТ ПСИХОЛОГИИ",
+    "links": []
+   },
+   {
+    "value": "Комьюнити-менеджмент",
+    "links": []
+   },
+   {
+    "value": "Тестовый вход: добрый день.",
+    "links": []
+   },
+   {
+    "value": "82 500",
+    "links": []
+   },
+   {
+    "value": "Рассрочка 6 мес",
+    "links": []
+   },
+   {
+    "value": "3 мес",
+    "links": []
+   },
+   {
+    "value": "Презентация",
+    "links": [
+     {
+      "text": "Презентация",
+      "url": "https://example.com/pres/2"
+     }
+    ]
+   },
+   {
+    "value": "Учебный план",
+    "links": [
+     {
+      "text": "Учебный план",
+      "url": "https://example.com/plan/2"
+     }
+    ]
+   },
+   {
+    "value": "",
+    "links": []
+   },
+   {
+    "value": "Логин: demo@example.com\nПароль: fake",
+    "links": []
+   }
+  ],
+  [
+   {
+    "value": "МЕДИЦИНСКИЙ ФАКУЛЬТЕТ",
+    "links": []
+   },
+   {
+    "value": "Комьюнити-менеджмент",
+    "links": []
+   },
+   {
+    "value": "",
+    "links": []
+   },
+   {
+    "value": "75 000.50",
+    "links": []
+   },
+   {
+    "value": "",
+    "links": []
+   },
+   {
+    "value": "4 мес",
+    "links": []
+   },
+   {
+    "value": "",
+    "links": []
+   },
+   {
+    "value": "Учебный план",
+    "links": [
+     {
+      "text": "Учебный план",
+      "url": "https://example.com/plan/3"
+     }
+    ]
+   },
+   {
+    "value": "Бриф",
+    "links": [
+     {
+      "text": "Бриф",
+      "url": "https://example.com/brief/3"
+     }
+    ]
+   },
+   {
+    "value": "Логин: demo@example.com\nПароль: fake",
+    "links": []
+   }
+  ],
+  [
+   {
+    "value": "",
+    "links": []
+   },
+   {
+    "value": "Графический дизайнер",
+    "links": []
+   },
+   {
+    "value": "Тестовый речевой модуль дизайнера.",
+    "links": []
+   },
+   {
+    "value": "90 000",
+    "links": []
+   },
+   {
+    "value": "Единовременно",
+    "links": []
+   },
+   {
+    "value": "6 мес",
+    "links": []
+   },
+   {
+    "value": "Презентация",
+    "links": [
+     {
+      "text": "Презентация",
+      "url": "https://example.com/pres/4"
+     }
+    ]
+   },
+   {
+    "value": "",
+    "links": []
+   },
+   {
+    "value": "Бриф",
+    "links": [
+     {
+      "text": "Бриф",
+      "url": "https://example.com/brief/4"
+     }
+    ]
+   },
+   {
+    "value": "Логин: demo@example.com\nПароль: fake",
+    "links": []
+   }
+  ],
+  [
+   {
+    "value": "ФАКУЛЬТЕТ СПОРТА",
+    "links": []
+   },
+   {
+    "value": "SMM-маркетолог",
+    "links": []
+   },
+   {
+    "value": "Тестовый вход SMM.",
+    "links": []
+   },
+   {
+    "value": "70 000",
+    "links": []
+   },
+   {
+    "value": "Рассрочка",
+    "links": []
+   },
+   {
+    "value": "2 мес",
+    "links": []
+   },
+   {
+    "value": "Презентация",
+    "links": [
+     {
+      "text": "Презентация",
+      "url": "https://example.com/pres/5"
+     }
+    ]
+   },
+   {
+    "value": "Учебный план",
+    "links": [
+     {
+      "text": "Учебный план",
+      "url": "https://example.com/plan/5"
+     }
+    ]
+   },
+   {
+    "value": "Бриф",
+    "links": [
+     {
+      "text": "Бриф",
+      "url": "https://example.com/brief/5"
+     }
+    ]
+   },
+   {
+    "value": "Логин: demo@example.com\nПароль: fake",
+    "links": []
+   }
+  ],
+  [
+   {
+    "value": "ФАКУЛЬТЕТ МЕНЕДЖМЕНТА",
+    "links": []
+   },
+   {
+    "value": "Менеджер проектов (Project manager)",
+    "links": []
+   },
+   {
+    "value": "Тестовый вход PM.",
+    "links": []
+   },
+   {
+    "value": "100 000",
+    "links": []
+   },
+   {
+    "value": "Единовременно",
+    "links": []
+   },
+   {
+    "value": "5 мес",
+    "links": []
+   },
+   {
+    "value": "Презентация",
+    "links": [
+     {
+      "text": "Презентация",
+      "url": "https://example.com/pres/6"
+     }
+    ]
+   },
+   {
+    "value": "Учебный план",
+    "links": [
+     {
+      "text": "Учебный план",
+      "url": "https://example.com/plan/6"
+     }
+    ]
+   },
+   {
+    "value": "Бриф",
+    "links": [
+     {
+      "text": "Бриф",
+      "url": "https://example.com/brief/6"
+     }
+    ]
+   },
+   {
+    "value": "Логин: demo@example.com\nПароль: fake",
+    "links": []
+   }
+  ],
+  [
+   {
+    "value": "ФАКУЛЬТЕТ ЭКОНОМИКИ",
+    "links": []
+   },
+   {
+    "value": "Менеджер проектов (Project manager)",
+    "links": []
+   },
+   {
+    "value": "",
+    "links": []
+   },
+   {
+    "value": "Нет ссылки в реестре",
+    "links": []
+   },
+   {
+    "value": "",
+    "links": []
+   },
+   {
+    "value": "5 мес",
+    "links": []
+   },
+   {
+    "value": "Нет ссылки в реестре",
+    "links": []
+   },
+   {
+    "value": "",
+    "links": []
+   },
+   {
+    "value": "",
+    "links": []
+   },
+   {
+    "value": "Логин: demo@example.com\nПароль: fake",
+    "links": []
+   }
+  ],
+  [
+   {
+    "value": "ФАКУЛЬТЕТ ИНФОРМАЦИОННЫХ ТЕХНОЛОГИЙ",
+    "links": []
+   },
+   {
+    "value": "Тестировщик ПО",
+    "links": []
+   },
+   {
+    "value": "Тестовый вход QA.",
+    "links": []
+   },
+   {
+    "value": "60 000",
+    "links": []
+   },
+   {
+    "value": "Единовременно",
+    "links": []
+   },
+   {
+    "value": "3 мес",
+    "links": []
+   },
+   {
+    "value": "Презентация",
+    "links": [
+     {
+      "text": "Презентация",
+      "url": "https://example.com/pres/8"
+     }
+    ]
+   },
+   {
+    "value": "Учебный план",
+    "links": [
+     {
+      "text": "Учебный план",
+      "url": "https://example.com/plan/8"
+     }
+    ]
+   },
+   {
+    "value": "Бриф",
+    "links": [
+     {
+      "text": "Бриф",
+      "url": "https://example.com/brief/8"
+     }
+    ]
+   },
+   {
+    "value": "Логин: demo@example.com\nПароль: fake",
+    "links": []
+   }
+  ]
+ ]
+}
