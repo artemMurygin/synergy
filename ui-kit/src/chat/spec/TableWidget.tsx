@@ -1,17 +1,16 @@
 import type { SpecComponentProps } from 'generative-frame/spec/react'
 import { cn } from '../../lib/cn'
 import { HighlightedSpan } from '../HighlightedText'
-import { TABLE_MAX_ROWS } from './catalog'
+import { formatCell, type Cell, type CellFormat } from './cell-format'
+
+/** Spike limit; the table widget is replaced by ProgramList. */
+const TABLE_MAX_ROWS = 200
 
 type Align = 'left' | 'right'
-type Format = 'text' | 'number' | 'currency' | 'percent'
-type Cell = string | number | null
+type Format = CellFormat
 
 export type TableColumn = { key: string; label: string; align: Align; format: Format }
 export type TableData = { title?: string; columns: TableColumn[]; rows: Record<string, Cell>[] }
-
-const NUMBER = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 2 })
-const CURRENCY = new Intl.NumberFormat('ru-RU', { style: 'currency', currency: 'RUB', maximumFractionDigits: 2 })
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -24,7 +23,7 @@ function isCell(value: unknown): value is Cell {
 function toColumn(value: unknown): TableColumn | null {
   if (!isRecord(value) || typeof value.key !== 'string' || typeof value.label !== 'string') return null
   const format: Format =
-    value.format === 'number' || value.format === 'currency' || value.format === 'percent' ? value.format : 'text'
+    value.format === 'number' || value.format === 'rub' || value.format === 'percent' ? value.format : 'text'
   const align: Align = value.align === 'right' || (value.align !== 'left' && format !== 'text') ? 'right' : 'left'
   return { key: value.key, label: value.label, align, format }
 }
@@ -46,15 +45,6 @@ export function toTableData(props: unknown): TableData | null {
   if (columns.length === 0) return null
   const rows = Array.isArray(props.rows) ? props.rows.map(toRow) : []
   return { title: typeof props.title === 'string' && props.title !== '' ? props.title : undefined, columns, rows }
-}
-
-/** Formats a cell by the column format; text values are shown as is, empty values as a dash. */
-export function formatCell(value: Cell | undefined, format: Format): string {
-  if (value === null || value === undefined) return '—'
-  if (typeof value === 'string') return value
-  if (format === 'currency') return CURRENCY.format(value)
-  if (format === 'percent') return `${NUMBER.format(value)}\u00a0%`
-  return NUMBER.format(value)
 }
 
 /** Table widget of the spec catalog: a card inside the answer bubble, scrolls horizontally on narrow screens. */

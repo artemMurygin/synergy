@@ -1,9 +1,11 @@
 import { render, screen, within } from '@testing-library/react'
 import { createStateStore } from 'generative-frame/spec'
 import { describe, expect, it } from 'vitest'
-import { TABLE_MAX_ROWS } from './catalog'
 import { ChatSearchQueryContext } from '../chat-search-context'
-import { TableWidget, formatCell } from './TableWidget'
+import { formatCell } from './cell-format'
+import { TableWidget } from './TableWidget'
+
+const TABLE_MAX_ROWS = 200
 
 type WidgetProps = Parameters<typeof TableWidget>[0]
 
@@ -29,7 +31,7 @@ function widget(props: Record<string, unknown>, query = '') {
 
 const columns = [
   { key: 'name', label: 'Менеджер' },
-  { key: 'sum', label: 'Сумма', format: 'currency' },
+  { key: 'sum', label: 'Сумма', format: 'rub' },
   { key: 'share', label: 'Доля', format: 'percent' },
 ]
 
@@ -46,7 +48,7 @@ describe('TableWidget', () => {
 
   it('formats numbers, currency (RUB) and percent in ru-RU', () => {
     expect(formatCell(1234.5, 'number')).toBe('1\u00a0234,5')
-    expect(formatCell(1000, 'currency')).toMatch(/^1\u00a0000(,00)?\u00a0₽$/)
+    expect(formatCell(1000, 'rub')).toMatch(/^1\u00a0000(,00)?\u00a0₽$/)
     expect(formatCell(12.5, 'percent')).toBe('12,5\u00a0%')
     expect(formatCell('текст', 'number')).toBe('текст')
   })
