@@ -72,7 +72,7 @@ function harness(saver: BaseCheckpointSaver & ThreadCheckpointer, threadId: stri
         .respond(record(new AIMessage('ответ-4')));
     const factory = new AgentProfileFactory({
         registry: new ClientProfileRegistry(),
-        sheetsQa: specialist('sheets_qa'),
+        catalog: specialist('catalog'),
         tasks: specialist('tasks'),
         meetings: specialist('meetings'),
         vocalAi: specialist('vocal-ai'),

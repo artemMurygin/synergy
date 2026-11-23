@@ -14,7 +14,7 @@ import { buildOrchestratorPrompt } from './orchestrator-prompt';
 
 export interface AgentProfileFactoryOptions {
     readonly registry: ClientProfileRegistry;
-    readonly sheetsQa: AgentCapability;
+    readonly catalog: AgentCapability;
     readonly tasks: AgentCapability;
     readonly meetings: AgentCapability;
     readonly vocalAi: AgentCapability;
@@ -68,11 +68,10 @@ export class AgentProfileFactory implements AgentContextWriterPort {
         }
     }
 
-    /** Orchestrator deep agent that delegates to the price, task, meeting and vocal-ai specialists. */
+    /** Orchestrator deep agent that delegates to the catalog, task, meeting and vocal-ai specialists. */
     private buildApp(ctx: AgentRunContext): CapabilityAgent {
-        const { sheetsQa, tasks, meetings, vocalAi, orchestratorModel, checkpointer } =
-            this.options;
-        const capabilities = [sheetsQa, tasks, meetings, vocalAi];
+        const { catalog, tasks, meetings, vocalAi, orchestratorModel, checkpointer } = this.options;
+        const capabilities = [catalog, tasks, meetings, vocalAi];
         const subagents = capabilities.map((capability): CompiledSubAgent => ({
             name: capability.name,
             description: capability.description,
