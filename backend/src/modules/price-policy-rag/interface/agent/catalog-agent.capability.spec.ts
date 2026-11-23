@@ -1,10 +1,15 @@
 import type { BaseChatModel } from '@langchain/core/language_models/chat_models';
+import { AIMessage } from '@langchain/core/messages';
 import { FakeListChatModel } from '@langchain/core/utils/testing';
 import { describe, expect, it } from 'vitest';
 import type { AgentRunContext } from '../../../../shared/agent-capability';
 import { CATALOG_AGENT_CONFIG } from '../../price-policy-rag.config';
 import { CATALOG_AGENT_DESCRIPTION, CATALOG_AGENT_SYSTEM_PROMPT } from './catalog-agent-prompt';
-import { CATALOG_AGENT_TIMEOUT_TEXT, CatalogAgentCapability } from './catalog-agent.capability';
+import {
+    CATALOG_AGENT_STEP_LIMIT_TEXT,
+    CATALOG_AGENT_TIMEOUT_TEXT,
+    CatalogAgentCapability,
+} from './catalog-agent.capability';
 import type { CatalogToolsDeps } from './catalog-tools';
 
 const deps = { responseMaxChars: 12_000 } as unknown as CatalogToolsDeps;
@@ -75,6 +80,40 @@ describe('CatalogAgentCapability', () => {
         expect(last.content).toBe(CATALOG_AGENT_TIMEOUT_TEXT);
         expect(CATALOG_AGENT_TIMEOUT_TEXT).toBe(
             'Не успел найти ответ за отведённое время, уточните запрос',
+        );
+    });
+
+    it('превышение лимита шагов возвращает текст, а не исключение', async () => {
+        class LoopingModel extends FakeListChatModel {
+            bindTools(): this {
+                return this;
+            }
+
+            override _generate(): Promise<never> {
+                return Promise.resolve({
+                    generations: [
+                        {
+                            text: '',
+                            message: new AIMessage({
+                                content: '',
+                                tool_calls: [
+                                    { id: 'c1', name: 'get_details', args: {}, type: 'tool_call' },
+                                ],
+                            }),
+                        },
+                    ],
+                } as never);
+            }
+        }
+        const agent = new CatalogAgentCapability(deps, new LoopingModel({ responses: ['x'] }), {
+            maxSteps: 3,
+            timeoutMs: 5000,
+        }).buildAgent(ctx);
+        const result = (await agent.invoke({
+            messages: [{ role: 'user', content: 'найди' }],
+        })) as { messages: { content: unknown }[] };
+        expect(result.messages[result.messages.length - 1].content).toBe(
+            CATALOG_AGENT_STEP_LIMIT_TEXT,
         );
     });
 

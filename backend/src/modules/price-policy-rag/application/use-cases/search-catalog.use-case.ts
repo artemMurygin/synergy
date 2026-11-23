@@ -8,6 +8,7 @@ import { formatPrice } from '../../domain/search/card-price';
 import type { CatalogCard, CardData } from '../../domain/search/catalog-card';
 import {
     CatalogFilter,
+    CatalogFilterError,
     type CatalogFilterInput,
     type CatalogKind,
 } from '../../domain/search/catalog-filter';
@@ -92,6 +93,7 @@ export class SearchCatalogUseCase {
         const started = now();
         const query = input.query?.trim() === '' ? undefined : input.query?.trim();
         const filter = CatalogFilter.create(input.kind, input.filters, query);
+        await this.assertKnownOrganisations(filter.entity.organisation);
         const degraded: DegradedStep[] = [];
 
         let embeddingMs = 0;
@@ -165,6 +167,18 @@ export class SearchCatalogUseCase {
             degraded,
             timings: { embeddingMs, facetsMs, sqlMs, rerankMs, totalMs: now() - started },
         };
+    }
+
+    /** Неизвестное название организации - ошибка со списком допустимых, а не пустая выдача. */
+    private async assertKnownOrganisations(names: readonly string[] | undefined): Promise<void> {
+        if (names === undefined || names.length === 0) return;
+        const known = await this.search.listOrganisationNames();
+        const unknown = names.filter((name) => !known.includes(name));
+        if (unknown.length === 0) return;
+        throw new CatalogFilterError(
+            `filters.organisation: неизвестная организация ${unknown.map((n) => `«${n}»`).join(', ')}. ` +
+                `Допустимо: ${known.join(', ')}.`,
+        );
     }
 
     private async embedQuery(

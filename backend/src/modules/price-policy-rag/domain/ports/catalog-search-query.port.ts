@@ -32,4 +32,7 @@ export abstract class CatalogSearchQueryPort {
     abstract loadCards(refs: readonly CandidateRef[], filter: CatalogFilter): Promise<CardData[]>;
 
     abstract countRelaxHints(filter: CatalogFilter): Promise<RelaxHints>;
+
+    /** Названия всех организаций каталога (для проверки фильтра organisation). */
+    abstract listOrganisationNames(): Promise<string[]>;
 }

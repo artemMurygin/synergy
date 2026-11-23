@@ -165,6 +165,19 @@ describe('SearchCatalogUseCase: конвейер', () => {
         expect(search.findFilteredCalls[0].sort).toBe('title');
     });
 
+    it('неизвестная организация - ошибка со списком допустимых, поиск не выполняется', async () => {
+        const { useCase, search } = setup({
+            data: { ...data(3), organisations: ['Университет «Синергия»', 'Колледж'] },
+        });
+        const error = await useCase
+            .execute({ ...base, filters: { organisation: ['Синергия'] } })
+            .catch((e: unknown) => e);
+        expect(error).toBeInstanceOf(CatalogFilterError);
+        expect((error as Error).message).toContain('Университет «Синергия»');
+        expect((error as Error).message).toContain('Колледж');
+        expect(search.countFacetsCalls).toHaveLength(0);
+    });
+
     it('нет query и фильтров - ошибка фильтра', async () => {
         const { useCase } = setup();
         await expect(useCase.execute({ ...base, query: undefined })).rejects.toBeInstanceOf(

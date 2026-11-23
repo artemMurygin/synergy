@@ -1,6 +1,7 @@
 import type { BaseChatModel } from '@langchain/core/language_models/chat_models';
 import { AIMessage } from '@langchain/core/messages';
 import { RunnableLambda, type RunnableConfig } from '@langchain/core/runnables';
+import { GraphRecursionError } from '@langchain/langgraph';
 import { createAgent } from 'langchain';
 import type {
     AgentCapability,
@@ -15,6 +16,9 @@ import { createCatalogTools, type CatalogToolsDeps } from './catalog-tools';
 
 export const CATALOG_AGENT_TIMEOUT_TEXT =
     'Не успел найти ответ за отведённое время, уточните запрос';
+
+export const CATALOG_AGENT_STEP_LIMIT_TEXT =
+    'Не удалось найти ответ за разумное число шагов, уточните запрос';
 
 export interface CatalogAgentOptions {
     readonly maxSteps?: number;
@@ -69,12 +73,16 @@ export class CatalogAgentCapability implements AgentCapability {
                     if (controller.signal.aborted && parentSignal?.aborted !== true) {
                         return 'timeout' as const;
                     }
+                    if (error instanceof GraphRecursionError) return 'step_limit' as const;
                     throw error;
                 });
             try {
                 const result = await Promise.race([run, timedOut]);
                 if (result === 'timeout') {
                     return { messages: [new AIMessage(CATALOG_AGENT_TIMEOUT_TEXT)] };
+                }
+                if (result === 'step_limit') {
+                    return { messages: [new AIMessage(CATALOG_AGENT_STEP_LIMIT_TEXT)] };
                 }
                 return result;
             } finally {

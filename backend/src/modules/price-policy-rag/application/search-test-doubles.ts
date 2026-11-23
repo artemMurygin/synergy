@@ -26,6 +26,7 @@ export interface InMemoryCatalogSearchData {
     readonly facets?: FacetsResult;
     readonly cards?: readonly CardData[];
     readonly relaxHints?: RelaxHints;
+    readonly organisations?: readonly string[];
 }
 
 export interface FindCandidatesCall {
@@ -66,6 +67,10 @@ export class InMemoryCatalogSearchQuery extends CatalogSearchQueryPort {
     ): Promise<CandidateRef[]> {
         this.findFilteredCalls.push({ filter, sort, limit });
         return Promise.resolve((this.data.filtered ?? []).slice(0, limit));
+    }
+
+    listOrganisationNames(): Promise<string[]> {
+        return Promise.resolve([...(this.data.organisations ?? ['Синергия'])]);
     }
 
     countFacets(filter: CatalogFilter): Promise<FacetsResult> {

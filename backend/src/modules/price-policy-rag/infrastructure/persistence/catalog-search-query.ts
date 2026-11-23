@@ -273,6 +273,13 @@ export class CatalogSearchQuery extends CatalogSearchQueryPort {
         return cards;
     }
 
+    async listOrganisationNames(): Promise<string[]> {
+        const rows = await this.pool.any(
+            sql.unsafe`SELECT name FROM organisation WHERE name IS NOT NULL ORDER BY name`,
+        );
+        return rows.map((row) => z.object({ name: z.string() }).parse(row).name);
+    }
+
     async countRelaxHints(filter: CatalogFilter): Promise<RelaxHints> {
         const flags = variantFlags(filter);
         const entity = entityPredicates(filter);
