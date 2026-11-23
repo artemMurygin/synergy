@@ -235,6 +235,24 @@ describe('mapCourses: склеенная группа (D6)', () => {
     });
 });
 
+describe('mapCourses: source_id склеенного курса', () => {
+    it('первый ID группы склейки задаёт внешний source_id курса', () => {
+        const groups = glueShortCourses([
+            record('КРС-0010', { 'service.batch': REGISTRY, 'product.price': '1000' }),
+            record('КРС-0011', { 'service.batch': REGISTRY, 'product.price': '1000' }),
+            record('КРС-0012', { 'service.batch': REGISTRY, 'product.price': '1000' }),
+        ]).groups;
+        const { part } = run(groups);
+        expect(part.courses).toHaveLength(1);
+        expect(part.courses[0].sourceIds[0]).toBe('КРС-0010');
+    });
+
+    it('внутренние id курсов берутся из генератора, а не из ID источника', () => {
+        const { part } = run(single(record('КРС-0007', {})));
+        expect(part.courses[0].id).not.toBe('КРС-0007');
+    });
+});
+
 describe('mapCourses: варианты и цены', () => {
     it('цена даёт default и цену full; рассрочка и единовременно — свои цены', () => {
         const { part } = run(
@@ -533,6 +551,7 @@ describe('mapCourses: дубль варианта в склеенном курс
             programs: [],
             programOffers: [],
             offerPrices: [],
+            programExams: [],
             ...part,
             searchDocuments: [],
         };
@@ -564,6 +583,7 @@ describe('mapCourses: дубль варианта в склеенном курс
             programs: [],
             programOffers: [],
             offerPrices: [],
+            programExams: [],
             ...part,
             searchDocuments: [],
         });

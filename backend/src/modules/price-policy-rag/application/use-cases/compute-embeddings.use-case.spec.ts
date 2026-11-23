@@ -21,6 +21,7 @@ function planWithDocuments(summaries: readonly string[]): CatalogPlan {
         programs: [],
         programOffers: [],
         offerPrices: [],
+        programExams: [],
         courseInfos: [],
         courses: [],
         courseOffers: [],

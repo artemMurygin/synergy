@@ -1,6 +1,13 @@
 import { createHash } from 'node:crypto';
 
-import type { CatalogPlan, CourseInfoRow, CourseTariff, ProgramInfoRow } from './catalog-plan';
+import type {
+    CatalogPlan,
+    CourseInfoRow,
+    CourseTariff,
+    ProgramExamKind,
+    ProgramExamRow,
+    ProgramInfoRow,
+} from './catalog-plan';
 import { facultyWithoutAddress } from './normalization/faculty';
 
 export type SearchDocumentOwnerType = 'program' | 'course';
@@ -171,8 +178,42 @@ function present(lines: readonly (string | null)[]): string[] {
     return lines.filter((item): item is string => item !== null);
 }
 
-const FORMAT_ORDER = Object.keys(STUDY_FORMAT_NAMES);
 const BASE_ORDER = Object.keys(ADMISSION_BASE_NAMES);
+const EXAM_KIND_ORDER: readonly ProgramExamKind[] = ['required', 'choice', 'all', 'audition'];
+
+/** Подпись строки испытания: «11 кл., обязательные», «СПО», «любая база», «прослушивание». */
+function examLabel(exam: ProgramExamRow): string {
+    const base =
+        exam.admissionBaseCode === null
+            ? 'любая база'
+            : (ADMISSION_BASE_NAMES[exam.admissionBaseCode] ?? exam.admissionBaseCode);
+    switch (exam.kind) {
+        case 'required':
+            return `${base}, обязательные`;
+        case 'choice':
+            return `${base}, по выбору`;
+        case 'audition':
+            return exam.admissionBaseCode === null ? 'прослушивание' : `${base}, прослушивание`;
+        case 'all':
+            return base;
+    }
+}
+
+/** Блок «Вступительные испытания» (D4): по базе (порядок seed) и виду, текст в одну строку. */
+function examLines(exams: readonly ProgramExamRow[]): string[] {
+    if (exams.length === 0) return [];
+    const sorted = [...exams].sort(
+        (a, b) =>
+            indexIn(BASE_ORDER, a.admissionBaseCode) - indexIn(BASE_ORDER, b.admissionBaseCode) ||
+            EXAM_KIND_ORDER.indexOf(a.kind) - EXAM_KIND_ORDER.indexOf(b.kind),
+    );
+    return [
+        'Вступительные испытания:',
+        ...sorted.map((exam) => `- ${examLabel(exam)}: ${exam.text.replace(/\s*\r?\n\s*/g, ' ')}`),
+    ];
+}
+
+const FORMAT_ORDER = Object.keys(STUDY_FORMAT_NAMES);
 
 /** Документы для всех программ, затем всех курсов плана (D9, D10). Детерминированно. */
 export function buildSearchDocuments(plan: CatalogPlan): SearchDocumentDraft[] {
@@ -181,6 +222,7 @@ export function buildSearchDocuments(plan: CatalogPlan): SearchDocumentDraft[] {
     const courseInfo = new Map(plan.courseInfos.map((item) => [item.id, item]));
     const offersByProgram = groupBy(plan.programOffers, (offer) => offer.programId);
     const pricesByOffer = groupBy(plan.offerPrices, (price) => price.offerId);
+    const examsByProgram = groupBy(plan.programExams, (exam) => exam.programId);
     const offersByCourse = groupBy(plan.courseOffers, (offer) => offer.courseId);
     const pricesByCourseOffer = groupBy(plan.coursePrices, (price) => price.courseOfferId);
 
@@ -252,6 +294,7 @@ export function buildSearchDocuments(plan: CatalogPlan): SearchDocumentDraft[] {
         if (variantLines.length > 0) lines.push('Варианты обучения:', ...variantLines);
         const prices = pricesLine(allAmounts);
         if (prices !== null) lines.push(prices);
+        lines.push(...examLines(examsByProgram.get(program.id) ?? []));
         if (info) {
             lines.push(...present(PROGRAM_SECTIONS.map(([key, label]) => line(label, info[key]))));
         }

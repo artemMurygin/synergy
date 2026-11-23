@@ -173,6 +173,31 @@ export function validateCatalogPlan(plan: CatalogPlan): CatalogValidationResult 
         );
     }
 
+    // ID источника: у каждой программы и курса есть, уникален среди программ и среди курсов
+    const seenSourceIds = new Set<string>();
+    const checkSourceId = (scope: string, sourceId: string | undefined, label: string): void => {
+        if (sourceId === undefined || isBlank(sourceId)) {
+            add('missing-source-id', `${label}: нет ID источника`);
+            return;
+        }
+        const key = `${scope}|${sourceId}`;
+        if (seenSourceIds.has(key)) {
+            add('duplicate-source-id', `дубль source_id ${scope} «${sourceId}»`, [sourceId]);
+        } else {
+            seenSourceIds.add(key);
+        }
+    };
+    for (const program of plan.programs) {
+        checkSourceId(
+            'программы',
+            program.sourceId,
+            `programs «${program.direction ?? program.id}»`,
+        );
+    }
+    for (const course of plan.courses) {
+        checkSourceId('курса', course.sourceIds[0], `courses «${course.name}»`);
+    }
+
     // коды справочников
     const codes = CATALOG_DICTIONARY_CODES;
     const checkCode = (

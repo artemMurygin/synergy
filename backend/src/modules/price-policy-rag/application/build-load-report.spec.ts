@@ -19,6 +19,7 @@ function emptyPlan(): CatalogPlan {
         programs: [],
         programOffers: [],
         offerPrices: [],
+        programExams: [],
         courseInfos: [],
         courses: [],
         courseOffers: [],

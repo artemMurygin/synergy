@@ -29,6 +29,7 @@ function emptyPlan(): CatalogPlan {
         programs: [],
         programOffers: [],
         offerPrices: [],
+        programExams: [],
         courseInfos: [],
         courses: [],
         courseOffers: [],
@@ -270,6 +271,87 @@ describe('buildSearchDocuments', () => {
             ['program', 'p1'],
             ['course', 'c1'],
         ]);
+    });
+});
+
+describe('buildSearchDocuments: вступительные испытания (D4)', () => {
+    function programSummary(exams: CatalogPlan['programExams']): string {
+        const docs = buildSearchDocuments({ ...samplePlan(), programExams: exams });
+        const doc = docs.find((item) => item.ownerType === 'program');
+        if (!doc) throw new Error('нет документа программы');
+        return doc.summary;
+    }
+    const exam = (
+        id: string,
+        admissionBaseCode: string | null,
+        kind: 'required' | 'choice' | 'all' | 'audition',
+        text: string,
+    ): CatalogPlan['programExams'][number] => ({
+        id,
+        programId: 'p1',
+        admissionBaseCode,
+        kind,
+        text,
+    });
+
+    it('блок стоит после «Цены:» и до разделов описания, строки упорядочены по базе и виду', () => {
+        const summary = programSummary([
+            exam('e6', null, 'audition', 'Творческий тур'),
+            exam('e5', null, 'all', 'Профессиональное испытание'),
+            exam('e4', 'vo', 'all', 'Тест ВО'),
+            exam('e3', 'spo', 'all', 'Собеседование'),
+            exam('e2', 'grade11', 'choice', 'Физика'),
+            exam('e1', 'grade11', 'required', '1. Химия 36\n2. Биология 36'),
+        ]);
+        const block = [
+            'Вступительные испытания:',
+            '- 11 кл., обязательные: 1. Химия 36 2. Биология 36',
+            '- 11 кл., по выбору: Физика',
+            '- СПО: Собеседование',
+            '- ВО: Тест ВО',
+            '- любая база: Профессиональное испытание',
+            '- прослушивание: Творческий тур',
+        ].join('\n');
+        expect(summary).toBe(PROGRAM_SUMMARY.replace('О программе:', `${block}\nО программе:`));
+    });
+
+    it('нет испытаний — нет блока, summary прежний', () => {
+        expect(programSummary([])).toBe(PROGRAM_SUMMARY);
+        expect(programSummary([])).not.toContain('Вступительные испытания');
+    });
+
+    it('испытания другой программы в документ не попадают', () => {
+        const other = { ...exam('e1', 'vo', 'all', 'Чужое'), programId: 'p2' };
+        expect(programSummary([other])).toBe(PROGRAM_SUMMARY);
+    });
+
+    it('«Нет экзаменов» выводится как обычное испытание без базы', () => {
+        expect(programSummary([exam('e1', null, 'all', 'Нет экзаменов')])).toContain(
+            'Вступительные испытания:\n- любая база: Нет экзаменов\nО программе:',
+        );
+    });
+
+    it('хеш детерминирован и зависит от испытаний', () => {
+        const exams = [exam('e1', 'spo', 'all', 'А')];
+        const hashOf = (list: CatalogPlan['programExams']): string | undefined =>
+            buildSearchDocuments({ ...samplePlan(), programExams: list }).find(
+                (item) => item.ownerType === 'program',
+            )?.contentHash;
+        expect(hashOf(exams)).toBe(hashOf([...exams]));
+        expect(hashOf(exams)).not.toBe(hashOf([]));
+        expect(hashOf([])).toBe(contentHashOf(PROGRAM_SUMMARY));
+    });
+
+    it('программа без «Цены:» и без описания: блок идёт после вариантов', () => {
+        const plan = samplePlan();
+        const summary = buildSearchDocuments({
+            ...plan,
+            programInfos: [],
+            programs: [{ ...plan.programs[0], programInfoId: null }],
+            offerPrices: [],
+            programExams: [exam('e1', 'vo', 'all', 'Тест')],
+        }).find((item) => item.ownerType === 'program')?.summary;
+        expect(summary?.endsWith('\nВступительные испытания:\n- ВО: Тест')).toBe(true);
     });
 });
 

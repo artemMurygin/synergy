@@ -125,6 +125,7 @@ function makePlan(options: PlanOptions = {}): CatalogPlan {
             { id: randomUUID(), offerId, period: 'first_year', kind: 'standard', amount: 82404.5 },
             { id: randomUUID(), offerId, period: 'next_years', kind: 'standard', amount: 90000 },
         ],
+        programExams: [],
         courseInfos: [
             {
                 id: courseInfoId,

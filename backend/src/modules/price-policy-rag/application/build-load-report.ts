@@ -67,6 +67,7 @@ function plannedCounts(plan: CatalogPlan): Record<CatalogTableName, number> {
         programs: plan.programs.length,
         program_offers: plan.programOffers.length,
         offer_prices: plan.offerPrices.length,
+        program_exams: plan.programExams.length,
         course_info: plan.courseInfos.length,
         courses: plan.courses.length,
         course_offers: plan.courseOffers.length,

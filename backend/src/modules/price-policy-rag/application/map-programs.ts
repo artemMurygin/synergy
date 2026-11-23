@@ -3,6 +3,7 @@ import type {
     OfferPriceRow,
     PriceKind,
     PricePeriod,
+    ProgramExamRow,
     ProgramInfoRow,
     ProgramOfferRow,
     ProgramRow,
@@ -16,6 +17,7 @@ import { formatMaterialLinks } from '../domain/normalization/material-links';
 import { buildNotes, type NoteEntry } from '../domain/normalization/notes';
 import { parsePrice } from '../domain/normalization/price';
 import type { IdGenerator } from './id-generator';
+import { mapProgramExams } from './map-program-exams';
 import { linkQualificationProject } from './map-qualification-projects';
 import { OrganisationRegistry } from './organisation-registry';
 
@@ -25,6 +27,7 @@ export interface ProgramsPart {
     readonly programs: ProgramRow[];
     readonly programOffers: ProgramOfferRow[];
     readonly offerPrices: OfferPriceRow[];
+    readonly programExams: ProgramExamRow[];
     readonly warnings: CatalogWarning[];
 }
 
@@ -189,6 +192,7 @@ export function mapPrograms(
     const programs: ProgramRow[] = [];
     const programOffers: ProgramOfferRow[] = [];
     const offerPrices: OfferPriceRow[] = [];
+    const programExams: ProgramExamRow[] = [];
     const warnings: CatalogWarning[] = [];
     const infoIdByKey = new Map<string, string>();
 
@@ -311,6 +315,8 @@ export function mapPrograms(
             notes: buildNotes(noteEntries),
         });
 
+        programExams.push(...mapProgramExams(record, programId, ids));
+
         const { drafts, surcharge } = buildOfferDrafts(record, warnings);
         for (const draft of drafts) {
             if (!draft.flag && !draft.hasData) continue;
@@ -333,5 +339,13 @@ export function mapPrograms(
         }
     }
 
-    return { organisations, programInfos, programs, programOffers, offerPrices, warnings };
+    return {
+        organisations,
+        programInfos,
+        programs,
+        programOffers,
+        offerPrices,
+        programExams,
+        warnings,
+    };
 }

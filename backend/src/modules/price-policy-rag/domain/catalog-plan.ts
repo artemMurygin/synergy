@@ -66,7 +66,7 @@ export interface ProgramInfoRow {
 
 export interface ProgramRow {
     readonly id: string;
-    /** Строка листа (ПРГ-NNNN), только для отчёта. */
+    /** ID строки листа (ПРГ-NNNN): внешний `source_id` программы. */
     readonly sourceId: string;
     readonly organisationId: string | null;
     /** Код из program_levels. */
@@ -104,6 +104,18 @@ export interface OfferPriceRow {
     readonly amount: number;
 }
 
+export type ProgramExamKind = 'required' | 'choice' | 'all' | 'audition';
+
+/** Вступительное испытание программы: сырой текст источника по базе (или без базы) и виду. */
+export interface ProgramExamRow {
+    readonly id: string;
+    readonly programId: string;
+    /** Код из admission_bases; null — испытание не привязано к базе. */
+    readonly admissionBaseCode: string | null;
+    readonly kind: ProgramExamKind;
+    readonly text: string;
+}
+
 export interface CourseInfoRow {
     readonly id: string;
     readonly about: string | null;
@@ -121,7 +133,7 @@ export interface CourseInfoRow {
 
 export interface CourseRow {
     readonly id: string;
-    /** ID строк листа (КРС-NNNN) всей группы склейки, только для отчёта. */
+    /** ID строк листа (КРС-NNNN) всей группы склейки; `sourceIds[0]` — внешний `source_id` курса. */
     readonly sourceIds: readonly string[];
     readonly organisationId: string | null;
     /** Код из course_kinds. */
@@ -166,6 +178,7 @@ export interface CatalogPlan {
     readonly programs: readonly ProgramRow[];
     readonly programOffers: readonly ProgramOfferRow[];
     readonly offerPrices: readonly OfferPriceRow[];
+    readonly programExams: readonly ProgramExamRow[];
     readonly courseInfos: readonly CourseInfoRow[];
     readonly courses: readonly CourseRow[];
     readonly courseOffers: readonly CourseOfferRow[];
@@ -182,6 +195,7 @@ export const CATALOG_TABLE_NAMES = [
     'programs',
     'program_offers',
     'offer_prices',
+    'program_exams',
     'course_info',
     'courses',
     'course_offers',

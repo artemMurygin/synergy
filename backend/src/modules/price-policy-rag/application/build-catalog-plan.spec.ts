@@ -51,6 +51,13 @@ describe('buildCatalogPlan на фикстурах', () => {
         expect(again.plan.searchDocuments).toEqual(plan.searchDocuments);
     });
 
+    it('испытания программ собираются в programExams и привязаны к программам плана', () => {
+        const programIds = new Set(plan.programs.map((program) => program.id));
+        expect(plan.programExams.length).toBeGreaterThan(0);
+        expect(plan.programExams.every((exam) => programIds.has(exam.programId))).toBe(true);
+        expect(plan.programExams.every((exam) => exam.text.trim() === exam.text)).toBe(true);
+    });
+
     it('неизвестные колонки листа попадают в предупреждения', () => {
         const parsed = parsedFixtures();
         const result = buildCatalogPlan(

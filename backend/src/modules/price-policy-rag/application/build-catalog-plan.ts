@@ -49,6 +49,7 @@ export function buildCatalogPlan(parsed: ParsedSources, ids: IdGenerator): Built
         programs: programsPart.programs,
         programOffers: programsPart.programOffers,
         offerPrices: programsPart.offerPrices,
+        programExams: programsPart.programExams,
         courseInfos: [...coursesPart.courseInfos],
         courses: [...coursesPart.courses],
         courseOffers: [...coursesPart.courseOffers],

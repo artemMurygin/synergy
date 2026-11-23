@@ -55,6 +55,7 @@ function basePlan(): CatalogPlan {
         offerPrices: [
             { id: 'op1', offerId: 'po1', period: 'first_year', kind: 'standard', amount: 100 },
         ],
+        programExams: [],
         courseInfos: [],
         courses: [
             {
@@ -328,5 +329,56 @@ describe('validateCatalogPlan', () => {
             'amount-range',
             'empty-name',
         ]);
+    });
+
+    describe('ID источника (source_id)', () => {
+        it('программа без ID источника — ошибка', () => {
+            const plan = basePlan();
+            expect(
+                rules({ ...plan, programs: [{ ...plan.programs[0], sourceId: '  ' }] }),
+            ).toContain('missing-source-id');
+        });
+
+        it('курс без ID источника — ошибка', () => {
+            const plan = basePlan();
+            expect(rules({ ...plan, courses: [{ ...plan.courses[0], sourceIds: [] }] })).toContain(
+                'missing-source-id',
+            );
+            expect(
+                rules({ ...plan, courses: [{ ...plan.courses[0], sourceIds: [''] }] }),
+            ).toContain('missing-source-id');
+        });
+
+        it('дубль source_id среди программ — ошибка с ID строки', () => {
+            const plan = basePlan();
+            const result = validateCatalogPlan({
+                ...plan,
+                programs: [plan.programs[0], { ...plan.programs[0], id: 'p2' }],
+            });
+            const error = result.errors.find((item) => item.rule === 'duplicate-source-id');
+            expect(error?.sourceIds).toEqual(['ПРГ-0001']);
+        });
+
+        it('дубль source_id среди курсов считается по первому ID группы', () => {
+            const plan = basePlan();
+            const other = { ...plan.courses[0], id: 'c2', sourceIds: ['КРС-0001', 'КРС-0009'] };
+            expect(rules({ ...plan, courses: [plan.courses[0], other] })).toContain(
+                'duplicate-source-id',
+            );
+        });
+
+        it('вторая строка склеенного курса не конфликтует с другим курсом', () => {
+            const plan = basePlan();
+            const other = { ...plan.courses[0], id: 'c2', sourceIds: ['КРС-0002'] };
+            expect(rules({ ...plan, courses: [plan.courses[0], other] })).not.toContain(
+                'duplicate-source-id',
+            );
+        });
+
+        it('одинаковый ID у программы и курса не считается дублем', () => {
+            const plan = basePlan();
+            const course = { ...plan.courses[0], sourceIds: ['ПРГ-0001'] };
+            expect(rules({ ...plan, courses: [course] })).not.toContain('duplicate-source-id');
+        });
     });
 });
