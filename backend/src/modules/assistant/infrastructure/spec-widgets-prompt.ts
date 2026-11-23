@@ -82,6 +82,7 @@ Any prop or action param, or any value nested inside one, may be an expression o
 - Every program row needs a title (the program name, never repeated as a column) and may have an id; values are keyed by column key.
 - visibleRows, if you set it, is a whole number from 1 to 20.
 - A ProgramCard field needs a label and a value.
+- When the user asks for the details of one program (for example the message "Расскажи подробнее о программе «…» (id)"), answer with one ProgramCard block: the title, a subtitle with the id, the main fields you have (organization, form, duration, start) and sections for the prices and the entrance requirements. Add a short sentence before it.
 - Do not repeat the rows in the text line by line.
 
 ## Example
