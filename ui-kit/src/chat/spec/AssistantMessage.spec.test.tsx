@@ -62,9 +62,10 @@ describe('AssistantMessage with spec widgets', () => {
     expect(order).toEqual(['Лидирует Иванов.', 'table', 'Остальные ниже плана.'])
     const table = screen.getByRole('table', { name: 'Продажи' })
     expect(table.closest('.markdown')).toBeNull()
-    const bubble = table.closest('[class*="bg-surface-alt"]')
-    expect(bubble?.querySelectorAll('.markdown')).toHaveLength(2)
-    expect(container.querySelectorAll('[class*="w-full"][class*="bg-surface-alt"]')).toHaveLength(1)
+    const [before, after] = Array.from(container.querySelectorAll('.markdown'))
+    const bubble = before?.parentElement
+    expect(bubble?.contains(table)).toBe(true)
+    expect(after !== undefined && bubble?.contains(after)).toBe(true)
   })
 
   it('keeps shown blocks and text of a failed run and retries the whole message', async () => {

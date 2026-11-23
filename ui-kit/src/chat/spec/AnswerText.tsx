@@ -60,9 +60,14 @@ export function AnswerText({ text, streaming = false }: { text: string; streamin
     const shown = prose?.kind === 'prose' ? prose.text : text
     return prose === undefined && streaming ? null : <ProseBubble text={shown} />
   }
+  const segments = splitAnswer(text, streaming)
+  // the text only looked like a block (for example patch-like lines inside an ordinary code fence): a plain answer
+  if (!segments.some((segment) => segment.kind === 'spec')) {
+    return segments.length === 0 ? null : <ProseBubble text={segments.map((s) => (s.kind === 'prose' ? s.text : '')).join('\n')} />
+  }
   return (
     <div className={BLOCK_BUBBLE}>
-      {splitAnswer(text, streaming).map((segment, index) =>
+      {segments.map((segment, index) =>
         segment.kind === 'prose' ? (
           segment.text.trim() === '' ? null : <MarkdownText key={index} text={segment.text} />
         ) : (

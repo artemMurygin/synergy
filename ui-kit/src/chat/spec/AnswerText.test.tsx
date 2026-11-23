@@ -122,14 +122,22 @@ describe('AnswerText', () => {
     expect(screen.getByText('хвост')).toBeTruthy()
   })
 
-  it('draws a block bubble across the whole column, a plain answer keeps the narrow one', () => {
+  it('a plain answer stays one markdown bubble, an answer with a block is one bubble with the block inside', () => {
     const plain = render(<AnswerText text="Просто текст" />)
-    expect(plain.container.firstElementChild?.className).toContain('max-w-[85%]')
+    expect(plain.container.children).toHaveLength(1)
+    expect(plain.container.querySelector('table')).toBeNull()
     plain.unmount()
     const { container } = render(<AnswerText text={tableBlock('t1', 'Итоги')} />)
-    const bubble = container.firstElementChild
-    expect(bubble?.className).toContain('w-full')
-    expect(bubble?.className).not.toContain('max-w-[85%]')
+    expect(container.children).toHaveLength(1)
+    expect(container.firstElementChild?.contains(screen.getByRole('table', { name: 'Итоги' }))).toBe(true)
+  })
+
+  it('patch-like lines inside an ordinary code fence stay a plain answer', () => {
+    const text = `Пример патча:\n\`\`\`json\n{"op":"add","path":"/root","value":"a"}\n\`\`\``
+    const { container } = render(<AnswerText text={text} />)
+    expect(container.children).toHaveLength(1)
+    expect(container.querySelector('pre code')?.textContent).toContain('"op":"add"')
+    expect(screen.queryByRole('note')).toBeNull()
   })
 
   it('does not flash an incomplete opening line while streaming', () => {

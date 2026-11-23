@@ -7,7 +7,8 @@ const FENCE_CLOSE = /^\s*```\s*$/
 /** Start of an opening line that is still being typed: `, ``, ```, ```s ... ```spe. */
 const PARTIAL_OPEN = /^\s*(`|``|```|```s|```sp|```spe)$/
 const PATCH_LINE = /^\s*\{"op"/
-const HAS_SPEC = /```spec|^\s*\{"op"/m
+const CODE_FENCE = /^\s*```/
+const HAS_SPEC = /^\s*```spec\s*$|^\s*\{"op"/m
 
 /** Cheap check for the fast path: no spec block and no bare patch lines means a plain markdown answer. */
 export function hasSpecBlocks(text: string): boolean {
@@ -37,6 +38,8 @@ export function splitAnswer(text: string, streaming = false): AnswerSegment[] {
     bare = false
   }
 
+  /** Inside an ordinary markdown code fence: patch-like lines there are code, a lone ``` there is its closing line. */
+  let inCode = false
   const lines = text.split('\n')
   for (const [index, line] of lines.entries()) {
     if (block) {
@@ -57,13 +60,14 @@ export function splitAnswer(text: string, streaming = false): AnswerSegment[] {
     if (SPEC_FENCE_OPEN.test(line)) {
       flushProse()
       block = []
-    } else if (PATCH_LINE.test(line)) {
+    } else if (!inCode && PATCH_LINE.test(line)) {
       flushProse()
       block = [line]
       bare = true
-    } else if (streaming && index === lines.length - 1 && PARTIAL_OPEN.test(line)) {
+    } else if (streaming && index === lines.length - 1 && !inCode && PARTIAL_OPEN.test(line)) {
       // the opening line of a block is not typed out yet: do not flash it as prose
     } else {
+      if (CODE_FENCE.test(line)) inCode = !inCode
       prose.push(line)
     }
   }

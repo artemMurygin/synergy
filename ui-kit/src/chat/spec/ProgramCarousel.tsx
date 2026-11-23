@@ -1,5 +1,4 @@
 import { ChevronLeft, ChevronRight } from '../../icons'
-import { cn } from '../../lib/cn'
 import { Chip } from '../../primitives/Chip'
 import { HighlightedSpan } from '../HighlightedText'
 import { formatCell } from './cell-format'
@@ -31,8 +30,8 @@ export function ProgramMiniCard({ title, id, fields }: ProgramMiniCardProps) {
           </span>
         </div>
         <dl className="flex flex-col gap-1 text-[13px]">
-          {fields.map((field) => (
-            <div key={field.label} className="flex gap-2">
+          {fields.map((field, position) => (
+            <div key={position} className="flex gap-2">
               <dt className="w-[116px] shrink-0 text-ink-60">
                 <HighlightedSpan text={field.label} />
               </dt>
@@ -52,7 +51,9 @@ export function ProgramMiniCard({ title, id, fields }: ProgramMiniCardProps) {
 
 type ProgramCarouselProps = { title?: string; columns: ProgramColumn[]; rows: ProgramRow[] }
 
-const arrowClass = 'size-7 rounded-sm border-border-strong p-0 text-ink-80 hover:bg-surface-alt disabled:opacity-40'
+/** `aria-disabled` rather than `disabled`: the pressed arrow keeps the keyboard focus when it reaches the edge. */
+const arrowClass =
+  'size-7 rounded-sm border-border-strong p-0 text-ink-80 hover:bg-surface-alt aria-disabled:pointer-events-none aria-disabled:opacity-40'
 
 /** Carousel layout of the program list for narrow screens: all programs in a horizontal scroll-snap strip. */
 export function ProgramCarousel({ title, columns, rows }: ProgramCarouselProps) {
@@ -97,10 +98,10 @@ export function ProgramCarousel({ title, columns, rows }: ProgramCarouselProps) 
           {position}
         </span>
         <div className="flex gap-1.5">
-          <Chip aria-label="Назад" disabled={!canPrev} onClick={prev} className={cn(arrowClass)}>
+          <Chip aria-label="Назад" aria-disabled={!canPrev} onClick={prev} className={arrowClass}>
             <ChevronLeft size={16} />
           </Chip>
-          <Chip aria-label="Вперёд" disabled={!canNext} onClick={next} className={cn(arrowClass)}>
+          <Chip aria-label="Вперёд" aria-disabled={!canNext} onClick={next} className={arrowClass}>
             <ChevronRight size={16} />
           </Chip>
         </div>

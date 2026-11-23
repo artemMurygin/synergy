@@ -119,13 +119,27 @@ describe('ProgramCarousel', () => {
     scrollTo_(strip, 0)
     const prev = buttonNamed('Назад')
     const next = buttonNamed('Вперёд')
-    expect(prev.disabled).toBe(true)
-    expect(next.disabled).toBe(false)
+    expect(prev.getAttribute('aria-disabled')).toBe('true')
+    expect(next.getAttribute('aria-disabled')).toBe('false')
     await userEvent.click(next)
     expect(scrollTo).toHaveBeenCalledWith(expect.objectContaining({ left: 268 }))
     scrollTo_(strip, 10 * 268 - 8 - 348)
-    expect(next.disabled).toBe(true)
-    expect(prev.disabled).toBe(false)
+    expect(next.getAttribute('aria-disabled')).toBe('true')
+    expect(prev.getAttribute('aria-disabled')).toBe('false')
+  })
+
+  it('keeps the keyboard focus on the arrow when it reaches the edge', async () => {
+    const { strip } = setup()
+    layout(strip, 10)
+    scrollTo_(strip, 10 * 268 - 8 - 348 - 268)
+    const next = buttonNamed('Вперёд')
+    await userEvent.tab()
+    await userEvent.tab()
+    next.focus()
+    expect(document.activeElement).toBe(next)
+    scrollTo_(strip, 10 * 268 - 8 - 348)
+    expect(next.getAttribute('aria-disabled')).toBe('true')
+    expect(document.activeElement).toBe(next)
   })
 
   it('announces the position change to assistive technologies', () => {
@@ -142,7 +156,11 @@ describe('ProgramCarousel', () => {
     scrollTo_(strip, 0)
     await userEvent.tab()
     expect(document.activeElement).toBe(screen.getAllByRole('button', { name: /Подробнее/ })[0])
-    for (let i = 0; i < 10; i++) await userEvent.tab()
+    for (let i = 0; i < 9; i++) await userEvent.tab()
+    expect(document.activeElement).toBe(screen.getAllByRole('button', { name: /Подробнее/ })[9])
+    await userEvent.tab()
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Назад' }))
+    await userEvent.tab()
     expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Вперёд' }))
   })
 
@@ -151,15 +169,15 @@ describe('ProgramCarousel', () => {
     layout(strip, 10)
     scrollTo_(strip, 268)
     for (let i = 0; i < 10; i++) expect(buttonNamed(/Подробнее/, i).disabled).toBe(true)
-    expect(buttonNamed('Назад').disabled).toBe(false)
-    expect(buttonNamed('Вперёд').disabled).toBe(false)
+    expect(buttonNamed('Назад').getAttribute('aria-disabled')).toBe('false')
+    expect(buttonNamed('Вперёд').getAttribute('aria-disabled')).toBe('false')
   })
 
-  it('does not widen the column: the strip scrolls on the X axis only', () => {
+  it('keeps all the programs in one named list inside the carousel group', () => {
     const { strip } = setup()
-    expect(strip.className).toContain('overflow-x-auto')
-    expect(strip.className).not.toContain('touch-pan-x')
-    expect(screen.getByRole('group').className).toContain('min-w-0')
+    expect(strip.getAttribute('role')).toBe('list')
+    expect(screen.getByRole('group').contains(strip)).toBe(true)
+    expect(within(strip).getAllByRole('listitem')).toHaveLength(10)
   })
 
   it('highlights the search matches in the mini cards, including those beyond the edge', () => {

@@ -49,7 +49,12 @@ export function ProgramTable({ title, columns, rows, visibleRows = DEFAULT_VISIB
         </p>
       ) : (
         <>
-          <div data-testid="program-table-scroll" className="overflow-x-auto">
+          <div
+            role="region"
+            tabIndex={0}
+            aria-label={title ?? 'Список программ'}
+            className="overflow-x-auto outline-none focus-visible:ring-2 focus-visible:ring-brand-red/40 focus-visible:ring-inset"
+          >
             <table className="w-full min-w-max border-collapse text-left">
               {title !== undefined && (
                 <caption className="px-3.5 py-2.5 text-left text-[13px] font-semibold text-ink">

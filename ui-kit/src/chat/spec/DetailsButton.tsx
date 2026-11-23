@@ -8,6 +8,9 @@ type DetailsButtonProps = {
   id?: string
 }
 
+/** How long the button waits for the run to start before it is unlocked again. */
+const NO_RUN_UNLOCK_MS = 3000
+
 export function detailsMessage(title: string, id?: string): string {
   return `Расскажи подробнее о программе «${title}»${id ? ` (${id})` : ''}`
 }
@@ -21,11 +24,23 @@ export function DetailsButton({ title, id }: DetailsButtonProps) {
 
   useEffect(() => {
     if (!sent) return
-    if (disabled) started.current = true
-    else if (started.current) {
+    const unlock = () => {
       started.current = false
       sentRef.current = false
       setSent(false)
+    }
+    if (disabled) {
+      started.current = true
+      return
+    }
+    if (started.current) {
+      unlock()
+      return
+    }
+    // the send did not start a run (it failed or was refused): do not keep the button locked for good
+    const timer = setTimeout(unlock, NO_RUN_UNLOCK_MS)
+    return () => {
+      clearTimeout(timer)
     }
   }, [sent, disabled])
 

@@ -16,6 +16,8 @@ export type {
 
 export { Button, buttonVariants } from './primitives/Button'
 export type { ButtonProps } from './primitives/Button'
+export { Chip } from './primitives/Chip'
+export type { ChipProps } from './primitives/Chip'
 export { Input } from './primitives/Input'
 export type { InputProps } from './primitives/Input'
 export { PasswordField } from './primitives/PasswordField'

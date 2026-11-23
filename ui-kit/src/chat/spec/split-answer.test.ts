@@ -1,7 +1,28 @@
 import { describe, expect, it } from 'vitest'
-import { splitAnswer } from './split-answer'
+import { hasSpecBlocks, splitAnswer } from './split-answer'
 
 const P = '{"op":"add","path":"/root","value":"a"}'
+
+describe('ordinary code fences', () => {
+  it('does not take a fence that only starts with spec for a block', () => {
+    expect(hasSpecBlocks('```specification\nтекст\n```')).toBe(false)
+    expect(hasSpecBlocks(`\`\`\`spec\n${P}\n\`\`\``)).toBe(true)
+  })
+
+  it('keeps patch-like lines inside an ordinary code fence as prose', () => {
+    const text = `Пример:\n\`\`\`json\n${P}\n\`\`\`\nГотово`
+    expect(splitAnswer(text).map((s) => s.kind)).toEqual(['prose'])
+  })
+
+  it('does not hide the closing line of an ordinary code fence while streaming', () => {
+    const text = 'Код:\n```js\nconst a = 1\n```'
+    expect(splitAnswer(text, true)).toEqual([{ kind: 'prose', text }])
+  })
+
+  it('still hides an unfinished opening line outside a code fence', () => {
+    expect(splitAnswer('Вывод\n```', true)).toEqual([{ kind: 'prose', text: 'Вывод' }])
+  })
+})
 
 describe('splitAnswer', () => {
   it('returns one prose segment for a plain text', () => {

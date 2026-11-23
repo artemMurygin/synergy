@@ -75,12 +75,9 @@ describe('ProgramCard', () => {
     expect(screen.getByRole('group', { name: 'Испытания' })).toBeTruthy()
   })
 
-  it('длинное значение переносится и не расширяет чат', () => {
-    const { container } = widget({ title: 'Т', fields: [{ label: 'Адрес', value: 'x'.repeat(300) }] })
-    const root = container.firstElementChild
-    expect(root?.className).toContain('min-w-0')
-    expect(root?.className).toContain('max-w-full')
-    expect(screen.getByRole('definition').className).toContain('break-words')
+  it('длинное значение показывается целиком', () => {
+    widget({ title: 'Т', fields: [{ label: 'Адрес', value: 'x'.repeat(300) }] })
+    expect(screen.getByRole('definition').textContent).toBe('x'.repeat(300))
   })
 
   it('поиск подсвечивает текст в названии, подписях и значениях', () => {

@@ -75,11 +75,12 @@ describe('ProgramTable: раскладка', () => {
     expect(within(at(rows, 1)).getAllByRole('cell')[2]?.textContent).toBe('—')
   })
 
-  it('широкая таблица прокручивается внутри блока', () => {
-    const { container } = setup()
-    const scroll = container.querySelector('[data-testid="program-table-scroll"]')
-    expect(scroll?.className).toContain('overflow-x-auto')
-    expect(scroll?.contains(screen.getByRole('table'))).toBe(true)
+  it('широкая таблица лежит в именованной области, до которой доходит клавиатура', () => {
+    setup()
+    const scroll = screen.getByRole('region')
+    expect(scroll.getAttribute('aria-label')).not.toBe('')
+    expect(scroll.tabIndex).toBe(0)
+    expect(scroll.contains(screen.getByRole('table'))).toBe(true)
   })
 
   it('пустой список: «Нет данных», без таблицы', () => {
@@ -146,6 +147,8 @@ describe('ProgramTable: «Подробнее» и доступность', () =>
 
   it('Tab идёт по кнопкам строк и спойлеру', async () => {
     setup({ rows: makeRows(4), visibleRows: 2 })
+    await userEvent.tab()
+    expect(document.activeElement).toBe(screen.getByRole('region'))
     await userEvent.tab()
     expect(document.activeElement?.getAttribute('aria-label')).toContain('Программа 1')
     await userEvent.tab()
