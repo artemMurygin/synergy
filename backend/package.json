@@ -13,6 +13,7 @@
     "seed:portal": "nest build && node scripts/seed-portal.mjs",
     "seed:portal-demo": "node scripts/seed-portal-demo.mjs",
     "catalog:load": "node --use-env-proxy --import tsx scripts/catalog-load/cli.ts",
+    "catalog:search-eval": "node --use-env-proxy --import tsx scripts/catalog-search-eval/cli.ts",
     "programs:unified": "node --use-env-proxy --import tsx scripts/programs-unified/cli.ts",
     "test": "vitest run",
     "prisma:generate": "prisma generate",
