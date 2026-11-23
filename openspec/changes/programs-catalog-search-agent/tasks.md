@@ -313,7 +313,7 @@
 
   Готово, когда в документах нет ссылок на несуществующие пути.
 - [x] 12.2 Регрессия, без тестов: `npm test`, `npm run typecheck`, `npm run lint` в `backend/` один раз, DB-тесты на ParadeDB. Готово, когда всё зелёное. Пропущенные DB-тесты перечислить.
-- [ ] 12.3 **Ручной шаг пользователя**: применить миграции на 5433, затем выполнить `npm run catalog:load -- --dry-run` (в отчёте есть счётчик `program_exams`, около 400 строк), `npm run catalog:load -- --replace` и при необходимости `--embeddings-only`. Проверить:
+- [x] 12.3 **Ручной шаг пользователя**: применить миграции на 5433, затем выполнить `npm run catalog:load -- --dry-run` (в отчёте есть счётчик `program_exams`, около 400 строк), `npm run catalog:load -- --replace` и при необходимости `--embeddings-only`. Проверить:
   - `select count(*) from program_exams`;
   - что у всех программ и курсов заполнен `source_id`;
   - что после второго `--replace --skip-embeddings` программа `ПРГ-0001` находится по тому же `source_id`.
