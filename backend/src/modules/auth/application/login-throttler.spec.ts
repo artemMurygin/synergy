@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { RateLimitedError } from '../domain/errors';
 import type { LoginAttemptStore } from '../domain/ports/login-attempt-store.port';
 import { InMemoryLoginAttemptStore } from '../interface/http/testing/in-memory-login-attempt-store';
-import { LoginThrottler, loginSubject, userSubject } from './login-throttler';
+import { LoginThrottler, loginSubject, passwordResetSubject, userSubject } from './login-throttler';
 
 function setup(store?: LoginAttemptStore): {
     throttler: LoginThrottler;
@@ -98,5 +98,43 @@ describe('LoginThrottler', () => {
         const { throttler } = setup(broken);
         await expect(throttler.acquire(anna, '1.1.1.1')).resolves.toBeUndefined();
         await expect(throttler.release(anna, '1.1.1.1')).resolves.toBeUndefined();
+    });
+
+    describe('password reset key space', () => {
+        it('builds the reset subject from the trimmed lower-cased login', () => {
+            expect(passwordResetSubject(' Anna ')).toBe('reset:login:anna');
+        });
+
+        it('an exhausted reset limit does not block sign-in of the same login and address', async () => {
+            const { throttler } = setup();
+            const reset = passwordResetSubject('anna');
+            await throttler.acquire(reset, '1.1.1.1', 'reset-ip');
+            await throttler.acquire(reset, '1.1.1.1', 'reset-ip');
+            await expect(throttler.acquire(reset, '1.1.1.1', 'reset-ip')).rejects.toBeInstanceOf(
+                RateLimitedError,
+            );
+            await expect(throttler.acquire(anna, '1.1.1.1')).resolves.toBeUndefined();
+        });
+
+        it('an exhausted sign-in limit does not block a reset request', async () => {
+            const { throttler } = setup();
+            await throttler.acquire(anna, '1.1.1.1');
+            await throttler.acquire(anna, '1.1.1.1');
+            await expect(throttler.acquire(anna, '1.1.1.1')).rejects.toBeInstanceOf(
+                RateLimitedError,
+            );
+            await expect(
+                throttler.acquire(passwordResetSubject('anna'), '1.1.1.1', 'reset-ip'),
+            ).resolves.toBeUndefined();
+        });
+
+        it('limits an address of reset requests regardless of the login', async () => {
+            const { throttler } = setup();
+            await throttler.acquire(passwordResetSubject('a'), '1.1.1.1', 'reset-ip');
+            await throttler.acquire(passwordResetSubject('b'), '1.1.1.1', 'reset-ip');
+            await expect(
+                throttler.acquire(passwordResetSubject('c'), '1.1.1.1', 'reset-ip'),
+            ).rejects.toBeInstanceOf(RateLimitedError);
+        });
     });
 });

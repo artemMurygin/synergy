@@ -1,17 +1,27 @@
 import { cleanup, render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
-import { afterEach, describe, expect, it } from 'vitest'
-import type { IdeaRequest } from '@/lib/schemas'
-import { requestFixture } from '@/test/helpers'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { useSessionStore } from '@/features/auth'
+import type { IdeaRequest, Profile, RequestAttachment } from '@/lib/schemas'
+import { queryWrapper, requestFixture } from '@/test/helpers'
 import { RequestDetails } from './RequestDetails'
 
+const author: Profile = { id: 'u1', login: 'ivan', mustChangePassword: false, roles: [], fullName: 'ivan', lastName: null, firstName: null, middleName: null, position: null, department: null }
+const file: RequestAttachment = { fileId: 'f1', name: 'Акты.xlsx', mediaType: 'application/vnd.ms-excel', kind: 'document', sizeBytes: 188_416, status: 'active' }
+
+beforeEach(() => {
+  useSessionStore.setState(useSessionStore.getInitialState())
+})
 afterEach(cleanup)
 
 function renderDetails(request: IdeaRequest, decision?: React.ReactNode) {
+  const Wrapper = queryWrapper()
   return render(
-    <MemoryRouter>
-      <RequestDetails request={request} decision={decision} />
-    </MemoryRouter>
+    <Wrapper>
+      <MemoryRouter>
+        <RequestDetails request={request} decision={decision} />
+      </MemoryRouter>
+    </Wrapper>
   )
 }
 
@@ -132,7 +142,7 @@ describe('RequestDetails', () => {
       </MemoryRouter>
     )
     const slot = screen.getByTestId('comments-slot')
-    const process = screen.getByRole('heading', { name: 'Описание процесса' }).closest('section')!
+    const process = screen.getByRole('heading', { name: 'Как сейчас' }).closest('section')!
     const history = screen.getByRole('heading', { name: 'История' }).closest('section')!
     const main = slot.parentElement!.parentElement!
     expect(main.contains(process)).toBe(true)
@@ -163,5 +173,32 @@ describe('RequestDetails', () => {
   it('renders nothing extra without the comments slot', () => {
     renderDetails(requestFixture)
     expect(screen.queryByTestId('comments-slot')).toBeNull()
+  })
+
+  it('shows the attachments card; "Удалить" only for the author', () => {
+    useSessionStore.getState().signIn('t', author)
+    renderDetails({ ...requestFixture, attachments: [file] })
+    expect(screen.getByRole('heading', { name: 'Вложения' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Скачать' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Удалить' })).toBeTruthy()
+  })
+
+  it('does not offer "Удалить" to a developer', () => {
+    useSessionStore.getState().signIn('t', { ...author, id: 'd1', roles: ['developer'] })
+    renderDetails({ ...requestFixture, attachments: [file] }, <p>панель</p>)
+    expect(screen.getByRole('button', { name: 'Скачать' })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Удалить' })).toBeNull()
+  })
+
+  it('has no attachments card without files', () => {
+    useSessionStore.getState().signIn('t', author)
+    renderDetails(requestFixture)
+    expect(screen.queryByRole('heading', { name: 'Вложения' })).toBeNull()
+  })
+
+  it('renders the v2 blocks instead of the old description', () => {
+    renderDetails({ ...requestFixture, desiredOutcome: 'Хочу так', dataSources: '1С', companyBenefit: 'Выгода', priorUsage: { used: false, details: null } })
+    expect(screen.getByText('Хочу так')).toBeTruthy()
+    expect(screen.getByText('Нет')).toBeTruthy()
   })
 })

@@ -1,0 +1,151 @@
+import { tool } from 'langchain';
+import type { z } from 'zod';
+import type { AgentRunContext } from '../../../../shared/agent-capability';
+import type { GetCatalogDetailsUseCase } from '../../application/use-cases/get-catalog-details.use-case';
+import type { SearchCatalogUseCase } from '../../application/use-cases/search-catalog.use-case';
+import type { CatalogCard } from '../../domain/search/catalog-card';
+import type { FacetValue, SearchOutcome } from '../../domain/search/search-outcome';
+import { fitDetailsResponse, fitSearchResponse } from './catalog-tool-budget';
+import {
+    GetDetailsToolInput,
+    SearchCatalogToolInput,
+    describeDomainError,
+    formatValidationError,
+    toModelJsonSchema,
+    toSearchCatalogInput,
+} from './catalog-tool-schemas';
+
+/** Зависимости инструментов агента каталога: только use cases, БД и внешние API недоступны. */
+export interface CatalogToolsDeps {
+    readonly search: SearchCatalogUseCase;
+    readonly details: GetCatalogDetailsUseCase;
+    /** `PRICE_POLICY_RAG_CONFIG.maxToolResponseChars`. */
+    readonly responseMaxChars: number;
+}
+
+export const CATALOG_TOOL_NAMES = ['search_catalog', 'get_details'] as const;
+
+const SEARCH_DESCRIPTION =
+    'Поиск программ и курсов каталога по смыслу и условиям. ' +
+    'Вход: query (до 500 символов: тема, предметы; необязателен, если есть filters), kind (program|course|any, по умолчанию any), ' +
+    'filters {format_group[] (distance|offline|part_time|evening_weekend), organisation[], price_max (руб.), level[] (только программы), admission_base[] (только программы), government_support (только программы), course_kind[] (только курсы)}, ' +
+    'sort (relevance|price_asc|title; без query по умолчанию price_asc), limit (1..20, по умолчанию 8). ' +
+    'Значения внутри одного фильтра - ИЛИ, разные фильтры - И. Фильтры программ и курсов вместе не задавать. Нужен query или хотя бы один фильтр. ' +
+    'Ответ: results (карточки: kind, source_id, title, subtitle, organisation, formats, price, why), total, facets, relax_hints (при total<3), skipped_kind, degraded. ' +
+    'Пример: {"query":"психология","kind":"program","filters":{"admission_base":["grade11"],"format_group":["distance"]}}.';
+
+const DETAILS_DESCRIPTION =
+    'Подробности по найденным программам или курсам. Вход: entity (program|course), ids (1..5 source_id: ПРГ-… или КРС-…), fields (1..10 разделов). ' +
+    'Разделы программы: overview, prices, exams, about, disciplines, careers, practice, teachers, advantages, alumni, study_process, graduation, facilities, extra, qualification, documents. ' +
+    'Разделы курса: overview, prices, about, audience, disciplines, practice, teachers, advantages, study_process, goals, alumni, faq, admission_documents, documents. ' +
+    'overview возвращается всегда. «нет данных» означает, что в каталоге этого нет. Неизвестные id приходят в not_found. ' +
+    'Пример: {"entity":"program","ids":["ПРГ-0012"],"fields":["prices","exams"]}.';
+
+const SKIPPED_NAMES = { program: 'программы', course: 'курсы' } as const;
+
+const facetList = (values: readonly FacetValue[]): { value: string; count: number }[] =>
+    values.map((v) => ({ value: v.value, count: v.count }));
+
+function presentCard(card: CatalogCard): Record<string, unknown> {
+    return {
+        kind: card.kind,
+        source_id: card.sourceId,
+        title: card.title,
+        subtitle: card.subtitle,
+        organisation: card.organisation,
+        formats: card.formats,
+        price: card.price,
+        why: card.why,
+    };
+}
+
+function presentSearch(outcome: SearchOutcome): { results: unknown[] } & Record<string, unknown> {
+    const { facets } = outcome;
+    return {
+        results: outcome.results.map(presentCard),
+        total: outcome.total,
+        facets: {
+            kind: facetList(facets.kind),
+            level: facetList(facets.level),
+            format_group: facetList(facets.formatGroup),
+            organisation: facetList(facets.organisation),
+            course_kind: facetList(facets.courseKind),
+        },
+        ...(outcome.relaxHints
+            ? {
+                  relax_hints: {
+                      without_filter: outcome.relaxHints.withoutFilter,
+                      unknown_values: outcome.relaxHints.unknownValues,
+                  },
+              }
+            : {}),
+        ...(outcome.skippedKind
+            ? {
+                  skipped_kind: `${SKIPPED_NAMES[outcome.skippedKind.kind]} не искались: фильтр ${outcome.skippedKind.filter}`,
+              }
+            : {}),
+        ...(outcome.degraded.length > 0 ? { degraded: outcome.degraded } : {}),
+    };
+}
+
+/** Ошибка валидации или доменная ошибка уходит модели текстом; неизвестная ошибка пробрасывается. */
+function explain(error: unknown): string {
+    const text = describeDomainError(error);
+    if (text === null) throw error;
+    return JSON.stringify({ error: text });
+}
+
+const validationText = (error: z.ZodError, schema: z.ZodType): string =>
+    JSON.stringify({ error: formatValidationError(error, schema) });
+
+/** Инструменты агента каталога: search_catalog и get_details. */
+// eslint-disable-next-line @typescript-eslint/explicit-function-return-type -- tool() generics are inferred per tool
+export function createCatalogTools(deps: CatalogToolsDeps, _ctx: AgentRunContext) {
+    const searchCatalog = tool(
+        async (raw: unknown) => {
+            const parsed = SearchCatalogToolInput.safeParse(raw);
+            if (!parsed.success) return validationText(parsed.error, SearchCatalogToolInput);
+            try {
+                const outcome = await deps.search.execute(toSearchCatalogInput(parsed.data));
+                return fitSearchResponse(presentSearch(outcome), deps.responseMaxChars);
+            } catch (error) {
+                return explain(error);
+            }
+        },
+        {
+            name: 'search_catalog',
+            description: SEARCH_DESCRIPTION,
+            schema: toModelJsonSchema(SearchCatalogToolInput),
+        },
+    );
+
+    const getDetails = tool(
+        async (raw: unknown) => {
+            const parsed = GetDetailsToolInput.safeParse(raw);
+            if (!parsed.success) return validationText(parsed.error, GetDetailsToolInput);
+            try {
+                const result = await deps.details.execute(parsed.data);
+                return fitDetailsResponse(
+                    {
+                        records: result.records.map((r) => ({
+                            entity: r.entity,
+                            source_id: r.id,
+                            sections: r.sections,
+                        })),
+                        not_found: result.notFound,
+                    },
+                    deps.responseMaxChars,
+                );
+            } catch (error) {
+                return explain(error);
+            }
+        },
+        {
+            name: 'get_details',
+            description: DETAILS_DESCRIPTION,
+            schema: toModelJsonSchema(GetDetailsToolInput),
+        },
+    );
+
+    return { search_catalog: searchCatalog, get_details: getDetails };
+}

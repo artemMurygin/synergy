@@ -5,8 +5,8 @@ import { PinoLogger } from 'nestjs-pino';
 import { PG_POOL } from '../../database/postgres/database.constants';
 import { PostgresModule } from '../../database/postgres/postgres.module';
 import {
+    CATALOG_AGENT_CAPABILITY,
     MEETINGS_AGENT_CAPABILITY,
-    SHEETS_QA_AGENT_CAPABILITY,
     TASKS_AGENT_CAPABILITY,
     VOCAL_AI_AGENT_CAPABILITY,
     type AgentCapability,
@@ -15,7 +15,7 @@ import type { Env } from '../../shared/config/env.schema';
 import { createChatModel } from '../../shared/llm';
 import { DomainEventRegistry } from '../../shared/outbox/application/domain-event-registry';
 import { FilesModule } from '../files/files.module';
-import { SheetsQaModule } from '../sheets-qa/sheets-qa.module';
+import { PricePolicyRagModule } from '../price-policy-rag/price-policy-rag.module';
 import { TasksModule } from '../tasks/tasks.module';
 import { TranscriptionModule } from '../transcription/transcription.module';
 import { VocalAiModule } from '../vocal-ai/vocal-ai.module';
@@ -62,7 +62,7 @@ import { ThreadsController } from './interface/http/threads.controller';
     imports: [
         PostgresModule,
         FilesModule,
-        SheetsQaModule,
+        PricePolicyRagModule,
         TasksModule,
         TranscriptionModule,
         VocalAiModule,
@@ -110,7 +110,7 @@ import { ThreadsController } from './interface/http/threads.controller';
             inject: [
                 ConfigService,
                 ClientProfileRegistry,
-                SHEETS_QA_AGENT_CAPABILITY,
+                CATALOG_AGENT_CAPABILITY,
                 TASKS_AGENT_CAPABILITY,
                 MEETINGS_AGENT_CAPABILITY,
                 VOCAL_AI_AGENT_CAPABILITY,
@@ -119,7 +119,7 @@ import { ThreadsController } from './interface/http/threads.controller';
             useFactory: (
                 config: ConfigService<Env, true>,
                 registry: ClientProfileRegistry,
-                sheetsQa: AgentCapability,
+                catalog: AgentCapability,
                 tasks: AgentCapability,
                 meetings: AgentCapability,
                 vocalAi: AgentCapability,
@@ -127,7 +127,7 @@ import { ThreadsController } from './interface/http/threads.controller';
             ): AgentProfileFactory =>
                 new AgentProfileFactory({
                     registry,
-                    sheetsQa,
+                    catalog,
                     tasks,
                     meetings,
                     vocalAi,

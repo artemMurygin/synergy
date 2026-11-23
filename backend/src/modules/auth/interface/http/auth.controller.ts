@@ -18,6 +18,7 @@ import {
     ApiTags,
 } from '@nestjs/swagger';
 import type { Request, Response } from 'express';
+import { PinoLogger } from 'nestjs-pino';
 import { ApiErrorResponse } from '../../../../shared/http/api-error.response';
 import { ZodValidationPipe } from '../../../../shared/http/zod-validation.pipe';
 import { zodToOpenApi } from '../../../../shared/http/zod-openapi';
@@ -27,6 +28,7 @@ import { LoginThrottler } from '../../application/login-throttler';
 import { LoginUseCase } from '../../application/login.use-case';
 import { LogoutUseCase } from '../../application/logout.use-case';
 import { RefreshSessionUseCase } from '../../application/refresh-session.use-case';
+import { SubmitPasswordResetRequestUseCase } from '../../application/submit-password-reset-request.use-case';
 import type { ClientType } from '../../domain/client-type';
 import { InvalidRefreshTokenError } from '../../domain/errors';
 import type { TokenPair } from '../../domain/token-pair';
@@ -34,6 +36,8 @@ import {
     changePasswordRequestSchema,
     currentUserResponseSchema,
     loginRequestSchema,
+    passwordResetAcceptedResponseSchema,
+    passwordResetRequestBodySchema,
     refreshTokenBodySchema,
     type TokensResponse,
     tokensResponseSchema,
@@ -48,6 +52,7 @@ import {
 } from './decorators';
 import { clientIp, LoginThrottlerGuard, throttleSubject } from './login-throttler.guard';
 import { OriginGuard } from './origin.guard';
+import { PasswordResetThrottlerGuard } from './password-reset-throttler.guard';
 import { RefreshCookieService } from './refresh-cookie.service';
 
 const clientTypeHeader = ApiHeader({
@@ -73,9 +78,13 @@ export class AuthController {
         private readonly logoutUseCase: LogoutUseCase,
         private readonly changePasswordUseCase: ChangePasswordUseCase,
         private readonly currentUserUseCase: GetCurrentUserUseCase,
+        private readonly submitPasswordReset: SubmitPasswordResetRequestUseCase,
         private readonly throttler: LoginThrottler,
         private readonly cookies: RefreshCookieService,
-    ) {}
+        private readonly logger: PinoLogger,
+    ) {
+        this.logger.setContext(AuthController.name);
+    }
 
     @Post('login')
     @Public()
@@ -98,6 +107,36 @@ export class AuthController {
         const pair = await this.loginUseCase.execute(body.login, body.password);
         await this.throttler.release(throttleSubject(request), clientIp(request));
         return this.respond(client, request, response, pair);
+    }
+
+    @Post('password-reset-requests')
+    @Public()
+    @UseGuards(PasswordResetThrottlerGuard)
+    @HttpCode(HttpStatus.ACCEPTED)
+    @ApiOperation({
+        summary: 'Ask an administrator to reset the password',
+        description:
+            'Always answers the same for an unknown, dismissed or malformed login: nothing reveals whether the login exists.',
+    })
+    @ApiBody({ schema: zodToOpenApi(passwordResetRequestBodySchema) })
+    @ApiResponse({
+        status: HttpStatus.ACCEPTED,
+        description: 'Request accepted',
+        schema: zodToOpenApi(passwordResetAcceptedResponseSchema),
+    })
+    @errorResponse(HttpStatus.BAD_REQUEST, 'Invalid body')
+    @errorResponse(HttpStatus.TOO_MANY_REQUESTS, 'RATE_LIMITED; see Retry-After')
+    async requestPasswordReset(
+        @Body(new ZodValidationPipe(passwordResetRequestBodySchema))
+        body: {
+            login: string;
+            comment?: string;
+        },
+    ): Promise<{ status: 'accepted' }> {
+        await this.submitPasswordReset.execute(body);
+        // Only the fact of the request: neither the login nor the comment goes to the log.
+        this.logger.info({}, 'Password reset request received');
+        return { status: 'accepted' };
     }
 
     @Post('refresh')

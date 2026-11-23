@@ -4,6 +4,7 @@ import { AuthSession } from '../domain/auth-session';
 import { EmployeeNotFoundError, LastAdminError } from '../domain/errors';
 import { Login } from '../domain/login';
 import { PasswordHash } from '../domain/password-hash';
+import { PasswordResetRequest } from '../domain/password-reset-request';
 import type { Role } from '../domain/role';
 import { User } from '../domain/user';
 import { ActiveAdminGuard } from './active-admin-guard';
@@ -12,10 +13,12 @@ import {
     FakeAdminLock,
     FakeDepartments,
     FakeEmployeeQuery,
+    FakePasswordResetRequests,
     FakeProfiles,
     FakeSessions,
     FakeUsers,
     NOW,
+    fakeClock,
     fakeTx,
 } from './test-doubles';
 
@@ -25,7 +28,13 @@ function setup() {
     const profiles = new FakeProfiles();
     const query = new FakeEmployeeQuery(users, profiles, new FakeDepartments(profiles));
     const guard = new ActiveAdminGuard(users, new FakeAdminLock(), fakeTx);
-    return { users, sessions, useCase: new DismissEmployeeUseCase(users, sessions, guard, query) };
+    const requests = new FakePasswordResetRequests();
+    return {
+        users,
+        sessions,
+        requests,
+        useCase: new DismissEmployeeUseCase(users, sessions, guard, query, requests, fakeClock),
+    };
 }
 
 function addUser(users: FakeUsers, id: string, roles: Role[], active = true) {
@@ -81,11 +90,15 @@ describe('DismissEmployeeUseCase', () => {
         expect(inTx).toEqual([true, true]);
     });
 
-    it('locks sessions before the user row, like the password change does', async () => {
+    it('locks the user row before sessions, like the password reset does', async () => {
         const { users, sessions, useCase } = setup();
         addUser(users, 'a', ['admin']);
         addUser(users, 'ivan', []);
         const order: string[] = [];
+        users.findByIdForUpdate.mockImplementationOnce((id: string) => {
+            order.push('user lock');
+            return Promise.resolve(users.byId.get(id) ?? null);
+        });
         sessions.revokeAllForUser.mockImplementationOnce(() => {
             order.push('sessions');
             return Promise.resolve();
@@ -97,7 +110,8 @@ describe('DismissEmployeeUseCase', () => {
 
         await useCase.execute('ivan');
 
-        expect(order).toEqual(['sessions', 'user']);
+        expect(order).toEqual(['user lock', 'sessions', 'user']);
+        expect(users.findById).not.toHaveBeenCalled();
     });
 
     it('actually revokes the sessions of the employee only', async () => {
@@ -141,6 +155,58 @@ describe('DismissEmployeeUseCase', () => {
         expect(view.isActive).toBe(false);
         expect(users.setActive).not.toHaveBeenCalled();
         expect(sessions.revokeAllForUser).not.toHaveBeenCalled();
+    });
+
+    it('cancels the open password reset request without an admin as closer', async () => {
+        const { users, requests, useCase } = setup();
+        addUser(users, 'a', ['admin']);
+        addUser(users, 'ivan', []);
+        const request = PasswordResetRequest.open({
+            id: 'r1',
+            userId: 'ivan',
+            comment: null,
+            now: NOW,
+        });
+        requests.byId.set('r1', request);
+
+        await useCase.execute('ivan');
+
+        expect(request.status).toBe('cancelled');
+        expect(request.closedBy).toBeNull();
+        expect(request.closedAt).toEqual(NOW);
+    });
+
+    it('changes nothing in requests when there is no open one', async () => {
+        const { users, requests, useCase } = setup();
+        addUser(users, 'a', ['admin']);
+        addUser(users, 'ivan', []);
+
+        await useCase.execute('ivan');
+
+        expect(requests.save).not.toHaveBeenCalled();
+    });
+
+    it('a repeated dismissal does not touch an already closed request', async () => {
+        const { users, requests, useCase } = setup();
+        addUser(users, 'a', ['admin']);
+        addUser(users, 'ivan', [], false);
+        const request = PasswordResetRequest.restore({
+            id: 'r1',
+            userId: 'ivan',
+            status: 'cancelled',
+            comment: null,
+            createdAt: NOW,
+            lastRequestedAt: NOW,
+            closedAt: NOW,
+            closedBy: null,
+        });
+        requests.byId.set('r1', request);
+
+        await useCase.execute('ivan');
+
+        expect(requests.findOpenByUserIdForUpdate).not.toHaveBeenCalled();
+        expect(requests.save).not.toHaveBeenCalled();
+        expect(request.status).toBe('cancelled');
     });
 
     it('rejects an unknown employee with EmployeeNotFoundError', async () => {

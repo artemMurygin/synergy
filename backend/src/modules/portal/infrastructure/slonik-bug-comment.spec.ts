@@ -229,7 +229,7 @@ describe.skipIf(adminUrl === undefined)('Slonik bug comments', () => {
             const requestId = randomUUID();
             await client.query(
                 `INSERT INTO portal_requests
-                    (id, author_id, title, description, frequency_count, frequency_period,
+                    (id, author_id, title, current_process, frequency_count, frequency_period,
                      minutes_per_run, people_count, decision, created_at)
                  VALUES ($1, $2, 'Заявка', 'Описание', 1, 'week', 10, 1, 'new', now())`,
                 [requestId, alice],

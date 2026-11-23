@@ -88,4 +88,19 @@ export class SlonikSkillQuery extends SkillQuery {
             ${SELECT_VIEW} WHERE s.id = ${id}`);
         return row === null ? null : toView(row);
     }
+
+    async findVisibleView(id: string): Promise<SkillView | null> {
+        const row = await this.transactions.executor().maybeOne(sql.unsafe`
+            ${SELECT_VIEW} WHERE ${VISIBLE} AND s.id = ${id}`);
+        return row === null ? null : toView(row);
+    }
+
+    async listAll(): Promise<SkillView[]> {
+        const rows = await this.transactions.executor().any(sql.unsafe`
+            ${SELECT_VIEW} WHERE ${VISIBLE}
+            ORDER BY a.name,
+                     array_position(ARRAY['planned','in_dev','testing','rework','launched'], s.status),
+                     s.status_changed_at DESC, s.id DESC`);
+        return rows.map(toView);
+    }
 }

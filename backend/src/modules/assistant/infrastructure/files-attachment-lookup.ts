@@ -19,15 +19,16 @@ export class FilesAttachmentLookup extends AttachmentFilesPort {
     async findOwned(ownerId: string, fileIds: readonly string[]): Promise<AttachmentRef[]> {
         try {
             const views = await this.findOwnedFiles.execute({ ownerId, fileIds });
-            return views.map((view) =>
-                AttachmentRef.of({
+            return views.map((view) => {
+                if (view.kind === 'image') throw new ChatAttachmentNotFoundError(view.id);
+                return AttachmentRef.of({
                     fileId: view.id,
                     name: view.name,
                     mediaType: view.mediaType,
                     kind: view.kind,
                     sizeBytes: view.sizeBytes,
-                }),
-            );
+                });
+            });
         } catch (error) {
             if (error instanceof FileNotFoundError) {
                 throw new ChatAttachmentNotFoundError(error.fileId);

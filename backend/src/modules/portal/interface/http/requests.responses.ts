@@ -1,5 +1,6 @@
 import { ApiProperty } from '@nestjs/swagger';
-import type { Page, RequestView } from '../../application/request-view';
+import type { Page, RequestAttachmentView, RequestView } from '../../application/request-view';
+import type { AttachmentDownloadLink } from '../../domain/ports/request-attachment-files.port';
 import { FREQUENCY_PERIODS, type FrequencyPeriod } from '../../domain/frequency';
 import type { RequestStatusCode } from '../../domain/request-status-policy';
 
@@ -60,6 +61,59 @@ class RequestSkillResponse {
     readonly description!: string;
 }
 
+class PriorUsageResponse {
+    @ApiProperty()
+    readonly used!: boolean;
+
+    @ApiProperty({ type: String, nullable: true })
+    readonly details!: string | null;
+}
+
+class RequestAttachmentResponse {
+    @ApiProperty({ example: UUID_EXAMPLE })
+    readonly fileId: string;
+
+    @ApiProperty({ example: 'акты.xlsx' })
+    readonly name: string;
+
+    @ApiProperty({ example: 'application/pdf' })
+    readonly mediaType: string;
+
+    @ApiProperty({ enum: ['document', 'image'] })
+    readonly kind: 'document' | 'image';
+
+    @ApiProperty({ example: 20480 })
+    readonly sizeBytes: number;
+
+    @ApiProperty({
+        enum: ['active', 'deleted'],
+        description: 'deleted: файл удалён, скачать нельзя',
+    })
+    readonly status: 'active' | 'deleted';
+
+    constructor(view: RequestAttachmentView) {
+        this.fileId = view.fileId;
+        this.name = view.name;
+        this.mediaType = view.mediaType;
+        this.kind = view.kind;
+        this.sizeBytes = view.sizeBytes;
+        this.status = view.status;
+    }
+}
+
+export class AttachmentLinkResponse {
+    @ApiProperty({ example: 'https://api.example.com/files/2cdc8ab1/content?token=...' })
+    readonly url: string;
+
+    @ApiProperty({ example: '2026-11-06T10:05:00.000Z' })
+    readonly expiresAt: string;
+
+    constructor(link: AttachmentDownloadLink) {
+        this.url = link.url;
+        this.expiresAt = link.expiresAt.toISOString();
+    }
+}
+
 export class RequestResponse {
     @ApiProperty({ example: UUID_EXAMPLE })
     readonly id: string;
@@ -67,8 +121,23 @@ export class RequestResponse {
     @ApiProperty()
     readonly title: string;
 
-    @ApiProperty()
-    readonly description: string;
+    @ApiProperty({ description: 'Описание текущего процесса' })
+    readonly currentProcess: string;
+
+    @ApiProperty({ type: String, nullable: true, description: 'null у старых заявок' })
+    readonly desiredOutcome: string | null;
+
+    @ApiProperty({ type: String, nullable: true, description: 'null у старых заявок' })
+    readonly dataSources: string | null;
+
+    @ApiProperty({ type: String, nullable: true, description: 'null у старых заявок' })
+    readonly companyBenefit: string | null;
+
+    @ApiProperty({ type: PriorUsageResponse, nullable: true, description: 'null у старых заявок' })
+    readonly priorUsage: PriorUsageResponse | null;
+
+    @ApiProperty({ type: [RequestAttachmentResponse], description: 'В порядке добавления' })
+    readonly attachments: RequestAttachmentResponse[];
 
     @ApiProperty({ type: FrequencyResponse })
     readonly frequency: FrequencyResponse;
@@ -106,7 +175,12 @@ export class RequestResponse {
     constructor(view: RequestView) {
         this.id = view.id;
         this.title = view.title;
-        this.description = view.description;
+        this.currentProcess = view.currentProcess;
+        this.desiredOutcome = view.desiredOutcome;
+        this.dataSources = view.dataSources;
+        this.companyBenefit = view.companyBenefit;
+        this.priorUsage = view.priorUsage === null ? null : { ...view.priorUsage };
+        this.attachments = view.attachments.map((a) => new RequestAttachmentResponse(a));
         this.frequency = { count: view.frequency.count, period: view.frequency.period };
         this.minutesPerRun = view.minutesPerRun;
         this.peopleCount = view.peopleCount;

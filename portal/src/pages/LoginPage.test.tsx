@@ -1,6 +1,6 @@
 import { cleanup, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { MemoryRouter, Route, Routes } from 'react-router'
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useSessionStore } from '@/features/auth'
 import { createTestClient, json, queryWrapper, stubFetch } from '@/test/helpers'
@@ -47,6 +47,32 @@ function authRoutes(loginResponse: Response) {
 }
 
 describe('LoginPage', () => {
+  it('has a "Забыли пароль?" link to /forgot-password carrying the typed login', async () => {
+    const Wrapper = queryWrapper(createTestClient())
+    function Probe() {
+      const location = useLocation()
+      return <p data-testid="probe">{location.pathname + JSON.stringify(location.state)}</p>
+    }
+    render(
+      <Wrapper>
+        <MemoryRouter initialEntries={['/login']}>
+          <Routes>
+            <Route path="/login" element={<LoginPage />} />
+            <Route path="/forgot-password" element={<Probe />} />
+          </Routes>
+        </MemoryRouter>
+      </Wrapper>
+    )
+    await userEvent.type(screen.getByLabelText('Логин'), ' ivanov ')
+    await userEvent.click(screen.getByRole('link', { name: 'Забыли пароль?' }))
+    expect(screen.getByTestId('probe').textContent).toBe('/forgot-password{"login":"ivanov"}')
+  })
+
+  it('shows the hint to write the administrator', () => {
+    renderLogin()
+    expect(screen.getByText('Нет доступа к порталу? Напишите администратору.')).toBeTruthy()
+  })
+
   it('has labelled login and password fields', () => {
     renderLogin()
     expect(screen.getByLabelText('Логин')).toBeTruthy()

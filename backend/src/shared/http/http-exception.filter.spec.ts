@@ -12,7 +12,7 @@ import { Test } from '@nestjs/testing';
 import { LoggerModule } from 'nestjs-pino';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { RequestContextMiddleware } from '../context/request-context.middleware';
-import { NotFoundError } from '../errors';
+import { BaseError, NotFoundError } from '../errors';
 import { HttpExceptionFilter } from './http-exception.filter';
 
 @Controller('probe')
@@ -20,6 +20,22 @@ class ProbeController {
     @Get()
     fail(): never {
         throw new NotFoundError('probe missing');
+    }
+}
+
+class FileProbeError extends BaseError {
+    readonly code = 'FILE_PROBE';
+
+    constructor(readonly fileId: string) {
+        super(`File ${fileId} is at fault`);
+    }
+}
+
+@Controller('file-probe')
+class FileProbeController {
+    @Get()
+    fail(): never {
+        throw new FileProbeError('f-1');
     }
 }
 
@@ -44,7 +60,7 @@ class LimitedController {
 
 @Module({
     imports: [LoggerModule.forRoot({ pinoHttp: { level: 'silent' } })],
-    controllers: [ProbeController, LimitedController, EchoController],
+    controllers: [ProbeController, LimitedController, EchoController, FileProbeController],
     providers: [{ provide: APP_FILTER, useClass: HttpExceptionFilter }],
 })
 class ProbeModule {}
@@ -97,6 +113,16 @@ describe('HttpExceptionFilter', () => {
             code: 'GENERIC.NOT_FOUND',
             error: 'GENERIC.NOT_FOUND',
         });
+    });
+
+    it('passes the fileId of a BaseError through', async () => {
+        const response = await fetch(`${await app.getUrl()}/file-probe`);
+        expect(await response.json()).toMatchObject({ code: 'FILE_PROBE', fileId: 'f-1' });
+    });
+
+    it('omits fileId when the error has none', async () => {
+        const response = await fetch(`${await app.getUrl()}/probe`);
+        expect(await response.json()).not.toHaveProperty('fileId');
     });
 
     const postJson = async (body: string): Promise<Response> =>

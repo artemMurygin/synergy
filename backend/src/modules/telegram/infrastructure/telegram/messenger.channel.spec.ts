@@ -142,6 +142,23 @@ describe('notificationMessage', () => {
         expect(notificationMessage(notification, null)).toBe('<b>T</b>\nB');
     });
 
+    it('has no link and no comment for an employee target', () => {
+        const notification = notificationFor(
+            BORIS_ID,
+            {
+                title: 'Запрос на сброс пароля',
+                body: 'Анна Иванова (anna) просит сбросить пароль. Откройте карточку сотрудника в портале',
+            },
+            { type: 'employee', id: 'anna-id' },
+        );
+        const message = notificationMessage(notification, 'https://portal.example.com');
+        expect(message).toBe(
+            '<b>Запрос на сброс пароля</b>\nАнна Иванова (anna) просит сбросить пароль. Откройте карточку сотрудника в портале',
+        );
+        expect(message).not.toContain('Открыть');
+        expect(message).not.toContain('<a ');
+    });
+
     it('keeps the message unchanged for task and chat targets', () => {
         for (const type of ['task', 'chat']) {
             const notification = notificationFor(

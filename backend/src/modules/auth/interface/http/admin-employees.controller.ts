@@ -11,12 +11,13 @@ import {
     Put,
     Query,
 } from '@nestjs/common';
-import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { ZodValidationPipe } from '../../../../shared/http/zod-validation.pipe';
 import { CreateEmployeeUseCase } from '../../application/create-employee.use-case';
 import { DismissEmployeeUseCase } from '../../application/dismiss-employee.use-case';
 import { GetEmployeeUseCase } from '../../application/get-employee.use-case';
 import { ListEmployeesUseCase } from '../../application/list-employees.use-case';
+import { ResetEmployeePasswordUseCase } from '../../application/reset-employee-password.use-case';
 import { ReplaceEmployeeRolesUseCase } from '../../application/replace-employee-roles.use-case';
 import { RestoreEmployeeUseCase } from '../../application/restore-employee.use-case';
 import { UpdateEmployeeProfileUseCase } from '../../application/update-employee-profile.use-case';
@@ -32,7 +33,7 @@ import {
     type UpdateEmployeeBody,
     updateEmployeeBodySchema,
 } from './admin.schemas';
-import { Roles } from './decorators';
+import { type AuthenticatedUser, CurrentUser, Roles } from './decorators';
 
 @ApiTags('admin-employees')
 @ApiBearerAuth()
@@ -47,6 +48,7 @@ export class AdminEmployeesController {
         private readonly replaceRoles: ReplaceEmployeeRolesUseCase,
         private readonly dismissEmployee: DismissEmployeeUseCase,
         private readonly restoreEmployee: RestoreEmployeeUseCase,
+        private readonly resetPassword: ResetEmployeePasswordUseCase,
     ) {}
 
     @Get()
@@ -115,5 +117,26 @@ export class AdminEmployeesController {
     @ApiOperation({ summary: 'Return a dismissed employee; idempotent' })
     async restore(@Param('id', ParseUUIDPipe) id: string): Promise<EmployeeResponse> {
         return toEmployeeResponse(await this.restoreEmployee.execute(id));
+    }
+
+    @Post(':id/reset-password')
+    @HttpCode(HttpStatus.OK)
+    @ApiOperation({
+        summary: 'Reset the password: a temporary one is returned once, sessions are revoked',
+    })
+    @ApiResponse({ status: HttpStatus.NOT_FOUND, description: 'EMPLOYEE_NOT_FOUND' })
+    @ApiResponse({
+        status: HttpStatus.CONFLICT,
+        description: 'EMPLOYEE_DISMISSED | OWN_PASSWORD_RESET_FORBIDDEN',
+    })
+    async reset(
+        @Param('id', ParseUUIDPipe) id: string,
+        @CurrentUser() actor: AuthenticatedUser,
+    ): Promise<{ employee: EmployeeResponse; temporaryPassword: string }> {
+        const { employee, temporaryPassword } = await this.resetPassword.execute({
+            actorId: actor.id,
+            userId: id,
+        });
+        return { employee: toEmployeeResponse(employee), temporaryPassword };
     }
 }

@@ -56,6 +56,36 @@ describe('RequestPage', () => {
     expect(screen.queryByRole('heading', { name: 'Решение по заявке' })).toBeNull()
   })
 
+  describe('attachments', () => {
+    const file = { fileId: 'f1', name: 'Акты.xlsx', mediaType: 'application/vnd.ms-excel', kind: 'document' as const, sizeBytes: 188_416, status: 'active' as const }
+
+    it('lets the author delete the last attachment, after which the card disappears', async () => {
+      useSessionStore.getState().signIn('t', employee)
+      let deleted = false
+      api((c) => {
+        if (c.method === 'DELETE' && c.path === `/portal/requests/${ID}/attachments/f1`) {
+          deleted = true
+          return new Response(null, { status: 204 })
+        }
+        if (c.path === `/portal/requests/${ID}`) return json({ ...requestFixture, attachments: deleted ? [] : [file] })
+      })
+      renderAt(`/requests/${ID}`)
+      const user = userEvent.setup()
+      await user.click(await screen.findByRole('button', { name: 'Удалить' }))
+      await user.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Удалить' }))
+      await vi.waitFor(() => expect(screen.queryByRole('heading', { name: 'Вложения' })).toBeNull())
+      expect(deleted).toBe(true)
+    })
+
+    it('shows a developer the files without "Удалить"', async () => {
+      useSessionStore.getState().signIn('t', { ...developer, id: 'd1' })
+      api((c) => (c.path === `/portal/requests/${ID}` ? json({ ...requestFixture, attachments: [file] }) : undefined))
+      renderAt(`/requests/${ID}`)
+      expect(await screen.findByRole('button', { name: 'Скачать' })).toBeTruthy()
+      expect(screen.queryByRole('button', { name: 'Удалить' })).toBeNull()
+    })
+  })
+
   it.each([
     ['a missing or foreign request (404)', ID],
     ['a malformed id', 'not-an-id']

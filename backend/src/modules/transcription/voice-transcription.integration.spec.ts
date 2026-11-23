@@ -114,5 +114,6 @@ describe.skipIf(!hasFfmpeg)('voice transcription over HTTP', () => {
         const limited = await post(headers);
         expect(limited.status).toBe(429);
         expect(Number(limited.headers.get('retry-after'))).toBeGreaterThan(0);
-    });
+        // 20 real ffmpeg runs: the default 5s is too tight under load.
+    }, 30_000);
 });

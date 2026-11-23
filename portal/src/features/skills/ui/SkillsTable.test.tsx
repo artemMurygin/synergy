@@ -1,5 +1,6 @@
 import { cleanup, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { MemoryRouter } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useSessionStore } from '@/features/auth'
 import { json, queryWrapper, skillFixture, stubFetch } from '@/test/helpers'
@@ -12,6 +13,7 @@ beforeEach(() => {
 })
 afterEach(() => {
   cleanup()
+  vi.unstubAllGlobals()
   vi.unstubAllGlobals()
 })
 
@@ -32,9 +34,11 @@ function renderTable(props: Partial<React.ComponentProps<typeof SkillsTable>> = 
   const Wrapper = queryWrapper()
   const onFilterChange = vi.fn()
   const ui = (extra: Partial<React.ComponentProps<typeof SkillsTable>>) => (
-    <Wrapper>
-      <SkillsTable items={items} filter={undefined} onFilterChange={onFilterChange} {...props} {...extra} />
-    </Wrapper>
+    <MemoryRouter>
+      <Wrapper>
+        <SkillsTable items={items} filter={undefined} onFilterChange={onFilterChange} skillHref={(id) => `/skills?skill=${id}`} {...props} {...extra} />
+      </Wrapper>
+    </MemoryRouter>
   )
   const view = render(ui({}))
   return Object.assign(onFilterChange, { rerender: (extra: Partial<React.ComponentProps<typeof SkillsTable>>) => view.rerender(ui(extra)) })
@@ -106,10 +110,11 @@ describe('SkillsTable', () => {
     expect(tiles.getByText('вернули после проверки')).toBeTruthy()
   })
 
-  it('puts an archive icon button into every row', () => {
+  it('puts the "more" menu with "Архивировать" into every row', async () => {
     renderTable()
     const row = screen.getByText('Сводка встречи').closest('tr') as HTMLElement
-    expect(within(row).getByRole('button', { name: 'Архивировать навык «Сводка встречи»' })).toBeTruthy()
+    await userEvent.click(within(row).getByRole('button', { name: /Ещё действия с навыком «Сводка встречи»/ }))
+    expect(screen.getByRole('menuitem', { name: 'Архивировать' })).toBeTruthy()
   })
 
   it('shows the empty result with the filter in the text and a reset', async () => {
@@ -131,5 +136,67 @@ describe('SkillsTable', () => {
     expect(alert.textContent).toMatch(/Статус навыка уже изменён/)
     await userEvent.click(within(alert).getByRole('button', { name: 'Понятно' }))
     expect(screen.queryByRole('alert')).toBeNull()
+  })
+
+  it('has no fixed min width and no horizontal scroll wrapper', () => {
+    renderTable()
+    expect(document.body.innerHTML).not.toContain('min-w-[1234px]')
+    expect(document.body.innerHTML).toContain('@container')
+  })
+
+  it('links the skill name to the panel and keeps the full name in the accessible name', () => {
+    renderTable({ linkState: { skillPanel: true } })
+    const link = screen.getByRole('link', { name: 'Сводка встречи' })
+    expect(link.getAttribute('href')).toBe('/skills?skill=s1')
+    expect(link.getAttribute('title')).toBe('Сводка встречи')
+  })
+
+  it('gives the truncated description a title', () => {
+    renderTable()
+    expect(screen.getAllByTitle('Делает сводку').length).toBeGreaterThan(0)
+  })
+
+  it('hideAgentColumn removes the agent column and keeps the date', () => {
+    renderTable({ hideAgentColumn: true })
+    expect(screen.getAllByRole('columnheader').map((h) => h.textContent)).toEqual(['Навык', 'Статус', 'Заявок', 'Изменён', 'Действие'])
+  })
+
+  describe('by container width', () => {
+    const at = (width: number) => {
+      vi.stubGlobal(
+        'ResizeObserver',
+        class {
+          constructor(private cb: ResizeObserverCallback) {}
+          observe() {
+            this.cb([{ contentRect: { width } } as ResizeObserverEntry], this as unknown as ResizeObserver)
+          }
+          disconnect() {}
+          unobserve() {}
+        }
+      )
+    }
+    const headers = () => screen.queryAllByRole('columnheader').map((h) => h.textContent)
+
+    it('880-1099: no date column, the date is under the badge', () => {
+      at(1000)
+      renderTable()
+      expect(headers()).toEqual(['Навык', 'Агент · продукт', 'Статус', 'Заявок', 'Действие'])
+      expect(screen.getAllByText('с 02.11.2026').length).toBeGreaterThan(0)
+    })
+
+    it('720-879: no agent column, agent and products go under the name instead of the description', async () => {
+      at(800)
+      renderTable()
+      expect(headers()).toEqual(['Навык', 'Статус', 'Заявок', 'Действие'])
+      expect(await screen.findAllByText('Ассистент · Control Center, Telegram-бот')).toHaveLength(2)
+      expect(screen.queryByText('Делает сводку')).toBeNull()
+    })
+
+    it('below 720: a list of cards instead of the table', () => {
+      at(600)
+      renderTable()
+      expect(screen.queryByRole('table')).toBeNull()
+      expect(screen.getAllByRole('article')).toHaveLength(2)
+    })
   })
 })

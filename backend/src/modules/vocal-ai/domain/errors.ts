@@ -12,6 +12,9 @@ export const VocalAiErrorCode = {
     AuthenticationFailed: 'VOCAL_AI_AUTHENTICATION_FAILED',
     RequestFailed: 'VOCAL_AI_REQUEST_FAILED',
     CallNotFound: 'VOCAL_AI_CALL_NOT_FOUND',
+    RemoteCallNotFound: 'VOCAL_AI_REMOTE_CALL_NOT_FOUND',
+    TranscriptNotLoaded: 'VOCAL_AI_TRANSCRIPT_NOT_LOADED',
+    AnalyticsQueryTimeout: 'VOCAL_AI_ANALYTICS_QUERY_TIMEOUT',
 } as const;
 
 /** `lineIndex` of the transcript lines is not a contiguous, monotonically increasing sequence from 0. */
@@ -40,5 +43,32 @@ export class CallNotFoundError extends NotFoundError {
 
     constructor(callId: CallId) {
         super(`Call ${String(callId.value)} not found`);
+    }
+}
+
+/** VocalAI answered 404 for a call detail request: the call no longer exists on the remote side. */
+export class VocalAiCallNotFoundError extends NotFoundError {
+    override readonly code: string = VocalAiErrorCode.RemoteCallNotFound;
+
+    constructor(callId: CallId) {
+        super(`VocalAI call ${String(callId.value)} not found`);
+    }
+}
+
+/** The call is known, but its detail (transcript) has not been loaded yet (`detail_synced_at IS NULL`). */
+export class TranscriptNotLoadedError extends ConflictError {
+    override readonly code: string = VocalAiErrorCode.TranscriptNotLoaded;
+
+    constructor(callId: CallId) {
+        super(`Transcript of call ${String(callId.value)} is not loaded yet`);
+    }
+}
+
+/** Аналитический SQL-запрос превысил `statement_timeout` (слишком тяжёлый запрос). */
+export class AnalyticsQueryTimeoutError extends BaseError {
+    readonly code: string = VocalAiErrorCode.AnalyticsQueryTimeout;
+
+    constructor(message = 'Analytics query exceeded statement timeout') {
+        super(message);
     }
 }

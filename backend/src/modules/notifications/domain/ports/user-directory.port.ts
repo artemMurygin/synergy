@@ -6,4 +6,7 @@ export abstract class UserDirectoryPort {
 
     /** Ids of active users holding the `developer` role. */
     abstract listActiveDeveloperIds(): Promise<string[]>;
+
+    /** Ids of active users holding the `admin` role. */
+    abstract listActiveAdminIds(): Promise<string[]>;
 }

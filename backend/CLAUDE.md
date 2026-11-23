@@ -20,7 +20,8 @@
 - Тесты с реальной БД (миграции, `postgres-*.repositories.spec.ts`) пропускаются без `PROGRAMS_ETL_TEST_ADMIN_URL`. Локально:
   - PostgreSQL поднят локально на `localhost:5432`. Admin URL — `POSTGRES_URL` из `backend/.env` с базой `/postgres` вместо рабочей;
   - запуск: `PROGRAMS_ETL_TEST_ADMIN_URL="$(grep '^POSTGRES_URL=' .env | cut -d= -f2- | sed -E 's#/[^/?]+(\?|$)#/postgres\1#')" npx vitest run <путь>`;
-  - Docker (`npm run infra:up`, порт 5433) для тестов не нужен. Если база на 5432 не отвечает — не подбирай другие URL: верни, что DB-тесты не прогнаны.
+  - тестовой PostgreSQL нужны расширения `vector` и `pg_search` (ParadeDB) и `shared_preload_libraries = 'pg_search'` (миграция 047 бинарники не ставит; без них падают все DB-тесты, применяющие миграции). Dev-БД из `docker compose` (ParadeDB, порт 5433, `npm run infra:up`) их содержит;
+  - проверка сервера: `SELECT name, default_version FROM pg_available_extensions WHERE name IN ('vector','pg_search');`. Если база не отвечает или расширений нет — не подбирай другие URL: верни, что DB-тесты не прогнаны.
 - Порядок проверки: `npx vitest run <свои файлы>` → `npm run typecheck` → `npm run lint`; полный `npm test` — один раз в конце.
 
 ## Баги портала (`src/modules/portal`)
@@ -39,6 +40,61 @@
 - Эндпоинты (префикс `/portal`): `GET /agents/:id/guide` (любой вошедший; архивный агент -> 404); `PUT /agents/:id/guide` `{ body }` (developer; trim, пусто -> удаление, >50000 -> 400, архив -> 409 `PORTAL_AGENT_ARCHIVED`); `PUT /products/:id/departments` `{ departmentIds }` (admin; замена набора целиком, id отделов текстовые, неизвестный отдел -> 404 `PORTAL_DEPARTMENT_NOT_FOUND`). `GET /catalog` отдаёт `departments` у продукта и у продуктов агента.
 - Пометка справочная: права по отделу не проверяются. Удаление отдела каскадно (`ON DELETE CASCADE`) снимает пометки.
 - Контракт с порталом: `interface/http/guides-contract.spec.ts` (фикстуры `portal/src/test/contract/{guide-responses,product-departments-response,catalog-departments-response}.json`, обновление `UPDATE_CONTRACT=1`).
+
+## Восстановление пароля (`src/modules/auth`)
+
+Запрос сотрудника на сброс пароля через администратора. Таблица `auth_password_reset_requests` (миграция `046`; откат: `DROP TABLE auth_password_reset_requests;`): `id`, `user_id`, `status`, `comment`, `created_at`, `last_requested_at`, `closed_at`, `closed_by`; частичный уникальный индекс `UNIQUE (user_id) WHERE status='open'`, индекс `(status, created_at)`.
+
+- Статусы и переходы: `open` -> `completed` (админ сбросил пароль), `rejected` (админ отклонил), `cancelled` (сотрудника уволили, `closed_by` пуст). Повторный запрос при открытом обновляет `last_requested_at` и комментарий (touch), второго запроса и события нет.
+- Эндпоинты: `POST /auth/password-reset-requests` `{ login, comment? }` (публичный, всегда 202 `{ status: 'accepted' }`, в том числе для неизвестного/уволенного логина; 400 на невалидное тело; 429 + `Retry-After`; лимиты как у входа, но отдельные ключи `reset:login:*` / `reset-ip:*`); `GET /admin/password-reset-requests` (admin, только открытые, `limit`, `page` с 0, `employeeId`); `POST /admin/password-reset-requests/:id/reject` (admin; 404 `PASSWORD_RESET_REQUEST_NOT_FOUND`, 409 `PASSWORD_RESET_REQUEST_CLOSED`); `POST /admin/employees/:id/reset-password` (admin; 200 `{ employee, temporaryPassword }`; 404 нет сотрудника, 409 `EMPLOYEE_DISMISSED`, 409 `OWN_PASSWORD_RESET_FORBIDDEN`). Сброс отзывает все сессии, требует смены пароля при входе и закрывает открытый запрос; временный пароль в логи не попадает (`*.temporaryPassword` в редакции).
+- Событие `auth.password_reset_requested` `{ requestId, userId, requestedAt }` (только при создании запроса). Уведомление `password-reset.requested` (цель `employee`, id сотрудника) получают активные администраторы, кроме самого сотрудника.
+- Увольнение сотрудника отменяет его открытый запрос.
+- Контракт с порталом: `interface/http/password-reset-contract.spec.ts` (фикстура `portal/src/test/contract/password-reset-responses.json`, обновление `UPDATE_CONTRACT=1`).
+
+## Каталог программ (`price-policy-rag`)
+
+Таблицы каталога программ и курсов и поисковые документы. Код загрузчика — в `src/modules/price-policy-rag/` (подраздел «Загрузчик»). Подробности: `openspec/changes/archive/2026-11-23-programs-catalog-core/design.md`, маппинг колонок листа — `openspec/changes/archive/2026-11-23-programs-catalog-core/field-mapping.md`.
+
+| Миграция | Содержимое |
+|---|---|
+| 047 `catalog_extensions` | расширения `vector`, `pg_search` |
+| 048 `catalog_dictionaries` | справочники `program_levels`, `study_formats`, `admission_bases`, `course_kinds` с начальными значениями |
+| 049 `catalog_programs` | `organisation`, `qualification_project`, `program_info`, `programs`, `program_offers`, `offer_prices` |
+| 050 `catalog_courses` | `course_info`, `courses`, `course_offers`, `course_prices` |
+| 051 `catalog_search_documents` | `search_documents` (BM25 `paradedb`, `vector(1536)` + HNSW) |
+| 052 `catalog_exams_source_ids` | `program_exams` (вступительные испытания), `programs.source_id`, `courses.source_id` (`text UNIQUE null`) |
+
+- Расширения `vector` и `pg_search` должны быть установлены на сервере заранее (`shared_preload_libraries = 'pg_search'`, перезапуск); проверка — запрос из раздела «Тесты».
+- Откат (design.md, Migration Plan): откатить приложение, затем вручную `DROP TABLE search_documents, course_prices, course_offers, courses, course_info, offer_prices, program_offers, programs, program_info, qualification_project, organisation, course_kinds, admission_bases, study_formats, program_levels;` и `DELETE FROM schema_migrations WHERE name BETWEEN '047' AND '052';`. Расширения можно оставить.
+- Migration Plan: 1) до мержа поставить `vector` и `pg_search` на локальную БД 5432 и прод; 2) dev: `docker compose up -d postgres` поднимает ParadeDB на новом volume `pgdata_paradedb`, приложение применяет `001`–`051`; 3) деплой: `047`–`051` применяются при старте, таблицы пустые до первого запуска загрузчика; 4) откат — см. выше.
+
+### Загрузчик
+
+Разовая загрузка каталога из Google-таблиц в БД. Логика — `src/modules/price-policy-rag/` (domain/application/infrastructure), точка входа — `scripts/catalog-load/cli.ts`; модуль не подключён в AppModule, `process.env` в модуле не читается. Подробности и решения D1–D14: `openspec/changes/archive/2026-11-23-programs-catalog-load/design.md`.
+
+- Команда: `npm run catalog:load -- [--dry-run] [--replace] [--skip-embeddings] [--embeddings-only]`.
+  - `--dry-run` — без БД и без OpenRouter, только отчёт.
+  - `--replace` — перезаливка непустых таблиц (`TRUNCATE` без CASCADE); эмбеддинги переносятся по `content_hash` и модели.
+  - `--skip-embeddings` — записать данные без расчёта эмбеддингов.
+  - `--embeddings-only` — досчитать недостающие эмбеддинги, источники не читаются; несовместим с остальными флагами.
+- Коды выхода: 0 — успех; 1 — валидация, источник, БД, эмбеддинги, неизвестный флаг или несовместимые флаги; 2 — `CatalogNotEmptyError` (таблицы не пусты, нужен `--replace`).
+- Отчёт: консольная сводка и JSON `src/modules/price-policy-rag/data/catalog-load/<ISO-время>-<режим>.json` (каталог в `.gitignore`; секретов и «Демо-доступ» в отчёте нет).
+- Переменные окружения: `GOOGLE_SERVICE_ACCOUNT_KEY_FILE`, `OPENROUTER_API_KEY`, `OPENROUTER_BASE_URL`, `CATALOG_EMBEDDING_MODEL` (по умолчанию `openai/text-embedding-3-small`, вектор 1536).
+- Порядок первого запуска: 1) применить миграции `047`–`052`; 2) `npm run catalog:load -- --dry-run` и проверить отчёт; 3) `npm run catalog:load` (запись и эмбеддинги); 4) если эмбеддинги не досчитались (сеть, лимиты, нет ключа) — `npm run catalog:load -- --embeddings-only`.
+- Справочники (`program_levels`, `study_formats`, `admission_bases`, `course_kinds`) загрузчик не трогает: коды резолвятся из БД, расхождение с seed `048` — ошибка.
+- DB-тесты загрузчика (ParadeDB): `PROGRAMS_ETL_TEST_ADMIN_URL=postgresql://audit:audit@127.0.0.1:5433/postgres npx vitest run src/modules/price-policy-rag`; без переменной пропускаются.
+
+### Поиск и агент каталога
+
+Change `programs-catalog-search-agent`. Агент `catalog` (`mode='isolated'`) заменил `sheetsQa` в оркестраторе веб-чата (`AgentProfileFactory`); Telegram-профиль, `SheetsQaModule` и его тесты не менялись. Модуль `PricePolicyRagModule` подключён в `AppModule`, экспортирует `CATALOG_AGENT_CAPABILITY`. Инструменты и их ответы — `src/modules/price-policy-rag/README.md`.
+
+- Поиск: параллельно эмбеддинг запроса (таймаут 2,5 с) и фасеты; один SQL (BM25 top-40 + вектор top-40 -> RRF k=60 -> top-30); реранкинг OpenRouter `/rerank` (таймаут 3 с); карточки; при `total < 3` подсказки `relax_hints`. Нет эмбеддинга -> только BM25 (`degraded: embedding`), сбой rerank -> порядок RRF (`degraded: rerank`).
+- Внешний идентификатор записи — `source_id` (`ПРГ-NNNN`, `КРС-NNNN`); внутренний UUID наружу не отдаётся; запись без `source_id` в поиск не попадает.
+- Лимиты агента: `recursionLimit` 10, таймаут обёртки 25 с, цель ответа 15 с, поиск p95 <= 2,5 с. Настройки — `price-policy-rag.config.ts`.
+- Переменная `CATALOG_RERANK_MODEL` (по умолчанию `cohere/rerank-v3.5`; `.env.example`).
+- Замер качества поиска: `npm run catalog:search-eval -- [--rerank-model <id>] [--no-rerank] [--only <n>]` (эталон `scripts/catalog-search-eval/questions.json`, отчёты `src/modules/price-policy-rag/data/search-eval/`, в `.gitignore`). Платный, запускается только вручную.
+- Порядок после деплоя (до работы с чатом, пока у записей нет `source_id`, поиск их не показывает): 1) миграция `052` применяется при старте; 2) `npm run catalog:load -- --dry-run` и проверить счётчик `program_exams` (около 400 строк); 3) `npm run catalog:load -- --replace` (перенос эмбеддингов по `content_hash`, досчёт изменённых ~300 документов); при сбое эмбеддингов — `--embeddings-only`; 4) вручную: замер `catalog:search-eval`, выбор `CATALOG_RERANK_MODEL`.
+- Откат: вернуть подключение `sheetsQa` в `assistant`; при необходимости `DROP TABLE program_exams; ALTER TABLE programs DROP COLUMN source_id; ALTER TABLE courses DROP COLUMN source_id; DELETE FROM schema_migrations WHERE name LIKE '052%';`; перезалить каталог прежней версией загрузчика.
 
 ## Прочее
 

@@ -1,4 +1,5 @@
-import { cleanup, render, screen } from '@testing-library/react'
+import { cleanup, render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import App from './App'
 import { useSessionStore } from '@/features/auth'
@@ -51,6 +52,34 @@ describe('routing', () => {
   it.each(['/requests', '/ideas/new', '/queue', '/skills'])('%s without a session shows the login screen', async (path) => {
     renderApp(path, null)
     expect(await screen.findByRole('heading', { name: 'Вход в портал' })).toBeTruthy()
+  })
+
+  it('/forgot-password opens without a session', async () => {
+    renderApp('/forgot-password', null)
+    expect(await screen.findByRole('heading', { name: 'Восстановление пароля' })).toBeTruthy()
+  })
+
+  it('an administrator with two open reset requests sees "2" next to "Сотрудники"; the count query is limit=1', async () => {
+    const item = (id: string) => ({ id, employee: { id: 'e' + id, login: 'l' + id, fullName: 'Имя ' + id, department: null }, comment: null, createdAt: '2026-11-06T10:00:00.000Z', lastRequestedAt: '2026-11-06T10:00:00.000Z' })
+    const { calls } = renderApp('/requests', admin, (c) =>
+      c.path === '/admin/password-reset-requests' ? json({ items: [item('1')], total: 2, limit: 1, page: 0 }) : undefined
+    )
+    const link = await screen.findByRole('link', { name: /Сотрудники/ })
+    expect(await within(link).findByText('2')).toBeTruthy()
+    expect(calls.some((c) => c.path === '/admin/password-reset-requests')).toBe(true)
+  })
+
+  it('a non-administrator never requests the reset requests', async () => {
+    const { calls } = renderApp('/requests', developer)
+    expect(await screen.findByRole('heading', { name: 'Мои заявки' })).toBeTruthy()
+    expect(calls.some((c) => c.path === '/admin/password-reset-requests')).toBe(false)
+  })
+
+  it('a failed count request leaves "Сотрудники" without a badge', async () => {
+    const { calls } = renderApp('/requests', admin, (c) => (c.path === '/admin/password-reset-requests' ? json({ message: 'boom' }, 500) : undefined))
+    await screen.findByRole('heading', { name: 'Мои заявки' })
+    await vi.waitFor(() => expect(calls.some((c) => c.path === '/admin/password-reset-requests')).toBe(true))
+    expect(screen.getByRole('link', { name: 'Сотрудники' }).textContent).toBe('Сотрудники')
   })
 
   it('/login opens the login screen', async () => {
@@ -183,5 +212,31 @@ describe('routing', () => {
       renderApp('/bugs/queue', null)
       expect(await screen.findByRole('heading', { name: 'Вход в портал' })).toBeTruthy()
     })
+  })
+})
+
+describe('sidebar', () => {
+  afterEach(() => localStorage.clear())
+
+  it('restores the collapsed state from localStorage on mount', async () => {
+    localStorage.setItem('portal.sidebar.collapsed', '1')
+    renderApp('/requests', employee)
+    expect(await screen.findByRole('button', { name: 'Развернуть меню' })).toBeTruthy()
+    expect((screen.getByRole('main').previousElementSibling as HTMLElement).className).toContain('lg:w-[72px]')
+  })
+
+  it('collapses from the keyboard and opens "Навыки" with Enter', async () => {
+    const user = userEvent.setup()
+    renderApp('/requests', developer)
+    const toggle = await screen.findByRole('button', { name: 'Свернуть меню' })
+    for (let i = 0; i < 20 && document.activeElement !== toggle; i++) await user.tab()
+    expect(document.activeElement).toBe(toggle)
+    await user.keyboard('{Enter}')
+    expect(await screen.findByRole('button', { name: 'Развернуть меню' })).toBeTruthy()
+    expect(localStorage.getItem('portal.sidebar.collapsed')).toBe('1')
+    const skills = screen.getByRole('link', { name: /Навыки/ })
+    for (let i = 0; i < 30 && document.activeElement !== skills; i++) await user.tab()
+    await user.keyboard('{Enter}')
+    expect(await screen.findByRole('heading', { name: 'Навыки' })).toBeTruthy()
   })
 })

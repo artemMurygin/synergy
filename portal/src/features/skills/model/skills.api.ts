@@ -1,6 +1,17 @@
 import { z } from 'zod'
 import { authorizedRequest } from '@/features/auth'
-import { agentSchema, pageSchema, skillSchema, type Agent, type Skill, type SkillStatus } from '@/lib/schemas'
+import {
+  agentSchema,
+  pageSchema,
+  skillDetailSchema,
+  skillSchema,
+  skillsByAgentSchema,
+  type Agent,
+  type Skill,
+  type SkillDetail,
+  type SkillsByAgent,
+  type SkillStatus
+} from '@/lib/schemas'
 
 export const SKILLS_PAGE_SIZE = 20
 
@@ -31,4 +42,12 @@ export function archiveSkill(skillId: string): Promise<Skill> {
 
 export function listAgents(): Promise<Agent[]> {
   return authorizedRequest('/portal/agents', { query: { limit: 100 }, schema: agentsAnswerSchema })
+}
+
+export function getSkill(id: string): Promise<SkillDetail> {
+  return authorizedRequest(`/portal/skills/${encodeURIComponent(id)}`, { schema: skillDetailSchema })
+}
+
+export function listSkillsByAgent(): Promise<SkillsByAgent> {
+  return authorizedRequest('/portal/skills/by-agent', { schema: skillsByAgentSchema })
 }

@@ -27,6 +27,7 @@ import { RolesGuard } from '../auth/interface/http/roles.guard';
 import {
     InMemoryCatalogQuery,
     InMemoryCatalogRepository,
+    FakeRequestAttachmentFiles,
     InMemoryCommentQuery,
     InMemoryCommentRepository,
     InMemoryRequestQuery,
@@ -45,6 +46,8 @@ import { RequestQuery } from './domain/ports/request-query.port';
 import { RequestRepository } from './domain/ports/request-repository.port';
 import { SkillQuery } from './domain/ports/skill-query.port';
 import { SkillRepository } from './domain/ports/skill-repository.port';
+import { FilesModule } from '../files/files.module';
+import { RequestAttachmentFilesPort } from './domain/ports/request-attachment-files.port';
 import { PortalModule } from './portal.module';
 
 const ANNA = '0b9a7c2e-1d3f-4a5b-8c6d-7e8f90a1b2c3';
@@ -84,6 +87,10 @@ class NoDatabaseModule {}
     exports: [DomainEventRegistry, DomainEventPublisherPort],
 })
 class OutboxStubModule {}
+
+/** Вместо FilesModule: файлов в этом тесте нет, порт вложений подменён ниже. */
+@Module({})
+class NoFilesModule {}
 
 /** То, что AuthModule даёт остальному приложению: глобальные guard'ы и сервис токенов. */
 @Module({
@@ -151,6 +158,10 @@ describe('portal flow (PortalModule wired end to end)', () => {
         })
             .overrideModule(PostgresModule)
             .useModule(NoDatabaseModule)
+            .overrideModule(FilesModule)
+            .useModule(NoFilesModule)
+            .overrideProvider(RequestAttachmentFilesPort)
+            .useValue(new FakeRequestAttachmentFiles(requests.log))
             .overrideProvider(RequestRepository)
             .useValue(requests)
             .overrideProvider(SkillRepository)
@@ -234,7 +245,11 @@ describe('portal flow (PortalModule wired end to end)', () => {
 
     const idea = {
         title: 'Сверка актов',
-        description: 'Сверяю акты вручную',
+        currentProcess: 'Сверяю акты вручную',
+        desiredOutcome: 'Акты сверяются сами',
+        dataSources: '1С',
+        companyBenefit: 'Экономия времени',
+        priorUsage: { used: false },
         frequency: { count: 5, period: 'week' },
         minutesPerRun: 20,
         peopleCount: 3,
@@ -271,7 +286,7 @@ describe('portal flow (PortalModule wired end to end)', () => {
                 )
             ).status,
         ).toBe(403);
-        expect((await take(requestId.replace(/^./, '0'))).status).toBe(404);
+        expect((await take('00000000-0000-4000-8000-000000000000')).status).toBe(404);
         expect(
             (await json('POST', `/portal/requests/${requestId}/take`, bearer(ANNA))).status,
         ).toBe(403);

@@ -31,6 +31,17 @@ describe('User', () => {
         expect(u.passwordChangedAt).toEqual(t1);
     });
 
+    it('resetToTemporaryPassword sets the hash and requires a change again', () => {
+        const u = fresh();
+        u.changePassword(PasswordHash.of('hash-2'), t1);
+        expect(u.mustChangePassword).toBe(false);
+        const t2 = new Date('2026-03-01T00:00:00Z');
+        u.resetToTemporaryPassword(PasswordHash.of('hash-3'), t2);
+        expect(u.passwordHash.value).toBe('hash-3');
+        expect(u.mustChangePassword).toBe(true);
+        expect(u.passwordChangedAt).toEqual(t2);
+    });
+
     it('a disabled user cannot sign in', () => {
         const u = fresh();
         expect(u.canSignIn()).toBe(true);

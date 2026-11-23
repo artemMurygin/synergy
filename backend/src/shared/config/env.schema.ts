@@ -42,6 +42,10 @@ export const envSchema = z
         OPENAI_BASE_URL: z.url().optional(),
         // Base URL of OpenRouter or of a reverse proxy in front of it
         OPENROUTER_BASE_URL: z.url().default('https://openrouter.ai/api/v1'),
+        // Модель эмбеддингов каталога программ (OpenRouter, vector(1536))
+        CATALOG_EMBEDDING_MODEL: z.string().min(1).default('openai/text-embedding-3-small'),
+        // Модель реранкинга поиска по каталогу (OpenRouter POST /rerank)
+        CATALOG_RERANK_MODEL: z.string().min(1).default('cohere/rerank-v3.5'),
         OPENAI_MODEL: z.string().default('gpt-4o-mini'),
         OPENAI_TIMEOUT_MS: z.coerce.number().int().positive().default(60000),
         OPENAI_MAX_RETRIES: z.coerce.number().int().nonnegative().default(1),
@@ -71,6 +75,16 @@ export const envSchema = z
         VOCAL_AI_SYNC_BACKOFF_MS: z.coerce.number().int().nonnegative().default(5000),
         // Дата (ISO), с которой начинается первичный backfill нового проекта; без неё backfill идёт с эпохи
         VOCAL_AI_BACKFILL_FROM_DATE: z.iso.date().optional(),
+        // Очередь детализации звонков: лимит запросов к VocalAI в секунду, повторы и размер пачки sweep
+        VOCAL_AI_DETAIL_RATE_PER_SECOND: z.coerce.number().int().positive().default(2),
+        VOCAL_AI_DETAIL_ATTEMPTS: z.coerce.number().int().positive().default(5),
+        VOCAL_AI_DETAIL_BACKOFF_MS: z.coerce.number().int().nonnegative().default(5000),
+        VOCAL_AI_DETAIL_SWEEP_BATCH: z.coerce.number().int().positive().default(500),
+        // Cron (Europe/Moscow) полной синхронизации справочников VocalAI
+        VOCAL_AI_REFERENCE_SYNC_CRON: z.string().min(1).default('0 3 * * *'),
+        // Тулы аналитики речи: statement_timeout запросов (мс) и бюджет размера ответа тула (символы)
+        VOCAL_AI_ANALYTICS_STATEMENT_TIMEOUT_MS: positiveInt(5000),
+        VOCAL_AI_TOOL_RESPONSE_MAX_CHARS: positiveInt(12000),
         TELEGRAM_BOT_TOKEN: z.string().optional(),
         TELEGRAM_BOT_USERNAME: z.string().regex(TELEGRAM_BOT_USERNAME_PATTERN).optional(),
         TELEGRAM_UPDATES_MODE: z.enum(['webhook', 'polling', 'off']).default('off'),
@@ -159,6 +173,7 @@ export const envSchema = z
 
         FILES_MAX_RECORDING_MB: positiveInt(1024),
         FILES_MAX_DOCUMENT_MB: positiveInt(50),
+        FILES_MAX_IMAGE_MB: positiveInt(20),
         FILES_DOCUMENT_RETENTION_DAYS: positiveInt(30),
         FILES_RECORDING_RETENTION_DAYS: positiveInt(1),
         FILES_MAX_HOLD_DAYS: positiveInt(7),

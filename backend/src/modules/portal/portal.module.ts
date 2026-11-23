@@ -1,5 +1,6 @@
 import { Module, type OnModuleInit } from '@nestjs/common';
 import { PostgresModule } from '../../database/postgres/postgres.module';
+import { FilesModule } from '../files/files.module';
 import { DomainEventRegistry } from '../../shared/outbox/application/domain-event-registry';
 import { AcceptRequestUseCase } from './application/accept-request.use-case';
 import { ArchiveAgentUseCase } from './application/archive-agent.use-case';
@@ -14,6 +15,8 @@ import { SaveAgentGuideUseCase } from './application/save-agent-guide.use-case';
 import { SetProductDepartmentsUseCase } from './application/set-product-departments.use-case';
 import { GetBugUseCase } from './application/get-bug.use-case';
 import { GetCatalogUseCase } from './application/get-catalog.use-case';
+import { CreateRequestAttachmentLinkUseCase } from './application/create-request-attachment-link.use-case';
+import { DeleteRequestAttachmentUseCase } from './application/delete-request-attachment.use-case';
 import { GetRequestUseCase } from './application/get-request.use-case';
 import { ListAgentsUseCase } from './application/list-agents.use-case';
 import { EditBugCommentUseCase } from './application/edit-bug-comment.use-case';
@@ -25,6 +28,8 @@ import { ReportBugUseCase } from './application/report-bug.use-case';
 import { ListCommentsUseCase } from './application/list-comments.use-case';
 import { ListMyRequestsUseCase } from './application/list-my-requests.use-case';
 import { ListQueueUseCase } from './application/list-queue.use-case';
+import { GetSkillUseCase } from './application/get-skill.use-case';
+import { ListSkillsByAgentUseCase } from './application/list-skills-by-agent.use-case';
 import { ListSkillsUseCase } from './application/list-skills.use-case';
 import { PostCommentUseCase } from './application/post-comment.use-case';
 import { RejectRequestUseCase } from './application/reject-request.use-case';
@@ -45,6 +50,7 @@ import { ProductAccessRepository } from './domain/ports/product-access-repositor
 import { Clock } from './domain/ports/clock.port';
 import { CommentQuery } from './domain/ports/comment-query.port';
 import { CommentRepository } from './domain/ports/comment-repository.port';
+import { RequestAttachmentFilesPort } from './domain/ports/request-attachment-files.port';
 import { RequestQuery } from './domain/ports/request-query.port';
 import { RequestRepository } from './domain/ports/request-repository.port';
 import { SkillQuery } from './domain/ports/skill-query.port';
@@ -63,6 +69,7 @@ import { SlonikCommentQuery } from './infrastructure/slonik-comment.query';
 import { SlonikCommentRepository } from './infrastructure/slonik-comment.repository';
 import { SlonikRequestQuery } from './infrastructure/slonik-request.query';
 import { SlonikRequestRepository } from './infrastructure/slonik-request.repository';
+import { RequestAttachmentFiles } from './infrastructure/files/request-attachment-files';
 import { SlonikSkillQuery } from './infrastructure/slonik-skill.query';
 import { SlonikSkillRepository } from './infrastructure/slonik-skill.repository';
 import { SystemClock } from './infrastructure/system-clock';
@@ -77,7 +84,7 @@ import { registerPortalErrorStatuses } from './interface/portal-error-status';
 
 // Каталог, навыки и заявки портала Featurer. Маршруты защищены глобальными JwtAuthGuard и RolesGuard из AuthModule.
 @Module({
-    imports: [PostgresModule],
+    imports: [PostgresModule, FilesModule],
     controllers: [
         RequestsController,
         CommentsController,
@@ -89,6 +96,8 @@ import { registerPortalErrorStatuses } from './interface/portal-error-status';
     ],
     providers: [
         SubmitRequestUseCase,
+        CreateRequestAttachmentLinkUseCase,
+        DeleteRequestAttachmentUseCase,
         ListMyRequestsUseCase,
         GetRequestUseCase,
         ListQueueUseCase,
@@ -98,6 +107,8 @@ import { registerPortalErrorStatuses } from './interface/portal-error-status';
         ListAgentsUseCase,
         CreateSkillUseCase,
         ListSkillsUseCase,
+        ListSkillsByAgentUseCase,
+        GetSkillUseCase,
         ChangeSkillStatusUseCase,
         ArchiveSkillUseCase,
         ArchiveAgentUseCase,
@@ -121,6 +132,7 @@ import { registerPortalErrorStatuses } from './interface/portal-error-status';
         { provide: Clock, useClass: SystemClock },
         { provide: RequestRepository, useClass: SlonikRequestRepository },
         { provide: RequestQuery, useClass: SlonikRequestQuery },
+        { provide: RequestAttachmentFilesPort, useClass: RequestAttachmentFiles },
         { provide: SkillRepository, useClass: SlonikSkillRepository },
         { provide: SkillQuery, useClass: SlonikSkillQuery },
         { provide: CatalogRepository, useClass: SlonikCatalogRepository },

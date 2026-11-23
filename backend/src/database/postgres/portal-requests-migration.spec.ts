@@ -61,7 +61,7 @@ describe.skipIf(adminUrl === undefined)('029_portal_requests migration', () => {
         };
         return query(
             `INSERT INTO portal_requests
-                (author_id, title, description, frequency_count, frequency_period,
+                (author_id, title, current_process, frequency_count, frequency_period,
                  minutes_per_run, people_count, decision, skill_id, reject_reason,
                  decided_by, decided_at, reviewer_id, taken_at)
              VALUES ($1, 'Заявка', 'Описание', $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
@@ -196,7 +196,7 @@ describe.skipIf(adminUrl === undefined)('029_portal_requests migration', () => {
         await expect(
             query(
                 `INSERT INTO portal_requests
-                    (author_id, title, description, frequency_count, frequency_period,
+                    (author_id, title, current_process, frequency_count, frequency_period,
                      minutes_per_run, people_count)
                  VALUES ($1, 'З', 'О', 1, 'day', 1, 1)`,
                 [randomUUID()],

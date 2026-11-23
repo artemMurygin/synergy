@@ -5,6 +5,11 @@ import {
     ChatSystemMessagePostedEvent,
 } from '../../assistant/contracts/chat-system-message-posted.event';
 import { registerAssistantEvents } from '../../assistant/contracts/register-assistant-events';
+import {
+    PASSWORD_RESET_REQUESTED_EVENT_TYPE,
+    PasswordResetRequestedEvent,
+} from '../../auth/contracts/password-reset-requested.event';
+import { registerAuthEvents } from '../../auth/contracts/register-auth-events';
 import { registerPortalEvents } from '../../portal/contracts/register-portal-events';
 import {
     REQUEST_ACCEPTED_EVENT_TYPE,
@@ -60,6 +65,10 @@ import {
     BUG_STATUS_CHANGED_SUBSCRIBER,
     BugStatusChangedSubscriber,
 } from './bug-status-changed.subscriber';
+import {
+    PASSWORD_RESET_REQUESTED_SUBSCRIBER,
+    PasswordResetRequestedSubscriber,
+} from './password-reset-requested.subscriber';
 import { REQUEST_TAKEN_SUBSCRIBER, RequestTakenSubscriber } from './request-taken.subscriber';
 import {
     SKILL_STATUS_CHANGED_SUBSCRIBER,
@@ -120,6 +129,10 @@ function bugSubscribers(): [
     ];
 }
 
+function passwordResetSubscriber(): PasswordResetRequestedSubscriber {
+    return new PasswordResetRequestedSubscriber(new FakeUserDirectory(), createNotifications());
+}
+
 function skillSubscriber(): SkillStatusChangedSubscriber {
     return new SkillStatusChangedSubscriber(createNotifications());
 }
@@ -173,6 +186,7 @@ describe('NotificationEventSubscriptions', () => {
             takenSubscriber(),
             commentSubscriber(),
             ...bugSubscribers(),
+            passwordResetSubscriber(),
         ).onModuleInit();
 
         expect(
@@ -209,6 +223,7 @@ describe('NotificationEventSubscriptions', () => {
             takenSubscriber(),
             commentSubscriber(),
             ...bugSubscribers(),
+            passwordResetSubscriber(),
         ).onModuleInit();
 
         expect(
@@ -245,6 +260,7 @@ describe('NotificationEventSubscriptions', () => {
             taken,
             comments,
             ...bugs,
+            passwordResetSubscriber(),
         ).onModuleInit();
 
         expect(
@@ -330,5 +346,42 @@ describe('NotificationEventSubscriptions', () => {
                 }),
             ).subscribers,
         ).toEqual([SKILL_STATUS_CHANGED_SUBSCRIBER]);
+    });
+
+    it('subscribes to auth.password_reset_requested on module init', () => {
+        const registry = new DomainEventRegistry();
+        registerAuthEvents(registry);
+        const passwordReset = passwordResetSubscriber();
+
+        new NotificationEventSubscriptions(
+            registry,
+            subscriber(),
+            chatSubscriber(),
+            requestSubscriber(),
+            skillSubscriber(),
+            takenSubscriber(),
+            commentSubscriber(),
+            ...bugSubscribers(),
+            passwordReset,
+        ).onModuleInit();
+
+        expect(PASSWORD_RESET_REQUESTED_EVENT_TYPE).toBe('auth.password_reset_requested');
+        expect(
+            registry.findSubscriber(
+                PASSWORD_RESET_REQUESTED_EVENT_TYPE,
+                PASSWORD_RESET_REQUESTED_SUBSCRIBER,
+            ),
+        ).toBe(passwordReset);
+        expect(
+            registry.serialize(
+                new PasswordResetRequestedEvent({
+                    aggregateId: 'req-1',
+                    requestId: 'req-1',
+                    userId: 'u-1',
+                    requestedAt: '2026-03-01T12:00:00.000Z',
+                    metadata: { timestamp: 1, correlationId: 'c' },
+                }),
+            ).subscribers,
+        ).toEqual([PASSWORD_RESET_REQUESTED_SUBSCRIBER]);
     });
 });

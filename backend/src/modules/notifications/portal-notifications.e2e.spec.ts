@@ -17,7 +17,9 @@ import { JwtAccessTokenService } from '../auth/infrastructure/jwt-access-token.s
 import { registerAuthErrorStatuses } from '../auth/interface/auth-error-status';
 import { JwtAuthGuard } from '../auth/interface/http/jwt-auth.guard';
 import { RolesGuard } from '../auth/interface/http/roles.guard';
+import { FilesModule } from '../files/files.module';
 import { PortalModule } from '../portal/portal.module';
+import { RequestAttachmentFilesPort } from '../portal/domain/ports/request-attachment-files.port';
 import { NotificationsModule } from './notifications.module';
 
 const adminUrl = process.env.PROGRAMS_ETL_TEST_ADMIN_URL;
@@ -40,6 +42,16 @@ const tokens = new JwtAccessTokenService({
     exports: [AccessTokenService],
 })
 class AuthStubModule {}
+
+/** Вместо FilesModule: вложений в этом тесте нет. */
+@Module({})
+class NoFilesModule {}
+
+const noAttachmentFiles: RequestAttachmentFilesPort = {
+    pin: () => Promise.resolve(),
+    createDownloadLink: () => Promise.reject(new Error('not used in this test')),
+    delete: () => Promise.resolve(),
+};
 
 function withDatabase(url: string, database: string): string {
     const parsed = new URL(url);
@@ -102,7 +114,11 @@ describe.skipIf(adminUrl === undefined)('portal notifications (modules wired end
     const submit = async (author: string, title: string): Promise<string> => {
         const created = await post('/portal/requests', author, [], {
             title,
-            description: 'Описание',
+            currentProcess: 'Как сейчас',
+            desiredOutcome: 'Как хотелось бы',
+            dataSources: '1С',
+            companyBenefit: 'Экономия времени',
+            priorUsage: { used: false },
             frequency: { count: 1, period: 'day' },
             minutesPerRun: 10,
             peopleCount: 1,
@@ -205,6 +221,10 @@ describe.skipIf(adminUrl === undefined)('portal notifications (modules wired end
         })
             .overrideModule(AuthModule)
             .useModule(AuthStubModule)
+            .overrideModule(FilesModule)
+            .useModule(NoFilesModule)
+            .overrideProvider(RequestAttachmentFilesPort)
+            .useValue(noAttachmentFiles)
             .compile();
         app = moduleRef.createNestApplication({ logger: false });
         const requestContext = new RequestContextMiddleware();

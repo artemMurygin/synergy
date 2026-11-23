@@ -438,6 +438,7 @@ describe('validateEnv file storage settings', () => {
 
         expect(env.FILES_MAX_RECORDING_MB).toBe(1024);
         expect(env.FILES_MAX_DOCUMENT_MB).toBe(50);
+        expect(env.FILES_MAX_IMAGE_MB).toBe(20);
         expect(env.FILES_DOCUMENT_RETENTION_DAYS).toBe(30);
         expect(env.FILES_RECORDING_RETENTION_DAYS).toBe(1);
         expect(env.FILES_MAX_HOLD_DAYS).toBe(7);
@@ -465,6 +466,8 @@ describe('validateEnv file storage settings', () => {
         ['S3_ENDPOINT', 'not a url'],
         ['S3_FORCE_PATH_STYLE', 'yes'],
         ['FILES_MAX_RECORDING_MB', '0'],
+        ['FILES_MAX_IMAGE_MB', '0'],
+        ['FILES_MAX_IMAGE_MB', 'abc'],
         ['FILES_RECORDING_RETENTION_DAYS', '1.5'],
         ['FILES_DOWNLOAD_LINK_TTL_SEC', '-1'],
     ])('rejects %s=%s', (name, value) => {
@@ -572,5 +575,84 @@ describe('validateEnv meeting tasks and chat system message settings', () => {
         ['CHAT_SYSTEM_MESSAGE_DEADLINE_MS', 'soon'],
     ])('rejects %s=%s', (name, value) => {
         expect(() => validateEnv({ ...REQUIRED_ENV, [name]: value })).toThrow(name);
+    });
+});
+
+describe('validateEnv vocal-ai detail and reference settings', () => {
+    it('applies defaults', () => {
+        const env = validateEnv(REQUIRED_ENV);
+
+        expect(env.VOCAL_AI_DETAIL_RATE_PER_SECOND).toBe(2);
+        expect(env.VOCAL_AI_DETAIL_ATTEMPTS).toBe(5);
+        expect(env.VOCAL_AI_DETAIL_BACKOFF_MS).toBe(5000);
+        expect(env.VOCAL_AI_DETAIL_SWEEP_BATCH).toBe(500);
+        expect(env.VOCAL_AI_REFERENCE_SYNC_CRON).toBe('0 3 * * *');
+    });
+
+    it('reads overrides and coerces numbers', () => {
+        const env = validateEnv({
+            ...REQUIRED_ENV,
+            VOCAL_AI_DETAIL_RATE_PER_SECOND: '5',
+            VOCAL_AI_DETAIL_ATTEMPTS: '7',
+            VOCAL_AI_DETAIL_BACKOFF_MS: '1000',
+            VOCAL_AI_DETAIL_SWEEP_BATCH: '100',
+            VOCAL_AI_REFERENCE_SYNC_CRON: '30 2 * * *',
+        });
+
+        expect(env.VOCAL_AI_DETAIL_RATE_PER_SECOND).toBe(5);
+        expect(env.VOCAL_AI_DETAIL_ATTEMPTS).toBe(7);
+        expect(env.VOCAL_AI_DETAIL_BACKOFF_MS).toBe(1000);
+        expect(env.VOCAL_AI_DETAIL_SWEEP_BATCH).toBe(100);
+        expect(env.VOCAL_AI_REFERENCE_SYNC_CRON).toBe('30 2 * * *');
+    });
+
+    it('rejects a non-positive rate', () => {
+        expect(() =>
+            validateEnv({ ...REQUIRED_ENV, VOCAL_AI_DETAIL_RATE_PER_SECOND: '0' }),
+        ).toThrow();
+    });
+});
+
+describe('validateEnv vocal-ai analytics tool settings', () => {
+    it('applies defaults', () => {
+        const env = validateEnv(REQUIRED_ENV);
+
+        expect(env.VOCAL_AI_ANALYTICS_STATEMENT_TIMEOUT_MS).toBe(5000);
+        expect(env.VOCAL_AI_TOOL_RESPONSE_MAX_CHARS).toBe(12000);
+    });
+
+    it('reads overrides', () => {
+        const env = validateEnv({
+            ...REQUIRED_ENV,
+            VOCAL_AI_ANALYTICS_STATEMENT_TIMEOUT_MS: '2500',
+            VOCAL_AI_TOOL_RESPONSE_MAX_CHARS: '8000',
+        });
+
+        expect(env.VOCAL_AI_ANALYTICS_STATEMENT_TIMEOUT_MS).toBe(2500);
+        expect(env.VOCAL_AI_TOOL_RESPONSE_MAX_CHARS).toBe(8000);
+    });
+
+    it.each([
+        ['VOCAL_AI_ANALYTICS_STATEMENT_TIMEOUT_MS', '0'],
+        ['VOCAL_AI_ANALYTICS_STATEMENT_TIMEOUT_MS', 'soon'],
+        ['VOCAL_AI_TOOL_RESPONSE_MAX_CHARS', '0'],
+        ['VOCAL_AI_TOOL_RESPONSE_MAX_CHARS', 'many'],
+    ])('rejects %s=%s', (name, value) => {
+        expect(() => validateEnv({ ...REQUIRED_ENV, [name]: value })).toThrow(name);
+    });
+});
+
+describe('validateEnv CATALOG_EMBEDDING_MODEL', () => {
+    it('uses default model when variable is absent', () => {
+        expect(validateEnv(REQUIRED_ENV).CATALOG_EMBEDDING_MODEL).toBe(
+            'openai/text-embedding-3-small',
+        );
+    });
+
+    it('uses the provided model', () => {
+        expect(
+            validateEnv({ ...REQUIRED_ENV, CATALOG_EMBEDDING_MODEL: 'vendor/model-x' })
+                .CATALOG_EMBEDDING_MODEL,
+        ).toBe('vendor/model-x');
     });
 });

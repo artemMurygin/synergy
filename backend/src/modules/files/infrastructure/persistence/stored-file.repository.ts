@@ -23,6 +23,7 @@ const fileRow = z.object({
     status: z.enum(STORED_FILE_STATUSES),
     held_until: z.number().nullable(),
     expires_at: z.number().nullable(),
+    pinned_at: z.number().nullable(),
     uploaded_at: z.number(),
     deleted_at: z.number().nullable(),
     created_at: z.number(),
@@ -31,7 +32,8 @@ const fileRow = z.object({
 
 const COLUMNS = sql.fragment`
     id, owner_id, original_name, media_type, size_bytes::float8 AS size_bytes, storage_key, status,
-    ${millisColumn('held_until')}, ${millisColumn('expires_at')}, ${millisColumn('uploaded_at')},
+    ${millisColumn('held_until')}, ${millisColumn('expires_at')}, ${millisColumn('pinned_at')},
+    ${millisColumn('uploaded_at')},
     ${millisColumn('deleted_at')}, ${millisColumn('created_at')}, ${millisColumn('updated_at')}`;
 
 const toDate = (value: number | null): Date | null => (value === null ? null : new Date(value));
@@ -49,6 +51,7 @@ function toStoredFile(raw: unknown): StoredFile {
         retention: Retention.of({
             heldUntil: toDate(row.held_until),
             expiresAt: toDate(row.expires_at),
+            pinnedAt: toDate(row.pinned_at),
         }),
         uploadedAt: new Date(row.uploaded_at),
         deletedAt: toDate(row.deleted_at),
@@ -59,7 +62,9 @@ function toStoredFile(raw: unknown): StoredFile {
 
 /** Сколько живёт зависшее удержание после `heldUntil` (по политике). */
 function staleHoldGraceMs(policy: RetentionPolicy, now: Date): number {
-    return policy.effectiveExpiry(Retention.heldUntil(now)).getTime() - now.getTime();
+    const expiry = policy.effectiveExpiry(Retention.heldUntil(now));
+    if (expiry === null) throw new Error('A held retention always has an effective expiry');
+    return expiry.getTime() - now.getTime();
 }
 
 @Injectable()
@@ -69,21 +74,23 @@ export class StoredFileRepository extends StoredFileRepositoryPort {
     }
 
     async save(file: StoredFile): Promise<void> {
-        const { heldUntil, expiresAt } = file.retention;
+        const { heldUntil, expiresAt, pinnedAt } = file.retention;
         // Владелец, имя, тип и ключ неизменны: при конфликте обновляется только состояние.
         await this.transactions.executor().query(sql.unsafe`
             INSERT INTO stored_file
                 (id, owner_id, original_name, media_type, kind, size_bytes, storage_key, status,
-                 held_until, expires_at, uploaded_at, deleted_at, created_at, updated_at)
+                 held_until, expires_at, pinned_at, uploaded_at, deleted_at, created_at, updated_at)
             VALUES (${file.id}, ${file.ownerId}, ${file.name.value}, ${file.mediaType.mime},
                     ${file.kind}, ${file.sizeBytes}, ${file.storageKey}, ${file.status},
                     ${toTimestampOrNull(heldUntil)}, ${toTimestampOrNull(expiresAt)},
+                    ${toTimestampOrNull(pinnedAt)},
                     ${sql.timestamp(file.uploadedAt)}, ${toTimestampOrNull(file.deletedAt)},
                     ${sql.timestamp(file.createdAt)}, ${sql.timestamp(file.updatedAt)})
             ON CONFLICT (id) DO UPDATE SET
                 status = EXCLUDED.status,
                 held_until = EXCLUDED.held_until,
                 expires_at = EXCLUDED.expires_at,
+                pinned_at = EXCLUDED.pinned_at,
                 deleted_at = EXCLUDED.deleted_at,
                 updated_at = EXCLUDED.updated_at`);
     }

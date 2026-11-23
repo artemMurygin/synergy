@@ -25,6 +25,8 @@ import {
 } from '../../shared/testing/test-redis';
 import { PostgresModule } from '../../database/postgres/postgres.module';
 import { FindActiveUserUseCase } from '../auth/application/find-active-user.use-case';
+import { ListDepartmentsUseCase } from '../auth/application/list-departments.use-case';
+import { ListEmployeesUseCase } from '../auth/application/list-employees.use-case';
 import { AuthModule } from '../auth/auth.module';
 import { UserRepository } from '../auth/domain/ports/user-repository.port';
 import { AccessTokenService } from '../auth/domain/ports/access-token-service.port';
@@ -89,10 +91,22 @@ const tokens = new JwtAccessTokenService({
         { provide: AccessTokenService, useValue: tokens },
         { provide: UserRepository, useClass: SlonikUserRepository },
         FindActiveUserUseCase,
+        {
+            provide: ListEmployeesUseCase,
+            useValue: {
+                execute: () => Promise.resolve({ items: [], total: 0, limit: 0, page: 1 }),
+            },
+        },
+        { provide: ListDepartmentsUseCase, useValue: { execute: () => Promise.resolve([]) } },
         { provide: APP_GUARD, useClass: JwtAuthGuard },
         { provide: APP_GUARD, useClass: PasswordChangeGuard },
     ],
-    exports: [AccessTokenService, FindActiveUserUseCase],
+    exports: [
+        AccessTokenService,
+        FindActiveUserUseCase,
+        ListEmployeesUseCase,
+        ListDepartmentsUseCase,
+    ],
 })
 class AuthStubModule {}
 
@@ -398,6 +412,13 @@ describe.skipIf(adminUrl === undefined)('telegram flow (modules wired end to end
                             VOCAL_AI_SYNC_INTERVAL_MINUTES: 5,
                             VOCAL_AI_SYNC_ATTEMPTS: 3,
                             VOCAL_AI_SYNC_BACKOFF_MS: 5000,
+                            VOCAL_AI_DETAIL_RATE_PER_SECOND: 2,
+                            VOCAL_AI_DETAIL_ATTEMPTS: 5,
+                            VOCAL_AI_DETAIL_BACKOFF_MS: 5000,
+                            VOCAL_AI_DETAIL_SWEEP_BATCH: 500,
+                            VOCAL_AI_REFERENCE_SYNC_CRON: '0 3 * * *',
+                            VOCAL_AI_ANALYTICS_STATEMENT_TIMEOUT_MS: 5000,
+                            VOCAL_AI_TOOL_RESPONSE_MAX_CHARS: 12000,
                         }),
                     ],
                 }),

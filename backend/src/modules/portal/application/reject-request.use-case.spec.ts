@@ -7,9 +7,13 @@ import {
     RequestNotTakenError,
 } from '../domain/errors';
 import { RejectRequestUseCase } from './reject-request.use-case';
-import { SubmitRequestUseCase } from './submit-request.use-case';
 import type { RequestView } from './request-view';
-import { createPortalFixture, type PortalFixture } from './test-doubles';
+import {
+    createPortalFixture,
+    type PortalFixture,
+    newSubmitRequest,
+    submitFields,
+} from './test-doubles';
 import { EffortHours } from '../domain/effort-hours';
 
 interface Setup extends PortalFixture {
@@ -19,7 +23,7 @@ interface Setup extends PortalFixture {
 
 async function setup(): Promise<Setup> {
     const fx = createPortalFixture();
-    const submit = new SubmitRequestUseCase(fx.requests, fx.requestQuery, fx.clock);
+    const submit = newSubmitRequest(fx);
     const reject = new RejectRequestUseCase(
         fx.requests,
         fx.requestQuery,
@@ -30,7 +34,7 @@ async function setup(): Promise<Setup> {
     const request = await submit.execute({
         authorId: 'user-1',
         title: 'Моя заявка',
-        description: 'Описание',
+        ...submitFields(),
         frequency: { count: 1, period: 'day' },
         minutesPerRun: 10,
         peopleCount: 1,
@@ -77,7 +81,7 @@ describe('RejectRequestUseCase', () => {
 
     it('заявку в статусе new отклонить нельзя: 409 без события', async () => {
         const fx = createPortalFixture();
-        const submit = new SubmitRequestUseCase(fx.requests, fx.requestQuery, fx.clock);
+        const submit = newSubmitRequest(fx);
         const reject = new RejectRequestUseCase(
             fx.requests,
             fx.requestQuery,
@@ -88,7 +92,7 @@ describe('RejectRequestUseCase', () => {
         const fresh = await submit.execute({
             authorId: 'user-1',
             title: 'Новая',
-            description: 'Описание',
+            ...submitFields(),
             frequency: { count: 1, period: 'day' },
             minutesPerRun: 10,
             peopleCount: 1,

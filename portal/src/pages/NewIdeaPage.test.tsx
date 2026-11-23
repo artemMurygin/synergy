@@ -32,7 +32,11 @@ function renderPage() {
 
 async function fill(user: ReturnType<typeof userEvent.setup>, title = 'Сверка актов') {
   if (title) await user.type(screen.getByLabelText('Название'), title)
-  await user.type(screen.getByLabelText('Описание процесса'), 'Сверяю вручную')
+  await user.type(screen.getByLabelText('Как сейчас'), 'Сверяю вручную')
+  await user.type(screen.getByLabelText('Как хотелось бы'), 'Само')
+  await user.type(screen.getByLabelText('Источники данных'), '1С')
+  await user.type(screen.getByLabelText('Выгода для компании'), 'Меньше ошибок')
+  await user.click(screen.getByLabelText('Нет'))
   await user.type(screen.getByLabelText('Сколько раз'), '5')
   await user.type(screen.getByLabelText('Минут за один раз'), '20')
   await user.type(screen.getByLabelText('Сколько человек так делают'), '3')

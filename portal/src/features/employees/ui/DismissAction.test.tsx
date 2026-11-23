@@ -15,6 +15,20 @@ function setup(props: Partial<DismissActionProps> = {}) {
 
 const dialog = () => screen.getByRole('alertdialog')
 
+describe('DismissAction · reset slot', () => {
+  it('renders the slot next to "Уволить" and changes the hint for an active employee', () => {
+    setup({ resetAction: <button type="button">Сбросить пароль</button> })
+    expect(screen.getByRole('button', { name: 'Сбросить пароль' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Уволить' })).toBeTruthy()
+    expect(screen.getByText('Сотрудник может входить в портал. Сброс пароля завершит все его сессии')).toBeTruthy()
+  })
+
+  it('does not show the slot for a dismissed employee', () => {
+    setup({ employee: dismissedEmployeeFixture, resetAction: <button type="button">Сбросить пароль</button> })
+    expect(screen.queryByRole('button', { name: 'Сбросить пароль' })).toBeNull()
+  })
+})
+
 describe('DismissAction · active employee', () => {
   it('says the employee can sign in and offers "Уволить"', () => {
     setup()

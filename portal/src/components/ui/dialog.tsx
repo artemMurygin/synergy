@@ -1,6 +1,7 @@
-import { useEffect, useId, useRef, type ReactNode } from 'react'
+import { useId, useRef, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { cn } from '@/lib/utils'
+import { useModalBehavior } from './use-modal-behavior'
 
 export interface DialogProps {
   open: boolean
@@ -21,10 +22,6 @@ export interface DialogProps {
   bodyClassName?: string
 }
 
-const FOCUSABLE =
-  'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
-const FIELDS = 'input:not([disabled]), select:not([disabled]), textarea:not([disabled])'
-
 /* Dialog / Master: 520 wide card, r-xl, header 20/700 with a close button, body, footer with actions on the right.
    Below 640px the card is pinned to the bottom, full width, and the footer buttons stack with the primary one on top. */
 export function Dialog({ open, onClose, title, description, children, footer, dismissible = true, role = 'dialog', className, icon, compactSheet, bodyClassName }: DialogProps) {
@@ -32,53 +29,7 @@ export function Dialog({ open, onClose, title, description, children, footer, di
   const titleId = `${uid}-title`
   const descriptionId = `${uid}-description`
   const cardRef = useRef<HTMLDivElement>(null)
-  const onCloseRef = useRef(onClose)
-  onCloseRef.current = onClose
-  const dismissibleRef = useRef(dismissible)
-  dismissibleRef.current = dismissible
-
-  useEffect(() => {
-    if (!open) return
-    const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null
-    const card = cardRef.current
-    if (card) {
-      const target = card.querySelector<HTMLElement>('[data-autofocus]') ?? card.querySelector<HTMLElement>(FIELDS) ?? card
-      target.focus()
-    }
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        if (dismissibleRef.current) {
-          event.stopPropagation()
-          onCloseRef.current()
-        }
-        return
-      }
-      if (event.key !== 'Tab' || !cardRef.current) return
-      const items = Array.from(cardRef.current.querySelectorAll<HTMLElement>(FOCUSABLE))
-      if (items.length === 0) {
-        event.preventDefault()
-        return
-      }
-      const first = items[0]
-      const last = items[items.length - 1]
-      const active = document.activeElement
-      if (event.shiftKey && (active === first || active === cardRef.current)) {
-        event.preventDefault()
-        last.focus()
-      } else if (!event.shiftKey && active === last) {
-        event.preventDefault()
-        first.focus()
-      } else if (!cardRef.current.contains(active)) {
-        event.preventDefault()
-        first.focus()
-      }
-    }
-    document.addEventListener('keydown', onKeyDown)
-    return () => {
-      document.removeEventListener('keydown', onKeyDown)
-      opener?.focus()
-    }
-  }, [open])
+  useModalBehavior(cardRef, { open, onClose, dismissible })
 
   if (!open) return null
 

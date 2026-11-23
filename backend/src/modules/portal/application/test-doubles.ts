@@ -53,8 +53,22 @@ import { CommentRepository } from '../domain/ports/comment-repository.port';
 import { Clock } from '../domain/ports/clock.port';
 import type { RequestComment } from '../domain/request-comment';
 import type { Page, PageRequest } from '../domain/ports/page';
-import { RequestQuery, type RequestView } from '../domain/ports/request-query.port';
+import {
+    RequestQuery,
+    type LinkedRequestView,
+    type RequestView,
+} from '../domain/ports/request-query.port';
+import { SubmitRequestUseCase } from './submit-request.use-case';
 import { RequestRepository } from '../domain/ports/request-repository.port';
+import {
+    RequestAttachmentFilesPort,
+    type AttachmentDownloadLink,
+} from '../domain/ports/request-attachment-files.port';
+import { DetailText } from '../domain/detail-text';
+import { IdeaDetails } from '../domain/idea-details';
+import { PriorUsage } from '../domain/prior-usage';
+import { ProcessText } from '../domain/process-text';
+import { RequestAttachments } from '../domain/request-attachments';
 import { SkillQuery, type SkillView } from '../domain/ports/skill-query.port';
 import { SkillRepository } from '../domain/ports/skill-repository.port';
 import type { Product } from '../domain/product';
@@ -62,6 +76,40 @@ import type { RequestStatusKind } from '../domain/request-decision';
 import { RequestStatusPolicy } from '../domain/request-status-policy';
 import type { Skill } from '../domain/skill';
 import type { SkillStatus } from '../domain/skill-status';
+
+export function sampleIdeaFields(attachmentFileIds: readonly string[] = []): {
+    currentProcess: ProcessText;
+    details: IdeaDetails;
+    attachments: RequestAttachments;
+} {
+    return {
+        currentProcess: ProcessText.of('Описание процесса'),
+        details: IdeaDetails.of({
+            desiredOutcome: ProcessText.of('Желаемый результат'),
+            dataSources: DetailText.of('Источники данных'),
+            companyBenefit: DetailText.of('Польза'),
+            priorUsage: PriorUsage.of({ used: false }),
+        }),
+        attachments: RequestAttachments.of(attachmentFileIds),
+    };
+}
+
+/** Поля тела подачи заявки v2 без вложений. */
+export function submitFields(): {
+    currentProcess: string;
+    desiredOutcome: string;
+    dataSources: string;
+    companyBenefit: string;
+    priorUsage: { used: boolean };
+} {
+    return {
+        currentProcess: 'Описание процесса',
+        desiredOutcome: 'Желаемый результат',
+        dataSources: 'Источники данных',
+        companyBenefit: 'Польза',
+        priorUsage: { used: false },
+    };
+}
 
 export const NOW = new Date('2026-02-01T10:00:00Z');
 
@@ -199,11 +247,16 @@ export class InMemoryRequestRepository extends RequestRepository implements Tran
     readonly byId = new Map<string, IdeaRequest>();
     /** Статус как он записан в «БД»: объекты в byId мутируются доменом до save. */
     private readonly statuses = new Map<string, RequestStatusKind>();
+    /** Журнал вызовов в общем порядке с `FakeRequestAttachmentFiles`. */
+    readonly log: string[] = [];
 
     snapshot(): () => void {
         const saved = new Map(this.byId);
         const savedStatuses = new Map(this.statuses);
+        const savedRemoved = [...this.removed];
         return () => {
+            this.removed.length = 0;
+            this.removed.push(...savedRemoved);
             this.byId.clear();
             for (const [id, request] of saved) this.byId.set(id, request);
             this.statuses.clear();
@@ -214,6 +267,7 @@ export class InMemoryRequestRepository extends RequestRepository implements Tran
     save(request: IdeaRequest, expected?: RequestStatusKind): Promise<void> {
         const stored = this.byId.get(request.id);
         if (expected === undefined) {
+            this.log.push('save');
             if (stored === undefined) {
                 this.byId.set(request.id, request);
                 this.statuses.set(request.id, request.statusKind);
@@ -238,6 +292,22 @@ export class InMemoryRequestRepository extends RequestRepository implements Tran
     findById(id: string): Promise<IdeaRequest | null> {
         return Promise.resolve(this.byId.get(id) ?? null);
     }
+
+    removeAttachment(requestId: string, fileId: string): Promise<boolean> {
+        const stored = this.byId.get(requestId);
+        if (stored === undefined) return Promise.reject(new RequestNotFoundError(requestId));
+        this.log.push('removeAttachment');
+        // Как DELETE ... WHERE: уже удалённая связь — 0 строк.
+        const already = this.removed.some(
+            (item) => item.requestId === requestId && item.fileId === fileId,
+        );
+        if (already) return Promise.resolve(false);
+        this.removed.push({ requestId, fileId });
+        return Promise.resolve(true);
+    }
+
+    /** Удалённые связи «заявка - файл»: агрегат в памяти общий, поэтому фиксируем отдельно. */
+    readonly removed: { requestId: string; fileId: string }[] = [];
 
     listLinkedToSkill(skillId: string): Promise<LinkedRequestSnapshot[]> {
         return Promise.resolve(
@@ -634,7 +704,25 @@ export class InMemoryRequestQuery extends RequestQuery {
                 this.logins.get(request.authorId) ?? request.authorId,
             ),
             title: request.title.value,
-            description: request.description,
+            currentProcess: request.currentProcess.value,
+            desiredOutcome: request.details?.desiredOutcome.value ?? null,
+            dataSources: request.details?.dataSources.value ?? null,
+            companyBenefit: request.details?.companyBenefit.value ?? null,
+            priorUsage:
+                request.details === null
+                    ? null
+                    : {
+                          used: request.details.priorUsage.used,
+                          details: request.details.priorUsage.details?.value ?? null,
+                      },
+            attachments: request.attachments.fileIds.map((fileId) => ({
+                fileId,
+                name: fileId,
+                mediaType: 'application/pdf',
+                kind: 'document' as const,
+                sizeBytes: 1,
+                status: 'active' as const,
+            })),
             frequency: { count: request.frequency.count, period: request.frequency.period },
             minutesPerRun: request.minutesPerRun,
             peopleCount: request.peopleCount,
@@ -692,6 +780,29 @@ export class InMemoryRequestQuery extends RequestQuery {
         const request = this.requests.byId.get(id);
         return Promise.resolve(request === undefined ? null : this.toView(request));
     }
+
+    listLinkedToSkill(skillId: string): Promise<LinkedRequestView[]> {
+        const linked = [...this.requests.byId.values()]
+            .filter(
+                (request) =>
+                    request.decision.kind === 'accepted' && request.decision.skillId === skillId,
+            )
+            .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
+            .map((request): LinkedRequestView => {
+                const login = this.logins.get(request.authorId) ?? request.authorId;
+                return {
+                    id: request.id,
+                    title: request.title.value,
+                    author: {
+                        id: request.authorId,
+                        login,
+                        fullName: formatFullName(this.profiles.get(request.authorId) ?? {}, login),
+                    },
+                    createdAt: request.createdAt,
+                };
+            });
+        return Promise.resolve(linked);
+    }
 }
 
 export class InMemorySkillQuery extends SkillQuery {
@@ -747,6 +858,36 @@ export class InMemorySkillQuery extends SkillQuery {
     findView(id: string): Promise<SkillView | null> {
         const skill = this.skills.byId.get(id);
         return Promise.resolve(skill === undefined ? null : this.toView(skill));
+    }
+
+    findVisibleView(id: string): Promise<SkillView | null> {
+        const skill = this.skills.byId.get(id);
+        return Promise.resolve(
+            skill === undefined || !this.isVisible(skill) ? null : this.toView(skill),
+        );
+    }
+
+    listAll(): Promise<SkillView[]> {
+        const order: SkillStatus[] = ['planned', 'in_dev', 'testing', 'rework', 'launched'];
+        const views = [...this.skills.byId.values()]
+            .filter((skill) => this.isVisible(skill))
+            .map((skill) => this.toView(skill))
+            .filter((view): view is SkillView => view !== null)
+            .sort(
+                (a, b) =>
+                    (a.agent.name < b.agent.name ? -1 : a.agent.name > b.agent.name ? 1 : 0) ||
+                    order.indexOf(a.status) - order.indexOf(b.status) ||
+                    b.statusChangedAt.getTime() - a.statusChangedAt.getTime() ||
+                    (a.id < b.id ? 1 : a.id > b.id ? -1 : 0),
+            );
+        return Promise.resolve(views);
+    }
+
+    /** Условие видимости как в SlonikSkillQuery: ни навык, ни его агент не в архиве. */
+    private isVisible(skill: Skill): boolean {
+        return (
+            skill.archivedAt === null && this.catalog.agents.get(skill.agentId)?.archivedAt === null
+        );
     }
 }
 
@@ -1034,7 +1175,57 @@ export class InMemoryProductAccessRepository
     }
 }
 
+/** Порт файлов заявки в памяти: закрепление идемпотентно не проверяет, ошибку задаёт тест. */
+export class FakeRequestAttachmentFiles
+    extends RequestAttachmentFilesPort
+    implements TransactionParticipant
+{
+    readonly pinCalls: { ownerId: string; fileIds: readonly string[] }[] = [];
+    readonly deleteCalls: { ownerId: string; fileId: string }[] = [];
+    readonly pinned = new Set<string>();
+    pinError: Error | null = null;
+    deleteError: Error | null = null;
+    linkError: Error | null = null;
+
+    constructor(private readonly log: string[]) {
+        super();
+    }
+
+    snapshot(): () => void {
+        const saved = new Set(this.pinned);
+        return () => {
+            this.pinned.clear();
+            for (const id of saved) this.pinned.add(id);
+        };
+    }
+
+    pin(ownerId: string, fileIds: readonly string[]): Promise<void> {
+        this.log.push('pin');
+        this.pinCalls.push({ ownerId, fileIds });
+        if (this.pinError !== null) return Promise.reject(this.pinError);
+        for (const id of fileIds) this.pinned.add(id);
+        return Promise.resolve();
+    }
+
+    createDownloadLink(fileId: string): Promise<AttachmentDownloadLink> {
+        if (this.linkError !== null) return Promise.reject(this.linkError);
+        return Promise.resolve({
+            url: `https://files.test/${fileId}`,
+            expiresAt: new Date('2026-02-01T10:05:00Z'),
+        });
+    }
+
+    delete(ownerId: string, fileId: string): Promise<void> {
+        this.log.push('deleteFile');
+        this.deleteCalls.push({ ownerId, fileId });
+        if (this.deleteError !== null) return Promise.reject(this.deleteError);
+        this.pinned.delete(fileId);
+        return Promise.resolve();
+    }
+}
+
 export interface PortalFixture {
+    attachmentFiles: FakeRequestAttachmentFiles;
     clock: FakeClock;
     requests: InMemoryRequestRepository;
     skills: InMemorySkillRepository;
@@ -1064,6 +1255,7 @@ export function createPortalFixture(): PortalFixture {
     const guides = new InMemoryAgentGuideRepository();
     const departments = new InMemoryDepartmentLookup();
     const productAccess = new InMemoryProductAccessRepository(catalog, departments);
+    const attachmentFiles = new FakeRequestAttachmentFiles(requests.log);
     // Раннер откатывает события, события спрашивают раннер: связываем через ссылку.
     const ref: { runner?: SnapshotTransactionRunner } = {};
     const events = new RecordingEventPublisher(() => {
@@ -1078,11 +1270,13 @@ export function createPortalFixture(): PortalFixture {
         bugs,
         guides,
         productAccess,
+        attachmentFiles,
         events,
     ]);
     ref.runner = transactions;
     return {
         clock,
+        attachmentFiles,
         requests,
         skills,
         catalog,
@@ -1099,4 +1293,14 @@ export function createPortalFixture(): PortalFixture {
         departments,
         productAccess,
     };
+}
+
+export function newSubmitRequest(fx: PortalFixture): SubmitRequestUseCase {
+    return new SubmitRequestUseCase(
+        fx.requests,
+        fx.requestQuery,
+        fx.attachmentFiles,
+        fx.transactions,
+        fx.clock,
+    );
 }

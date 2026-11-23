@@ -1,6 +1,11 @@
 import { Controller, Get, Global, type INestApplication, Module } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { Test } from '@nestjs/testing';
+import { randomUUID } from 'node:crypto';
+import {
+    PASSWORD_RESET_REQUESTED_EVENT_TYPE,
+    PasswordResetRequestedEvent,
+} from './contracts/password-reset-requested.event';
+import { Test, type TestingModule } from '@nestjs/testing';
 import { APP_FILTER } from '@nestjs/core';
 import { PinoLogger } from 'nestjs-pino';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -14,10 +19,22 @@ import { AuthSessionRepository } from './domain/ports/auth-session-repository.po
 import { UserRepository } from './domain/ports/user-repository.port';
 import { SeedDirectoryUseCase } from './application/seed-users.use-case';
 import { AuthModule } from './auth.module';
+import { ListDepartmentsUseCase } from './application/list-departments.use-case';
+import { ListEmployeesUseCase } from './application/list-employees.use-case';
 import { AUTH_REDIS } from './auth.tokens';
 import { InMemoryLoginAttemptStore } from './interface/http/testing/in-memory-login-attempt-store';
 import { InMemoryTransactionRunner } from '../../database/postgres/testing/in-memory-transaction-runner';
 import { TransactionRunnerPort } from '../../database/postgres/transaction-runner.port';
+import { DomainEventPublisherPort } from '../../shared/ddd';
+import { DomainEventRegistry } from '../../shared/outbox/application/domain-event-registry';
+import { ListOpenPasswordResetRequestsUseCase } from './application/list-open-password-reset-requests.use-case';
+import { RejectPasswordResetRequestUseCase } from './application/reject-password-reset-request.use-case';
+import { ResetEmployeePasswordUseCase } from './application/reset-employee-password.use-case';
+import { SubmitPasswordResetRequestUseCase } from './application/submit-password-reset-request.use-case';
+import { PasswordResetRequestQueryPort } from './domain/ports/password-reset-request-query.port';
+import { PasswordResetRequestRepositoryPort } from './domain/ports/password-reset-request-repository.port';
+import { AdminPasswordResetRequestsController } from './interface/http/admin-password-reset-requests.controller';
+import { PasswordResetThrottlerGuard } from './interface/http/password-reset-throttler.guard';
 
 const ORIGIN = 'chrome-extension://abc';
 const values: Record<string, unknown> = {
@@ -40,6 +57,38 @@ const values: Record<string, unknown> = {
 })
 class FakeConfigModule {}
 
+const registry = new DomainEventRegistry();
+
+/** Stands in for the global logger module of the app: AuthModule injects PinoLogger. */
+@Global()
+@Module({
+    providers: [
+        {
+            provide: PinoLogger,
+            useValue: {
+                setContext: () => undefined,
+                info: () => undefined,
+                warn: () => undefined,
+                error: () => undefined,
+                debug: () => undefined,
+            },
+        },
+    ],
+    exports: [PinoLogger],
+})
+class FakeLoggerModule {}
+
+/** Stands in for the global OutboxModule: the registry and the publisher the auth module injects. */
+@Global()
+@Module({
+    providers: [
+        { provide: DomainEventRegistry, useValue: registry },
+        { provide: DomainEventPublisherPort, useValue: { publish: () => Promise.resolve() } },
+    ],
+    exports: [DomainEventRegistry, DomainEventPublisherPort],
+})
+class FakeOutboxModule {}
+
 @Controller('probe')
 class ProbeController {
     @Get()
@@ -51,24 +100,14 @@ class ProbeController {
 describe('AuthModule', () => {
     let app: INestApplication;
     let base: string;
+    let moduleRef: TestingModule;
     const users = new FakeUsers();
 
     beforeAll(async () => {
-        const moduleRef = await Test.createTestingModule({
-            imports: [FakeConfigModule, AuthModule],
+        moduleRef = await Test.createTestingModule({
+            imports: [FakeConfigModule, FakeLoggerModule, FakeOutboxModule, AuthModule],
             controllers: [ProbeController],
-            providers: [
-                { provide: APP_FILTER, useClass: HttpExceptionFilter },
-                {
-                    provide: PinoLogger,
-                    useValue: {
-                        setContext: () => undefined,
-                        warn: () => undefined,
-                        error: () => undefined,
-                        debug: () => undefined,
-                    },
-                },
-            ],
+            providers: [{ provide: APP_FILTER, useClass: HttpExceptionFilter }],
         })
             .overrideProvider(PG_POOL)
             .useValue({ end: () => Promise.resolve() })
@@ -109,6 +148,43 @@ describe('AuthModule', () => {
             body: JSON.stringify(body),
         });
     }
+
+    it('exports the directory use cases for other modules', () => {
+        const exported = Reflect.getMetadata('exports', AuthModule) as unknown[];
+        expect(exported).toEqual(
+            expect.arrayContaining([ListEmployeesUseCase, ListDepartmentsUseCase]),
+        );
+    });
+
+    it('resolves the password reset use cases, ports, guard and controller', () => {
+        for (const token of [
+            SubmitPasswordResetRequestUseCase,
+            ListOpenPasswordResetRequestsUseCase,
+            RejectPasswordResetRequestUseCase,
+            ResetEmployeePasswordUseCase,
+            PasswordResetThrottlerGuard,
+            AdminPasswordResetRequestsController,
+            PasswordResetRequestRepositoryPort,
+            PasswordResetRequestQueryPort,
+        ]) {
+            expect(moduleRef.get(token as never)).toBeDefined();
+        }
+    });
+
+    it('registers auth.password_reset_requested in the event registry', () => {
+        const restored = registry.restore({
+            id: randomUUID(),
+            eventType: PASSWORD_RESET_REQUESTED_EVENT_TYPE,
+            aggregateId: randomUUID(),
+            payload: {
+                requestId: randomUUID(),
+                userId: randomUUID(),
+                requestedAt: new Date().toISOString(),
+            },
+            metadata: { timestamp: Date.now(), correlationId: randomUUID() },
+        });
+        expect(restored).toBeInstanceOf(PasswordResetRequestedEvent);
+    });
 
     it('keeps every route closed by default, including ones from other modules', async () => {
         const response = await fetch(`${base}/probe`);

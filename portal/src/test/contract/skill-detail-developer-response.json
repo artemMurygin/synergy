@@ -1,0 +1,53 @@
+{
+  "id": "s1",
+  "name": "Разбор писем",
+  "description": "Описание навыка",
+  "status": "testing",
+  "nextStatuses": [
+    "launched",
+    "rework"
+  ],
+  "agent": {
+    "id": "g1",
+    "name": "Ассистент"
+  },
+  "products": [
+    {
+      "id": "p1",
+      "slug": "control-center",
+      "name": "Control Center"
+    },
+    {
+      "id": "p2",
+      "slug": "manager-helper",
+      "name": "Manager Helper"
+    }
+  ],
+  "requestsCount": 2,
+  "createdAt": "2026-11-01T10:00:00.000Z",
+  "statusChangedAt": "2026-11-05T10:00:00.000Z",
+  "launchedAt": null,
+  "archivedAt": null,
+  "requests": [
+    {
+      "id": "r2",
+      "title": "Новая заявка",
+      "author": {
+        "id": "u2",
+        "login": "sidorov",
+        "fullName": "Сидоров Сидор Сидорович"
+      },
+      "createdAt": "2026-11-04T10:00:00.000Z"
+    },
+    {
+      "id": "r1",
+      "title": "Старая заявка",
+      "author": {
+        "id": "u1",
+        "login": "ivanov",
+        "fullName": "Иванов Иван Иванович"
+      },
+      "createdAt": "2026-11-02T10:00:00.000Z"
+    }
+  ]
+}

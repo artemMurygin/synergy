@@ -23,6 +23,7 @@ describe('NotificationType', () => {
         ['bug.reported'],
         ['bug.status-changed'],
         ['bug.comment-added'],
+        ['password-reset.requested'],
     ])('knows the %s type', (raw) => {
         expect(NOTIFICATION_TYPES).toContain(raw);
         expect(NotificationType.parse(raw)).toBe(raw);

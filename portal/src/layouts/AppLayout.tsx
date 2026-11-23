@@ -1,18 +1,27 @@
 import type { ReactNode } from "react";
+import { cn } from "@/lib/utils";
 
 export interface AppLayoutProps {
-  header: ReactNode;
+  /** Navigation: a sticky sidebar on lg+, a sticky top bar below. */
+  nav: ReactNode;
   body: ReactNode;
+  /** Sidebar collapsed to 72 px (lg+ only). */
+  navCollapsed: boolean;
 }
 
-/** Page frame with named slots: the top bar goes to `header`, the page content to `body`. */
-export function AppLayout({ header, body }: AppLayoutProps) {
+/** Page frame: sticky sidebar (240/72 px) plus the content column on lg+; top bar over the content below lg. The window scrolls. */
+export function AppLayout({ nav, body, navCollapsed }: AppLayoutProps) {
   return (
-    <div className="flex min-h-full flex-col bg-surface-alt text-foreground">
-      <header className="relative bg-surface before:absolute before:inset-x-0 before:bottom-0 before:h-px before:bg-border">
-        {header}
-      </header>
-      <main className="mx-auto w-full max-w-[1264px] flex-1 px-4 pb-6 pt-5 min-[640px]:px-8 min-[640px]:py-7">
+    <div className="flex min-h-dvh flex-col bg-surface-alt text-foreground lg:flex-row">
+      <aside
+        className={cn(
+          "z-30 shrink-0 bg-surface max-lg:sticky max-lg:top-0 lg:sticky lg:top-0 lg:h-dvh lg:self-start",
+          navCollapsed ? "lg:w-[72px]" : "lg:w-60",
+        )}
+      >
+        {nav}
+      </aside>
+      <main className="w-full min-w-0 flex-1 bg-surface-alt px-4 pt-5 pb-6 sm:px-8 sm:pt-6 sm:pb-8 lg:pt-7 lg:pb-10">
         {body}
       </main>
     </div>

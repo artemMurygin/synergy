@@ -1,13 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { ListAgentsUseCase } from './list-agents.use-case';
 import { ListQueueUseCase } from './list-queue.use-case';
-import { SubmitRequestUseCase } from './submit-request.use-case';
-import { createPortalFixture } from './test-doubles';
+import { createPortalFixture, newSubmitRequest, submitFields } from './test-doubles';
 
 const base = {
     authorId: 'user-1',
     title: 'Заявка',
-    description: 'Описание',
+    ...submitFields(),
     frequency: { count: 1, period: 'day' },
     minutesPerRun: 10,
     peopleCount: 1,
@@ -16,7 +15,7 @@ const base = {
 describe('ListQueueUseCase', () => {
     it('возвращает new и under_review, решённые не показывает', async () => {
         const fx = createPortalFixture();
-        const submit = new SubmitRequestUseCase(fx.requests, fx.requestQuery, fx.clock);
+        const submit = newSubmitRequest(fx);
         const queue = new ListQueueUseCase(fx.requestQuery);
         const fresh = await submit.execute({ ...base, title: 'Новая' });
         const taken = await submit.execute({ ...base, title: 'Взятая' });
@@ -36,7 +35,7 @@ describe('ListQueueUseCase', () => {
 
     it('возвращает только неразрешённые, старые первыми, с пагинацией', async () => {
         const fx = createPortalFixture();
-        const submit = new SubmitRequestUseCase(fx.requests, fx.requestQuery, fx.clock);
+        const submit = newSubmitRequest(fx);
         const queue = new ListQueueUseCase(fx.requestQuery);
         const ids: string[] = [];
         for (const day of [3, 1, 2]) {
@@ -61,7 +60,7 @@ describe('ListQueueUseCase', () => {
 describe('ListQueueUseCase: автор', () => {
     it('возвращает автору идентификатор, логин и полное имя', async () => {
         const fx = createPortalFixture();
-        const submit = new SubmitRequestUseCase(fx.requests, fx.requestQuery, fx.clock);
+        const submit = newSubmitRequest(fx);
         const queue = new ListQueueUseCase(fx.requestQuery);
         fx.requestQuery.logins.set('user-1', 'ivan');
         fx.requestQuery.profiles.set('user-1', {
@@ -82,7 +81,7 @@ describe('ListQueueUseCase: автор', () => {
 
     it('для автора без профиля полное имя равно логину', async () => {
         const fx = createPortalFixture();
-        const submit = new SubmitRequestUseCase(fx.requests, fx.requestQuery, fx.clock);
+        const submit = newSubmitRequest(fx);
         const queue = new ListQueueUseCase(fx.requestQuery);
         fx.requestQuery.logins.set('user-1', 'ivan');
         await submit.execute(base);

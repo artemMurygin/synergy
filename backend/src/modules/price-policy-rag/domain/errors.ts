@@ -1,0 +1,115 @@
+import type { TableCounts } from './catalog-plan';
+
+/** Блокирующая ошибка валидации плана (D8). */
+export interface CatalogValidationError {
+    readonly rule: string;
+    readonly message: string;
+    readonly sourceIds: readonly string[];
+}
+
+/** В листе нет обязательных колонок (по ID поля или заголовку). */
+export class MissingColumnsError extends Error {
+    constructor(
+        readonly sheet: string,
+        readonly columns: readonly string[],
+    ) {
+        super(`лист ${sheet}: нет колонок ${columns.join(', ')}`);
+        this.name = 'MissingColumnsError';
+    }
+}
+
+/** План не прошёл валидацию. Отчёт прогона лежит внутри (тип уточняет слой отчёта). */
+export class CatalogValidationFailedError<TReport = unknown> extends Error {
+    constructor(
+        readonly errors: readonly CatalogValidationError[],
+        readonly report: TReport,
+    ) {
+        super(`Валидация каталога не пройдена: ошибок ${String(errors.length)}`);
+        this.name = 'CatalogValidationFailedError';
+    }
+}
+
+/** Таблицы каталога не пусты, а --replace не указан. */
+export class CatalogNotEmptyError extends Error {
+    constructor(readonly counts: Partial<Record<keyof TableCounts, number>>) {
+        const filled = Object.entries(counts)
+            .filter(([, count]) => count > 0)
+            .map(([table, count]) => `${table} ${String(count)}`)
+            .join(', ');
+        super(`Таблицы каталога не пусты: ${filled}. Для перезаливки запустите с --replace`);
+        this.name = 'CatalogNotEmptyError';
+    }
+}
+
+/** Длина вектора модели не совпадает с vector(1536). */
+export class EmbeddingDimensionMismatchError extends Error {
+    constructor(
+        readonly model: string,
+        readonly length: number,
+        readonly expected = 1536,
+    ) {
+        super(
+            `Модель ${model} вернула вектор длиной ${String(length)}, ожидалось ${String(expected)}`,
+        );
+        this.name = 'EmbeddingDimensionMismatchError';
+    }
+}
+
+/** Запрос к провайдеру эмбеддингов не удался после повторов. */
+export class EmbeddingRequestError extends Error {
+    constructor(
+        message: string,
+        readonly status: number | null,
+        readonly retryable: boolean,
+    ) {
+        super(message);
+        this.name = 'EmbeddingRequestError';
+    }
+}
+
+/** Запрос эмбеддингов прерван по AbortSignal (таймаут вызывающего); use case трактует как тайм-аут. */
+export class EmbeddingAbortedError extends Error {
+    constructor() {
+        super('Запрос эмбеддингов прерван (AbortSignal)');
+        this.name = 'EmbeddingAbortedError';
+    }
+}
+
+/** Сбой реранкинга: HTTP-ошибка, невалидный ответ, сеть или AbortSignal. */
+export class RerankError extends Error {
+    constructor(
+        message: string,
+        readonly status: number | null,
+        readonly aborted: boolean,
+    ) {
+        super(message);
+        this.name = 'RerankError';
+    }
+}
+
+/** Запрошенный раздел деталей не существует для этой сущности; текст предназначен модели агента. */
+export class InvalidDetailsSectionError extends Error {
+    constructor(
+        readonly entity: 'program' | 'course',
+        readonly invalid: readonly string[],
+        readonly allowed: readonly string[],
+    ) {
+        super(
+            `Раздел ${invalid.join(', ')} недопустим для ${entity === 'program' ? 'программы' : 'курса'}. Допустимые разделы: ${allowed.join(', ')}`,
+        );
+        this.name = 'InvalidDetailsSectionError';
+    }
+}
+
+/** Идентификатор относится к другой сущности, чем заданная в запросе деталей. */
+export class CatalogIdEntityMismatchError extends Error {
+    constructor(
+        readonly sourceId: string,
+        readonly entity: 'program' | 'course',
+    ) {
+        super(
+            `Идентификатор ${sourceId} не подходит для entity=${entity}: ${entity === 'program' ? 'ПРГ-NNNN' : 'КРС-NNNN'}`,
+        );
+        this.name = 'CatalogIdEntityMismatchError';
+    }
+}

@@ -1,4 +1,4 @@
-import { cleanup, render, screen, within } from '@testing-library/react'
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -45,6 +45,79 @@ function server(initial: Employee, write: (c: FetchCall, state: { current: Emplo
     return json({ message: 'Employee not found', code: 'EMPLOYEE_NOT_FOUND' }, 404)
   })
 }
+
+const openRequest = {
+  id: 'r1',
+  employee: { id: 'e1', login: 'ivanov', fullName: 'Иванов Иван Петрович', department: null },
+  comment: 'Забыл пароль',
+  createdAt: '2026-11-06T10:00:00.000Z',
+  lastRequestedAt: '2026-11-06T10:00:00.000Z'
+}
+
+/** The reset flow: the open request disappears after the reset, the password is issued once. */
+function resetServer(initial: Employee, reset: (state: { current: Employee }) => Response, withRequest = true) {
+  let open = withRequest ? [openRequest] : []
+  return server(initial, (c, state) => {
+    if (c.method === 'GET' && c.path === '/admin/password-reset-requests') return json({ items: open, total: open.length, limit: 100, page: 0 })
+    if (c.method === 'POST' && c.path === `/admin/employees/${state.current.id}/reset-password`) {
+      open = []
+      return reset(state)
+    }
+    return undefined
+  })
+}
+
+describe('EmployeePage · password reset', () => {
+  it('with an open request there is one "Сбросить пароль", in "Доступ"; the banner has none', async () => {
+    resetServer(employeeFixture, () => json({}))
+    renderPage()
+    expect(await screen.findByText('Сотрудник просит сбросить пароль')).toBeTruthy()
+    expect(screen.getByText('Забыл пароль')).toBeTruthy()
+    expect(screen.getAllByRole('button', { name: 'Сбросить пароль' })).toHaveLength(1)
+    const access = screen.getByRole('heading', { name: 'Доступ' }).closest('section')!
+    expect(within(access).getByRole('button', { name: 'Сбросить пароль' })).toBeTruthy()
+  })
+
+  it('the reset shows the password window with copying, the banner goes, closing drops the password from the DOM', async () => {
+    resetServer(employeeFixture, (state) => json({ employee: state.current, temporaryPassword: 'Tmp-Pass-42' }))
+    renderPage()
+    await userEvent.click(await screen.findByRole('button', { name: 'Сбросить пароль' }))
+    await userEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Сбросить пароль' }))
+    expect(await screen.findByRole('heading', { name: 'Пароль сброшен' })).toBeTruthy()
+    expect(screen.getByText('Tmp-Pass-42')).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Скопировать' })).toBeTruthy()
+    await waitFor(() => expect(screen.queryByText('Сотрудник просит сбросить пароль')).toBeNull())
+    await userEvent.click(screen.getByRole('button', { name: 'Готово, пароль сохранён' }))
+    expect(screen.queryByText('Tmp-Pass-42')).toBeNull()
+    expect(document.body.textContent).not.toContain('Tmp-Pass-42')
+  })
+
+  it('a dismissed employee has no reset button', async () => {
+    resetServer(dismissedEmployeeFixture, () => json({}), false)
+    renderPage('e4')
+    expect(await screen.findByRole('heading', { level: 1, name: dismissedEmployeeFixture.fullName })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Сбросить пароль' })).toBeNull()
+  })
+
+  it('one\'s own card has no reset button', async () => {
+    resetServer(adminEmployeeFixture, () => json({}), false)
+    renderPage('e2')
+    expect(await screen.findByRole('heading', { level: 1, name: adminEmployeeFixture.fullName })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Сбросить пароль' })).toBeNull()
+  })
+
+  it('a 409 EMPLOYEE_DISMISSED shows the message and the badge "Уволен" after the reload', async () => {
+    resetServer(employeeFixture, (state) => {
+      state.current = { ...state.current, isActive: false }
+      return json({ message: 'dismissed', code: 'EMPLOYEE_DISMISSED' }, 409)
+    })
+    renderPage()
+    await userEvent.click(await screen.findByRole('button', { name: 'Сбросить пароль' }))
+    await userEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Сбросить пароль' }))
+    expect(await screen.findByText('Пароль не сброшен: сотрудник уже уволен')).toBeTruthy()
+    expect(await screen.findByText('Уволен')).toBeTruthy()
+  })
+})
 
 describe('EmployeePage', () => {
   it('shows the profile: name, status, meta line, the read-only login and the roles', async () => {

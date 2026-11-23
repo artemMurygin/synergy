@@ -14,6 +14,8 @@ export interface StoredFileView {
     /** Пусто, пока запись удерживается, и у удалённого файла. */
     expiresAt: Date | null;
     deletedAt: Date | null;
+    /** Закреплён за сущностью; только у активного файла. */
+    pinned: boolean;
 }
 
 export function toStoredFileView(file: StoredFile): StoredFileView {
@@ -29,5 +31,6 @@ export function toStoredFileView(file: StoredFile): StoredFileView {
         uploadedAt: file.uploadedAt,
         expiresAt: deleted ? null : file.retention.expiresAt,
         deletedAt: file.deletedAt,
+        pinned: file.isPinned,
     };
 }

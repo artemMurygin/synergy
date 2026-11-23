@@ -134,7 +134,7 @@ describe('NotificationsGateway', () => {
 
     it('sends auth_expired and disconnects when the token expires, then accepts a fresh token', async () => {
         const client = await fixture.connect({
-            auth: { token: fixture.token(ANNA, { expiresInSeconds: 1 }) },
+            auth: { token: fixture.token(ANNA, { expiresInSeconds: 3 }) },
         });
 
         await client.nextEvent('auth_expired');

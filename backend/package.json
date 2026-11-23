@@ -12,6 +12,9 @@
     "seed:users": "nest build && node scripts/seed-users.mjs",
     "seed:portal": "nest build && node scripts/seed-portal.mjs",
     "seed:portal-demo": "node scripts/seed-portal-demo.mjs",
+    "catalog:load": "node --use-env-proxy --import tsx scripts/catalog-load/cli.ts",
+    "catalog:search-eval": "node --use-env-proxy --import tsx scripts/catalog-search-eval/cli.ts",
+    "programs:unified": "node --use-env-proxy --import tsx scripts/programs-unified/cli.ts",
     "test": "vitest run",
     "prisma:generate": "prisma generate",
     "prisma:pull": "prisma db pull",
@@ -41,6 +44,7 @@
     "prettier": "^3.9.10",
     "prisma": "^7.10.1",
     "socket.io-client": "^4.8.4",
+    "tsx": "^4.23.15",
     "typescript": "^6.0.3",
     "typescript-eslint": "^8.72.0",
     "vitest": "^5.0.5"

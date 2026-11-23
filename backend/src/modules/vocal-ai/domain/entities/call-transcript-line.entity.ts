@@ -5,6 +5,8 @@ export type CallTranscriptSpeakerRole = 'manager' | 'client';
 
 export interface CallTranscriptLineProps {
     callId: number;
+    /** Идентификатор реплики в VocalAI; на него ссылаются цитаты оценок. */
+    lineId: number;
     lineIndex: number;
     speakerName: string;
     speakerRole: CallTranscriptSpeakerRole;
@@ -21,6 +23,10 @@ export class CallTranscriptLine extends ValueObject<CallTranscriptLineProps> {
 
     get callId(): number {
         return this.props.callId;
+    }
+
+    get lineId(): number {
+        return this.props.lineId;
     }
 
     get lineIndex(): number {
@@ -47,7 +53,10 @@ export class CallTranscriptLine extends ValueObject<CallTranscriptLineProps> {
         return this.props.text;
     }
 
-    protected validate({ lineIndex }: CallTranscriptLineProps): void {
+    protected validate({ lineId, lineIndex }: CallTranscriptLineProps): void {
+        if (!Number.isInteger(lineId)) {
+            throw new ArgumentInvalidError('Call transcript line lineId must be an integer');
+        }
         if (!Number.isInteger(lineIndex) || lineIndex < 0) {
             throw new ArgumentInvalidError(
                 'Call transcript line lineIndex must be a non-negative integer',

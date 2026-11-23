@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { FileDeletedEvent } from './events/file-deleted.event';
 import { FileUploadedEvent } from './events/file-uploaded.event';
-import { FileGoneError, InvalidStoredFileError } from './errors';
+import {
+    FileAlreadyPinnedError,
+    FileGoneError,
+    FileKindNotPinnableError,
+    FilePinnedError,
+    InvalidStoredFileError,
+} from './errors';
 import { FileName } from './file-name';
 import { MediaType } from './media-type';
 import { Retention } from './retention';
@@ -30,6 +36,12 @@ function input(
 
 function recording(): StoredFile {
     const file = StoredFile.upload(input('audio/mp4'), policy);
+    file.pullDomainEvents();
+    return file;
+}
+
+function image(): StoredFile {
+    const file = StoredFile.upload(input('image/png', { name: FileName.of('схема.png') }), policy);
     file.pullDomainEvents();
     return file;
 }
@@ -247,6 +259,112 @@ describe('StoredFile.markDeleted', () => {
     });
 });
 
+describe('StoredFile.pin', () => {
+    it('pins a document: retention becomes pinned', () => {
+        const file = document();
+
+        file.pin(at(1));
+
+        expect(file.isPinned).toBe(true);
+        expect(file.retention.isPinned).toBe(true);
+        expect(file.retention.pinnedAt).toEqual(at(1));
+        expect(file.retention.expiresAt).toBeNull();
+        file.validate();
+    });
+
+    it('pins an image', () => {
+        const file = image();
+
+        file.pin(at(1));
+
+        expect(file.isPinned).toBe(true);
+    });
+
+    it('rejects a recording', () => {
+        const file = recording();
+
+        expect(() => {
+            file.pin(at(1));
+        }).toThrow(FileKindNotPinnableError);
+        expect(() => {
+            file.pin(at(1));
+        }).toThrow(expect.objectContaining({ fileId: file.id, kind: 'recording' }));
+        expect(file.isPinned).toBe(false);
+    });
+
+    it('rejects a deleted file', () => {
+        const file = document();
+        file.markDeleted(at(1), 'owner');
+
+        expect(() => {
+            file.pin(at(2));
+        }).toThrow(FileGoneError);
+    });
+
+    it('rejects an already pinned file and keeps the first pin', () => {
+        const file = document();
+        file.pin(at(1));
+
+        expect(() => {
+            file.pin(at(2));
+        }).toThrow(FileAlreadyPinnedError);
+        expect(file.retention.pinnedAt).toEqual(at(1));
+    });
+
+    it('is never expired once pinned', () => {
+        const file = document();
+        file.pin(at(1));
+
+        expect(file.isExpired(at(1000), policy)).toBe(false);
+    });
+
+    it('exposes error codes', () => {
+        expect(new FilePinnedError('f').code).toBe('FILE_PINNED');
+        expect(new FileAlreadyPinnedError('f').code).toBe('FILE_ALREADY_PINNED');
+        expect(new FileKindNotPinnableError('f', 'recording').code).toBe('FILE_KIND_NOT_PINNABLE');
+    });
+});
+
+describe('StoredFile.markDeleted of a pinned file', () => {
+    it('rejects the owner cause without viaEntity and leaves the file unchanged', () => {
+        const file = document();
+        file.pin(at(1));
+        file.pullDomainEvents();
+
+        expect(() => {
+            file.markDeleted(at(2), 'owner');
+        }).toThrow(FilePinnedError);
+
+        expect(file.status).toBe('active');
+        expect(file.isDeleted()).toBe(false);
+        expect(file.deletedAt).toBeNull();
+        expect(file.isPinned).toBe(true);
+        expect(file.pullDomainEvents()).toEqual([]);
+    });
+
+    it('deletes via entity, keeps pinnedAt and stops being pinned', () => {
+        const file = document();
+        file.pin(at(1));
+        file.pullDomainEvents();
+
+        file.markDeleted(at(2), 'owner', { viaEntity: true });
+
+        expect(file.isDeleted()).toBe(true);
+        expect(file.deletedAt).toEqual(at(2));
+        expect(file.retention.pinnedAt).toEqual(at(1));
+        expect(file.isPinned).toBe(false);
+        expect(file.pullDomainEvents()).toHaveLength(1);
+    });
+
+    it('still deletes an unpinned file with the owner cause', () => {
+        const file = document();
+
+        file.markDeleted(at(2), 'owner');
+
+        expect(file.isDeleted()).toBe(true);
+    });
+});
+
 describe('StoredFile.restore', () => {
     const base = {
         id: 'f1',
@@ -270,6 +388,49 @@ describe('StoredFile.restore', () => {
 
         expect(file.isDeleted()).toBe(true);
         expect(file.pullDomainEvents()).toEqual([]);
+    });
+
+    it('restores an active pinned document and image', () => {
+        const pinned = StoredFile.restore({
+            ...base,
+            status: 'active',
+            retention: Retention.pinned(at(1)),
+            deletedAt: null,
+        });
+        const png = StoredFile.restore({
+            ...base,
+            mediaType: MediaType.of('image/png'),
+            status: 'active',
+            retention: Retention.pinned(at(1)),
+            deletedAt: null,
+        });
+
+        expect(pinned.isPinned).toBe(true);
+        expect(png.isPinned).toBe(true);
+    });
+
+    it('rejects an active image without an expiry and not pinned', () => {
+        expect(() =>
+            StoredFile.restore({
+                ...base,
+                mediaType: MediaType.of('image/png'),
+                status: 'active',
+                retention: Retention.heldUntil(at(7)),
+                deletedAt: null,
+            }),
+        ).toThrow(InvalidStoredFileError);
+    });
+
+    it('restores a deleted pinned file with pinnedAt, not pinned anymore', () => {
+        const file = StoredFile.restore({
+            ...base,
+            status: 'deleted',
+            retention: Retention.pinned(at(1)),
+            deletedAt: at(2),
+        });
+
+        expect(file.retention.pinnedAt).toEqual(at(1));
+        expect(file.isPinned).toBe(false);
     });
 
     it('rejects a document without an expiry', () => {

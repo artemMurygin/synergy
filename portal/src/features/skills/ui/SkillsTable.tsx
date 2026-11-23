@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { Link, type To } from 'react-router'
 import { useQuery } from '@tanstack/react-query'
 import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
@@ -10,8 +11,9 @@ import { SKILL_STATUS_LABEL } from '@/lib/status-labels'
 import { cn } from '@/lib/utils'
 import { agentsQuery } from '../model/catalog.queries'
 import { skillErrorMessage } from '../model/use-change-skill-status'
-import { ArchiveSkillAction } from './ArchiveSkillAction'
-import { SkillAction, SkillStatusBadge, useSkillStatus } from './SkillStatusAction'
+import { SkillCard } from './SkillCard'
+import { SkillRowActions } from './SkillRowActions'
+import { SkillStatusBadge, useSkillStatus } from './SkillStatusAction'
 
 export interface SkillCounts {
   total: number
@@ -31,9 +33,52 @@ export interface SkillsTableProps {
   onProductChange?: (product: string | undefined) => void
   /** Resets the status, search and product filters together. */
   onReset?: () => void
+  /** Address of the skill panel; the skill name is a link to it. */
+  skillHref?: (id: string) => To
+  /** Router state of that link (lets the panel close with "back"). */
+  linkState?: unknown
+  /** The "По агентам" view: the agent is the group header, so there is no agent column. */
+  hideAgentColumn?: boolean
 }
 
-const chipClass =
+/** Layout tiers by the width of the container, not of the window. */
+export interface Layout {
+  cards: boolean
+  agentColumn: boolean
+  dateColumn: boolean
+  dateUnderBadge: boolean
+  agentUnderName: boolean
+}
+
+/** `width` 0 means "not measured" (first render, no layout): the widest layout. */
+export function layoutFor(width: number, hideAgent: boolean): Layout {
+  const w = width === 0 ? Infinity : width
+  return {
+    cards: w < 720,
+    agentColumn: !hideAgent && w >= 880,
+    dateColumn: hideAgent ? w >= 880 : w >= 1100,
+    dateUnderBadge: !hideAgent && w >= 880 && w < 1100,
+    agentUnderName: !hideAgent && w < 880
+  }
+}
+
+export function useContainerWidth() {
+  const ref = useRef<HTMLDivElement>(null)
+  const [width, setWidth] = useState(0)
+  useEffect(() => {
+    const node = ref.current
+    if (!node || typeof ResizeObserver === 'undefined') return
+    const observer = new ResizeObserver((entries) => {
+      const next = entries[0]?.contentRect.width
+      if (next !== undefined) setWidth(Math.round(next))
+    })
+    observer.observe(node)
+    return () => observer.disconnect()
+  }, [])
+  return { ref, width }
+}
+
+export const chipClass =
   'inline-flex h-9 items-center whitespace-nowrap rounded-pill border px-[17px] font-sans text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2'
 
 function Icon({ className, children }: { className: string; children: React.ReactNode }) {
@@ -45,7 +90,7 @@ function Icon({ className, children }: { className: string; children: React.Reac
 }
 
 /* Order of the chips and tiles in the design: "Доработка" sits between "Тестируется" and "Запущено" */
-const STATUS_ORDER: SkillStatus[] = ['planned', 'in_dev', 'testing', 'rework', 'launched']
+export const STATUS_ORDER: SkillStatus[] = ['planned', 'in_dev', 'testing', 'rework', 'launched']
 
 const TILES: { status: SkillStatus; label: string; note: string; value: string }[] = [
   { status: 'planned', label: 'Запланировано', note: 'ждут старта', value: 'text-ink-80' },
@@ -55,7 +100,7 @@ const TILES: { status: SkillStatus; label: string; note: string; value: string }
   { status: 'launched', label: 'Запущено', note: 'уже работают', value: 'text-success' }
 ]
 
-function SummaryTiles({ counts }: { counts: SkillCounts }) {
+export function SummaryTiles({ counts }: { counts: SkillCounts }) {
   return (
     <ul aria-label="Сводка по статусам" className="grid grid-cols-2 gap-4 min-[900px]:grid-cols-5">
       {TILES.map((tile) => (
@@ -69,26 +114,34 @@ function SummaryTiles({ counts }: { counts: SkillCounts }) {
   )
 }
 
-interface Notice {
+export interface Notice {
   skillId: string
   title: string
   text: string
   conflict: boolean
 }
 
-function SkillRow({
+export function SkillRow({
   skill,
   products,
   highlighted,
+  layout,
+  skillHref,
+  linkState,
   onError
 }: {
   skill: Skill
   products: string
   highlighted: boolean
+  layout: Layout
+  skillHref: ((id: string) => To) | undefined
+  linkState: unknown
   onError: (skill: Skill, error: ApiError) => void
 }) {
   const state = useSkillStatus(skill)
   const launched = state.status === 'launched'
+  const subtitle = layout.agentUnderName ? `${skill.agent.name} · ${products}` : skill.description
+  const nameClass = 'truncate text-[15px] font-semibold leading-[18px] text-ink'
   return (
     <TableRow className={cn('h-[72px]', highlighted && 'bg-brand-red-soft hover:bg-brand-red-soft')}>
       <TableCell className="py-0 pr-4">
@@ -105,19 +158,47 @@ function SkillRow({
             </Icon>
           </span>
           <span className="flex min-w-0 flex-col gap-0.5">
-            <span className="truncate text-[15px] font-semibold leading-[18px] text-ink">{skill.name}</span>
-            <span className="truncate text-xs leading-[14px] text-ink-60">{skill.description}</span>
+            {skillHref ? (
+              <Link
+                to={skillHref(skill.id)}
+                state={linkState}
+                title={skill.name}
+                className={cn(nameClass, 'hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring')}
+              >
+                {skill.name}
+              </Link>
+            ) : (
+              <span title={skill.name} className={nameClass}>
+                {skill.name}
+              </span>
+            )}
+            <span title={subtitle} className="truncate text-xs leading-[14px] text-ink-60">
+              {subtitle}
+            </span>
           </span>
         </div>
       </TableCell>
+      {layout.agentColumn ? (
+        <TableCell className="px-0 py-0 pr-4">
+          <div className="flex flex-col gap-0.5">
+            <span title={skill.agent.name} className="truncate text-[13px] font-medium leading-[15px] text-ink">
+              {skill.agent.name}
+            </span>
+            <span title={products} className="truncate text-xs leading-[14px] text-ink-60">
+              {products}
+            </span>
+          </div>
+        </TableCell>
+      ) : null}
       <TableCell className="px-0 py-0 pr-4">
-        <div className="flex flex-col gap-0.5">
-          <span className="text-[13px] font-medium leading-[15px] text-ink">{skill.agent.name}</span>
-          <span className="text-xs leading-[14px] text-ink-60">{products}</span>
-        </div>
-      </TableCell>
-      <TableCell className="px-0 py-0 pr-4">
-        <SkillStatusBadge status={state.status} />
+        {layout.dateUnderBadge ? (
+          <div className="flex flex-col items-start gap-1">
+            <SkillStatusBadge status={state.status} />
+            <span className="text-xs leading-[14px] text-ink-60">{`с ${formatDate(skill.statusChangedAt)}`}</span>
+          </div>
+        ) : (
+          <SkillStatusBadge status={state.status} />
+        )}
       </TableCell>
       <TableCell className="px-0 py-0 pr-4">
         <span className="inline-flex items-center gap-1.5 text-sm font-semibold leading-4 text-ink">
@@ -131,20 +212,19 @@ function SkillRow({
           {skill.requestsCount}
         </span>
       </TableCell>
-      <TableCell className="px-0 py-0 pr-4 text-[13px] leading-[15px] text-ink-60">{formatDate(skill.statusChangedAt)}</TableCell>
-      <TableCell className="px-0 py-0 pr-5 text-right">
+      {layout.dateColumn ? <TableCell className="px-0 py-0 pr-4 text-[13px] leading-[15px] text-ink-60">{formatDate(skill.statusChangedAt)}</TableCell> : null}
+      <TableCell className="px-0 py-0 pr-5">
         <div className="flex justify-end">
-          <div className="flex items-center gap-2">
-            <SkillAction skill={skill} state={state} onError={(error) => onError(skill, error)} />
-            <ArchiveSkillAction skillId={skill.id} skillName={skill.name} />
-          </div>
+          <SkillRowActions skill={skill} state={state} onError={(error) => onError(skill, error)} />
         </div>
       </TableCell>
     </TableRow>
   )
 }
 
-export function SkillsTable({ items, filter, onFilterChange, counts, search = '', product, onProductChange, onReset }: SkillsTableProps) {
+export function SkillsTable({ items, filter, onFilterChange, counts, search = '', product, onProductChange, onReset, skillHref, linkState, hideAgentColumn = false }: SkillsTableProps) {
+  const { ref, width } = useContainerWidth()
+  const layout = layoutFor(width, hideAgentColumn)
   const agents = useQuery(agentsQuery())
   const [notice, setNotice] = useState<Notice | null>(null)
   const productsOf = (skill: Skill) => agents.data?.find((a) => a.id === skill.agent.id)?.products ?? skill.products
@@ -179,7 +259,7 @@ export function SkillsTable({ items, filter, onFilterChange, counts, search = ''
     .join(' ')
 
   return (
-    <div className="flex flex-col gap-6">
+    <div ref={ref} className="@container flex flex-col gap-6">
       {counts && !notice && !filter && !query && !product ? <SummaryTiles counts={counts} /> : null}
       {notice ? (
         <Alert title={notice.title}>
@@ -230,41 +310,64 @@ export function SkillsTable({ items, filter, onFilterChange, counts, search = ''
           </div>
         </div>
 
-        <Table className="min-w-[1234px] table-fixed">
-          <colgroup>
-            <col />
-            <col className="w-[216px]" />
-            <col className="w-[166px]" />
-            <col className="w-[96px]" />
-            <col className="w-[116px]" />
-            <col className="w-[340px]" />
-          </colgroup>
-          <TableHeader className="border-t border-border">
-            <TableRow className="hover:bg-transparent">
-              <TableHead className="h-[34px] py-0 pr-4 leading-[13px]">Навык</TableHead>
-              <TableHead className="h-[34px] px-0 py-0 pr-4">Агент · продукт</TableHead>
-              <TableHead className="h-[34px] px-0 py-0 pr-4">Статус</TableHead>
-              <TableHead className="h-[34px] px-0 py-0 pr-4">Заявок</TableHead>
-              <TableHead className="h-[34px] px-0 py-0 pr-4">Изменён</TableHead>
-              <TableHead className="h-[34px] px-0 py-0 pr-5">
-                <span className="sr-only">Действие</span>
-              </TableHead>
-            </TableRow>
-          </TableHeader>
-          {visible.length > 0 ? (
-            <TableBody>
-              {visible.map((skill) => (
-                <SkillRow
+        {layout.cards && visible.length > 0 ? (
+          <div className="border-t border-border">
+            {visible.map((skill) =>
+              (
+                <SkillCard
                   key={skill.id}
                   skill={skill}
+                  skillHref={skillHref ?? ((id) => ({ search: `?skill=${id}` }))}
+                  linkState={linkState}
+                  hideAgent={hideAgentColumn}
                   products={productsOf(skill).map((p) => p.name).join(', ') || '—'}
-                  highlighted={notice?.conflict === true && notice.skillId === skill.id}
                   onError={onError}
                 />
-              ))}
-            </TableBody>
-          ) : null}
-        </Table>
+              )
+            )}
+          </div>
+        ) : null}
+
+        {!layout.cards ? (
+          <Table className="table-fixed">
+            <colgroup>
+              <col />
+              {layout.agentColumn ? <col className="w-[200px]" /> : null}
+              <col className="w-[140px]" />
+              <col className={layout.agentColumn && !layout.dateColumn ? 'w-[56px]' : 'w-[64px]'} />
+              {layout.dateColumn ? <col className="w-[96px]" /> : null}
+              <col className="w-[216px]" />
+            </colgroup>
+            <TableHeader className="border-t border-border">
+              <TableRow className="hover:bg-transparent">
+                <TableHead className="h-[34px] py-0 pr-4 leading-[13px]">Навык</TableHead>
+                {layout.agentColumn ? <TableHead className="h-[34px] px-0 py-0 pr-4">Агент · продукт</TableHead> : null}
+                <TableHead className="h-[34px] px-0 py-0 pr-4">Статус</TableHead>
+                <TableHead className="h-[34px] px-0 py-0 pr-4">Заявок</TableHead>
+                {layout.dateColumn ? <TableHead className="h-[34px] px-0 py-0 pr-4">Изменён</TableHead> : null}
+                <TableHead className="h-[34px] px-0 py-0 pr-5">
+                  <span className="sr-only">Действие</span>
+                </TableHead>
+              </TableRow>
+            </TableHeader>
+            {visible.length > 0 ? (
+              <TableBody>
+                {visible.map((skill) => (
+                  <SkillRow
+                    key={skill.id}
+                    skill={skill}
+                    products={productsOf(skill).map((p) => p.name).join(', ') || '—'}
+                    highlighted={notice?.conflict === true && notice.skillId === skill.id}
+                    layout={layout}
+                    skillHref={skillHref}
+                    linkState={linkState}
+                    onError={onError}
+                  />
+                ))}
+              </TableBody>
+            ) : null}
+          </Table>
+        ) : null}
 
         {visible.length === 0 ? (
           <div className="flex flex-col items-center px-5 pb-12 pt-12">

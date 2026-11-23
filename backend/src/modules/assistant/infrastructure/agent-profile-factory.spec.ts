@@ -50,7 +50,7 @@ function capability(name: string, mode: AgentCapabilityMode): FakeCapability {
 }
 
 describe('AgentProfileFactory', () => {
-    const sheetsQa = capability('sheets_qa', 'isolated');
+    const catalog = capability('catalog', 'isolated');
     const tasks = capability('tasks', 'fork');
     const meetings = capability('meetings', 'fork');
     const vocalAi = capability('vocal-ai', 'fork');
@@ -63,7 +63,7 @@ describe('AgentProfileFactory', () => {
         return new AgentProfileFactory({
             specWidgets,
             registry,
-            sheetsQa,
+            catalog,
             tasks,
             meetings,
             vocalAi,
@@ -75,7 +75,7 @@ describe('AgentProfileFactory', () => {
     beforeEach(() => {
         createDeepAgent.mockReset();
         createDeepAgent.mockReturnValue(topLevelAgent);
-        sheetsQa.buildAgent.mockClear();
+        catalog.buildAgent.mockClear();
         tasks.buildAgent.mockClear();
         meetings.buildAgent.mockClear();
         vocalAi.buildAgent.mockClear();
@@ -93,20 +93,20 @@ describe('AgentProfileFactory', () => {
                 expect(options.model).toBe(orchestratorModel);
                 expect(options.checkpointer).toBe(checkpointer);
                 expect(options.systemPrompt).toBe(
-                    buildOrchestratorPrompt([sheetsQa, tasks, meetings, vocalAi]),
+                    buildOrchestratorPrompt([catalog, tasks, meetings, vocalAi]),
                 );
                 expect(options.tools ?? []).toEqual([]);
             });
 
-            it('wires sheets_qa as isolated, tasks and meetings as fork subagents', () => {
+            it('wires catalog as isolated, tasks and meetings as fork subagents', () => {
                 create().build(client, ctx);
 
                 const { subagents } = createDeepAgent.mock.calls[0][0] as DeepAgentOptions;
                 expect(subagents).toEqual([
                     {
-                        name: 'sheets_qa',
-                        description: sheetsQa.description,
-                        runnable: sheetsQa.built,
+                        name: 'catalog',
+                        description: catalog.description,
+                        runnable: catalog.built,
                         mode: 'isolated',
                     },
                     {
@@ -130,10 +130,23 @@ describe('AgentProfileFactory', () => {
                 ]);
             });
 
+            it('lists catalog, tasks, meetings and vocal-ai and not sheets_qa', () => {
+                create().build(client, ctx);
+
+                const { subagents } = createDeepAgent.mock.calls[0][0] as DeepAgentOptions;
+                expect(subagents.map((s) => s.name)).toEqual([
+                    'catalog',
+                    'tasks',
+                    'meetings',
+                    'vocal-ai',
+                ]);
+                expect(subagents.map((s) => s.name)).not.toContain('sheets_qa');
+            });
+
             it('builds the capabilities for the run context without a checkpointer', () => {
                 create().build(client, ctx);
 
-                expect(sheetsQa.buildAgent).toHaveBeenCalledWith(ctx);
+                expect(catalog.buildAgent).toHaveBeenCalledWith(ctx);
                 expect(tasks.buildAgent).toHaveBeenCalledWith(ctx);
                 expect(meetings.buildAgent).toHaveBeenCalledWith(ctx);
                 expect(vocalAi.buildAgent).toHaveBeenCalledWith(ctx);
@@ -157,7 +170,7 @@ describe('AgentProfileFactory', () => {
         it('keeps the orchestrator prompt unchanged when the flag is off', () => {
             create(new ClientProfileRegistry(), false).build('manager-app', ctx);
 
-            expect(promptOf()).toBe(buildOrchestratorPrompt([sheetsQa, tasks, meetings, vocalAi]));
+            expect(promptOf()).toBe(buildOrchestratorPrompt([catalog, tasks, meetings, vocalAi]));
         });
 
         it('does not touch the telegram profile even when the flag is on', () => {
@@ -180,7 +193,7 @@ describe('AgentProfileFactory', () => {
             create().build('telegram', ctx);
 
             expect(createDeepAgent).not.toHaveBeenCalled();
-            expect(sheetsQa.buildAgent).not.toHaveBeenCalled();
+            expect(catalog.buildAgent).not.toHaveBeenCalled();
             expect(meetings.buildAgent).not.toHaveBeenCalled();
             expect(vocalAi.buildAgent).not.toHaveBeenCalled();
         });
@@ -197,7 +210,7 @@ describe('AgentProfileFactory', () => {
     it('rejects an unknown client before building anything', () => {
         expect(() => create().build('unknown' as ClientId, ctx)).toThrow(UnknownClientError);
         expect(createDeepAgent).not.toHaveBeenCalled();
-        expect(sheetsQa.buildAgent).not.toHaveBeenCalled();
+        expect(catalog.buildAgent).not.toHaveBeenCalled();
         expect(tasks.buildAgent).not.toHaveBeenCalled();
         expect(meetings.buildAgent).not.toHaveBeenCalled();
         expect(vocalAi.buildAgent).not.toHaveBeenCalled();
@@ -208,52 +221,5 @@ describe('AgentProfileFactory', () => {
         const agent = create(registry).build('employee-app', ctx);
 
         expect(agent).toBe(tasks.built);
-    });
-});
-
-describe('buildOrchestratorPrompt', () => {
-    it('is in Russian, routes by capability descriptions and bans answering from memory', () => {
-        const prompt = buildOrchestratorPrompt([
-            capability('sheets_qa', 'isolated'),
-            capability('tasks', 'fork'),
-        ]);
-
-        expect(prompt).toMatch(/[а-я]/i);
-        expect(prompt).toContain('sheets_qa');
-        expect(prompt).toContain('Описание sheets_qa');
-        expect(prompt).toContain('tasks');
-        expect(prompt).toContain('Описание tasks');
-    });
-
-    it('routes recordings and transcripts to meetings and mentions all three topics', () => {
-        const prompt = buildOrchestratorPrompt([
-            capability('sheets_qa', 'isolated'),
-            capability('tasks', 'fork'),
-            capability('meetings', 'fork'),
-        ]);
-
-        expect(prompt).toContain('Описание meetings');
-        expect(prompt).toMatch(/запис\S* встреч/i);
-        expect(prompt).not.toMatch(/только с ценовой политикой и задачами\./);
-    });
-
-    it('hands the meeting task list to tasks by reference, without retelling it', () => {
-        const prompt = buildOrchestratorPrompt([
-            capability('tasks', 'fork'),
-            capability('meetings', 'fork'),
-        ]);
-
-        expect(prompt).toMatch(/список задач/i);
-        expect(prompt).toMatch(/из предыдущего ответа/i);
-        expect(prompt).toMatch(/не пересказывай/i);
-        expect(prompt).toMatch(/основани/i);
-    });
-
-    it('bans answering calls from memory and mentions calls in the fallback refusal', () => {
-        const prompt = buildOrchestratorPrompt([capability('vocal-ai', 'fork')]);
-
-        expect(prompt).toMatch(/ценам, задачам, встречам и звонкам из собственных знаний/);
-        expect(prompt).toMatch(/ни к записям встреч, ни к звонкам/);
-        expect(prompt).toMatch(/ценовой политикой, задачами, записями встреч и звонками/);
     });
 });

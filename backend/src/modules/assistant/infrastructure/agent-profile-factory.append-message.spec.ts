@@ -56,7 +56,7 @@ describe.skipIf(adminUrl === undefined)('AgentProfileFactory.appendAssistantMess
         }
         return new AgentProfileFactory({
             registry: new ClientProfileRegistry(),
-            sheetsQa: capability('sheets_qa'),
+            catalog: capability('catalog'),
             tasks: capability('tasks'),
             meetings: capability('meetings'),
             vocalAi: capability('vocal-ai'),

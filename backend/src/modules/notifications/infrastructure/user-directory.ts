@@ -60,4 +60,18 @@ export class UserDirectory extends UserDirectoryPort {
         );
         return rows.map((row) => row.id);
     }
+
+    async listActiveAdminIds(): Promise<string[]> {
+        const rows = await this.transactions.executor().any(
+            sql.type(idRow)`
+                SELECT u.id
+                FROM auth_users u
+                WHERE u.is_active
+                  AND EXISTS (
+                      SELECT 1 FROM auth_user_roles r
+                      WHERE r.user_id = u.id AND r.role = 'admin')
+                ORDER BY u.id`,
+        );
+        return rows.map((row) => row.id);
+    }
 }

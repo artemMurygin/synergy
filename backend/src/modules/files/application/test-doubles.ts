@@ -41,6 +41,7 @@ export const testRetentionPolicy = (): RetentionPolicy =>
 export class FakeFilesSettings extends FilesSettingsPort {
     maxRecordingBytes = 64;
     maxDocumentBytes = 16;
+    maxImageBytes = 8;
     downloadLinkTtlSec = 300;
 }
 

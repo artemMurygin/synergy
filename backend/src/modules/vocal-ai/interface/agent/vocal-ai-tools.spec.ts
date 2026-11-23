@@ -1,73 +1,48 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { Mock } from 'vitest';
 import { AgentRunContext } from '../../../../shared/agent-capability';
-import { Call } from '../../domain/entities/call.entity';
-import { CallMetricScore } from '../../domain/entities/call-metric-score.entity';
-import { CallSummary } from '../../domain/entities/call-summary.entity';
-import { CallTag } from '../../domain/entities/call-tag.entity';
-import { CallTranscriptLine } from '../../domain/entities/call-transcript-line.entity';
+import type { AggregateCallsUseCase } from '../../application/analytics/aggregate-calls.use-case';
+import type { GetCallSectionsUseCase } from '../../application/analytics/get-call-sections.use-case';
+import type { LookupReferenceUseCase } from '../../application/analytics/lookup-reference.use-case';
+import type { SearchCallsUseCase } from '../../application/analytics/search-calls.use-case';
+import type { AggregateRow } from '../../domain/analytics/analytics-results';
+import { FilterEcho } from '../../domain/analytics/filter-echo';
+import { AnalyticsQueryTimeoutError, CallNotFoundError } from '../../domain/errors';
+import type { VocalAiGatewayPort } from '../../domain/ports/vocal-ai-gateway.port';
 import { CallId } from '../../domain/value-objects/call-id.value-object';
-import { CallNotFoundError, VocalAiRequestError } from '../../domain/errors';
-import type { GetCallDetailUseCase } from '../../application/use-cases/get-call-detail.use-case';
-import type { GetCallStatsUseCase } from '../../application/use-cases/get-call-stats.use-case';
-import type { GetCallTranscriptUseCase } from '../../application/use-cases/get-call-transcript.use-case';
-import type { ListCallsUseCase } from '../../application/use-cases/list-calls.use-case';
-import { createVocalAiTools, type VocalAiTools, type VocalAiToolsDeps } from './vocal-ai-tools';
+import { VOCAL_AI_TOOL_NAMES, createVocalAiTools, type VocalAiToolsDeps } from './vocal-ai-tools';
 
-type MockedFn<T extends (...args: never[]) => unknown> = Mock<T>;
+const echo = FilterEcho.create({ employees: ['Иванов Иван'] });
+const row = (calls: number, label = 'Иванов Иван'): AggregateRow => ({
+    dimensions: { employee: 'm1' },
+    labels: { employee: label },
+    calls,
+    measures: { avg_score_pct: 71.234 },
+});
 
-function buildCall(overrides: Partial<Parameters<typeof Call.create>[0]> = {}): Call {
-    return Call.create({
-        callId: new CallId(1),
-        projectId: 'project-1',
-        manager: 'Иванов',
-        client: 'Клиент',
-        callType: 'inbound',
-        callCreatedAt: new Date('2026-01-10T10:00:00Z'),
-        callCompletedAt: new Date('2026-01-10T10:20:00Z'),
-        scoredAt: null,
-        rescoredAt: null,
-        durationSeconds: 1200,
-        totalScore: 80,
-        maxScore: 100,
-        ...overrides,
-    });
-}
-
-interface Fixture {
-    listCalls: { execute: MockedFn<ListCallsUseCase['execute']> };
-    getCallDetail: { execute: MockedFn<GetCallDetailUseCase['execute']> };
-    getCallTranscript: { execute: MockedFn<GetCallTranscriptUseCase['execute']> };
-    getCallStats: { execute: MockedFn<GetCallStatsUseCase['execute']> };
-    tools: VocalAiTools;
-}
-
-function createFixture(): Fixture {
-    const listCalls = {
-        execute: vi
-            .fn<ListCallsUseCase['execute']>()
-            .mockResolvedValue({ calls: [], totalCount: 0, truncated: false }),
+// eslint-disable-next-line @typescript-eslint/explicit-function-return-type -- fixture shape is inferred
+function createFixture(maxChars = 12000) {
+    const lookupReference = {
+        execute: vi.fn<LookupReferenceUseCase['execute']>().mockResolvedValue([]),
     };
-    const getCallDetail = {
-        execute: vi.fn<GetCallDetailUseCase['execute']>(),
-    };
-    const getCallTranscript = {
-        execute: vi.fn<GetCallTranscriptUseCase['execute']>().mockResolvedValue([]),
-    };
-    const getCallStats = {
-        execute: vi
-            .fn<GetCallStatsUseCase['execute']>()
-            .mockResolvedValue({ callCount: 0, averageScore: null, problematicShare: 0 }),
+    const aggregateCalls = { execute: vi.fn<AggregateCallsUseCase['execute']>() };
+    const searchCalls = { execute: vi.fn<SearchCallsUseCase['execute']>() };
+    const getCallSections = { execute: vi.fn<GetCallSectionsUseCase['execute']>() };
+    // Test double: tools have no gateway dependency, so every method must stay uncalled.
+    const gateway = {
+        listCalls: vi.fn<VocalAiGatewayPort['listCalls']>(),
+        getCallDetail: vi.fn<VocalAiGatewayPort['getCallDetail']>(),
     };
     const deps: VocalAiToolsDeps = {
-        listCalls: listCalls as unknown as ListCallsUseCase,
-        getCallDetail: getCallDetail as unknown as GetCallDetailUseCase,
-        getCallTranscript: getCallTranscript as unknown as GetCallTranscriptUseCase,
-        getCallStats: getCallStats as unknown as GetCallStatsUseCase,
+        lookupReference: lookupReference as unknown as LookupReferenceUseCase,
+        aggregateCalls: aggregateCalls as unknown as AggregateCallsUseCase,
+        searchCalls: searchCalls as unknown as SearchCallsUseCase,
+        getCallSections: getCallSections as unknown as GetCallSectionsUseCase,
+        responseMaxChars: maxChars,
     };
     const ctx = AgentRunContext.create({ userId: 'me', threadId: 'thread-1' });
     const tools = createVocalAiTools(deps, ctx);
-    return { listCalls, getCallDetail, getCallTranscript, getCallStats, tools };
+    return { lookupReference, aggregateCalls, searchCalls, getCallSections, gateway, tools };
 }
 
 async function call(
@@ -78,258 +53,245 @@ async function call(
     return JSON.parse(raw as string) as Record<string, unknown>;
 }
 
+function expectNoGatewayCalls(gateway: { listCalls: Mock; getCallDetail: Mock }): void {
+    expect(gateway.listCalls).not.toHaveBeenCalled();
+    expect(gateway.getCallDetail).not.toHaveBeenCalled();
+}
+
 describe('tool contracts', () => {
-    it('exposes list_calls, get_call, get_call_transcript and get_call_stats', () => {
+    it('exposes exactly vocal_ai_lookup, vocal_ai_aggregate, vocal_ai_search_calls, vocal_ai_get_call', () => {
         const { tools } = createFixture();
-
-        expect(Object.values(tools).map((tool) => tool.name)).toEqual([
-            'list_calls',
-            'get_call',
-            'get_call_transcript',
-            'get_call_stats',
-        ]);
+        const names = Object.values(tools).map((t) => t.name);
+        expect(names.sort()).toEqual([...VOCAL_AI_TOOL_NAMES].sort());
+        expect(names).not.toContain('list_calls');
+        expect(names).not.toContain('get_call');
+        expect(names).not.toContain('get_call_transcript');
+        expect(names).not.toContain('get_call_stats');
     });
 
-    it('does not give list_calls or get_call_stats a dependency on VocalAiGatewayPort', () => {
+    it('describes the filter and gives an example in filter tools', () => {
         const { tools } = createFixture();
-
-        expect(Object.keys(tools)).toEqual([
-            'listCalls',
-            'getCall',
-            'getCallTranscript',
-            'getCallStats',
-        ]);
-        // Architectural isolation: VocalAiToolsDeps has no gateway field at all (compile-time),
-        // so neither tool can reach the gateway through its dependencies.
-        expect(tools.listCalls.name).toBe('list_calls');
-        expect(tools.getCallStats.name).toBe('get_call_stats');
+        for (const t of [tools.vocalAiAggregate, tools.vocalAiSearchCalls]) {
+            expect(t.description).toContain('projectIds');
+            expect(t.description).toContain('scorePercent');
+            expect(t.description).toContain('Пример');
+        }
+        expect(tools.vocalAiLookup.description).toContain('Пример');
+        expect(tools.vocalAiGetCall.description).toContain('Пример');
     });
 });
 
-describe('list_calls', () => {
-    it('validates filters with zod and calls only ListCallsUseCase', async () => {
-        const { listCalls, tools } = createFixture();
-        const found = buildCall();
-        listCalls.execute.mockResolvedValue({ calls: [found], totalCount: 1, truncated: false });
-
-        const result = await call(tools.listCalls, {
-            projectId: 'project-1',
-            manager: 'Иванов',
-            callDateFrom: '2026-01-01T00:00:00Z',
-            callDateTo: '2026-02-01T00:00:00Z',
-            totalScoreMin: 50,
-            totalScoreMax: 100,
-            tagId: 't-1',
-            metricId: 'm-1',
-        });
-
-        expect(listCalls.execute).toHaveBeenCalledWith({
-            projectId: 'project-1',
-            manager: 'Иванов',
-            callDateFrom: new Date('2026-01-01T00:00:00Z'),
-            callDateTo: new Date('2026-02-01T00:00:00Z'),
-            totalScoreMin: 50,
-            totalScoreMax: 100,
-            tagId: 't-1',
-            metricId: 'm-1',
-        });
-        expect(result.calls).toEqual([
-            expect.objectContaining({ callId: 1, projectId: 'project-1', manager: 'Иванов' }),
+describe('vocal_ai_lookup', () => {
+    it('returns ids the filter accepts', async () => {
+        const f = createFixture();
+        f.lookupReference.execute.mockResolvedValue([
+            { id: 'm1', name: 'Иванов Иван', kind: 'employee', extra: { calls: 12 } },
         ]);
-        expect(result.total).toBe(1);
-        expect(result.truncated).toBe(false);
+        const result = await call(f.tools.vocalAiLookup, { kind: 'employee', query: 'Иванов' });
+        expect(f.lookupReference.execute).toHaveBeenCalledWith('employee', 'Иванов', undefined);
+        expect(result.items).toEqual([{ id: 'm1', name: 'Иванов Иван', calls: 12 }]);
+        expectNoGatewayCalls(f.gateway);
     });
 
-    it('returns an empty list without error when nothing matches', async () => {
-        const { tools } = createFixture();
-
-        const result = await call(tools.listCalls, {});
-
-        expect(result.calls).toEqual([]);
-        expect(result.total).toBe(0);
-    });
-
-    it('passes limit/offset to the use case and returns the real total, not the page length', async () => {
-        const { listCalls, tools } = createFixture();
-        const found = buildCall();
-        listCalls.execute.mockResolvedValue({ calls: [found], totalCount: 42, truncated: true });
-
-        const result = await call(tools.listCalls, { limit: 1, offset: 10 });
-
-        expect(listCalls.execute).toHaveBeenCalledWith({ limit: 1, offset: 10 });
-        expect(result.calls).toHaveLength(1);
-        expect(result.total).toBe(42);
-        expect(result.truncated).toBe(true);
-    });
-
-    it('rejects an invalid date filter instead of calling the use case', async () => {
-        const { listCalls, tools } = createFixture();
-
-        const result = await call(tools.listCalls, { callDateFrom: 'завтра' });
-
-        expect(listCalls.execute).not.toHaveBeenCalled();
-        expect(typeof result.error).toBe('string');
+    it('turns invalid input into readable text without throwing', async () => {
+        const f = createFixture();
+        const result = await call(f.tools.vocalAiLookup, { kind: 'person', query: 'x' });
+        expect(result.error).toContain('kind');
+        expect(result.error).toContain('employee');
+        expect(f.lookupReference.execute).not.toHaveBeenCalled();
     });
 });
 
-describe('get_call', () => {
-    it('returns metrics, tags, summaries and score of a known call', async () => {
-        const { getCallDetail, tools } = createFixture();
-        getCallDetail.execute.mockResolvedValue({
-            callId: new CallId(42),
-            projectId: 'project-1',
-            manager: 'Иванов',
-            client: 'Клиент',
-            callType: 'inbound',
-            totalScore: 80,
-            maxScore: 100,
-            metricScores: [
-                new CallMetricScore({
-                    callId: 42,
-                    metricId: 'm-1',
-                    metricTitle: 'Приветствие',
-                    scoreValue: 5,
-                    maxScore: 5,
-                    reason: null,
-                    recommendations: null,
-                    isException: false,
-                }),
-            ],
-            tags: [
-                new CallTag({
-                    callId: 42,
-                    tagId: 't-1',
-                    tagTitle: 'Жалоба',
-                    value: 'да',
-                    valueDescription: null,
-                }),
-            ],
-            summaries: [
-                new CallSummary({ callId: 42, summaryTitle: 'Итог', summaryText: 'Текст' }),
-            ],
+describe('vocal_ai_aggregate', () => {
+    it('calls the use case and returns rows, totals, totalRows and echo', async () => {
+        const f = createFixture();
+        f.aggregateCalls.execute.mockResolvedValue({
+            kind: 'ok',
+            rows: [row(5)],
+            totals: row(5, 'Итого'),
+            totalRows: 1,
+            unsupportedProblemRuleProjects: [],
+            echo,
         });
-
-        const result = await call(tools.getCall, { callId: 42 });
-
-        expect(getCallDetail.execute).toHaveBeenCalledWith(new CallId(42));
-        expect(result.found).toBe(true);
-        expect(result.call).toMatchObject({
-            callId: 42,
-            projectId: 'project-1',
-            manager: 'Иванов',
-            totalScore: 80,
-            maxScore: 100,
-        });
-        expect((result.call as { metricScores: unknown[] }).metricScores).toHaveLength(1);
-        expect((result.call as { tags: unknown[] }).tags).toHaveLength(1);
-        expect((result.call as { summaries: unknown[] }).summaries).toHaveLength(1);
-        expect(result.call).not.toHaveProperty('transcript');
-    });
-
-    it('returns a readable error for an unknown call without throwing', async () => {
-        const { getCallDetail, tools } = createFixture();
-        getCallDetail.execute.mockRejectedValue(new CallNotFoundError(new CallId(999)));
-
-        const result = await call(tools.getCall, { callId: 999 });
-
-        expect(result.found).toBe(false);
-        expect(typeof result.error).toBe('string');
-        expect(String(result.error)).toMatch(/не найден/i);
-    });
-
-    it('rejects a non-positive callId instead of calling the use case', async () => {
-        const { getCallDetail, tools } = createFixture();
-
-        const result = await call(tools.getCall, { callId: -1 });
-
-        expect(getCallDetail.execute).not.toHaveBeenCalled();
-        expect(result.found).toBe(false);
-        expect(typeof result.error).toBe('string');
-    });
-});
-
-describe('get_call_transcript', () => {
-    it('returns transcript lines through GetCallTranscriptUseCase', async () => {
-        const { getCallTranscript, tools } = createFixture();
-        const line = new CallTranscriptLine({
-            callId: 42,
-            lineIndex: 0,
-            speakerName: 'Иванов',
-            speakerRole: 'manager',
-            startTimeSeconds: 0,
-            endTimeSeconds: 3,
-            text: 'Здравствуйте',
-        });
-        getCallTranscript.execute.mockResolvedValue([line]);
-
-        const result = await call(tools.getCallTranscript, { callId: 42 });
-
-        expect(getCallTranscript.execute).toHaveBeenCalledWith(new CallId(42));
-        expect(result.lines).toEqual([
-            {
-                speakerName: 'Иванов',
-                speakerRole: 'manager',
-                startTimeSeconds: 0,
-                endTimeSeconds: 3,
-                text: 'Здравствуйте',
+        const result = await call(f.tools.vocalAiAggregate, {
+            filter: {
+                employees: ['Иванов Иван'],
+                period: { from: '2026-01-01', to: '2026-01-31' },
             },
-        ]);
+            groupBy: ['employee'],
+            measures: ['calls', 'avg_score_pct'],
+        });
+        const [input, spec] = f.aggregateCalls.execute.mock.calls[0];
+        expect(input.employees).toEqual(['Иванов Иван']);
+        expect(input.period?.from).toBeInstanceOf(Date);
+        expect(spec.groupBy).toEqual(['employee']);
+        expect(result.totalRows).toBe(1);
+        expect((result.rows as unknown[]).length).toBe(1);
+        expect(result.totals).toBeDefined();
+        expect(result.echo).toEqual({ employees: ['Иванов Иван'] });
+        expect(JSON.stringify(result)).toContain('71.2');
+        expectNoGatewayCalls(f.gateway);
     });
 
-    it('returns a readable error for an unknown call', async () => {
-        const { getCallTranscript, tools } = createFixture();
-        getCallTranscript.execute.mockRejectedValue(new CallNotFoundError(new CallId(999)));
-
-        const result = await call(tools.getCallTranscript, { callId: 999 });
-
-        expect(result.found).toBe(false);
-        expect(String(result.error)).toMatch(/не найден/i);
+    it('fits the response into the char budget and flags truncation', async () => {
+        const f = createFixture(800);
+        const rows = Array.from({ length: 200 }, (_, i) => row(i, `Сотрудник ${String(i)}`));
+        f.aggregateCalls.execute.mockResolvedValue({
+            kind: 'ok',
+            rows,
+            totals: row(1, 'Итого'),
+            totalRows: 200,
+            unsupportedProblemRuleProjects: [],
+            echo,
+        });
+        const raw = (await f.tools.vocalAiAggregate.invoke({
+            groupBy: ['employee'],
+        } as never)) as string;
+        expect(raw.length).toBeLessThanOrEqual(800);
+        const parsed = JSON.parse(raw) as Record<string, unknown>;
+        expect(parsed.truncated).toBe(true);
+        expect(parsed.total).toBe(200);
     });
 
-    it('returns a readable error instead of throwing when the lazy fetch from VocalAI fails', async () => {
-        const { getCallTranscript, tools } = createFixture();
-        getCallTranscript.execute.mockRejectedValue(
-            new VocalAiRequestError('VocalAI listCalls failed with HTTP 503'),
-        );
+    it('returns ambiguous candidates as text and does not fail', async () => {
+        const f = createFixture();
+        f.aggregateCalls.execute.mockResolvedValue({
+            kind: 'ambiguous',
+            name: 'Иванов',
+            candidates: [
+                { key: 'a', fullName: 'Иванов Иван', managerId: 'm1', projects: [], calls: 3 },
+                { key: 'b', fullName: 'Иванов Пётр', managerId: 'm2', projects: [], calls: 4 },
+            ],
+        });
+        const result = await call(f.tools.vocalAiAggregate, { filter: { employees: ['Иванов'] } });
+        expect(result.status).toBe('ambiguous');
+        expect(result.candidates).toHaveLength(2);
+        expect(String(result.message)).toContain('Иванов');
+    });
 
-        const result = await call(tools.getCallTranscript, { callId: 42 });
+    it('returns not_found and org_structure_missing as readable answers', async () => {
+        const f = createFixture();
+        f.aggregateCalls.execute.mockResolvedValueOnce({
+            kind: 'not_found',
+            what: 'сотрудник',
+            values: ['Ку'],
+        });
+        const notFound = await call(f.tools.vocalAiAggregate, { filter: { employees: ['Ку'] } });
+        expect(notFound.status).toBe('not_found');
+        expect(notFound.values).toEqual(['Ку']);
 
-        expect(result.found).toBe(false);
-        expect(typeof result.error).toBe('string');
+        f.aggregateCalls.execute.mockResolvedValueOnce({ kind: 'org_structure_missing' });
+        const missing = await call(f.tools.vocalAiAggregate, { groupBy: ['department'] });
+        expect(missing.status).toBe('org_structure_missing');
+        expect(String(missing.message)).toContain('Оргструктура не загружена');
+    });
+
+    it('turns timeout into a hint to narrow the query', async () => {
+        const f = createFixture();
+        f.aggregateCalls.execute.mockRejectedValue(new AnalyticsQueryTimeoutError());
+        const result = await call(f.tools.vocalAiAggregate, {});
+        expect(String(result.error)).toContain('слишком тяжёлый');
+    });
+
+    it('rejects an incompatible measure with the domain text, no use case call', async () => {
+        const f = createFixture();
+        const result = await call(f.tools.vocalAiAggregate, { measures: ['metric_avg_pct'] });
+        expect(String(result.error)).toContain('Неподходящий показатель');
+        expect(f.aggregateCalls.execute).not.toHaveBeenCalled();
+    });
+
+    it('rejects an extra field with a hint', async () => {
+        const f = createFixture();
+        const result = await call(f.tools.vocalAiAggregate, { filter: { manager: 'Иванов' } });
+        expect(String(result.error)).toContain('лишнее поле');
+        expect(f.aggregateCalls.execute).not.toHaveBeenCalled();
     });
 });
 
-describe('get_call_stats', () => {
-    it('calls GetCallStatsUseCase with the same filter shape as list_calls', async () => {
-        const { getCallStats, tools } = createFixture();
-        getCallStats.execute.mockResolvedValue({
-            callCount: 5,
-            averageScore: 72.5,
-            problematicShare: 0.2,
+describe('vocal_ai_search_calls', () => {
+    it('returns calls, total and echo', async () => {
+        const f = createFixture();
+        f.searchCalls.execute.mockResolvedValue({
+            kind: 'ok',
+            calls: [
+                {
+                    id: '10',
+                    callCreatedAt: '2026-01-10T10:00:00.000Z',
+                    employee: 'Иванов Иван',
+                    projectId: 'p1',
+                    projectTitle: 'Проект',
+                    scorePercent: 80,
+                    durationSeconds: 120,
+                    problem: false,
+                    snippets: [{ source: 'transcript', text: 'скидка' }],
+                },
+            ],
+            total: 41,
+            echo,
         });
-
-        const result = await call(tools.getCallStats, {
-            manager: 'Иванов',
-            callDateFrom: '2026-01-01T00:00:00Z',
+        const result = await call(f.tools.vocalAiSearchCalls, {
+            filter: { text: { query: 'скидка', in: ['transcript'] } },
+            limit: 20,
         });
-
-        expect(getCallStats.execute).toHaveBeenCalledWith({
-            manager: 'Иванов',
-            callDateFrom: new Date('2026-01-01T00:00:00Z'),
-        });
-        expect(result).toEqual({
-            callCount: 5,
-            averageScore: 72.5,
-            problematicShare: 0.2,
-        });
+        const calls = result.calls as Record<string, unknown>[];
+        expect(calls[0]).toMatchObject({ id: '10', employee: 'Иванов Иван', scorePct: 80 });
+        expect(calls[0]).not.toHaveProperty('client');
+        expect(result.total).toBe(41);
+        expect(result.echo).toBeDefined();
+        expectNoGatewayCalls(f.gateway);
     });
 
-    it('rejects an invalid date filter instead of calling the use case', async () => {
-        const { getCallStats, tools } = createFixture();
+    it('rejects limit above 100', async () => {
+        const f = createFixture();
+        const result = await call(f.tools.vocalAiSearchCalls, { limit: 101 });
+        expect(String(result.error)).toContain('limit');
+        expect(f.searchCalls.execute).not.toHaveBeenCalled();
+    });
 
-        const result = await call(tools.getCallStats, { callDateTo: 'вчера' });
+    it('does not fail on ambiguous', async () => {
+        const f = createFixture();
+        f.searchCalls.execute.mockResolvedValue({ kind: 'ambiguous', name: 'Ив', candidates: [] });
+        expect(
+            (await call(f.tools.vocalAiSearchCalls, { filter: { employees: ['Ив'] } })).status,
+        ).toBe('ambiguous');
+    });
+});
 
-        expect(getCallStats.execute).not.toHaveBeenCalled();
-        expect(typeof result.error).toBe('string');
+describe('vocal_ai_get_call', () => {
+    it('returns requested sections and not_loaded transcript', async () => {
+        const f = createFixture();
+        f.getCallSections.execute.mockResolvedValue({
+            callId: '5',
+            sections: { main: { projectId: 'p1' } },
+            transcript: 'not_loaded',
+        });
+        const result = await call(f.tools.vocalAiGetCall, {
+            callId: 5,
+            sections: ['main', 'transcript'],
+        });
+        const [callId, spec] = f.getCallSections.execute.mock.calls[0];
+        expect(callId).toEqual(new CallId(5));
+        expect(spec.sections).toEqual(['main', 'transcript']);
+        expect(result).toMatchObject({ found: true, transcript: 'not_loaded' });
+        expectNoGatewayCalls(f.gateway);
+    });
+
+    it('turns CallNotFoundError into found=false text', async () => {
+        const f = createFixture();
+        f.getCallSections.execute.mockRejectedValue(new CallNotFoundError(new CallId(9)));
+        const result = await call(f.tools.vocalAiGetCall, { callId: 9 });
+        expect(result.found).toBe(false);
+        expect(String(result.error)).toContain('не найден');
+    });
+
+    it('rejects around_metric without metricId as readable error', async () => {
+        const f = createFixture();
+        const result = await call(f.tools.vocalAiGetCall, {
+            callId: 1,
+            sections: ['transcript'],
+            transcript: { mode: 'around_metric' },
+        });
+        expect(String(result.error)).toContain('metricId');
+        expect(f.getCallSections.execute).not.toHaveBeenCalled();
     });
 });

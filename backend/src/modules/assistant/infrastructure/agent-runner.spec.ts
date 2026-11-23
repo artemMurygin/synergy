@@ -454,8 +454,8 @@ describe('AgentRunner: userId reaches a subagent tool (design D4)', () => {
             { now: () => new Date('2026-11-11T09:00:00.000Z') },
             TASKS_AGENT_SKILLS_DIR,
         );
-        const sheetsQa: AgentCapability = {
-            name: 'sheets_qa',
+        const catalog: AgentCapability = {
+            name: 'catalog',
             description: 'Цены',
             mode: 'isolated',
             buildAgent: () => createAgent({ model: fakeModel(), tools: [] }),
@@ -488,7 +488,7 @@ describe('AgentRunner: userId reaches a subagent tool (design D4)', () => {
             .respond(new AIMessage('Поставил задачу'));
         const profiles = new AgentProfileFactory({
             registry: new ClientProfileRegistry(),
-            sheetsQa,
+            catalog,
             tasks,
             meetings,
             vocalAi,

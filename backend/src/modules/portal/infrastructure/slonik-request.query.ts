@@ -5,7 +5,11 @@ import { formatFullName } from '../../../shared/people/full-name';
 import { TransactionRunnerPort } from '../../../database/postgres/transaction-runner.port';
 import { Frequency } from '../domain/frequency';
 import type { Page, PageRequest } from '../domain/ports/page';
-import { RequestQuery, type RequestView } from '../domain/ports/request-query.port';
+import {
+    RequestQuery,
+    type LinkedRequestView,
+    type RequestView,
+} from '../domain/ports/request-query.port';
 import { RequestDecision } from '../domain/request-decision';
 import { RequestStatusPolicy } from '../domain/request-status-policy';
 import { SkillStatus } from '../domain/skill-status';
@@ -19,7 +23,7 @@ const viewRow = z.object({
     author_first_name: z.string().nullable(),
     author_middle_name: z.string().nullable(),
     title: z.string(),
-    description: z.string(),
+    current_process: z.string(),
     frequency_count: z.number(),
     frequency_period: z.string(),
     minutes_per_run: z.number(),
@@ -38,19 +42,56 @@ const viewRow = z.object({
     skill_status: z.string().nullable(),
     reject_reason: z.string().nullable(),
     created_at: z.number(),
+    desired_outcome: z.string().nullable(),
+    data_sources: z.string().nullable(),
+    company_benefit: z.string().nullable(),
+    prior_usage_used: z.boolean().nullable(),
+    prior_usage_details: z.string().nullable(),
+    attachments: z.array(
+        z.object({
+            fileId: z.string(),
+            name: z.string(),
+            mediaType: z.string(),
+            kind: z.enum(['document', 'image']),
+            sizeBytes: z.coerce.number(),
+            status: z.enum(['active', 'deleted']),
+        }),
+    ),
+});
+
+const linkedRow = z.object({
+    id: z.string(),
+    title: z.string(),
+    author_id: z.string(),
+    author_login: z.string(),
+    author_last_name: z.string().nullable(),
+    author_first_name: z.string().nullable(),
+    author_middle_name: z.string().nullable(),
+    created_at: z.number(),
 });
 
 const SELECT_VIEW = sql.fragment`
     SELECT r.id, r.author_id, u.login AS author_login,
            p.last_name AS author_last_name, p.first_name AS author_first_name,
-           p.middle_name AS author_middle_name, r.title, r.description,
+           p.middle_name AS author_middle_name, r.title, r.current_process,
            r.frequency_count, r.frequency_period, r.minutes_per_run, r.people_count,
            r.decision, r.reviewer_id, rv.login AS reviewer_login,
            rp.last_name AS reviewer_last_name, rp.first_name AS reviewer_first_name,
            rp.middle_name AS reviewer_middle_name, r.effort_hours,
            ${millis('r.taken_at', 'taken_at')}, r.skill_id, s.name AS skill_name, s.description AS skill_description,
            s.status AS skill_status, r.reject_reason,
-           ${millis('r.created_at', 'created_at')}
+           ${millis('r.created_at', 'created_at')},
+           r.desired_outcome, r.data_sources, r.company_benefit,
+           r.prior_usage_used, r.prior_usage_details,
+           COALESCE((
+               SELECT json_agg(json_build_object(
+                          'fileId', f.id, 'name', f.original_name, 'mediaType', f.media_type,
+                          'kind', f.kind, 'sizeBytes', f.size_bytes, 'status', f.status
+                      ) ORDER BY a.position)
+                 FROM portal_request_attachments a
+                 JOIN stored_file f ON f.id = a.file_id
+                WHERE a.request_id = r.id
+           ), '[]'::json) AS attachments
     FROM portal_requests r
     JOIN auth_users u ON u.id = r.author_id
     LEFT JOIN auth_user_profiles p ON p.user_id = r.author_id
@@ -107,7 +148,15 @@ function toView(raw: unknown): RequestView {
             row.author_login,
         ),
         title: row.title,
-        description: row.description,
+        currentProcess: row.current_process,
+        desiredOutcome: row.desired_outcome,
+        dataSources: row.data_sources,
+        companyBenefit: row.company_benefit,
+        priorUsage:
+            row.prior_usage_used === null
+                ? null
+                : { used: row.prior_usage_used, details: row.prior_usage_details },
+        attachments: row.attachments,
         frequency: { count: frequency.count, period: frequency.period },
         minutesPerRun: row.minutes_per_run,
         peopleCount: row.people_count,
@@ -164,6 +213,36 @@ export class SlonikRequestQuery extends RequestQuery {
         const row = await this.transactions.executor().maybeOne(sql.unsafe`
             ${SELECT_VIEW} WHERE r.id = ${id}`);
         return row === null ? null : toView(row);
+    }
+
+    async listLinkedToSkill(skillId: string): Promise<LinkedRequestView[]> {
+        const rows = await this.transactions.executor().any(sql.type(linkedRow)`
+            SELECT r.id, r.title, r.author_id, u.login AS author_login,
+                   p.last_name AS author_last_name, p.first_name AS author_first_name,
+                   p.middle_name AS author_middle_name,
+                   ${millis('r.created_at', 'created_at')}
+              FROM portal_requests r
+              JOIN auth_users u ON u.id = r.author_id
+              LEFT JOIN auth_user_profiles p ON p.user_id = r.author_id
+             WHERE r.skill_id = ${skillId} AND r.decision = 'accepted'
+             ORDER BY r.created_at DESC, r.id DESC`);
+        return rows.map((row) => ({
+            id: row.id,
+            title: row.title,
+            author: {
+                id: row.author_id,
+                login: row.author_login,
+                fullName: formatFullName(
+                    {
+                        lastName: row.author_last_name,
+                        firstName: row.author_first_name,
+                        middleName: row.author_middle_name,
+                    },
+                    row.author_login,
+                ),
+            },
+            createdAt: new Date(row.created_at),
+        }));
     }
 
     private async list(

@@ -3,18 +3,27 @@ import { z } from 'zod'
 import {
   agentSchema,
   archiveSchema,
+  downloadLinkSchema,
+  storedFileSchema,
   catalogSchema,
   pageSchema,
   profileSchema,
   requestSchema,
   roleSchema,
-  skillSchema
+  skillDetailSchema,
+  skillSchema,
+  skillsByAgentSchema
 } from './index'
 
 const request = {
   id: 'r1',
   title: 'Сверка актов',
-  description: 'Сверяю акты вручную',
+  currentProcess: 'Сверяю акты вручную',
+  desiredOutcome: null,
+  dataSources: null,
+  companyBenefit: null,
+  priorUsage: null,
+  attachments: [],
   frequency: { count: 5, period: 'week' },
   minutesPerRun: 20,
   peopleCount: 3,
@@ -27,6 +36,43 @@ const request = {
   skill: null,
   createdAt: '2026-01-01T00:00:00.000Z'
 }
+
+describe('requestSchema (form v2)', () => {
+  const attachment = { fileId: 'f1', name: 'акты.xlsx', mediaType: 'application/vnd.ms-excel', kind: 'document', sizeBytes: 10, status: 'active' }
+
+  it('parses v2 fields and attachments', () => {
+    const parsed = requestSchema.parse({
+      ...request,
+      desiredOutcome: 'Результат',
+      dataSources: '1С',
+      companyBenefit: 'Выгода',
+      priorUsage: { used: true, details: 'Макросы' },
+      attachments: [attachment, { ...attachment, fileId: 'f2', kind: 'image', status: 'deleted' }]
+    })
+    expect(parsed.priorUsage).toEqual({ used: true, details: 'Макросы' })
+    expect(parsed.attachments).toHaveLength(2)
+  })
+
+  it('rejects a response with description instead of currentProcess', () => {
+    const { currentProcess: _c, ...rest } = request
+    expect(requestSchema.safeParse({ ...rest, description: 'Сверяю' }).success).toBe(false)
+  })
+
+  it('rejects an attachment of kind recording', () => {
+    expect(requestSchema.safeParse({ ...request, attachments: [{ ...attachment, kind: 'recording' }] }).success).toBe(false)
+  })
+})
+
+describe('downloadLinkSchema and storedFileSchema', () => {
+  it('parses a download link', () => {
+    expect(downloadLinkSchema.parse({ url: 'http://x/y', expiresAt: '2026-01-01T00:00:00.000Z' }).url).toBe('http://x/y')
+  })
+
+  it('parses a stored file and tolerates extra fields', () => {
+    const parsed = storedFileSchema.parse({ id: 'f1', name: 'a.png', mediaType: 'image/png', kind: 'image', sizeBytes: 5, status: 'active', extra: 1 })
+    expect(parsed.kind).toBe('image')
+  })
+})
 
 describe('requestSchema', () => {
   it('parses a new request without reviewer', () => {
@@ -131,7 +177,12 @@ describe('request status with rework', () => {
     const request = {
       id: 'r1',
       title: 't',
-      description: '',
+      currentProcess: '',
+      desiredOutcome: null,
+      dataSources: null,
+      companyBenefit: null,
+      priorUsage: null,
+      attachments: [],
       frequency: { count: 1, period: 'day' },
       minutesPerRun: 1,
       peopleCount: 1,
@@ -281,5 +332,45 @@ describe('pageSchema', () => {
   })
   it('rejects a page without total', () => {
     expect(schema.safeParse({ items: [], limit: 20, page: 0 }).success).toBe(false)
+  })
+})
+
+describe('skillDetailSchema', () => {
+  const skill = {
+    id: 's1',
+    name: 'Сверка',
+    description: '',
+    status: 'planned',
+    agent: { id: 'a1', name: 'Ассистент' },
+    requestsCount: 1,
+    createdAt: '2026-01-01T00:00:00.000Z',
+    statusChangedAt: '2026-01-02T00:00:00.000Z',
+    nextStatuses: ['in_dev'],
+    archivedAt: null,
+    products: [{ id: 'p1', slug: 'manager', name: 'Manager' }]
+  }
+  const linked = { id: 'r1', title: 'Заявка', author: { id: 'u1', login: 'anna', fullName: 'Иванова Анна' }, createdAt: '2026-01-01T00:00:00.000Z' }
+
+  it('parses requests as an array or null', () => {
+    expect(skillDetailSchema.parse({ ...skill, requests: [linked] }).requests).toEqual([linked])
+    expect(skillDetailSchema.parse({ ...skill, requests: null }).requests).toBeNull()
+  })
+
+  it('rejects a response without the requests field', () => {
+    expect(skillDetailSchema.safeParse(skill).success).toBe(false)
+  })
+
+  it('rejects an invalid request date', () => {
+    expect(skillDetailSchema.safeParse({ ...skill, requests: [{ ...linked, createdAt: 'вчера' }] }).success).toBe(false)
+  })
+})
+
+describe('skillsByAgentSchema', () => {
+  it('rejects a group without the agent', () => {
+    expect(skillsByAgentSchema.safeParse({ groups: [{ products: [], skills: [] }], total: 0 }).success).toBe(false)
+  })
+
+  it('parses empty groups', () => {
+    expect(skillsByAgentSchema.parse({ groups: [], total: 0 })).toEqual({ groups: [], total: 0 })
   })
 })

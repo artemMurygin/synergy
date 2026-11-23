@@ -1,6 +1,11 @@
 import { Readable } from 'node:stream';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { FileGoneError, FileTooLargeError, UnsupportedMediaTypeError } from '../domain/errors';
+import {
+    FileGoneError,
+    FilePinnedError,
+    FileTooLargeError,
+    UnsupportedMediaTypeError,
+} from '../domain/errors';
 import { FileDeletedEvent } from '../domain/events/file-deleted.event';
 import { FileUploadedEvent } from '../domain/events/file-uploaded.event';
 import type { StoredFile } from '../domain/stored-file';
@@ -160,6 +165,56 @@ describe('files use cases', () => {
             });
             expect(view.sizeBytes).toBe(settings.maxDocumentBytes + 1);
             expect(storage.put.mock.calls[1]?.[1].maxBytes).toBe(settings.maxRecordingBytes);
+        });
+
+        it('stores an image within its limit as kind image with the document expiry', async () => {
+            detector.mime = 'image/png';
+
+            const view = await upload.execute({
+                ownerId: OWNER,
+                fileName: 'схема.png',
+                stream: streamOf('12345678'),
+            });
+
+            expect(view).toMatchObject({
+                mediaType: 'image/png',
+                kind: 'image',
+                sizeBytes: 8,
+                awaitingProcessing: false,
+                expiresAt: new Date(NOW.getTime() + 30 * DAY),
+            });
+            expect(storage.put.mock.calls[0]?.[1].maxBytes).toBe(settings.maxImageBytes);
+        });
+
+        it('rejects an image over its limit and deletes the partial object (413)', async () => {
+            detector.mime = 'image/jpeg';
+
+            await expect(
+                upload.execute({
+                    ownerId: OWNER,
+                    fileName: 'big.jpg',
+                    stream: streamOf('x'.repeat(settings.maxImageBytes + 1)),
+                }),
+            ).rejects.toBeInstanceOf(FileTooLargeError);
+            // Частичный объект убирает само хранилище (как у документа).
+            expect(storage.objects.size).toBe(0);
+            expect(files.byId.size).toBe(0);
+        });
+
+        it('still accepts a 30 MB document under the 50 MB limit', async () => {
+            settings.maxDocumentBytes = 50 * 1024 * 1024;
+            settings.maxImageBytes = 20 * 1024 * 1024;
+            detector.mime = 'application/pdf';
+            const size = 30 * 1024 * 1024;
+
+            const view = await upload.execute({
+                ownerId: OWNER,
+                fileName: 'big.pdf',
+                stream: streamOf('x'.repeat(size)),
+            });
+
+            expect(view.sizeBytes).toBe(size);
+            expect(view.kind).toBe('document');
         });
 
         it('rejects an unsupported type before writing to storage (415)', async () => {
@@ -355,6 +410,19 @@ describe('files use cases', () => {
             if (!(event instanceof FileDeletedEvent)) return;
             expect(event.cause).toBe('owner');
             expect(events.publishedInTransaction).toEqual([true]);
+        });
+
+        it('refuses to delete a pinned file and keeps the object', async () => {
+            const file = await seed();
+            file.pin(NOW);
+            storage.delete.mockClear();
+
+            await expect(
+                deleteFile.execute({ ownerId: OWNER, fileId: file.id }),
+            ).rejects.toBeInstanceOf(FilePinnedError);
+            expect(storage.delete).not.toHaveBeenCalled();
+            expect(storage.objects.has(file.storageKey)).toBe(true);
+            expect(files.byId.get(file.id)?.status).toBe('active');
         });
 
         it('keeps the file active when deleting the object fails', async () => {

@@ -44,7 +44,7 @@ describe.skipIf(adminUrl === undefined)('036_portal_request_comments migration',
             (
                 await query(
                     `INSERT INTO portal_requests
-                        (author_id, title, description, frequency_count, frequency_period, minutes_per_run, people_count, decision)
+                        (author_id, title, current_process, frequency_count, frequency_period, minutes_per_run, people_count, decision)
                      VALUES ($1, 'Т', 'О', 1, 'day', 1, 1, 'new') RETURNING id`,
                     [userId],
                 )

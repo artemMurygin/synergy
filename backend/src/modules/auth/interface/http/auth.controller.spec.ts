@@ -12,6 +12,17 @@ import { LoginThrottler, LoginThrottlerLimits } from '../../application/login-th
 import { LoginUseCase } from '../../application/login.use-case';
 import { LogoutUseCase } from '../../application/logout.use-case';
 import { RefreshSessionUseCase } from '../../application/refresh-session.use-case';
+import { SubmitPasswordResetRequestUseCase } from '../../application/submit-password-reset-request.use-case';
+import {
+    FakePasswordResetRequests,
+    FakeUsers,
+    NOW,
+    fakeClock,
+    fakeTx,
+} from '../../application/test-doubles';
+import { Login } from '../../domain/login';
+import { PasswordHash } from '../../domain/password-hash';
+import { User } from '../../domain/user';
 import {
     InvalidCredentialsError,
     InvalidRefreshTokenError,
@@ -31,6 +42,7 @@ import { AllowPendingPasswordChange, Public } from './decorators';
 import { JwtAuthGuard } from './jwt-auth.guard';
 import { LoginThrottlerGuard } from './login-throttler.guard';
 import { OriginGuard } from './origin.guard';
+import { PasswordResetThrottlerGuard } from './password-reset-throttler.guard';
 import { PasswordChangeGuard } from './password-change.guard';
 import { RefreshCookieService } from './refresh-cookie.service';
 import { InMemoryLoginAttemptStore } from './testing/in-memory-login-attempt-store';
@@ -65,7 +77,37 @@ const logout = { execute: vi.fn() };
 const changePassword = { execute: vi.fn() };
 const currentUser = { execute: vi.fn() };
 const store = new InMemoryLoginAttemptStore();
-const fakeLogger = { setContext: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() };
+const resetUsers = new FakeUsers();
+const resetRequests = new FakePasswordResetRequests();
+const resetEvents = { publish: vi.fn(() => Promise.resolve()) };
+const submitReset = new SubmitPasswordResetRequestUseCase(
+    resetUsers,
+    resetRequests,
+    fakeTx,
+    resetEvents,
+    fakeClock,
+);
+const addResetUser = (id: string, active = true): void => {
+    resetUsers.byId.set(
+        id,
+        User.restore({
+            id,
+            login: Login.of(id),
+            passwordHash: PasswordHash.of('h'),
+            mustChangePassword: false,
+            isActive: active,
+            createdAt: NOW,
+            passwordChangedAt: NOW,
+        }),
+    );
+};
+const fakeLogger = {
+    setContext: vi.fn(),
+    info: vi.fn(),
+    warn: vi.fn(),
+    error: vi.fn(),
+    debug: vi.fn(),
+};
 
 describe('AuthController', () => {
     let app: INestApplication;
@@ -96,6 +138,8 @@ describe('AuthController', () => {
                 { provide: LoginAttemptStore, useValue: store },
                 LoginThrottler,
                 LoginThrottlerGuard,
+                PasswordResetThrottlerGuard,
+                { provide: SubmitPasswordResetRequestUseCase, useValue: submitReset },
                 OriginGuard,
                 RefreshCookieService,
                 { provide: APP_GUARD, useClass: JwtAuthGuard },
@@ -118,6 +162,10 @@ describe('AuthController', () => {
     beforeEach(() => {
         vi.resetAllMocks();
         store.reset();
+        resetUsers.byId.clear();
+        resetRequests.byId.clear();
+        addResetUser('anna');
+        addResetUser('gone', false);
         login.execute.mockResolvedValue(pair);
         refresh.execute.mockResolvedValue({ ...pair, refresh: 'refresh-2' });
         logout.execute.mockResolvedValue(undefined);
@@ -244,6 +292,139 @@ describe('AuthController', () => {
 
             expect(login.execute).toHaveBeenCalledTimes(2);
             expect(responses.filter((r) => r.status === 429)).toHaveLength(10);
+        });
+    });
+
+    describe('POST /auth/password-reset-requests', () => {
+        const path = '/auth/password-reset-requests';
+        const headersOf = (response: Response): Record<string, string> => {
+            const entries = [...response.headers.entries()].filter(
+                ([name]) => !['date', 'etag', 'x-request-id', 'x-correlation-id'].includes(name),
+            );
+            return Object.fromEntries(entries);
+        };
+
+        it('answers 202 accepted and records the request of an existing login', async () => {
+            const response = await call('POST', path, { body: { login: 'anna', comment: 'help' } });
+
+            expect(response.status).toBe(202);
+            expect(await response.json()).toEqual({ status: 'accepted' });
+            expect(resetRequests.byId.size).toBe(1);
+            expect(resetEvents.publish).toHaveBeenCalledTimes(1);
+        });
+
+        it('logs only the fact of the request, neither the login nor the comment', async () => {
+            fakeLogger.info.mockClear();
+
+            await call('POST', path, { body: { login: 'anna', comment: 'secret-note' } });
+
+            expect(fakeLogger.info).toHaveBeenCalledWith({}, 'Password reset request received');
+            const logged = JSON.stringify(fakeLogger.info.mock.calls);
+            expect(logged).not.toContain('anna');
+            expect(logged).not.toContain('secret-note');
+        });
+
+        it('answers an existing, unknown and dismissed login identically', async () => {
+            const seen: { status: number; body: unknown; headers: Record<string, string> }[] = [];
+            for (const name of ['anna', 'nobody', 'gone']) {
+                store.reset();
+                const response = await call('POST', path, { body: { login: name } });
+                seen.push({
+                    status: response.status,
+                    headers: headersOf(response),
+                    body: await response.json(),
+                });
+            }
+
+            expect(seen[0]).toEqual({
+                status: 202,
+                body: { status: 'accepted' },
+                headers: seen[0].headers,
+            });
+            expect(seen[1]).toEqual(seen[0]);
+            expect(seen[2]).toEqual(seen[0]);
+            expect(resetRequests.byId.size).toBe(1);
+        });
+
+        it('does not need a token', async () => {
+            const response = await call('POST', path, { body: { login: 'anna' } });
+            expect(response.status).toBe(202);
+        });
+
+        it.each([
+            ['an empty login', { login: '' }],
+            ['a blank login', { login: '   ' }],
+            ['a missing login', {}],
+            ['a login over 64 characters', { login: 'a'.repeat(65) }],
+            ['a comment over 500 characters', { login: 'anna', comment: 'x'.repeat(501) }],
+            [
+                'a comment over 500 characters after trimming',
+                { login: 'anna', comment: `  ${'x'.repeat(501)}  ` },
+            ],
+        ])('rejects %s with 400', async (_name, body) => {
+            const response = await call('POST', path, { body });
+
+            expect(response.status).toBe(400);
+            expect(resetRequests.byId.size).toBe(0);
+        });
+
+        it('accepts a comment of exactly 500 characters', async () => {
+            const response = await call('POST', path, {
+                body: { login: 'anna', comment: 'x'.repeat(500) },
+            });
+            expect(response.status).toBe(202);
+        });
+
+        it('counts the 500 characters after trimming the spaces around the comment', async () => {
+            const response = await call('POST', path, {
+                body: { login: 'anna', comment: `   ${'x'.repeat(500)}\n  ` },
+            });
+
+            expect(response.status).toBe(202);
+            const [request] = [...resetRequests.byId.values()];
+            expect(request.comment?.value).toBe('x'.repeat(500));
+        });
+
+        it('answers 429 with Retry-After when the login limit is exceeded', async () => {
+            await call('POST', path, { body: { login: 'anna' } });
+            await call('POST', path, { body: { login: 'anna' } });
+
+            const response = await call('POST', path, { body: { login: ' ANNA ' } });
+
+            expect(response.status).toBe(429);
+            expect(Number(response.headers.get('retry-after'))).toBeGreaterThanOrEqual(1);
+            expect(await errorOf(response)).toMatchObject({ code: 'RATE_LIMITED' });
+        });
+
+        it('answers 429 when the address limit is exceeded by different logins', async () => {
+            await call('POST', path, { body: { login: 'a' } });
+            await call('POST', path, { body: { login: 'b' } });
+
+            const response = await call('POST', path, { body: { login: 'c' } });
+
+            expect(response.status).toBe(429);
+            expect(response.headers.get('retry-after')).not.toBeNull();
+        });
+
+        it('an exhausted reset limit does not block sign-in of the same login', async () => {
+            for (let i = 0; i < 3; i += 1) await call('POST', path, { body: { login: 'anna' } });
+
+            const response = await call('POST', '/auth/login', {
+                body: { login: 'anna', password: 'pw' },
+            });
+
+            expect(response.status).toBe(200);
+        });
+
+        it('an exhausted sign-in limit does not block a reset request', async () => {
+            login.execute.mockRejectedValue(new InvalidCredentialsError());
+            for (let i = 0; i < 3; i += 1) {
+                await call('POST', '/auth/login', { body: { login: 'anna', password: 'x' } });
+            }
+
+            const response = await call('POST', path, { body: { login: 'anna' } });
+
+            expect(response.status).toBe(202);
         });
     });
 

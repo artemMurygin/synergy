@@ -9,6 +9,7 @@ import {
     InvalidSkillTransitionError,
     RequestAlreadyDecidedError,
     RequestAlreadyTakenError,
+    RequestAttachmentInUseError,
     RequestNotFoundError,
 } from '../domain/errors';
 import { Agent } from '../domain/agent';
@@ -18,7 +19,12 @@ import { RequestComment } from '../domain/request-comment';
 import { SlonikCommentQuery } from './slonik-comment.query';
 import { SlonikCommentRepository } from './slonik-comment.repository';
 import { Frequency } from '../domain/frequency';
+import { DetailText } from '../domain/detail-text';
+import { IdeaDetails } from '../domain/idea-details';
 import { IdeaRequest } from '../domain/idea-request';
+import { PriorUsage } from '../domain/prior-usage';
+import { ProcessText } from '../domain/process-text';
+import { RequestAttachments } from '../domain/request-attachments';
 import type { CatalogSeedProduct } from '../domain/ports/catalog-repository.port';
 import { RequestTitle } from '../domain/request-title';
 import { Skill } from '../domain/skill';
@@ -87,17 +93,40 @@ describe.skipIf(adminUrl === undefined)('Slonik portal repositories', () => {
     }
 
     let seq = 0;
-    function makeRequest(authorId = alice, createdAtOffsetSec = ++seq): IdeaRequest {
+    function makeRequest(
+        authorId = alice,
+        createdAtOffsetSec = ++seq,
+        attachmentFileIds: readonly string[] = [],
+    ): IdeaRequest {
         return IdeaRequest.create({
             id: randomUUID(),
             authorId,
             title: RequestTitle.of(`Заявка ${String(seq)}`),
-            description: 'Описание процесса',
+            currentProcess: ProcessText.of('Описание процесса'),
+            details: IdeaDetails.of({
+                desiredOutcome: ProcessText.of('Желаемый результат'),
+                dataSources: DetailText.of('1С и CRM'),
+                companyBenefit: DetailText.of('Экономия времени'),
+                priorUsage: PriorUsage.of({ used: true, details: 'Пробовали ChatGPT' }),
+            }),
+            attachments: RequestAttachments.of(attachmentFileIds),
             frequency: Frequency.of(5, 'week'),
             minutesPerRun: 20,
             peopleCount: 3,
             now: new Date(T0.getTime() + createdAtOffsetSec * SECOND),
         });
+    }
+
+    async function insertFile(ownerId = alice): Promise<string> {
+        const { rows } = await client.query<{ id: string }>(
+            `INSERT INTO stored_file
+                 (owner_id, original_name, media_type, kind, size_bytes, storage_key,
+                  pinned_at, uploaded_at)
+             VALUES ($1, 'a.pdf', 'application/pdf', 'document', 10, $2, now(), now())
+             RETURNING id`,
+            [ownerId, `key-${randomUUID()}`],
+        );
+        return must(rows[0]).id;
     }
 
     function makeSkill(name = `Навык ${String(++seq)}`): Skill {
@@ -190,6 +219,7 @@ describe.skipIf(adminUrl === undefined)('Slonik portal repositories', () => {
 
     beforeEach(async () => {
         await client.query('DELETE FROM portal_requests');
+        await client.query('DELETE FROM stored_file');
         await client.query('DELETE FROM portal_skills');
         await client.query('DELETE FROM portal_agent_products');
         await client.query('DELETE FROM portal_agents');
@@ -508,7 +538,13 @@ describe.skipIf(adminUrl === undefined)('Slonik portal repositories', () => {
 
             expect(found?.authorId).toBe(alice);
             expect(found?.title.value).toBe(request.title.value);
-            expect(found?.description).toBe('Описание процесса');
+            expect(found?.currentProcess.value).toBe('Описание процесса');
+            expect(found?.details?.desiredOutcome.value).toBe('Желаемый результат');
+            expect(found?.details?.dataSources.value).toBe('1С и CRM');
+            expect(found?.details?.companyBenefit.value).toBe('Экономия времени');
+            expect(found?.details?.priorUsage.used).toBe(true);
+            expect(found?.details?.priorUsage.details?.value).toBe('Пробовали ChatGPT');
+            expect(found?.attachments.fileIds).toEqual([]);
             expect(found?.frequency.count).toBe(5);
             expect(found?.frequency.period).toBe('week');
             expect(found?.minutesPerRun).toBe(20);
@@ -516,6 +552,92 @@ describe.skipIf(adminUrl === undefined)('Slonik portal repositories', () => {
             expect(found?.decision).toEqual({ kind: 'new' });
             expect(found?.createdAt.getTime()).toBe(request.createdAt.getTime());
             expect(await requests.findById(randomUUID())).toBeNull();
+        });
+
+        it('сохраняет заявку v2 с вложениями и читает их в порядке position', async () => {
+            const [f1, f2, f3] = [await insertFile(), await insertFile(), await insertFile()];
+            const request = makeRequest(alice, ++seq, [f2, f3, f1]);
+
+            await requests.save(request);
+
+            const found = await requests.findById(request.id);
+            expect(found?.attachments.fileIds).toEqual([f2, f3, f1]);
+            const { rows } = await client.query<{ file_id: string; position: number }>(
+                'SELECT file_id, position FROM portal_request_attachments WHERE request_id = $1 ORDER BY position',
+                [request.id],
+            );
+            expect(rows.map((row) => row.position)).toEqual([0, 1, 2]);
+        });
+
+        it('старая заявка (колонки v2 NULL) читается с details null', async () => {
+            const id = randomUUID();
+            await client.query(
+                `INSERT INTO portal_requests
+                     (id, author_id, title, current_process, frequency_count, frequency_period,
+                      minutes_per_run, people_count, decision, created_at)
+                 VALUES ($1, $2, 'Старая', 'Прежнее описание', 1, 'week', 10, 2, 'new', now())`,
+                [id, alice],
+            );
+
+            const found = await requests.findById(id);
+
+            expect(found?.currentProcess.value).toBe('Прежнее описание');
+            expect(found?.details).toBeNull();
+            expect(found?.attachments.fileIds).toEqual([]);
+        });
+
+        it('второй INSERT с тем же file_id: RequestAttachmentInUseError, вторая заявка не сохранена', async () => {
+            const file = await insertFile();
+            await requests.save(makeRequest(alice, ++seq, [file]));
+            const second = makeRequest(alice, ++seq, [file]);
+
+            await expect(requests.save(second)).rejects.toBeInstanceOf(RequestAttachmentInUseError);
+
+            expect(await requests.findById(second.id)).toBeNull();
+        });
+
+        it('занятый файл среди нескольких: в ошибке ровно его fileId', async () => {
+            const [free, taken, other] = [
+                await insertFile(),
+                await insertFile(),
+                await insertFile(),
+            ];
+            await requests.save(makeRequest(alice, ++seq, [taken]));
+            const second = makeRequest(alice, ++seq, [free, taken, other]);
+
+            await expect(requests.save(second)).rejects.toMatchObject({
+                code: 'PORTAL_ATTACHMENT_IN_USE',
+                fileId: taken,
+            });
+        });
+
+        it('removeAttachment убирает одну строку, порядок остальных прежний', async () => {
+            const [f1, f2, f3] = [await insertFile(), await insertFile(), await insertFile()];
+            const request = makeRequest(alice, ++seq, [f1, f2, f3]);
+            await requests.save(request);
+
+            await requests.removeAttachment(request.id, f2);
+
+            const found = await requests.findById(request.id);
+            expect(found?.attachments.fileIds).toEqual([f1, f3]);
+            const { rows } = await client.query<{ file_id: string; position: number }>(
+                'SELECT file_id, position FROM portal_request_attachments WHERE request_id = $1 ORDER BY position',
+                [request.id],
+            );
+            expect(rows.map((row) => row.position)).toEqual([0, 2]);
+        });
+
+        it('условное обновление решения не трогает анкету и вложения', async () => {
+            const file = await insertFile();
+            const request = makeRequest(alice, ++seq, [file]);
+            await requests.save(request);
+            request.take(dev, new Date(T0.getTime() + 60 * SECOND));
+
+            await requests.save(request, 'new');
+
+            const found = await requests.findById(request.id);
+            expect(found?.attachments.fileIds).toEqual([file]);
+            expect(found?.details?.priorUsage.details?.value).toBe('Пробовали ChatGPT');
         });
 
         it('persists an accepted decision', async () => {
