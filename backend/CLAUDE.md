@@ -53,7 +53,7 @@
 
 ## Каталог программ (`price-policy-rag`)
 
-Таблицы каталога программ и курсов и поисковые документы. Код загрузчика — в `src/modules/price-policy-rag/` (подраздел «Загрузчик»). Подробности: `openspec/changes/programs-catalog-core/design.md`, маппинг колонок листа — `openspec/changes/programs-catalog-core/field-mapping.md`.
+Таблицы каталога программ и курсов и поисковые документы. Код загрузчика — в `src/modules/price-policy-rag/` (подраздел «Загрузчик»). Подробности: `openspec/changes/archive/2026-11-23-programs-catalog-core/design.md`, маппинг колонок листа — `openspec/changes/archive/2026-11-23-programs-catalog-core/field-mapping.md`.
 
 | Миграция | Содержимое |
 |---|---|
@@ -62,6 +62,7 @@
 | 049 `catalog_programs` | `organisation`, `qualification_project`, `program_info`, `programs`, `program_offers`, `offer_prices` |
 | 050 `catalog_courses` | `course_info`, `courses`, `course_offers`, `course_prices` |
 | 051 `catalog_search_documents` | `search_documents` (BM25 `paradedb`, `vector(1536)` + HNSW) |
+| 052 `catalog_exams_source_ids` | `program_exams` (вступительные испытания), `programs.source_id`, `courses.source_id` (`text UNIQUE null`) |
 
 - Расширения `vector` и `pg_search` должны быть установлены на сервере заранее (`shared_preload_libraries = 'pg_search'`, перезапуск); проверка — запрос из раздела «Тесты».
 - Откат (design.md, Migration Plan): откатить приложение, затем вручную `DROP TABLE search_documents, course_prices, course_offers, courses, course_info, offer_prices, program_offers, programs, program_info, qualification_project, organisation, course_kinds, admission_bases, study_formats, program_levels;` и `DELETE FROM schema_migrations WHERE name BETWEEN '047' AND '052';`. Расширения можно оставить.
@@ -69,7 +70,7 @@
 
 ### Загрузчик
 
-Разовая загрузка каталога из Google-таблиц в БД. Логика — `src/modules/price-policy-rag/` (domain/application/infrastructure), точка входа — `scripts/catalog-load/cli.ts`; модуль не подключён в AppModule, `process.env` в модуле не читается. Подробности и решения D1–D14: `openspec/changes/programs-catalog-load/design.md`.
+Разовая загрузка каталога из Google-таблиц в БД. Логика — `src/modules/price-policy-rag/` (domain/application/infrastructure), точка входа — `scripts/catalog-load/cli.ts`; модуль не подключён в AppModule, `process.env` в модуле не читается. Подробности и решения D1–D14: `openspec/changes/archive/2026-11-23-programs-catalog-load/design.md`.
 
 - Команда: `npm run catalog:load -- [--dry-run] [--replace] [--skip-embeddings] [--embeddings-only]`.
   - `--dry-run` — без БД и без OpenRouter, только отчёт.
@@ -79,9 +80,21 @@
 - Коды выхода: 0 — успех; 1 — валидация, источник, БД, эмбеддинги, неизвестный флаг или несовместимые флаги; 2 — `CatalogNotEmptyError` (таблицы не пусты, нужен `--replace`).
 - Отчёт: консольная сводка и JSON `src/modules/price-policy-rag/data/catalog-load/<ISO-время>-<режим>.json` (каталог в `.gitignore`; секретов и «Демо-доступ» в отчёте нет).
 - Переменные окружения: `GOOGLE_SERVICE_ACCOUNT_KEY_FILE`, `OPENROUTER_API_KEY`, `OPENROUTER_BASE_URL`, `CATALOG_EMBEDDING_MODEL` (по умолчанию `openai/text-embedding-3-small`, вектор 1536).
-- Порядок первого запуска: 1) применить миграции `047`–`051`; 2) `npm run catalog:load -- --dry-run` и проверить отчёт; 3) `npm run catalog:load` (запись и эмбеддинги); 4) если эмбеддинги не досчитались (сеть, лимиты, нет ключа) — `npm run catalog:load -- --embeddings-only`.
+- Порядок первого запуска: 1) применить миграции `047`–`052`; 2) `npm run catalog:load -- --dry-run` и проверить отчёт; 3) `npm run catalog:load` (запись и эмбеддинги); 4) если эмбеддинги не досчитались (сеть, лимиты, нет ключа) — `npm run catalog:load -- --embeddings-only`.
 - Справочники (`program_levels`, `study_formats`, `admission_bases`, `course_kinds`) загрузчик не трогает: коды резолвятся из БД, расхождение с seed `048` — ошибка.
 - DB-тесты загрузчика (ParadeDB): `PROGRAMS_ETL_TEST_ADMIN_URL=postgresql://audit:audit@127.0.0.1:5433/postgres npx vitest run src/modules/price-policy-rag`; без переменной пропускаются.
+
+### Поиск и агент каталога
+
+Change `programs-catalog-search-agent`. Агент `catalog` (`mode='isolated'`) заменил `sheetsQa` в оркестраторе веб-чата (`AgentProfileFactory`); Telegram-профиль, `SheetsQaModule` и его тесты не менялись. Модуль `PricePolicyRagModule` подключён в `AppModule`, экспортирует `CATALOG_AGENT_CAPABILITY`. Инструменты и их ответы — `src/modules/price-policy-rag/README.md`.
+
+- Поиск: параллельно эмбеддинг запроса (таймаут 2,5 с) и фасеты; один SQL (BM25 top-40 + вектор top-40 -> RRF k=60 -> top-30); реранкинг OpenRouter `/rerank` (таймаут 3 с); карточки; при `total < 3` подсказки `relax_hints`. Нет эмбеддинга -> только BM25 (`degraded: embedding`), сбой rerank -> порядок RRF (`degraded: rerank`).
+- Внешний идентификатор записи — `source_id` (`ПРГ-NNNN`, `КРС-NNNN`); внутренний UUID наружу не отдаётся; запись без `source_id` в поиск не попадает.
+- Лимиты агента: `recursionLimit` 10, таймаут обёртки 25 с, цель ответа 15 с, поиск p95 <= 2,5 с. Настройки — `price-policy-rag.config.ts`.
+- Переменная `CATALOG_RERANK_MODEL` (по умолчанию `cohere/rerank-v3.5`; `.env.example`).
+- Замер качества поиска: `npm run catalog:search-eval -- [--rerank-model <id>] [--no-rerank] [--only <n>]` (эталон `scripts/catalog-search-eval/questions.json`, отчёты `src/modules/price-policy-rag/data/search-eval/`, в `.gitignore`). Платный, запускается только вручную.
+- Порядок после деплоя (до работы с чатом, пока у записей нет `source_id`, поиск их не показывает): 1) миграция `052` применяется при старте; 2) `npm run catalog:load -- --dry-run` и проверить счётчик `program_exams` (около 400 строк); 3) `npm run catalog:load -- --replace` (перенос эмбеддингов по `content_hash`, досчёт изменённых ~300 документов); при сбое эмбеддингов — `--embeddings-only`; 4) вручную: замер `catalog:search-eval`, выбор `CATALOG_RERANK_MODEL`.
+- Откат: вернуть подключение `sheetsQa` в `assistant`; при необходимости `DROP TABLE program_exams; ALTER TABLE programs DROP COLUMN source_id; ALTER TABLE courses DROP COLUMN source_id; DELETE FROM schema_migrations WHERE name LIKE '052%';`; перезалить каталог прежней версией загрузчика.
 
 ## Прочее
 

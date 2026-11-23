@@ -127,24 +127,25 @@ function makePlan(options: PlanOptions = {}): CatalogPlan {
             { id: randomUUID(), offerId, period: 'first_year', kind: 'standard', amount: 82404.5 },
             { id: randomUUID(), offerId, period: 'next_years', kind: 'standard', amount: 90000 },
         ],
-        programExams: options.withExams
-            ? [
-                  {
-                      id: randomUUID(),
-                      programId,
-                      admissionBaseCode: 'grade11',
-                      kind: 'required',
-                      text: 'Русский язык\nМатематика',
-                  },
-                  {
-                      id: randomUUID(),
-                      programId,
-                      admissionBaseCode: null,
-                      kind: 'audition',
-                      text: 'Творческое испытание',
-                  },
-              ]
-            : [],
+        programExams:
+            options.withExams === true
+                ? [
+                      {
+                          id: randomUUID(),
+                          programId,
+                          admissionBaseCode: 'grade11',
+                          kind: 'required',
+                          text: 'Русский язык\nМатематика',
+                      },
+                      {
+                          id: randomUUID(),
+                          programId,
+                          admissionBaseCode: null,
+                          kind: 'audition',
+                          text: 'Творческое испытание',
+                      },
+                  ]
+                : [],
         courseInfos: [
             {
                 id: courseInfoId,

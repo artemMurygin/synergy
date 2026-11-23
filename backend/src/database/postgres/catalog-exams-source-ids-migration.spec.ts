@@ -21,9 +21,10 @@ describe.skipIf(adminUrl === undefined)('052_catalog_exams_source_ids migration'
         return res.rows[0].id;
     };
     const newProgram = (sourceId: string | null = null): Promise<string> =>
-        id(`INSERT INTO programs (direction, profile, source_id) VALUES ('d', 'p', $1) RETURNING id`, [
-            sourceId,
-        ]);
+        id(
+            `INSERT INTO programs (direction, profile, source_id) VALUES ('d', 'p', $1) RETURNING id`,
+            [sourceId],
+        );
     const baseId = (code: string): Promise<string> =>
         id(`SELECT id FROM admission_bases WHERE code = $1`, [code]);
     const newExam = (
@@ -98,7 +99,9 @@ describe.skipIf(adminUrl === undefined)('052_catalog_exams_source_ids migration'
             await newExam(p, await baseId('vo'), 'all');
             await newExam(p, null, 'audition');
             await client.query(`DELETE FROM programs WHERE id = $1`, [p]);
-            const res = await client.query(`SELECT 1 FROM program_exams WHERE program_id = $1`, [p]);
+            const res = await client.query(`SELECT 1 FROM program_exams WHERE program_id = $1`, [
+                p,
+            ]);
             expect(res.rowCount).toBe(0);
         });
 

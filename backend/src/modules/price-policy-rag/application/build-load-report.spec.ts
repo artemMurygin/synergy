@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
-import { CATALOG_TABLE_NAMES, type CatalogPlan, type CatalogWarning } from '../domain/catalog-plan';
+import {
+    CATALOG_TABLE_NAMES,
+    type CatalogPlan,
+    type CatalogWarning,
+    type ProgramExamRow,
+} from '../domain/catalog-plan';
 import { buildLoadReport, formatReportSummary, type LoadReportInput } from './build-load-report';
 import { buildCatalogPlan } from './build-catalog-plan';
 import coursesGridJson from './fixtures/courses.grid.json';
@@ -62,7 +67,7 @@ describe('buildLoadReport: счётчики', () => {
     });
 
     it('считает program_exams: план и запись, в JSON и консольной сводке', () => {
-        const exam = (kind: 'required' | 'audition') => ({
+        const exam = (kind: 'required' | 'audition'): ProgramExamRow => ({
             id: kind,
             programId: 'p',
             admissionBaseCode: null,
@@ -77,7 +82,7 @@ describe('buildLoadReport: счётчики', () => {
             input({ mode: 'load', plan, written: { ...emptyTableCounts(), program_exams: 2 } }),
         );
         expect(report.tables.program_exams).toEqual({ planned: 2, written: 2 });
-        expect(JSON.parse(JSON.stringify(report)).tables.program_exams).toEqual({
+        expect((JSON.parse(JSON.stringify(report)) as typeof report).tables.program_exams).toEqual({
             planned: 2,
             written: 2,
         });
