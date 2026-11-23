@@ -70,7 +70,7 @@ describe('ProgramCard', () => {
     widget(card)
     const section = screen.getByRole('group', { name: 'Стоимость' })
     const values = within(section).getAllByRole('definition').map((d) => d.textContent)
-    expect(values[0]).toMatch(/^189\s000(,00)?\s₽$/)
+    expect(values[0]).toMatch(/^189\s000\s₽$/)
     expect(values[1]).toMatch(/12,5\s?%/)
     expect(screen.getByRole('group', { name: 'Испытания' })).toBeTruthy()
   })

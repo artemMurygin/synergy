@@ -52,6 +52,16 @@ describe('useCarouselScroll', () => {
     scrollTo.mockClear()
   })
 
+  it('a quick second click continues from the card the first one is heading to', async () => {
+    render(<Harness total={10} />)
+    const strip = layout(10)
+    scrollBy(strip, 0)
+    await userEvent.click(screen.getByRole('button', { name: 'next' }))
+    await userEvent.click(screen.getByRole('button', { name: 'next' }))
+    expect(scrollTo).toHaveBeenNthCalledWith(1, { left: CARD + GAP, behavior: 'smooth' })
+    expect(scrollTo).toHaveBeenNthCalledWith(2, { left: 2 * (CARD + GAP), behavior: 'smooth' })
+  })
+
   it('starts at the first card: prev is off, next is on', () => {
     render(<Harness total={10} />)
     const strip = layout(10)
@@ -79,8 +89,9 @@ describe('useCarouselScroll', () => {
     scrollBy(strip, 2 * (CARD + GAP))
     await userEvent.click(screen.getByRole('button', { name: 'next' }))
     expect(scrollTo).toHaveBeenLastCalledWith(expect.objectContaining({ left: 3 * (CARD + GAP) }))
+    scrollBy(strip, 3 * (CARD + GAP))
     await userEvent.click(screen.getByRole('button', { name: 'prev' }))
-    expect(scrollTo).toHaveBeenLastCalledWith(expect.objectContaining({ left: 1 * (CARD + GAP) }))
+    expect(scrollTo).toHaveBeenLastCalledWith(expect.objectContaining({ left: 2 * (CARD + GAP) }))
   })
 
   it('does nothing at the edges', async () => {

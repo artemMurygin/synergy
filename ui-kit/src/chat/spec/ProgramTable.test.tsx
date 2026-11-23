@@ -71,7 +71,7 @@ describe('ProgramTable: раскладка', () => {
     const first = within(at(rows, 0)).getAllByRole('cell')
     expect(first[0]?.textContent).toContain('Программа 1')
     expect(first[0]?.textContent).toContain('КРС-1')
-    expect(first[3]?.textContent).toMatch(/^1\s000(,00)?\s₽$/)
+    expect(first[3]?.textContent).toMatch(/^1\s000\s₽$/)
     expect(within(at(rows, 1)).getAllByRole('cell')[2]?.textContent).toBe('—')
   })
 

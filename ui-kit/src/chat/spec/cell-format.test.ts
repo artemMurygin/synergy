@@ -15,9 +15,13 @@ describe('formatCell', () => {
   })
 
   it('formats roubles', () => {
-    const result = plain(formatCell(1200000, 'rub'))
-    expect(result).toContain('1 200 000')
-    expect(result).toMatch(/₽$/)
+    expect(plain(formatCell(1200000, 'rub'))).toBe('1 200 000 ₽')
+    expect(plain(formatCell(189000, 'rub'))).toBe('189 000 ₽')
+  })
+
+  it('shows kopecks only when the amount has them', () => {
+    expect(plain(formatCell(1234.5, 'rub'))).toBe('1 234,5 ₽')
+    expect(plain(formatCell(0, 'rub'))).toBe('0 ₽')
   })
 
   it('formats percent with a non-breaking space', () => {

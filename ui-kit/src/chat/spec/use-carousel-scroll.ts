@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 
 export type CarouselScroll = {
   /** Number of the card nearest to the start of the strip (from 0). */
@@ -13,6 +13,8 @@ export type CarouselScroll = {
 }
 
 const EDGE = 1
+/** How long a jump is considered in flight (the smooth scroll of one card takes well under this). */
+const SETTLE_MS = 600
 
 type Measured = { index: number; canPrev: boolean; canNext: boolean }
 
@@ -63,25 +65,43 @@ export function useCarouselScroll(total: number): CarouselScroll {
     }
   }, [strip, update])
 
+  /** Card the last jump is heading to while the smooth scroll runs, so a quick second click continues from it. */
+  const heading = useRef<number | null>(null)
+  const settle = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+
+  useEffect(
+    () => () => {
+      clearTimeout(settle.current)
+    },
+    [],
+  )
+
   const goTo = (position: number) => {
     if (strip === null || position < 0) return
     const cards = cardsOf(strip)
     const target = cards[position]
     if (target === undefined) return
+    heading.current = position
+    clearTimeout(settle.current)
+    settle.current = setTimeout(() => {
+      heading.current = null
+    }, SETTLE_MS)
     strip.scrollTo({ left: target.offsetLeft - (cards[0]?.offsetLeft ?? 0), behavior: 'smooth' })
   }
 
-  const index = Math.min(state.index, Math.max(total - 1, 0))
+  const last = Math.max(total - 1, 0)
+  const index = Math.min(state.index, last)
+  const from = () => Math.min(heading.current ?? index, last)
   return {
     index,
     total,
     canPrev: state.canPrev,
     canNext: state.canNext,
     prev: () => {
-      if (state.canPrev) goTo(index - 1)
+      if (from() > 0) goTo(from() - 1)
     },
     next: () => {
-      if (state.canNext) goTo(index + 1)
+      if (from() < last) goTo(from() + 1)
     },
     setStrip,
   }
