@@ -207,6 +207,7 @@ export class CatalogStore extends CatalogStorePort {
                 'programs',
                 [
                     ['id', 'uuid'],
+                    ['source_id', 'text'],
                     ['organization_id', 'uuid'],
                     ['program_level_id', 'int2'],
                     ['has_government_support', 'bool'],
@@ -224,6 +225,7 @@ export class CatalogStore extends CatalogStorePort {
                 ],
                 plan.programs.map((r) => [
                     r.id,
+                    r.sourceId,
                     r.organisationId,
                     resolve('program_levels', levels, r.levelCode),
                     r.hasGovernmentSupport,
@@ -271,6 +273,23 @@ export class CatalogStore extends CatalogStorePort {
                 plan.offerPrices.map((r) => [r.id, r.offerId, r.period, r.kind, r.amount]),
             );
             await insert(
+                'program_exams',
+                [
+                    ['id', 'uuid'],
+                    ['program_id', 'uuid'],
+                    ['admission_base_id', 'int2'],
+                    ['kind', 'text'],
+                    ['text', 'text'],
+                ],
+                plan.programExams.map((r) => [
+                    r.id,
+                    r.programId,
+                    resolve('admission_bases', bases, r.admissionBaseCode),
+                    r.kind,
+                    r.text,
+                ]),
+            );
+            await insert(
                 'course_info',
                 [
                     ['id', 'uuid'],
@@ -305,6 +324,7 @@ export class CatalogStore extends CatalogStorePort {
                 'courses',
                 [
                     ['id', 'uuid'],
+                    ['source_id', 'text'],
                     ['organization_id', 'uuid'],
                     ['course_kind_id', 'int2'],
                     ['name', 'text'],
@@ -317,6 +337,7 @@ export class CatalogStore extends CatalogStorePort {
                 ],
                 plan.courses.map((r) => [
                     r.id,
+                    r.sourceIds[0] ?? null,
                     r.organisationId,
                     resolve('course_kinds', kinds, r.kindCode),
                     r.name,

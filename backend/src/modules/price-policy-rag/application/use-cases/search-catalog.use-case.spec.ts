@@ -1,0 +1,264 @@
+import { PinoLogger } from 'nestjs-pino';
+import { describe, expect, it, vi, type MockInstance } from 'vitest';
+
+import { CatalogFilterError } from '../../domain/search/catalog-filter';
+import type { CardData } from '../../domain/search/catalog-card';
+import type { RankedCandidate } from '../../domain/search/rrf';
+import { FakeEmbeddingClient } from '../test-doubles';
+import {
+    FakeReranker,
+    InMemoryCatalogSearchQuery,
+    type InMemoryCatalogSearchData,
+} from '../search-test-doubles';
+import { EmbeddingRequestError } from '../../domain/errors';
+import { EmbeddingClientPort } from '../../domain/ports/embedding-client.port';
+import { SearchCatalogUseCase, type SearchCatalogInput } from './search-catalog.use-case';
+
+const MODEL = 'openai/text-embedding-3-small';
+
+function candidate(n: number): RankedCandidate {
+    return {
+        kind: 'program',
+        id: `id-${String(n)}`,
+        rrfScore: 1 / n,
+        summary: `Заголовок ${String(n)}\nО программе: финансы и бухгалтерия ${String(n)}`,
+    };
+}
+
+function card(n: number, sourceId: string | null = `ПРГ-${String(n).padStart(4, '0')}`): CardData {
+    return {
+        kind: 'program',
+        id: `id-${String(n)}`,
+        sourceId,
+        title: `Программа ${String(n)}`,
+        subtitle: 'Бакалавриат · 38.03.01',
+        organisation: 'Синергия',
+        formats: ['Онлайн'],
+        priceMin: 100_000,
+        priceMax: 120_000,
+        summary: `Заголовок ${String(n)}\nО программе: финансы и бухгалтерия ${String(n)}`,
+    };
+}
+
+const facets = {
+    total: 5,
+    facets: { kind: [], level: [], formatGroup: [], organisation: [], courseKind: [] },
+};
+
+function data(count = 5): InMemoryCatalogSearchData {
+    const nums = Array.from({ length: count }, (_, i) => i + 1);
+    return {
+        candidates: nums.map(candidate),
+        filtered: nums.map((n) => ({ kind: 'program' as const, id: `id-${String(n)}` })),
+        cards: nums.map((n) => card(n)),
+        facets: { ...facets, total: count },
+    };
+}
+
+class ThrowingEmbedding extends EmbeddingClientPort {
+    embed(): Promise<never> {
+        return Promise.reject(new EmbeddingRequestError('secret query text', 500, true));
+    }
+}
+
+class HangingEmbedding extends EmbeddingClientPort {
+    embed(_t: readonly string[], signal?: AbortSignal): Promise<never> {
+        return new Promise((_resolve, reject) => {
+            signal?.addEventListener('abort', () => {
+                reject(new Error('aborted'));
+            });
+        });
+    }
+}
+
+function setup(
+    options: {
+        data?: InMemoryCatalogSearchData;
+        embeddings?: EmbeddingClientPort | null;
+        reranker?: FakeReranker | null;
+    } = {},
+): {
+    search: InMemoryCatalogSearchQuery;
+    embeddings: EmbeddingClientPort | null;
+    reranker: FakeReranker | null;
+    warn: MockInstance;
+    useCase: SearchCatalogUseCase;
+} {
+    const search = new InMemoryCatalogSearchQuery(options.data ?? data());
+    const embeddings =
+        options.embeddings === undefined ? new FakeEmbeddingClient() : options.embeddings;
+    const reranker =
+        options.reranker === undefined ? new FakeReranker('reverse') : options.reranker;
+    const logger = new PinoLogger({ pinoHttp: { level: 'silent' } });
+    const warn = vi.spyOn(logger, 'warn');
+    const useCase = new SearchCatalogUseCase(search, embeddings, reranker, logger, {
+        embeddingModel: MODEL,
+        embeddingTimeoutMs: 30,
+        rerankTimeoutMs: 30,
+    });
+    return { search, embeddings, reranker, warn, useCase };
+}
+
+const base: SearchCatalogInput = {
+    query: 'финансы',
+    kind: 'any',
+    filters: {},
+    sort: 'relevance',
+    limit: 3,
+};
+
+describe('SearchCatalogUseCase: конвейер', () => {
+    it('эмбеддинг и фасеты, кандидаты, реранкинг top-30, карточки top-limit с why', async () => {
+        const { useCase, search, reranker, embeddings } = setup();
+        const out = await useCase.execute(base);
+
+        expect((embeddings as FakeEmbeddingClient).batches).toEqual([['финансы']]);
+        expect(search.countFacetsCalls).toHaveLength(1);
+        expect(search.findCandidatesCalls).toHaveLength(1);
+        expect(search.findCandidatesCalls[0].limit).toBe(30);
+        expect(search.findCandidatesCalls[0].queryVector).not.toBeNull();
+        expect(search.findCandidatesCalls[0].embeddingModel).toBe(MODEL);
+        expect(reranker?.calls[0].documents).toHaveLength(5);
+        // 'reverse' ставит последних первыми
+        expect(out.results.map((r) => r.sourceId)).toEqual(['ПРГ-0005', 'ПРГ-0004', 'ПРГ-0003']);
+        expect(out.results[0].why).toContain('финансы');
+        expect(out.results[0].price).toBe('100 000–120 000 ₽ в год, первый год');
+        expect(out.total).toBe(5);
+        expect(out.degraded).toEqual([]);
+        expect(search.loadCardsCalls[0].refs).toHaveLength(3);
+    });
+
+    it('замеряет тайминги шагов', async () => {
+        const { useCase } = setup();
+        const out = await useCase.execute(base);
+        expect(Object.keys(out.timings).sort()).toEqual(
+            ['embeddingMs', 'facetsMs', 'rerankMs', 'sqlMs', 'totalMs'].sort(),
+        );
+        expect(out.timings.totalMs).toBeGreaterThanOrEqual(0);
+    });
+
+    it('без query: findFiltered, price_asc, без эмбеддинга и реранкинга', async () => {
+        const { useCase, search, reranker, embeddings } = setup();
+        const out = await useCase.execute({
+            ...base,
+            query: undefined,
+            filters: { organisation: ['Синергия'] },
+        });
+        expect(search.findFilteredCalls).toEqual([
+            expect.objectContaining({ sort: 'price_asc', limit: 3 }),
+        ]);
+        expect(search.findCandidatesCalls).toHaveLength(0);
+        expect(reranker?.calls).toHaveLength(0);
+        expect((embeddings as FakeEmbeddingClient).batches).toHaveLength(0);
+        expect(out.results).toHaveLength(3);
+        expect(out.degraded).toEqual([]);
+    });
+
+    it('без query сортировка title передаётся в выборку', async () => {
+        const { useCase, search } = setup();
+        await useCase.execute({
+            ...base,
+            query: undefined,
+            sort: 'title',
+            filters: { organisation: ['Синергия'] },
+        });
+        expect(search.findFilteredCalls[0].sort).toBe('title');
+    });
+
+    it('нет query и фильтров - ошибка фильтра', async () => {
+        const { useCase } = setup();
+        await expect(useCase.execute({ ...base, query: undefined })).rejects.toBeInstanceOf(
+            CatalogFilterError,
+        );
+    });
+
+    it('relax_hints только при total < 3 и при заданных фильтрах', async () => {
+        const hints = { withoutFilter: { price_max: 7 }, unknownValues: {} };
+        const few = setup({ data: { ...data(2), relaxHints: hints } });
+        const out = await few.useCase.execute({ ...base, filters: { priceMax: 1 } });
+        expect(out.relaxHints).toEqual(hints);
+        expect(few.search.countRelaxHintsCalls).toHaveLength(1);
+
+        const many = setup();
+        const out2 = await many.useCase.execute({ ...base, filters: { priceMax: 1 } });
+        expect(out2.relaxHints).toBeUndefined();
+        expect(many.search.countRelaxHintsCalls).toHaveLength(0);
+
+        const noFilters = setup({ data: data(2) });
+        const out3 = await noFilters.useCase.execute(base);
+        expect(out3.relaxHints).toBeUndefined();
+    });
+
+    it('skippedKind пробрасывается при kind=any и фильтре одного типа', async () => {
+        const { useCase } = setup();
+        const out = await useCase.execute({ ...base, filters: { level: ['bachelor'] } });
+        expect(out.skippedKind).toEqual({ kind: 'course', filter: 'level' });
+    });
+
+    it('запись без source_id не выдаётся', async () => {
+        const d = data(3);
+        const { useCase } = setup({
+            data: { ...d, cards: [card(1), card(2, null), card(3)] },
+            reranker: null,
+        });
+        const out = await useCase.execute({ ...base, limit: 3 });
+        expect(out.results.map((r) => r.sourceId)).toEqual(['ПРГ-0001', 'ПРГ-0003']);
+    });
+});
+
+describe('SearchCatalogUseCase: деградация', () => {
+    it('ошибка эмбеддинга: BM25, degraded embedding, warning без текста запроса', async () => {
+        const { useCase, search, warn } = setup({ embeddings: new ThrowingEmbedding() });
+        const out = await useCase.execute(base);
+        expect(search.findCandidatesCalls[0].queryVector).toBeNull();
+        expect(out.degraded).toEqual(['embedding']);
+        expect(out.results.length).toBeGreaterThan(0);
+        expect(warn).toHaveBeenCalledTimes(1);
+        const [payload, message] = warn.mock.calls[0] as unknown as [
+            Record<string, unknown>,
+            string,
+        ];
+        expect(payload.err).toBeInstanceOf(Error);
+        expect(JSON.stringify([payload.step, message])).not.toContain('финансы');
+        expect(JSON.stringify(Object.keys(payload))).not.toContain('query');
+    });
+
+    it('тайм-аут эмбеддинга: BM25 и degraded embedding', async () => {
+        const { useCase, search } = setup({ embeddings: new HangingEmbedding() });
+        const out = await useCase.execute(base);
+        expect(search.findCandidatesCalls[0].queryVector).toBeNull();
+        expect(out.degraded).toEqual(['embedding']);
+    });
+
+    it('ошибка реранкинга: порядок RRF и degraded rerank', async () => {
+        const { useCase, warn } = setup({ reranker: new FakeReranker('fail') });
+        const out = await useCase.execute(base);
+        expect(out.results.map((r) => r.sourceId)).toEqual(['ПРГ-0001', 'ПРГ-0002', 'ПРГ-0003']);
+        expect(out.degraded).toEqual(['rerank']);
+        expect(warn).toHaveBeenCalledTimes(1);
+    });
+
+    it('тайм-аут реранкинга: порядок RRF и degraded rerank', async () => {
+        const { useCase } = setup({ reranker: new FakeReranker('timeout') });
+        const out = await useCase.execute(base);
+        expect(out.results[0].sourceId).toBe('ПРГ-0001');
+        expect(out.degraded).toEqual(['rerank']);
+    });
+
+    it('нет ключа OpenRouter: оба шага пропущены, поиск работает', async () => {
+        const { useCase, search } = setup({ embeddings: null, reranker: null });
+        const out = await useCase.execute(base);
+        expect(search.findCandidatesCalls[0].queryVector).toBeNull();
+        expect(out.degraded).toEqual(['embedding', 'rerank']);
+        expect(out.results).toHaveLength(3);
+    });
+
+    it('оба сбоя: оба шага в degraded, исключения нет', async () => {
+        const { useCase } = setup({
+            embeddings: new ThrowingEmbedding(),
+            reranker: new FakeReranker('fail'),
+        });
+        const out = await useCase.execute(base);
+        expect(out.degraded).toEqual(['embedding', 'rerank']);
+    });
+});

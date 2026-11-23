@@ -44,6 +44,8 @@ export const envSchema = z
         OPENROUTER_BASE_URL: z.url().default('https://openrouter.ai/api/v1'),
         // Модель эмбеддингов каталога программ (OpenRouter, vector(1536))
         CATALOG_EMBEDDING_MODEL: z.string().min(1).default('openai/text-embedding-3-small'),
+        // Модель реранкинга поиска по каталогу (OpenRouter POST /rerank)
+        CATALOG_RERANK_MODEL: z.string().min(1).default('cohere/rerank-v3.5'),
         OPENAI_MODEL: z.string().default('gpt-4o-mini'),
         OPENAI_TIMEOUT_MS: z.coerce.number().int().positive().default(60000),
         OPENAI_MAX_RETRIES: z.coerce.number().int().nonnegative().default(1),

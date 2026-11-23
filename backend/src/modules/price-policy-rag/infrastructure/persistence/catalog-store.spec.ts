@@ -19,6 +19,7 @@ function withDatabase(url: string, database: string): string {
 const MODEL = 'openai/text-embedding-3-small';
 const TABLES = [
     'search_documents',
+    'program_exams',
     'offer_prices',
     'program_offers',
     'programs',
@@ -41,6 +42,7 @@ interface PlanOptions {
     readonly programSummary?: string;
     readonly courseSummary?: string;
     readonly programStudyFormat?: string;
+    readonly withExams?: boolean;
 }
 
 function makePlan(options: PlanOptions = {}): CatalogPlan {
@@ -125,7 +127,24 @@ function makePlan(options: PlanOptions = {}): CatalogPlan {
             { id: randomUUID(), offerId, period: 'first_year', kind: 'standard', amount: 82404.5 },
             { id: randomUUID(), offerId, period: 'next_years', kind: 'standard', amount: 90000 },
         ],
-        programExams: [],
+        programExams: options.withExams
+            ? [
+                  {
+                      id: randomUUID(),
+                      programId,
+                      admissionBaseCode: 'grade11',
+                      kind: 'required',
+                      text: 'Русский язык\nМатематика',
+                  },
+                  {
+                      id: randomUUID(),
+                      programId,
+                      admissionBaseCode: null,
+                      kind: 'audition',
+                      text: 'Творческое испытание',
+                  },
+              ]
+            : [],
         courseInfos: [
             {
                 id: courseInfoId,
@@ -252,6 +271,7 @@ describe.skipIf(adminUrl === undefined)('CatalogStore', () => {
                 programs: 1,
                 program_offers: 1,
                 offer_prices: 2,
+                program_exams: 0,
                 course_info: 1,
                 courses: 1,
                 course_offers: 1,
@@ -272,6 +292,52 @@ describe.skipIf(adminUrl === undefined)('CatalogStore', () => {
                 `SELECT amount FROM offer_prices WHERE period = 'first_year'`,
             );
             expect(price.rows[0].amount).toBe('82404.50');
+        });
+
+        it('пишет program_exams (код базы резолвится, null без базы) и source_id', async () => {
+            const plan = makePlan({ withExams: true });
+            const result = await store.writePlan(plan, { replace: false, embeddingModel: MODEL });
+            expect(result.written.program_exams).toBe(2);
+            const exams = (
+                await client.query<{ code: string | null; kind: string; text: string }>(
+                    `SELECT b.code, e.kind, e.text FROM program_exams e
+                     LEFT JOIN admission_bases b ON b.id = e.admission_base_id ORDER BY e.kind`,
+                )
+            ).rows;
+            expect(exams).toEqual([
+                { code: null, kind: 'audition', text: 'Творческое испытание' },
+                { code: 'grade11', kind: 'required', text: 'Русский язык\nМатематика' },
+            ]);
+            expect((await client.query('SELECT source_id FROM programs')).rows).toEqual([
+                { source_id: 'ПРГ-0001' },
+            ]);
+            expect((await client.query('SELECT source_id FROM courses')).rows).toEqual([
+                { source_id: 'КРС-0001' },
+            ]);
+        });
+
+        it('повторный запуск без флага при непустой program_exams: CatalogNotEmptyError', async () => {
+            await store.writePlan(makePlan({ withExams: true }), {
+                replace: false,
+                embeddingModel: MODEL,
+            });
+            const error = await store
+                .writePlan(makePlan({ withExams: true }), { replace: false, embeddingModel: MODEL })
+                .catch((e: unknown) => e);
+            expect(error).toBeInstanceOf(CatalogNotEmptyError);
+            expect(await count('program_exams')).toBe(2);
+        });
+
+        it('replace очищает program_exams и сохраняет source_id', async () => {
+            await store.writePlan(makePlan({ withExams: true }), {
+                replace: false,
+                embeddingModel: MODEL,
+            });
+            await store.writePlan(makePlan(), { replace: true, embeddingModel: MODEL });
+            expect(await count('program_exams')).toBe(0);
+            expect((await client.query('SELECT source_id FROM programs')).rows).toEqual([
+                { source_id: 'ПРГ-0001' },
+            ]);
         });
 
         it('вторая запись без replace: CatalogNotEmptyError и данные не тронуты', async () => {
@@ -451,10 +517,10 @@ describe.skipIf(adminUrl === undefined)('CatalogStore', () => {
             expect(await store.saveEmbeddings(MODEL, [])).toBe(0);
         });
 
-        it('countCatalogRows считает 11 таблиц', async () => {
+        it('countCatalogRows считает 12 таблиц', async () => {
             const empty = await store.countCatalogRows();
             expect(Object.values(empty).every((n) => n === 0)).toBe(true);
-            expect(Object.keys(empty)).toHaveLength(11);
+            expect(Object.keys(empty)).toHaveLength(12);
             await store.writePlan(makePlan(), { replace: false, embeddingModel: MODEL });
             const counts = await store.countCatalogRows();
             expect(counts.offer_prices).toBe(2);

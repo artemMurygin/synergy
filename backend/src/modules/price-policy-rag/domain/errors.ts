@@ -66,3 +66,50 @@ export class EmbeddingRequestError extends Error {
         this.name = 'EmbeddingRequestError';
     }
 }
+
+/** Запрос эмбеддингов прерван по AbortSignal (таймаут вызывающего); use case трактует как тайм-аут. */
+export class EmbeddingAbortedError extends Error {
+    constructor() {
+        super('Запрос эмбеддингов прерван (AbortSignal)');
+        this.name = 'EmbeddingAbortedError';
+    }
+}
+
+/** Сбой реранкинга: HTTP-ошибка, невалидный ответ, сеть или AbortSignal. */
+export class RerankError extends Error {
+    constructor(
+        message: string,
+        readonly status: number | null,
+        readonly aborted: boolean,
+    ) {
+        super(message);
+        this.name = 'RerankError';
+    }
+}
+
+/** Запрошенный раздел деталей не существует для этой сущности; текст предназначен модели агента. */
+export class InvalidDetailsSectionError extends Error {
+    constructor(
+        readonly entity: 'program' | 'course',
+        readonly invalid: readonly string[],
+        readonly allowed: readonly string[],
+    ) {
+        super(
+            `Раздел ${invalid.join(', ')} недопустим для ${entity === 'program' ? 'программы' : 'курса'}. Допустимые разделы: ${allowed.join(', ')}`,
+        );
+        this.name = 'InvalidDetailsSectionError';
+    }
+}
+
+/** Идентификатор относится к другой сущности, чем заданная в запросе деталей. */
+export class CatalogIdEntityMismatchError extends Error {
+    constructor(
+        readonly sourceId: string,
+        readonly entity: 'program' | 'course',
+    ) {
+        super(
+            `Идентификатор ${sourceId} не подходит для entity=${entity}: ${entity === 'program' ? 'ПРГ-NNNN' : 'КРС-NNNN'}`,
+        );
+        this.name = 'CatalogIdEntityMismatchError';
+    }
+}

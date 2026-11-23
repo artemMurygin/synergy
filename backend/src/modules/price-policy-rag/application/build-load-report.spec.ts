@@ -61,6 +61,29 @@ describe('buildLoadReport: счётчики', () => {
         expect(report.tables.programs).toEqual({ planned: 0, written: null });
     });
 
+    it('считает program_exams: план и запись, в JSON и консольной сводке', () => {
+        const exam = (kind: 'required' | 'audition') => ({
+            id: kind,
+            programId: 'p',
+            admissionBaseCode: null,
+            kind,
+            text: 't',
+        });
+        const plan: CatalogPlan = {
+            ...emptyPlan(),
+            programExams: [exam('required'), exam('audition')],
+        };
+        const report = buildLoadReport(
+            input({ mode: 'load', plan, written: { ...emptyTableCounts(), program_exams: 2 } }),
+        );
+        expect(report.tables.program_exams).toEqual({ planned: 2, written: 2 });
+        expect(JSON.parse(JSON.stringify(report)).tables.program_exams).toEqual({
+            planned: 2,
+            written: 2,
+        });
+        expect(formatReportSummary(report)).toMatch(/program_exams\s+2\s+2/);
+    });
+
     it('в реальном прогоне добавляет записано', () => {
         const written = { ...emptyTableCounts(), organisation: 1 };
         const report = buildLoadReport(

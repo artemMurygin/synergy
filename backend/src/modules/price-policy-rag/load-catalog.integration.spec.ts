@@ -34,6 +34,7 @@ const TABLES = [
     'programs',
     'program_offers',
     'offer_prices',
+    'program_exams',
     'course_info',
     'courses',
     'course_offers',
@@ -171,6 +172,32 @@ describe.skipIf(adminUrl === undefined)('Загрузка каталога: ск
             [MODEL],
         );
         expect(Number(rows[0].n)).toBe(0);
+    });
+
+    it('program_exams: испытания с exam.grade11.required записаны', async () => {
+        expect(await count('program_exams')).toBeGreaterThan(0);
+        const { rows } = await client.query<{ n: string }>(
+            `SELECT count(*) AS n FROM program_exams e
+             JOIN admission_bases b ON b.id = e.admission_base_id
+             WHERE b.code = 'grade11' AND e.kind = 'required' AND btrim(e.text) <> ''`,
+        );
+        expect(Number(rows[0].n)).toBeGreaterThan(0);
+    });
+
+    it('--replace того же источника сохраняет source_id программ и курсов', async () => {
+        const ids = async (): Promise<string[]> =>
+            (
+                await client.query<{ s: string }>(
+                    `SELECT source_id AS s FROM programs UNION ALL SELECT source_id FROM courses ORDER BY 1`,
+                )
+            ).rows.map((row) => row.s);
+        const before = await ids();
+        expect(before.length).toBeGreaterThan(0);
+        expect(before.every((id) => /^(ПРГ|КРС)-/.test(id))).toBe(true);
+        const examsBefore = await count('program_exams');
+        await useCase.execute({ mode: 'replace', skipEmbeddings: false });
+        expect(await ids()).toEqual(before);
+        expect(await count('program_exams')).toBe(examsBefore);
     });
 
     it('справочники не изменились', async () => {

@@ -1,5 +1,9 @@
 import { describe, expect, it, vi, type Mock } from 'vitest';
-import { EmbeddingDimensionMismatchError, EmbeddingRequestError } from '../../domain/errors';
+import {
+    EmbeddingAbortedError,
+    EmbeddingDimensionMismatchError,
+    EmbeddingRequestError,
+} from '../../domain/errors';
 import { EmbeddingClient } from './embedding-client';
 
 const API_KEY = 'sk-or-secret-key-123';
@@ -170,5 +174,29 @@ describe('EmbeddingClient', () => {
             Promise.resolve(new Response(JSON.stringify({ foo: 1 }), { status: 200 })),
         );
         await expect(client.embed(['a'])).rejects.toBeInstanceOf(EmbeddingRequestError);
+    });
+
+    it('aborts by AbortSignal with EmbeddingAbortedError and does not retry', async () => {
+        const controller = new AbortController();
+        const fetchImpl = vi.fn((_url: string | URL | Request, init?: RequestInit) => {
+            expect(init?.signal?.aborted).toBe(false);
+            controller.abort();
+            return Promise.reject(new DOMException('aborted', 'AbortError'));
+        });
+        const { client, sleep } = setup(fetchImpl);
+        await expect(client.embed(['a'], controller.signal)).rejects.toBeInstanceOf(
+            EmbeddingAbortedError,
+        );
+        expect(fetchImpl).toHaveBeenCalledTimes(1);
+        expect(sleep).not.toHaveBeenCalled();
+    });
+
+    it('throws EmbeddingAbortedError immediately if the signal is already aborted', async () => {
+        const fetchImpl = vi.fn();
+        const { client } = setup(fetchImpl);
+        await expect(client.embed(['a'], AbortSignal.abort())).rejects.toBeInstanceOf(
+            EmbeddingAbortedError,
+        );
+        expect(fetchImpl).not.toHaveBeenCalled();
     });
 });

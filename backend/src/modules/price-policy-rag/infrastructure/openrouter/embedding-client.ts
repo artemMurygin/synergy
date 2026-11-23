@@ -1,5 +1,9 @@
 import { z } from 'zod';
-import { EmbeddingDimensionMismatchError, EmbeddingRequestError } from '../../domain/errors';
+import {
+    EmbeddingAbortedError,
+    EmbeddingDimensionMismatchError,
+    EmbeddingRequestError,
+} from '../../domain/errors';
 import { EmbeddingClientPort, type EmbedResult } from '../../domain/ports/embedding-client.port';
 
 export interface EmbeddingClientOptions {
@@ -31,10 +35,11 @@ export class EmbeddingClient extends EmbeddingClientPort {
         super();
     }
 
-    async embed(texts: readonly string[]): Promise<EmbedResult> {
+    async embed(texts: readonly string[], signal?: AbortSignal): Promise<EmbedResult> {
         let lastError: EmbeddingRequestError | null = null;
         for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt += 1) {
-            const outcome = await this.attempt(texts);
+            if (signal?.aborted === true) throw new EmbeddingAbortedError();
+            const outcome = await this.attempt(texts, signal);
             if (outcome.kind === 'ok') return outcome.result;
             lastError = outcome.error;
             if (!outcome.error.retryable || attempt === MAX_ATTEMPTS) break;
@@ -51,6 +56,7 @@ export class EmbeddingClient extends EmbeddingClientPort {
 
     private async attempt(
         texts: readonly string[],
+        signal: AbortSignal | undefined,
     ): Promise<
         | { kind: 'ok'; result: EmbedResult }
         | { kind: 'error'; error: EmbeddingRequestError; retryAfterMs: number | null }
@@ -70,9 +76,13 @@ export class EmbeddingClient extends EmbeddingClientPort {
                     dimensions: DIMENSIONS,
                     encoding_format: 'float',
                 }),
-                signal: AbortSignal.timeout(TIMEOUT_MS),
+                signal:
+                    signal === undefined
+                        ? AbortSignal.timeout(TIMEOUT_MS)
+                        : AbortSignal.any([signal, AbortSignal.timeout(TIMEOUT_MS)]),
             });
         } catch (cause) {
+            if (signal?.aborted === true) throw new EmbeddingAbortedError();
             const name = cause instanceof Error ? cause.name : 'Error';
             const timedOut = name === 'TimeoutError' || name === 'AbortError';
             const message = timedOut

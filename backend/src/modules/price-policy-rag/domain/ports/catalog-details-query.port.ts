@@ -3,7 +3,8 @@ import type { SectionValue } from '../details/catalog-details';
 import type { DetailsEntity, DetailsSection } from '../details/details-sections';
 
 /** Группа данных, читаемая одним запросом для всех записей (D10). */
-export type SectionGroup = 'overview' | 'prices' | 'exams' | 'texts' | 'qualification';
+export type SectionGroup =
+    'overview' | 'prices' | 'exams' | 'texts' | 'qualification' | 'documents';
 
 /** Внутренний id -> разделы, найденные в БД. */
 export type SectionsById = Map<string, Partial<Record<DetailsSection, SectionValue>>>;
