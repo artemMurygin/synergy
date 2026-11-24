@@ -258,7 +258,7 @@ async function loadBook(bookKey: string): Promise<LoadedBook> {
     const urls = JSON.parse(await readFile(LINKS_FILE, 'utf8')) as Record<string, string>;
     const url = urls[book.key];
     if (!url) throw new Error(`Нет ссылки «${book.key}» в raw-data-liks-list.json`);
-    return loadBookByUrl(book.id, url, serviceAccountTokenProvider(process.env.GOOGLE_SERVICE_ACCOUNT_KEY_FILE, BACKEND_DIR));
+    return loadBookByUrl(book.id, url, serviceAccountTokenProvider());
 }
 
 /** Все книги из `raw-data-liks-list.json` в порядке файла: листы (и скрытые) со значениями. */
@@ -446,7 +446,7 @@ async function main(): Promise<void> {
     const envFile = resolve(BACKEND_DIR, '.env');
     if (existsSync(envFile)) process.loadEnvFile(envFile);
     const args = parseArgs(process.argv.slice(2));
-    const tokens = serviceAccountTokenProvider(process.env.GOOGLE_SERVICE_ACCOUNT_KEY_FILE, BACKEND_DIR);
+    const tokens = serviceAccountTokenProvider();
     const summaryGateway = new GoogleSheetsGateway(SUMMARY.spreadsheetId, tokens);
     const deps: CommandDeps & { highlight: RowHighlightGateway } = {
         batchesDir: BATCHES_DIR,

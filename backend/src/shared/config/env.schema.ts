@@ -107,7 +107,9 @@ export const envSchema = z
         NOTIFICATION_ATTEMPTS: z.coerce.number().int().positive().default(5),
         NOTIFICATION_BACKOFF_MS: z.coerce.number().int().nonnegative().default(5000),
 
-        GOOGLE_SERVICE_ACCOUNT_KEY_FILE: z.string().min(1).optional(),
+        // Сервисный аккаунт Google для CLI-скриптов (catalog:load, programs:unified); серверу не нужен
+        GOOGLE_SERVICE_ACCOUNT_EMAIL: z.string().min(1).optional(),
+        GOOGLE_SERVICE_ACCOUNT_PRIVATE_KEY: z.string().min(1).optional(),
 
         LANGSMITH_TRACING: z
             .enum(['true', 'false'])
@@ -249,6 +251,16 @@ export const envSchema = z
             .default('true')
             .transform((v) => v === 'true'),
     })
+    .refine(
+        (env) =>
+            (env.GOOGLE_SERVICE_ACCOUNT_EMAIL === undefined) ===
+            (env.GOOGLE_SERVICE_ACCOUNT_PRIVATE_KEY === undefined),
+        {
+            path: ['GOOGLE_SERVICE_ACCOUNT_PRIVATE_KEY'],
+            message:
+                'GOOGLE_SERVICE_ACCOUNT_EMAIL and GOOGLE_SERVICE_ACCOUNT_PRIVATE_KEY must be set together',
+        },
+    )
     .refine((env) => !env.LANGSMITH_TRACING || env.LANGSMITH_API_KEY !== undefined, {
         path: ['LANGSMITH_API_KEY'],
         message: 'LANGSMITH_API_KEY is required when LANGSMITH_TRACING=true',

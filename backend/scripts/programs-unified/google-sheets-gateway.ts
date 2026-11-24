@@ -70,7 +70,7 @@ function growRequests(props: SheetProps, rows: number, columns: number): unknown
 }
 
 /**
- * REST-реализация `SheetsGateway` (Sheets API v4). Токен — сервисного аккаунта (`GOOGLE_SERVICE_ACCOUNT_KEY_FILE`).
+ * REST-реализация `SheetsGateway` (Sheets API v4). Токен — сервисного аккаунта (`GOOGLE_SERVICE_ACCOUNT_EMAIL`, `GOOGLE_SERVICE_ACCOUNT_PRIVATE_KEY`).
  * Запись значений и гиперссылок — одним `batchUpdate`, чтобы при ошибке не осталось строк без ссылок.
  */
 export class GoogleSheetsGateway implements SheetsGateway, HeaderGateway, RegistryGateway, RowHighlightGateway {

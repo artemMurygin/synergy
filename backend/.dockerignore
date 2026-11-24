@@ -5,3 +5,8 @@ dist
 !.env.example
 .git
 *.log
+
+# Ключи и секреты не должны попадать в образ
+google-sheets-secret.json
+*secret*.json
+*.pem

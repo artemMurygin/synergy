@@ -52,23 +52,35 @@ describe('validateEnv LangSmith settings', () => {
     });
 });
 
-describe('validateEnv OPENAI_BASE_URL and Google key file', () => {
+describe('validateEnv OPENAI_BASE_URL and Google service account', () => {
     it('leaves both undefined by default', () => {
         const env = validateEnv(REQUIRED_ENV);
 
         expect(env.OPENAI_BASE_URL).toBeUndefined();
-        expect(env.GOOGLE_SERVICE_ACCOUNT_KEY_FILE).toBeUndefined();
+        expect(env.GOOGLE_SERVICE_ACCOUNT_EMAIL).toBeUndefined();
+        expect(env.GOOGLE_SERVICE_ACCOUNT_PRIVATE_KEY).toBeUndefined();
     });
 
-    it('accepts a base URL and a key file path', () => {
+    it('accepts a base URL and service account credentials', () => {
         const env = validateEnv({
             ...REQUIRED_ENV,
             OPENAI_BASE_URL: 'http://localhost:20128/v1',
-            GOOGLE_SERVICE_ACCOUNT_KEY_FILE: '/keys/sa.json',
+            GOOGLE_SERVICE_ACCOUNT_EMAIL: 'bot@project.iam.gserviceaccount.com',
+            GOOGLE_SERVICE_ACCOUNT_PRIVATE_KEY:
+                '-----BEGIN PRIVATE KEY-----\\nkey\\n-----END PRIVATE KEY-----',
         });
 
         expect(env.OPENAI_BASE_URL).toBe('http://localhost:20128/v1');
-        expect(env.GOOGLE_SERVICE_ACCOUNT_KEY_FILE).toBe('/keys/sa.json');
+        expect(env.GOOGLE_SERVICE_ACCOUNT_EMAIL).toBe('bot@project.iam.gserviceaccount.com');
+    });
+
+    it('rejects only one of the service account variables', () => {
+        expect(() =>
+            validateEnv({
+                ...REQUIRED_ENV,
+                GOOGLE_SERVICE_ACCOUNT_EMAIL: 'bot@project.iam.gserviceaccount.com',
+            }),
+        ).toThrow('GOOGLE_SERVICE_ACCOUNT_PRIVATE_KEY');
     });
 
     it('rejects an invalid base URL', () => {

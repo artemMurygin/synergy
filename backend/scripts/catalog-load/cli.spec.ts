@@ -188,10 +188,10 @@ describe('runCatalogLoad', () => {
     it('сбой источника: код 1', async () => {
         const h = harness();
         h.deps.createSource = () => {
-            throw new Error('GOOGLE_SERVICE_ACCOUNT_KEY_FILE не задан');
+            throw new Error('Не заданы GOOGLE_SERVICE_ACCOUNT_EMAIL');
         };
         expect(await runCatalogLoad(['--dry-run'], h.deps)).toBe(1);
-        expect(h.errors.join('\n')).toContain('GOOGLE_SERVICE_ACCOUNT_KEY_FILE');
+        expect(h.errors.join('\n')).toContain('GOOGLE_SERVICE_ACCOUNT_EMAIL');
     });
 
     describe('отчёт пишется при каждом неудачном прогоне', () => {

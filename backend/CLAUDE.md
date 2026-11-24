@@ -89,7 +89,7 @@
   - `--embeddings-only` — досчитать недостающие эмбеддинги, источники не читаются; несовместим с остальными флагами.
 - Коды выхода: 0 — успех; 1 — валидация, источник, БД, эмбеддинги, неизвестный флаг или несовместимые флаги; 2 — `CatalogNotEmptyError` (таблицы не пусты, нужен `--replace`).
 - Отчёт: консольная сводка и JSON `src/modules/price-policy-rag/data/catalog-load/<ISO-время>-<режим>.json` (каталог в `.gitignore`; секретов и «Демо-доступ» в отчёте нет).
-- Переменные окружения: `GOOGLE_SERVICE_ACCOUNT_KEY_FILE`, `OPENROUTER_API_KEY`, `OPENROUTER_BASE_URL`, `CATALOG_EMBEDDING_MODEL` (по умолчанию `openai/text-embedding-3-small`, вектор 1536).
+- Переменные окружения: `GOOGLE_SERVICE_ACCOUNT_EMAIL` и `GOOGLE_SERVICE_ACCOUNT_PRIVATE_KEY` (поля `client_email` и `private_key` JSON-ключа, переносы в ключе — `\n`), `OPENROUTER_API_KEY`, `OPENROUTER_BASE_URL`, `CATALOG_EMBEDDING_MODEL` (по умолчанию `openai/text-embedding-3-small`, вектор 1536).
 - Порядок первого запуска: 1) применить миграции `047`–`052`; 2) `npm run catalog:load -- --dry-run` и проверить отчёт; 3) `npm run catalog:load` (запись и эмбеддинги); 4) если эмбеддинги не досчитались (сеть, лимиты, нет ключа) — `npm run catalog:load -- --embeddings-only`.
 - Справочники (`program_levels`, `study_formats`, `admission_bases`, `course_kinds`) загрузчик не трогает: коды резолвятся из БД, расхождение с seed `048` — ошибка.
 - DB-тесты загрузчика (ParadeDB): `PROGRAMS_ETL_TEST_ADMIN_URL=postgresql://audit:audit@127.0.0.1:5433/postgres npx vitest run src/modules/price-policy-rag`; без переменной пропускаются.

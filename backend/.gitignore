@@ -28,6 +28,7 @@ npm-debug.log*
 #AI
 .cludeignore
 
+
 # Playwright MCP debug artifacts
 .playwright-mcp/
 
@@ -53,3 +54,5 @@ db/seeds/*.json
 src/modules/price-policy-rag/data/unified/
 src/modules/price-policy-rag/data/catalog-load/
 src/modules/price-policy-rag/data/search-eval/
+
+scripts

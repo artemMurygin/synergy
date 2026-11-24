@@ -58,7 +58,7 @@ const CHANGE = ROOT + '/openspec/changes/programs-unified-table'
 const CHANGE_1B = ROOT + '/openspec/changes/programs-unified-table-extras'
 const TARGET_FLAG = EXTRAS ? ' --target ' + TARGET : ''
 const DOMAINS = '`docs.google.com`, `*.googleusercontent.com`, `sheets.googleapis.com`, `oauth2.googleapis.com`, `www.googleapis.com`'
-const NET = 'Команды CLI ходят в Google ключом сервисного аккаунта (GOOGLE_SERVICE_ACCOUNT_KEY_FILE из backend/.env, содержимое ключа не выводи и не читай). Если песочница отклонит сеть, повтори команду с allowed_domains: ' + DOMAINS + '. Строку про `keyFilename` в выводе игнорируй.'
+const NET = 'Команды CLI ходят в Google ключом сервисного аккаунта (GOOGLE_SERVICE_ACCOUNT_EMAIL и GOOGLE_SERVICE_ACCOUNT_PRIVATE_KEY из backend/.env, значения не выводи и не читай). Если песочница отклонит сеть, повтори команду с allowed_domains: ' + DOMAINS + '.'
 const CHEAP = { model: 'haiku', effort: 'low' }
 const pad = (n) => String(n).padStart(2, '0')
 const chunkPath = (n, kind) => DIR + '/chunk-' + pad(n) + '.' + kind + '.json'

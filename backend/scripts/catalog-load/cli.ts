@@ -310,10 +310,7 @@ function productionDeps(): CliDeps {
             };
         },
         createSource: () => {
-            const tokens = serviceAccountTokenProvider(
-                process.env.GOOGLE_SERVICE_ACCOUNT_KEY_FILE,
-                BACKEND_DIR,
-            );
+            const tokens = serviceAccountTokenProvider();
             return new SheetCatalogSource({
                 summary: new GoogleSheetsGateway(SUMMARY_BOOK_ID, tokens),
                 qualification: new GoogleSheetsGateway(QUALIFICATION_BOOK_ID, tokens),
