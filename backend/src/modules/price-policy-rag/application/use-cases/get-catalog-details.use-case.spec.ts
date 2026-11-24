@@ -2,7 +2,11 @@ import { describe, expect, it } from 'vitest';
 
 import { parseCatalogId } from '../../domain/catalog-id';
 import { PROGRAM_DETAILS_SECTIONS } from '../../domain/details/details-sections';
-import { CatalogIdEntityMismatchError, InvalidDetailsSectionError } from '../../domain/errors';
+import {
+    CatalogIdEntityMismatchError,
+    DetailsAllMultipleIdsError,
+    InvalidDetailsSectionError,
+} from '../../domain/errors';
 import { CatalogIdFormatError } from '../../domain/catalog-id';
 import { InMemoryCatalogDetailsQuery, type InMemoryDetailsRecord } from '../search-test-doubles';
 import { GetCatalogDetailsUseCase, NO_DATA } from './get-catalog-details.use-case';
@@ -109,5 +113,78 @@ describe('GetCatalogDetailsUseCase', () => {
         expect(result.records).toEqual([]);
         expect(result.notFound).toEqual(['ПРГ-0001']);
         expect(query.loadSectionsCalls).toHaveLength(0);
+    });
+
+    describe("fields: 'all'", () => {
+        it('возвращает только разделы с данными, без «нет данных»', async () => {
+            const { useCase, query } = setup([
+                program(1, {
+                    overview: { title: 'A', notes: null },
+                    careers: 'карьера',
+                    exams: [],
+                    about: '   ',
+                    goals: 'цели',
+                }),
+            ]);
+            const result = await useCase.execute({
+                entity: 'program',
+                ids: ['ПРГ-0001'],
+                fields: 'all',
+            });
+            expect(result.records[0].sections).toEqual({
+                overview: { title: 'A' },
+                careers: 'карьера',
+                goals: 'цели',
+            });
+            expect(query.loadSectionsCalls[0].groups).toContain('qualification');
+        });
+
+        it('с двумя id - DetailsAllMultipleIdsError', async () => {
+            const { useCase } = setup([]);
+            await expect(
+                useCase.execute({
+                    entity: 'program',
+                    ids: ['ПРГ-0001', 'ПРГ-0002'],
+                    fields: 'all',
+                }),
+            ).rejects.toBeInstanceOf(DetailsAllMultipleIdsError);
+        });
+
+        it('повторённый один id - одна запись, «все разделы» не отклоняются', async () => {
+            const { useCase } = setup([program(1, { overview: { title: 'A' } })]);
+            const result = await useCase.execute({
+                entity: 'program',
+                ids: ['ПРГ-0001', 'ПРГ-0001'],
+                fields: 'all',
+            });
+            expect(result.records).toHaveLength(1);
+        });
+
+        it('not_found сохраняется', async () => {
+            const { useCase } = setup([]);
+            const result = await useCase.execute({
+                entity: 'program',
+                ids: ['ПРГ-0001'],
+                fields: 'all',
+            });
+            expect(result.notFound).toEqual(['ПРГ-0001']);
+        });
+    });
+
+    it('раздел по имени: пустые поля внутри чистятся, пустой раздел - «нет данных»', async () => {
+        const { useCase } = setup([
+            program(1, {
+                overview: { title: 'A' },
+                qualification: { name: 'Кв', notes: ' ', faculty: null },
+                exams: [{ text: null }],
+            }),
+        ]);
+        const result = await useCase.execute({
+            entity: 'program',
+            ids: ['ПРГ-0001'],
+            fields: ['qualification', 'exams'],
+        });
+        expect(result.records[0].sections.qualification).toEqual({ name: 'Кв' });
+        expect(result.records[0].sections.exams).toBe(NO_DATA);
     });
 });

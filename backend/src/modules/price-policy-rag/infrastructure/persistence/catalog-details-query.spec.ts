@@ -61,20 +61,25 @@ describe.skipIf(adminUrl === undefined || adminUrl === '')('CatalogDetailsQuery 
         const offer1 = randomUUID();
         const offer2 = randomUUID();
         const cOffer = randomUUID();
-        await client.query(`INSERT INTO organisation (id, name) VALUES ('${org}', 'Вуз А')`);
         await client.query(
-            `INSERT INTO qualification_project (id, name, price, payment_options, duration, brief)
-             VALUES ('${qp}', 'Проект Кв', 1000.5, 'помесячно', '3 мес.', 'краткое описание')`,
+            `INSERT INTO organisation (id, name, notes) VALUES ('${org}', 'Вуз А', 'примечание вуза')`,
         );
         await client.query(
-            `INSERT INTO program_info (id, about, careers, extra) VALUES ('${pi}', 'о программе', 'карьера', NULL)`,
+            `INSERT INTO qualification_project (id, faculty, name, intro_speech, price, payment_options, duration,
+                brief, notes, curriculum, presentation)
+             VALUES ('${qp}', 'Фак Кв', 'Проект Кв', 'вступление', 1000.5, 'помесячно', '3 мес.',
+                'краткое описание', 'заметка кв', 'http://qplan', 'http://qpres')`,
+        );
+        await client.query(
+            `INSERT INTO program_info (id, about, careers, extra, goals, teaching_career, academic_degree, freshman_kit)
+             VALUES ('${pi}', 'о программе', 'карьера', NULL, 'цели', 'преподавание', 'степень', '  ')`,
         );
         await client.query(
             `INSERT INTO programs (id, source_id, organization_id, program_level_id, has_government_support,
-                direction, profile, faculty, direction_code, qualification_diploma, qualification_project_id,
-                program_info_id, curriculum, product_presentation)
+                direction, profile, specialization, notes, faculty, direction_code, qualification_diploma,
+                qualification_project_id, program_info_id, curriculum, product_presentation)
              VALUES ('${progFull}', 'ПРГ-0001', '${org}', (SELECT id FROM program_levels WHERE code='БАК'), true,
-                'Информатика', 'ИИ', 'ФИТ', '09.03.01', 'Бакалавр', '${qp}', '${pi}', 'http://plan', 'http://pres')`,
+                'Информатика', 'ИИ', 'Спец', 'примечание программы', 'ФИТ', '09.03.01', 'Бакалавр', '${qp}', '${pi}', 'http://plan', 'http://pres')`,
         );
         await client.query(
             `INSERT INTO programs (id, source_id, direction) VALUES ('${progEmpty}', 'ПРГ-0002', 'Пустая')`,
@@ -103,9 +108,9 @@ describe.skipIf(adminUrl === undefined || adminUrl === '')('CatalogDetailsQuery 
         );
         await client.query(
             `INSERT INTO courses (id, source_id, organization_id, course_kind_id, name, direction, document,
-                course_info_id, curriculum)
+                course_info_id, curriculum, notes)
              VALUES ('${courseFull}', 'КРС-0001', '${org}', (SELECT id FROM course_kinds WHERE code='ПК'),
-                'Python', 'ИТ', 'Удостоверение', '${ci}', 'http://cplan')`,
+                'Python', 'ИТ', 'Удостоверение', '${ci}', 'http://cplan', 'примечание курса')`,
         );
         await client.query(
             `INSERT INTO courses (id, source_id, name) VALUES ('${courseEmpty}', 'КРС-0002', 'Пустой')`,
@@ -156,8 +161,13 @@ describe.skipIf(adminUrl === undefined || adminUrl === '')('CatalogDetailsQuery 
             expect(result.get(progFull)?.overview).toEqual({
                 source_id: 'ПРГ-0001',
                 title: 'Информатика ИИ',
+                direction: 'Информатика',
+                profile: 'ИИ',
+                specialization: 'Спец',
                 level: 'Бакалавриат',
                 organisation: 'Вуз А',
+                notes: 'примечание программы',
+                organisation_notes: 'примечание вуза',
                 faculty: 'ФИТ',
                 direction_code: '09.03.01',
                 government_support: true,
@@ -180,6 +190,8 @@ describe.skipIf(adminUrl === undefined || adminUrl === '')('CatalogDetailsQuery 
                 organisation: 'Вуз А',
                 direction: 'ИТ',
                 document: 'Удостоверение',
+                notes: 'примечание курса',
+                organisation_notes: 'примечание вуза',
             });
         });
 
@@ -242,6 +254,12 @@ describe.skipIf(adminUrl === undefined || adminUrl === '')('CatalogDetailsQuery 
             const result = await query.loadSections('program', [progFull, progEmpty], ['texts']);
             const sections = result.get(progFull);
             expect(sections).toMatchObject({ about: 'о программе', careers: 'карьера' });
+            expect(sections).toMatchObject({
+                goals: 'цели',
+                teaching_career: 'преподавание',
+                academic_degree: 'степень',
+            });
+            expect(sections).not.toHaveProperty('freshman_kit');
             expect(sections).not.toHaveProperty('extra');
             expect(sections).not.toHaveProperty('disciplines');
             expect(result.get(progEmpty) ?? {}).not.toHaveProperty('about');
@@ -259,7 +277,12 @@ describe.skipIf(adminUrl === undefined || adminUrl === '')('CatalogDetailsQuery 
                 ['qualification'],
             );
             expect(result.get(progFull)?.qualification).toEqual({
+                faculty: 'Фак Кв',
                 name: 'Проект Кв',
+                intro_speech: 'вступление',
+                notes: 'заметка кв',
+                curriculum: 'http://qplan',
+                presentation: 'http://qpres',
                 price: 1000.5,
                 payment_options: 'помесячно',
                 duration: '3 мес.',

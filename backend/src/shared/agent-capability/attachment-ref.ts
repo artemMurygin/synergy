@@ -1,6 +1,6 @@
 import { ArgumentInvalidError } from '../errors';
 
-export const ATTACHMENT_KINDS = ['recording', 'document'] as const;
+export const ATTACHMENT_KINDS = ['recording', 'document', 'image'] as const;
 
 export type AttachmentKind = (typeof ATTACHMENT_KINDS)[number];
 

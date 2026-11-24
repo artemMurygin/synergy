@@ -32,4 +32,15 @@ describe('formatCell', () => {
     expect(formatCell(null, 'number')).toBe('—')
     expect(formatCell(undefined, 'rub')).toBe('—')
   })
+
+  it('shows a dash for blank strings and lone dashes', () => {
+    for (const v of ['', '   ', '-', '–', '—', ' - ']) expect(formatCell(v, 'text')).toBe('—')
+  })
+
+  it('shows a fallback label for a true flag and a dash for empty', () => {
+    expect(formatCell(true, 'flag')).toBe('Да')
+    expect(formatCell(false, 'flag')).toBe('—')
+    expect(formatCell(null, 'flag')).toBe('—')
+    expect(formatCell(undefined, 'flag')).toBe('—')
+  })
 })

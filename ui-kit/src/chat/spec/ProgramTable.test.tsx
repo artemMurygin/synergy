@@ -1,5 +1,5 @@
 import type { ChatModelAdapter } from '@assistant-ui/react'
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 import { ChatSearchQueryContext } from '../chat-search-context'
@@ -122,17 +122,17 @@ describe('ProgramTable: спойлер', () => {
 describe('ProgramTable: «Подробнее» и доступность', () => {
   it('кнопка в каждой строке с названием программы в имени; нажатие шлёт сообщение', async () => {
     setup({ rows: makeRows(2) })
-    const buttons = screen.getAllByRole('button', { name: /Подробнее о программе/ })
+    const buttons = screen.getAllByRole('button', { name: /Подробнее о курсе/ })
     expect(buttons).toHaveLength(2)
     await userEvent.click(at(buttons, 0))
     await waitFor(() => {
-      expect(received).toEqual(['Расскажи подробнее о программе «Программа 1» (КРС-1)'])
+      expect(received).toEqual(['Расскажи подробнее о курсе «Программа 1» (КРС-1)'])
     })
   })
 
   it('кнопки неактивны, пока агент отвечает; спойлер остаётся активным', () => {
     setup({ rows: makeRows(6), visibleRows: 2 }, { actions: { serverRunning: true } })
-    for (const button of screen.getAllByRole('button', { name: /Подробнее о программе/ })) {
+    for (const button of screen.getAllByRole('button', { name: /Подробнее о курсе/ })) {
       expect(button).toHaveProperty('disabled', true)
     }
     expect(screen.getByRole('button', { name: 'Показать ещё 4' })).toHaveProperty('disabled', false)
@@ -140,7 +140,7 @@ describe('ProgramTable: «Подробнее» и доступность', () =>
 
   it('кнопки неактивны без связи', () => {
     setup({ rows: makeRows(2) }, { actions: { offline: true } })
-    for (const button of screen.getAllByRole('button', { name: /Подробнее о программе/ })) {
+    for (const button of screen.getAllByRole('button', { name: /Подробнее о курсе/ })) {
       expect(button).toHaveProperty('disabled', true)
     }
   })
@@ -175,5 +175,78 @@ describe('ProgramTable: поиск по чату', () => {
     expect(container.querySelectorAll('mark[data-chat-match]')).toHaveLength(1)
     const second = setup({ rows: makeRows(1) }, { query: 'стоимость' })
     expect(second.container.querySelectorAll('mark[data-chat-match]')).toHaveLength(1)
+  })
+})
+
+describe('ProgramTable: пустые колонки, признак, закрепление', () => {
+  const cols: ProgramColumn[] = [
+    { key: 'spec', label: 'Специализация', align: 'left', format: 'text' },
+    { key: 'gs', label: 'Господдержка', align: 'left', format: 'flag' },
+  ]
+  const r: ProgramRow[] = [
+    { title: 'П1', id: 'П-1', values: { spec: '—', gs: true } },
+    { title: 'П2', id: 'П-2', values: { gs: false } },
+  ]
+
+  it('скрывает колонку без значений', () => {
+    setup({ columns: cols, rows: r })
+    const heads = within(screen.getByRole('table')).getAllByRole('columnheader').map((h) => h.textContent)
+    expect(heads).not.toContain('Специализация')
+    expect(heads).toContain('Господдержка')
+  })
+
+  it('признак true выводится подписью колонки, а не «Да»', () => {
+    setup({ columns: cols, rows: r })
+    const cells = within(at(within(screen.getByRole('table')).getAllByRole('row'), 1)).getAllByRole('cell')
+    expect(cells[1]?.textContent).toBe('Господдержка')
+    expect(screen.queryByText('Да')).toBeNull()
+  })
+
+  it('колонка «Программа» закреплена', () => {
+    setup({ columns: cols, rows: r })
+    const head = within(screen.getByRole('table')).getAllByRole('columnheader')[0]
+    expect(head?.className).toContain('sticky')
+    expect(head?.className).toContain('left-0')
+  })
+
+  it('блок прокрутки с overflow-x-auto; ячейка «Программа» закреплена с фоном surface', () => {
+    setup({ columns: cols, rows: r })
+    expect(screen.getByRole('region').className).toContain('overflow-x-auto')
+    const cell = within(at(within(screen.getByRole('table')).getAllByRole('row'), 1)).getAllByRole('cell')[0]
+    expect(cell?.className).toContain('sticky')
+    expect(cell?.className).toContain('left-0')
+    expect(cell?.className).toContain('bg-surface')
+  })
+
+  it('пустая ячейка видимой колонки — прочерк', () => {
+    setup({ columns: cols, rows: r })
+    const cells = within(at(within(screen.getByRole('table')).getAllByRole('row'), 2)).getAllByRole('cell')
+    expect(cells[1]?.textContent).toBe('—')
+  })
+
+  it('длинное примечание в ячейке ограничено двумя строками', () => {
+    const notes: ProgramColumn[] = [{ key: 'notes', label: 'Примечания', align: 'left', format: 'text' }]
+    const { container } = setup({ columns: notes, rows: [{ title: 'П', id: 'П-1', values: { notes: 'очень длинное примечание '.repeat(20) } }] })
+    const clamped = container.querySelector('td [style*="line-clamp"]')
+    expect(clamped).not.toBeNull()
+    expect(clamped?.getAttribute('style')).toContain('2')
+  })
+
+  it('текстовая ячейка ограничена по ширине, чтобы длинный текст переносился и обрезался', () => {
+    const notes: ProgramColumn[] = [{ key: 'notes', label: 'Примечания', align: 'left', format: 'text' }]
+    const { container } = setup({ columns: notes, rows: [{ title: 'П', id: 'П-1', values: { notes: 'текст '.repeat(40) } }] })
+    const wrapper = container.querySelector('tbody td:nth-child(2) > div')
+    expect(wrapper?.className).toContain('max-w-[220px]')
+  })
+
+  it('закреплённая колонка с разделителем, тень появляется только после горизонтальной прокрутки', () => {
+    setup({ columns: cols, rows: r })
+    const cell = () => within(at(within(screen.getByRole('table')).getAllByRole('row'), 1)).getAllByRole('cell')[0]
+    expect(cell()?.className).toContain('border-r')
+    expect(cell()?.className).not.toContain('shadow-')
+    const region = screen.getByRole('region')
+    Object.defineProperty(region, 'scrollLeft', { value: 40, configurable: true })
+    fireEvent.scroll(region)
+    expect(cell()?.className).toContain('shadow-')
   })
 })

@@ -4,6 +4,7 @@ import type { EmbeddingClientPort } from '../../domain/ports/embedding-client.po
 import type { RerankerPort } from '../../domain/ports/reranker.port';
 import type { CatalogSearchQueryPort } from '../../domain/ports/catalog-search-query.port';
 import { buildWhyLine } from '../../domain/search/why-line';
+import { buildProgramCardDetails } from '../../domain/search/program-card-details';
 import { formatPrice } from '../../domain/search/card-price';
 import type { CatalogCard, CardData } from '../../domain/search/catalog-card';
 import {
@@ -261,6 +262,12 @@ export class SearchCatalogUseCase {
         for (const ref of refs) {
             const item = byId.get(ref.id);
             if (item === undefined || item.sourceId === null) continue;
+            const details =
+                item.kind === 'program' && item.details !== undefined
+                    ? buildProgramCardDetails(item.details, {
+                          notesMaxChars: PRICE_POLICY_RAG_CONFIG.cardNotesMaxChars,
+                      })
+                    : undefined;
             cards.push({
                 kind: item.kind,
                 sourceId: item.sourceId,
@@ -270,6 +277,7 @@ export class SearchCatalogUseCase {
                 formats: item.formats,
                 price: formatPrice(item.priceMin, item.priceMax, item.kind),
                 why: buildWhyLine(item.summary, query),
+                ...(details ? { details } : {}),
             });
         }
         return cards;

@@ -1,13 +1,13 @@
 import { defineCatalog } from 'generative-frame/spec'
 
-const CELL = { type: ['string', 'number', 'null'] } as const
+const CELL = { type: ['string', 'number', 'boolean', 'null'] } as const
 
 const FIELD = {
   type: 'object',
   properties: {
     label: { type: 'string', description: 'Field caption' },
     value: { ...CELL, description: 'Field value' },
-    format: { type: 'string', description: 'One of: text, number, rub, percent (default text)' },
+    format: { type: 'string', description: 'One of: text, number, rub, percent, flag (default text)' },
   },
 } as const
 
@@ -32,7 +32,7 @@ export const catalog = defineCatalog({
                 key: { type: 'string', description: 'Key of the value in each row' },
                 label: { type: 'string', description: 'Column header' },
                 align: { type: 'string', description: 'left or right' },
-                format: { type: 'string', description: 'One of: text, number, rub, percent (default text)' },
+                format: { type: 'string', description: 'One of: text, number, rub, percent, flag (default text)' },
               },
             },
           },
@@ -48,6 +48,10 @@ export const catalog = defineCatalog({
                     'Program name, required; shown as the first column (table) or the card heading, so do not repeat it in columns',
                 },
                 id: { type: 'string', description: 'Program identifier from the data' },
+                group: {
+                  type: 'string',
+                  description: 'Group the row belongs to, for example the education level; rows are shown under group headings',
+                },
                 values: {
                   type: 'object',
                   description: 'Values keyed by column key',
@@ -79,10 +83,11 @@ export const catalog = defineCatalog({
             description: 'Groups of fields with a heading',
             items: {
               type: 'object',
-              required: ['title', 'fields'],
+              required: ['title'],
               properties: {
                 title: { type: 'string', description: 'Section heading' },
                 fields: { type: 'array', items: FIELD },
+                text: { type: 'string', description: 'Free text of the section, shown after the fields' },
               },
             },
           },
@@ -96,14 +101,19 @@ export const catalog = defineCatalog({
 export const SPEC_RULES: readonly string[] = [
   'The only types you may use are ProgramList and ProgramCard; the root element is one of them. Ignore any rule above that asks for another type, a heading or sections.',
   'Write the conclusion as plain text first, then add the block.',
+  'When the answer lists two or more programs or courses, a ProgramList block is required: do not replace it with a text list or a text table.',
+  'Every row has a group copied from the data: the education level of the program in Russian (for example «Бакалавриат»), or «Курсы» for a course; a program without a level has no group. Never translate group names.',
+  'Build columns and fields only from filled values: never write empty values, dashes or "no data"; skip a column or field that has no value.',
+  'For a feature that is either present or absent (for example state support) use the flag format with the value true; leave it out when absent.',
   'No more than two ProgramList blocks per answer.',
   'Take numbers only from the data you have; never invent values.',
   'Put the most important columns first.',
-  'Every column needs a key and a label; the format of a column or field is one of text, number, rub, percent.',
+  'Every column needs a key and a label; the format of a column or field is one of text, number, rub, percent, flag.',
   'Every program row needs a title (the program name, never repeated as a column) and may have an id; values are keyed by column key.',
   'visibleRows, if you set it, is a whole number from 1 to 20.',
   'A ProgramCard field needs a label and a value.',
-  'When the user asks for the details of one program (for example the message "Расскажи подробнее о программе «…» (id)"), answer with one ProgramCard block: the title, a subtitle with the id, the main fields you have (organization, form, duration, start) and sections for the prices and the entrance requirements. Add a short sentence before it.',
+  'When the user asks for the details of one program or course (for example the message "Расскажи подробнее о программе «…» (id)" or "о курсе"), answer with one ProgramCard block, including for a course: the title, a subtitle with the id, every fact from the "Данных карточки" (fields) and a section for each group of facts; put long free text into the section text.',
+  'Copy addresses (a curriculum, a presentation and similar) into the fields and the text of a ProgramCard in full and unchanged, as plain text with no markdown link markup: the host makes them clickable.',
   'Do not repeat the rows in the text line by line.',
 ]
 
@@ -115,12 +125,40 @@ export const SPEC_EXAMPLE = [
   '',
   '```spec',
   '{"op":"add","path":"/root","value":"programs"}',
-  '{"op":"add","path":"/elements/programs","value":{"type":"ProgramList","props":{"title":"Matching programs","columns":[{"key":"price","label":"Price per year","format":"rub"},{"key":"form","label":"Form"}],"rows":[{"title":"Marketing","id":"P-101","values":{"price":240000,"form":"Full-time"}},{"title":"Law","id":"P-102","values":{"price":210000,"form":"Part-time"}}],"visibleRows":3},"children":[]}}',
+  '{"op":"add","path":"/elements/programs","value":{"type":"ProgramList","props":{"title":"Matching programs","columns":[{"key":"price","label":"Price per year","format":"rub"},{"key":"form","label":"Form"}],"rows":[{"title":"Marketing","id":"P-101","group":"Бакалавриат","values":{"price":240000,"form":"Full-time"}},{"title":"Law","id":"P-102","group":"Магистратура","values":{"price":210000,"form":"Part-time"}}],"visibleRows":3},"children":[]}}',
   '```',
 ].join('\n')
 
+/** Generic sections of the library prompt that our components do not need. */
+const GENERIC_SECTIONS = ['## Actions', '## Expressions', '## Visibility and repetition'] as const
+
+/** Cuts the generic sections (state, expressions, repeat) the catalog components do not use. Throws when a heading is gone. */
+export function trimGenericPrompt(prompt: string): string {
+  let result = prompt
+  for (const heading of GENERIC_SECTIONS) {
+    const start = result.indexOf(`${heading}\n`)
+    if (start === -1) throw new Error(`Generic prompt section not found: ${heading}`)
+    const next = result.indexOf('\n## ', start + heading.length)
+    result = next === -1 ? result.slice(0, start) : result.slice(0, start) + result.slice(next + 1)
+  }
+  return stripUnusedProtocol(result)
+}
+
+/** Drops the protocol lines about state, visibility, repeat, events and watchers: the catalog components use none of them. */
+function stripUnusedProtocol(prompt: string): string {
+  return prompt
+    .split('\n')
+    .filter((line) => !line.includes('`/state') && !line.includes('depend on state'))
+    .map((line) =>
+      line.startsWith('A spec is flat:')
+        ? 'A spec is flat: `{ "root": id, "elements": { id: element } }`. An element is `{ "type", "props", "children": [ids] }`. Children are ids, never nested elements.'
+        : line,
+    )
+    .join('\n')
+}
+
 /** Prompt section that teaches the model to answer with widgets (spec mode, inline). */
 export function buildSpecWidgetsPrompt(): string {
-  const base = catalog.prompt({ mode: 'inline', customRules: SPEC_RULES, omitExample: true })
+  const base = trimGenericPrompt(catalog.prompt({ mode: 'inline', customRules: SPEC_RULES, omitExample: true }))
   return `${base}\n\n${SPEC_EXAMPLE}`
 }

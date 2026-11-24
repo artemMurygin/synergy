@@ -18,6 +18,8 @@ export interface AgentProfileFactoryOptions {
     readonly tasks: AgentCapability;
     readonly meetings: AgentCapability;
     readonly vocalAi: AgentCapability;
+    /** Files specialist: images, xlsx and docx in a run workspace; the app profile only. */
+    readonly files: AgentCapability;
     readonly orchestratorModel: BaseChatModel;
     /** Stores the chat history of the top-level agent of every profile. */
     readonly checkpointer: BaseCheckpointSaver;
@@ -70,11 +72,19 @@ export class AgentProfileFactory implements AgentContextWriterPort {
         }
     }
 
-    /** Orchestrator deep agent that delegates to the catalog, task, meeting and vocal-ai specialists. */
+    /** Orchestrator deep agent that delegates to the catalog, task, meeting, vocal-ai and files specialists. */
     private buildApp(ctx: AgentRunContext): CapabilityAgent {
-        const { catalog, tasks, meetings, vocalAi, orchestratorModel, checkpointer, specWidgets } =
-            this.options;
-        const capabilities = [catalog, tasks, meetings, vocalAi];
+        const {
+            catalog,
+            tasks,
+            meetings,
+            vocalAi,
+            files,
+            orchestratorModel,
+            checkpointer,
+            specWidgets,
+        } = this.options;
+        const capabilities = [catalog, tasks, meetings, vocalAi, files];
         const subagents = capabilities.map((capability): CompiledSubAgent => ({
             name: capability.name,
             description: capability.description,

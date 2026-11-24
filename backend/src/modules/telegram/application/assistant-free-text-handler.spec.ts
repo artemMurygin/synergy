@@ -67,6 +67,14 @@ describe('AssistantFreeTextHandler', () => {
         expect(execute).toHaveBeenCalledTimes(1);
     });
 
+    it('converts the Markdown of the answer to bot HTML', async () => {
+        const { handler } = handlerWith('**Задача** создана\n- срок: завтра');
+
+        await expect(handler.handle(SENDER, 'q')).resolves.toEqual([
+            '<b>Задача</b> создана\n• срок: завтра',
+        ]);
+    });
+
     it('escapes HTML of the answer because the bot sends HTML', async () => {
         const { handler } = handlerWith('a < b & c > d');
 
@@ -81,7 +89,7 @@ describe('AssistantFreeTextHandler', () => {
 
         expect(parts.length).toBeGreaterThan(1);
         for (const part of parts) expect(part.length).toBeLessThanOrEqual(4096);
-        expect(parts.join('')).toBe(escapeHtml(answer));
+        expect(parts.join('')).toBe(escapeHtml(answer).trim());
     });
 
     it('does not truncate the answer with an ellipsis', async () => {

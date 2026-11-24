@@ -25,6 +25,9 @@ const programOverviewRow = z.object({
     direction_code: nullableText,
     government_support: z.boolean(),
     qualification_diploma: nullableText,
+    specialization: nullableText,
+    notes: nullableText,
+    organisation_notes: nullableText,
 });
 
 const courseOverviewRow = z.object({
@@ -35,6 +38,8 @@ const courseOverviewRow = z.object({
     organisation: nullableText,
     direction: nullableText,
     document: nullableText,
+    notes: nullableText,
+    organisation_notes: nullableText,
 });
 
 const programPriceRow = z.object({
@@ -75,6 +80,11 @@ const qualificationRow = z.object({
     payment_options: nullableText,
     duration: nullableText,
     brief: nullableText,
+    faculty: nullableText,
+    intro_speech: nullableText,
+    notes: nullableText,
+    curriculum: nullableText,
+    presentation: nullableText,
 });
 
 const documentsRow = z.object({
@@ -95,6 +105,10 @@ const PROGRAM_TEXT_COLUMNS = [
     'graduation',
     'facilities',
     'extra',
+    'goals',
+    'teaching_career',
+    'academic_degree',
+    'freshman_kit',
 ] as const;
 
 const COURSE_TEXT_COLUMNS = [
@@ -193,7 +207,8 @@ export class CatalogDetailsQuery extends CatalogDetailsQueryPort {
             const rows = await this.pool.any(sql.type(programOverviewRow)`
                 SELECT p.id::text AS id, p.source_id, p.direction, p.profile,
                        l.name AS level, o.name AS organisation, p.faculty, p.direction_code,
-                       p.has_government_support AS government_support, p.qualification_diploma
+                       p.has_government_support AS government_support, p.qualification_diploma,
+                       p.specialization, p.notes, o.notes AS organisation_notes
                 FROM programs p
                 LEFT JOIN program_levels l ON l.id = p.program_level_id
                 LEFT JOIN organisation o ON o.id = p.organization_id
@@ -204,8 +219,13 @@ export class CatalogDetailsQuery extends CatalogDetailsQueryPort {
                 sectionsFor(result, row.id).overview = {
                     source_id: row.source_id,
                     title,
+                    direction: row.direction,
+                    profile: row.profile,
+                    specialization: row.specialization,
                     level: row.level,
                     organisation: row.organisation,
+                    notes: row.notes,
+                    organisation_notes: row.organisation_notes,
                     faculty: row.faculty,
                     direction_code: row.direction_code,
                     government_support: row.government_support,
@@ -216,7 +236,8 @@ export class CatalogDetailsQuery extends CatalogDetailsQueryPort {
         }
         const rows = await this.pool.any(sql.type(courseOverviewRow)`
             SELECT c.id::text AS id, c.source_id, c.name, k.name AS kind,
-                   o.name AS organisation, c.direction, c.document
+                   o.name AS organisation, c.direction, c.document,
+                   c.notes, o.notes AS organisation_notes
             FROM courses c
             LEFT JOIN course_kinds k ON k.id = c.course_kind_id
             LEFT JOIN organisation o ON o.id = c.organization_id
@@ -230,6 +251,8 @@ export class CatalogDetailsQuery extends CatalogDetailsQueryPort {
                 organisation: row.organisation,
                 direction: row.direction,
                 document: row.document,
+                notes: row.notes,
+                organisation_notes: row.organisation_notes,
             };
         }
     }
@@ -365,17 +388,23 @@ export class CatalogDetailsQuery extends CatalogDetailsQueryPort {
 
     private async loadQualification(ids: readonly string[], result: SectionsById): Promise<void> {
         const rows = await this.pool.any(sql.type(qualificationRow)`
-            SELECT p.id::text AS program_id, q.name, q.price, q.payment_options, q.duration, q.brief
+            SELECT p.id::text AS program_id, q.faculty, q.name, q.intro_speech, q.price,
+                   q.payment_options, q.duration, q.brief, q.notes, q.curriculum, q.presentation
             FROM programs p JOIN qualification_project q ON q.id = p.qualification_project_id
             WHERE p.id = ANY(${sql.array(ids, 'uuid')})
         `);
         for (const row of rows) {
             sectionsFor(result, row.program_id).qualification = {
+                faculty: row.faculty,
                 name: row.name,
+                intro_speech: row.intro_speech,
                 price: row.price,
                 payment_options: row.payment_options,
                 duration: row.duration,
                 brief: row.brief,
+                notes: row.notes,
+                curriculum: row.curriculum,
+                presentation: row.presentation,
             };
         }
     }

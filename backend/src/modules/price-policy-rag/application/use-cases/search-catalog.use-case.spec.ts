@@ -12,7 +12,11 @@ import {
 } from '../search-test-doubles';
 import { EmbeddingRequestError } from '../../domain/errors';
 import { EmbeddingClientPort } from '../../domain/ports/embedding-client.port';
-import { SearchCatalogUseCase, type SearchCatalogInput } from './search-catalog.use-case';
+import {
+    SearchCatalogUseCase,
+    type SearchCatalogInput,
+    type SearchCatalogResult,
+} from './search-catalog.use-case';
 
 const MODEL = 'openai/text-embedding-3-small';
 
@@ -273,5 +277,88 @@ describe('SearchCatalogUseCase: деградация', () => {
         });
         const out = await useCase.execute(base);
         expect(out.degraded).toEqual(['embedding', 'rerank']);
+    });
+});
+
+describe('SearchCatalogUseCase: карточка (details, цена)', () => {
+    const rawDetails = {
+        level: ' Бакалавриат ',
+        governmentSupport: true,
+        direction: 'Дизайн',
+        directionCode: null,
+        specialization: '   ',
+        profile: null,
+        qualificationDiploma: null,
+        notes: 'а'.repeat(300),
+        durations: ['4 года', null],
+        admissionBases: ['11 классов'],
+        offerNotes: null,
+    };
+    const run = async (
+        cards: CardData[],
+        kind: 'any' | 'program' = 'program',
+    ): Promise<SearchCatalogResult> => {
+        const d = data(cards.length);
+        const { useCase } = setup({ data: { ...d, cards }, embeddings: null, reranker: null });
+        return useCase.execute({ ...base, kind, limit: cards.length });
+    };
+
+    it('кладёт очищенные details только в карточки программ', async () => {
+        const out = await run([{ ...card(1), details: rawDetails }]);
+        expect(out.results[0].details).toEqual({
+            level: 'Бакалавриат',
+            government_support: true,
+            direction: 'Дизайн',
+            notes: `${'а'.repeat(199)}…`,
+            durations: ['4 года'],
+            admission_bases: ['11 классов'],
+        });
+    });
+
+    it('программа без непустых полей - без ключа details; у курса details нет', async () => {
+        const course: CardData = {
+            ...card(2),
+            kind: 'course',
+            details: rawDetails,
+        };
+        const out = await run(
+            [
+                {
+                    ...card(1),
+                    details: {
+                        ...rawDetails,
+                        level: null,
+                        governmentSupport: false,
+                        direction: ' ',
+                        notes: null,
+                        durations: null,
+                        admissionBases: null,
+                    },
+                },
+                course,
+            ],
+            'any',
+        );
+        expect(out.results[0]).not.toHaveProperty('details');
+        expect(out.results[1].kind).toBe('course');
+        expect(out.results[1]).not.toHaveProperty('details');
+    });
+
+    it('цена: диапазон разных цен и одна сумма для равных', async () => {
+        const out = await run([
+            { ...card(1), priceMin: 180_000, priceMax: 240_000 },
+            { ...card(2), priceMin: 150_000, priceMax: 150_000 },
+        ]);
+        expect(out.results[0].price).toBe('180 000–240 000 ₽ в год, первый год');
+        expect(out.results[1].price).toBe('150 000 ₽ в год, первый год');
+    });
+
+    it('внутренний id и текст документа в карточку не попадают', async () => {
+        const out = await run([{ ...card(1), details: rawDetails }]);
+        const json = JSON.stringify(out.results[0]);
+        expect(json).not.toContain('id-1');
+        expect(json).not.toContain('Заголовок 1');
+        expect(Object.keys(out.results[0])).not.toContain('id');
+        expect(Object.keys(out.results[0])).not.toContain('summary');
     });
 });

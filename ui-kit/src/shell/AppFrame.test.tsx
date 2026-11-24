@@ -43,6 +43,15 @@ describe('AppFrame', () => {
     expect(screen.getByText('Шапка')).toBeTruthy()
   })
 
+  it('in mobile mode the tab bar inset skips scroll areas inside a dialog', () => {
+    const { container } = setup('mobile')
+    const insets = [...container.querySelectorAll('[class*="overflow-y-auto"]')].flatMap((el) =>
+      el.className.split(/\s+/).filter((name) => name.includes('overflow-y-auto')),
+    )
+    expect(insets.length).toBeGreaterThan(0)
+    for (const name of insets) expect(name).toContain(':not([role=dialog]_*)')
+  })
+
   it('reports section changes and marks the active section', async () => {
     const { onSectionChange } = setup('desktop')
     expect(screen.getByRole('button', { name: /Чаты/ }).getAttribute('aria-current')).toBe('page')

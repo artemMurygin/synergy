@@ -1,11 +1,13 @@
 import { parseCatalogId, type CatalogId } from '../../domain/catalog-id';
 import type { CatalogDetailsRecord, SectionValue } from '../../domain/details/catalog-details';
+import { compactSection } from '../../domain/details/compact-section';
 import {
-    sectionsOf,
+    resolveDetailsSections,
     type DetailsEntity,
+    type DetailsFields,
     type DetailsSection,
 } from '../../domain/details/details-sections';
-import { CatalogIdEntityMismatchError, InvalidDetailsSectionError } from '../../domain/errors';
+import { CatalogIdEntityMismatchError } from '../../domain/errors';
 import {
     type CatalogDetailsQueryPort,
     type SectionGroup,
@@ -17,7 +19,7 @@ export const NO_DATA = 'нет данных';
 export interface GetCatalogDetailsInput {
     readonly entity: DetailsEntity;
     readonly ids: readonly string[];
-    readonly fields: readonly DetailsSection[];
+    readonly fields: DetailsFields;
 }
 
 export interface GetCatalogDetailsResult {
@@ -39,22 +41,18 @@ function groupOf(section: DetailsSection): SectionGroup {
     return SECTION_GROUP[section] ?? 'texts';
 }
 
-function isEmpty(value: SectionValue | undefined): boolean {
-    if (value === undefined || value === null) return true;
-    if (typeof value === 'string') return value.trim() === '';
-    if (Array.isArray(value)) return value.length === 0;
-    return false;
-}
-
 /** Детали записей каталога: один запрос на группу разделов для всех записей (D10). */
 export class GetCatalogDetailsUseCase {
     constructor(private readonly details: CatalogDetailsQueryPort) {}
 
     async execute(input: GetCatalogDetailsInput): Promise<GetCatalogDetailsResult> {
         const { entity } = input;
-        const allowed = sectionsOf(entity);
-        const invalid = input.fields.filter((field) => !allowed.includes(field));
-        if (invalid.length > 0) throw new InvalidDetailsSectionError(entity, invalid, allowed);
+        const { sections, omitEmpty } = resolveDetailsSections(
+            entity,
+            input.fields,
+            // a repeated id is still one record: «all» must not be refused for it
+            new Set(input.ids.map((raw) => parseCatalogId(raw).sourceId)).size,
+        );
 
         const parsed: CatalogId[] = [];
         for (const raw of input.ids) {
@@ -62,9 +60,6 @@ export class GetCatalogDetailsUseCase {
             if (id.entity !== entity) throw new CatalogIdEntityMismatchError(id.sourceId, entity);
             if (!parsed.some((item) => item.sourceId === id.sourceId)) parsed.push(id);
         }
-
-        const sections: DetailsSection[] = ['overview'];
-        for (const field of input.fields) if (!sections.includes(field)) sections.push(field);
 
         const resolved = await this.details.resolveIds(entity, parsed);
         const notFound = parsed.filter((id) => !resolved.has(id.sourceId)).map((id) => id.sourceId);
@@ -82,8 +77,9 @@ export class GetCatalogDetailsUseCase {
             const own = loaded.get(id.internal) ?? {};
             const result: Partial<Record<DetailsSection, SectionValue>> = {};
             for (const section of sections) {
-                const value = own[section];
-                result[section] = isEmpty(value) ? NO_DATA : value;
+                const value = compactSection(own[section]);
+                if (value !== undefined) result[section] = value;
+                else if (!omitEmpty) result[section] = NO_DATA;
             }
             return { entity, id: id.sourceId, sections: result };
         });

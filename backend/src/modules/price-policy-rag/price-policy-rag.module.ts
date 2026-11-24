@@ -112,6 +112,8 @@ import { CATALOG_AGENT_CONFIG, PRICE_POLICY_RAG_CONFIG } from './price-policy-ra
                         search,
                         details,
                         responseMaxChars: PRICE_POLICY_RAG_CONFIG.maxToolResponseChars,
+                        detailsAllResponseMaxChars:
+                            PRICE_POLICY_RAG_CONFIG.maxDetailsAllResponseChars,
                     },
                     createChatModel(config, CATALOG_AGENT_CONFIG.model),
                 ),

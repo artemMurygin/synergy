@@ -6,6 +6,7 @@ import { PG_POOL } from '../../database/postgres/database.constants';
 import { PostgresModule } from '../../database/postgres/postgres.module';
 import {
     CATALOG_AGENT_CAPABILITY,
+    FILES_AGENT_CAPABILITY,
     MEETINGS_AGENT_CAPABILITY,
     TASKS_AGENT_CAPABILITY,
     VOCAL_AI_AGENT_CAPABILITY,
@@ -14,6 +15,7 @@ import {
 import type { Env } from '../../shared/config/env.schema';
 import { createChatModel } from '../../shared/llm';
 import { DomainEventRegistry } from '../../shared/outbox/application/domain-event-registry';
+import { AgentFilesModule } from '../agent-files/agent-files.module';
 import { FilesModule } from '../files/files.module';
 import { PricePolicyRagModule } from '../price-policy-rag/price-policy-rag.module';
 import { TasksModule } from '../tasks/tasks.module';
@@ -62,6 +64,7 @@ import { ThreadsController } from './interface/http/threads.controller';
     imports: [
         PostgresModule,
         FilesModule,
+        AgentFilesModule,
         PricePolicyRagModule,
         TasksModule,
         TranscriptionModule,
@@ -114,6 +117,7 @@ import { ThreadsController } from './interface/http/threads.controller';
                 TASKS_AGENT_CAPABILITY,
                 MEETINGS_AGENT_CAPABILITY,
                 VOCAL_AI_AGENT_CAPABILITY,
+                FILES_AGENT_CAPABILITY,
                 AGENT_CHECKPOINTER,
             ],
             useFactory: (
@@ -123,6 +127,7 @@ import { ThreadsController } from './interface/http/threads.controller';
                 tasks: AgentCapability,
                 meetings: AgentCapability,
                 vocalAi: AgentCapability,
+                files: AgentCapability,
                 checkpointer: PostgresSaver,
             ): AgentProfileFactory =>
                 new AgentProfileFactory({
@@ -131,6 +136,7 @@ import { ThreadsController } from './interface/http/threads.controller';
                     tasks,
                     meetings,
                     vocalAi,
+                    files,
                     orchestratorModel: createChatModel(config, ASSISTANT_CONFIG.model),
                     checkpointer,
                     specWidgets: config.get('CHAT_SPEC_WIDGETS', { infer: true }),

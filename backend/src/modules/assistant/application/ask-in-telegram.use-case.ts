@@ -15,6 +15,13 @@ export const TELEGRAM_CANCELLED_MESSAGE = 'Обработка сообщения
 export const TELEGRAM_TOO_LONG_MESSAGE =
     'Сообщение слишком длинное. Сократите его и отправьте ещё раз.';
 
+/** Some models start the answer with their role name («model: …»); the user must not see it. */
+const ROLE_PREFIX = /^\s*(?:model|assistant)\s*:\s*/i;
+
+export function stripRolePrefix(answer: string): string {
+    return answer.replace(ROLE_PREFIX, '');
+}
+
 /**
  * One message of the owner to the agent of the Telegram dialog. The dialog is separate from
  * the chats of the applications: it is not listed there and their history is never read.
@@ -87,13 +94,14 @@ export class AskInTelegramUseCase {
                 this.fail(run);
                 return TELEGRAM_FAILED_MESSAGE;
             }
+            const answer = stripRolePrefix(event.answer);
             await this.sessions.appendAgentAnswer(input.threadId, ownerId, {
-                answer: event.answer,
+                answer,
                 toolCalls: event.toolCalls,
                 durationMs: event.durationMs,
             });
             run.finish();
-            return event.answer;
+            return answer;
         }
         this.fail(run);
         return TELEGRAM_FAILED_MESSAGE;

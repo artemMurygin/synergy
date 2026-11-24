@@ -107,11 +107,85 @@ describe('buildOrchestratorPrompt', () => {
                 expect(on()).toContain('ProgramList');
                 expect(on()).toMatch(/без пересказа цифр по памяти/);
                 expect(on()).toMatch(/важные колонки.*первыми/);
+                expect(on()).not.toMatch(/только первые три/);
+            });
+
+            it('requires a ProgramList block for two or more records with group and column dictionary', () => {
+                expect(on()).toMatch(/две и более записей.*обязательно содержит блок/);
+                expect(on()).toMatch(/group/);
+                expect(on()).toContain('government_support -> «Господдержка»');
+                expect(on()).toContain('flag');
+                expect(on()).toMatch(/только из заполненных значений/);
+            });
+
+            it('puts the mandatory-block rule first and keeps the column dictionary order', () => {
+                const rules = on().slice(on().indexOf('Список программ в блоке:'));
+                const firstItem = rules.split('\n')[1];
+
+                expect(firstItem).toMatch(/две и более записей.*обязательно содержит блок/);
+                const labels = [
+                    'Организация',
+                    'Господдержка',
+                    'Направление',
+                    'Код направления',
+                    'Специализация',
+                    'Профиль',
+                    'Квалификация',
+                    'Примечания',
+                    'Срок',
+                    'Форма',
+                    'База поступления',
+                    'Примечания варианта',
+                    'Вид и часы',
+                    'Стоимость',
+                ].map((label) => rules.indexOf(`-> «${label}»`));
+                expect(labels.every((index) => index >= 0)).toBe(true);
+                expect(labels).toEqual([...labels].sort((a, b) => a - b));
+                expect(rules).not.toContain('«Уровень»');
+            });
+
+            it('dictionary uses the literal keys course_info and price', () => {
+                const rules = on();
+                expect(rules).toContain('- course_info -> «Вид и часы»');
+                expect(rules).toContain('- price -> «Стоимость»');
+            });
+
+            it('values are plain strings: lists already joined by comma', () => {
+                expect(on()).toMatch(/Значения в values — строки/);
+            });
+
+            it('copies list rows verbatim, answers ProgramCard from card data, hides service sections', () => {
+                expect(on()).toMatch(/в `rows` дословно/);
+                expect(on()).toMatch(/`ProgramCard` из «Данных карточки:»/);
+                expect(on()).toMatch(
+                    /«Данные списка:» и «Данные карточки:» пользователю не показывай/,
+                );
             });
 
             it('does not add it when the flag is off', () => {
                 expect(buildOrchestratorPrompt(capabilities)).not.toContain('поля по колонкам');
             });
         });
+    });
+
+    it('routes image attachments and office file requests to the files specialist', () => {
+        const prompt = buildOrchestratorPrompt([
+            capability('catalog', 'isolated'),
+            capability('files', 'fork'),
+        ]);
+
+        expect(prompt).toContain('Описание files');
+        expect(prompt).toMatch(/вложени\S* вида image/i);
+        expect(prompt).toMatch(/xlsx/i);
+        expect(prompt).toMatch(/docx/i);
+        expect(prompt).toMatch(/собрать таблицу/i);
+        expect(prompt).toMatch(/только из картинки/i);
+    });
+
+    it('does not claim that image content is not analysed', () => {
+        const prompt = buildOrchestratorPrompt([capability('files', 'fork')]);
+
+        expect(prompt).not.toMatch(/не анализирую/i);
+        expect(prompt).not.toMatch(/не умею смотреть/i);
     });
 });

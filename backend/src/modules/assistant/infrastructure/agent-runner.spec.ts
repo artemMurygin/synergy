@@ -472,6 +472,12 @@ describe('AgentRunner: userId reaches a subagent tool (design D4)', () => {
             mode: 'fork',
             buildAgent: () => createAgent({ model: fakeModel(), tools: [] }),
         };
+        const files: AgentCapability = {
+            name: 'files',
+            description: 'Файлы',
+            mode: 'fork',
+            buildAgent: () => createAgent({ model: fakeModel(), tools: [] }),
+        };
         const orchestratorModel = fakeModel()
             .respond(
                 new AIMessage({
@@ -492,6 +498,7 @@ describe('AgentRunner: userId reaches a subagent tool (design D4)', () => {
             tasks,
             meetings,
             vocalAi,
+            files,
             orchestratorModel,
             checkpointer: new MemorySaver(),
         });
@@ -512,4 +519,54 @@ describe('AgentRunner: userId reaches a subagent tool (design D4)', () => {
         if (last?.type !== 'run-finished') return;
         expect(last.toolCalls.map((call) => call.name)).toEqual(['task', 'propose_tasks']);
     }, 20_000);
+});
+
+describe('AgentRunner: ctx.finish', () => {
+    function finishAgents(
+        model: ReturnType<typeof fakeModel> | FakeListChatModel,
+        onFinish: () => void,
+    ): AgentFactory {
+        return {
+            build: (_client, ctx) => {
+                ctx.onFinish(onFinish);
+                return createAgent({ model, tools: [], checkpointer: new MemorySaver() });
+            },
+        };
+    }
+
+    it('calls finish after a successful run', async () => {
+        const fn = vi.fn();
+        await collect(
+            create(finishAgents(new FakeListChatModel({ responses: ['ок'] }), fn)).stream(
+                input(),
+                new AbortController().signal,
+                scope,
+            ),
+        );
+        expect(fn).toHaveBeenCalledTimes(1);
+    });
+
+    it('calls finish after a failed run', async () => {
+        const fn = vi.fn();
+        const model = fakeModel().respond(new Error('модель упала'));
+        const events = await collect(
+            create(finishAgents(model, fn)).stream(input(), new AbortController().signal, scope),
+        );
+        expect(events.at(-1)?.type).toBe('run-failed');
+        expect(fn).toHaveBeenCalledTimes(1);
+    });
+
+    it('calls finish after a cancelled run', async () => {
+        const fn = vi.fn();
+        const controller = new AbortController();
+        const pending = collect(
+            create(finishAgents(hangingModel(), fn)).stream(input(), controller.signal, scope),
+        );
+        setTimeout(() => {
+            controller.abort();
+        }, 50);
+        const events = await pending;
+        expect(events.at(-1)?.type).toBe('run-cancelled');
+        expect(fn).toHaveBeenCalledTimes(1);
+    });
 });

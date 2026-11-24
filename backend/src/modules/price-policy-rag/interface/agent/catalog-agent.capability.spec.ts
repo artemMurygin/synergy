@@ -48,6 +48,23 @@ describe('CatalogAgentCapability', () => {
         expect(capability.description).toBe(CATALOG_AGENT_DESCRIPTION);
     });
 
+    it('промпт описывает «Данные списка:», «Данные карточки:» и get_details с fields "all"', () => {
+        const p = CATALOG_AGENT_SYSTEM_PROMPT;
+        expect(p).toContain('Данные списка:');
+        expect(p).toContain('Данные карточки:');
+        expect(p).toContain('"group"');
+        expect(p).toContain('"values"');
+        expect(p).toContain('details.level');
+        expect(p).toContain('«Курсы»');
+        expect(p).toContain('fields:"all"');
+    });
+
+    it('служебные разделы добавляются только по явной просьбе в поручении', () => {
+        const p = CATALOG_AGENT_SYSTEM_PROMPT;
+        expect(p).toMatch(/«Данные списка:» и «Данные карточки:» добавляй только если[^\n]*просят/);
+        expect(p).toMatch(/не добавляй[^\n]*служебн/i);
+    });
+
     it('промпт содержит правила поведения и блок «Записи:»', () => {
         const p = CATALOG_AGENT_SYSTEM_PROMPT;
         expect(p).toContain('search_catalog');
@@ -66,7 +83,7 @@ describe('CatalogAgentCapability', () => {
 
     it('лимит шагов берётся из CATALOG_AGENT_CONFIG', () => {
         expect(CATALOG_AGENT_CONFIG.maxSteps).toBe(10);
-        expect(CATALOG_AGENT_CONFIG.timeoutMs).toBe(25_000);
+        expect(CATALOG_AGENT_CONFIG.timeoutMs).toBe(45_000);
     });
 
     it('по тайм-ауту возвращает текст о нехватке времени, а не исключение', async () => {

@@ -5,6 +5,7 @@ import {
     RetryLaterDeliveryError,
 } from '../../../../shared/outbox/domain/delivery-errors';
 import type { Notification } from '../../../notifications/domain/notification';
+import type { NotificationType } from '../../../notifications/domain/notification-type';
 import {
     ChannelDeliveryInProgressError,
     NotificationChannelPort,
@@ -39,21 +40,46 @@ interface DeliveryAttempt {
     readonly reservedAt: Date;
 }
 
+const NOTIFICATION_EMOJI: Record<NotificationType, string> = {
+    'task.assigned': '📌',
+    'task.created-on-behalf': '📝',
+    'meeting-transcript.ready': '🎙',
+    'meeting-transcript.failed': '⚠️',
+    'request.accepted': '✅',
+    'request.rejected': '❌',
+    'request.under-review': '👀',
+    'request.status-changed': '🔄',
+    'request.comment-added': '💬',
+    'bug.reported': '🐞',
+    'bug.status-changed': '🔧',
+    'bug.comment-added': '💬',
+    'password-reset.requested': '🔑',
+};
+
+const LINK_EMOJI = '🔗';
+const BLOCK_BREAK = '\n\n';
+
 export function notificationMessage(notification: Notification, portalUrl: string | null): string {
-    const title = `<b>${escapeHtml(notification.content.title)}</b>`;
+    const emoji = NOTIFICATION_EMOJI[notification.type];
+    const title = `${emoji} <b>${escapeHtml(notification.content.title)}</b>`;
     const body = notification.content.body;
-    const text = body === '' ? title : `${title}\n${escapeHtml(body)}`;
+    const blocks = body === '' ? [title] : [title, escapeHtml(body)];
+    const link = portalUrl === null ? null : targetLink(notification, portalUrl);
+    if (link !== null) blocks.push(`${LINK_EMOJI} ${link}`);
+    return blocks.join(BLOCK_BREAK);
+}
+
+function targetLink(notification: Notification, portalUrl: string): string | null {
     const target = notification.target;
-    if (portalUrl === null) return text;
     if (target.type === 'request') {
         const href = escapeHtml(portalRequestUrl(portalUrl, target.id));
-        return `${text}\n<a href="${href}">Открыть заявку</a>`;
+        return `<a href="${href}">Открыть заявку</a>`;
     }
     if (target.type === 'bug') {
         const href = escapeHtml(portalBugUrl(portalUrl, target.id));
-        return `${text}\n<a href="${href}">Открыть обращение</a>`;
+        return `<a href="${href}">Открыть обращение</a>`;
     }
-    return text;
+    return null;
 }
 
 @Injectable()

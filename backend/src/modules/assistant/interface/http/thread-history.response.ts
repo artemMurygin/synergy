@@ -49,7 +49,7 @@ export class ThreadHistoryResponse {
                             id: { type: 'string' },
                             name: { type: 'string' },
                             mediaType: { type: 'string' },
-                            kind: { type: 'string', enum: ['recording', 'document'] },
+                            kind: { type: 'string', enum: ['recording', 'document', 'image'] },
                             sizeBytes: { type: 'number' },
                             status: {
                                 type: 'string',

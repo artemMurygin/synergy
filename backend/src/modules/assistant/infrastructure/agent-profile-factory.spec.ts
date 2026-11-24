@@ -54,6 +54,7 @@ describe('AgentProfileFactory', () => {
     const tasks = capability('tasks', 'fork');
     const meetings = capability('meetings', 'fork');
     const vocalAi = capability('vocal-ai', 'fork');
+    const files = capability('files', 'fork');
     const topLevelAgent = { name: 'orchestrator-agent' };
 
     function create(
@@ -67,6 +68,7 @@ describe('AgentProfileFactory', () => {
             tasks,
             meetings,
             vocalAi,
+            files,
             orchestratorModel,
             checkpointer,
         });
@@ -79,6 +81,7 @@ describe('AgentProfileFactory', () => {
         tasks.buildAgent.mockClear();
         meetings.buildAgent.mockClear();
         vocalAi.buildAgent.mockClear();
+        files.buildAgent.mockClear();
     });
 
     describe.each<ClientId>(['manager-app', 'employee-app'])(
@@ -93,7 +96,7 @@ describe('AgentProfileFactory', () => {
                 expect(options.model).toBe(orchestratorModel);
                 expect(options.checkpointer).toBe(checkpointer);
                 expect(options.systemPrompt).toBe(
-                    buildOrchestratorPrompt([catalog, tasks, meetings, vocalAi]),
+                    buildOrchestratorPrompt([catalog, tasks, meetings, vocalAi, files]),
                 );
                 expect(options.tools ?? []).toEqual([]);
             });
@@ -127,10 +130,16 @@ describe('AgentProfileFactory', () => {
                         runnable: vocalAi.built,
                         mode: 'fork',
                     },
+                    {
+                        name: 'files',
+                        description: files.description,
+                        runnable: files.built,
+                        mode: 'fork',
+                    },
                 ]);
             });
 
-            it('lists catalog, tasks, meetings and vocal-ai and not sheets_qa', () => {
+            it('lists catalog, tasks, meetings, vocal-ai and files and not sheets_qa', () => {
                 create().build(client, ctx);
 
                 const { subagents } = createDeepAgent.mock.calls[0][0] as DeepAgentOptions;
@@ -139,6 +148,7 @@ describe('AgentProfileFactory', () => {
                     'tasks',
                     'meetings',
                     'vocal-ai',
+                    'files',
                 ]);
                 expect(subagents.map((s) => s.name)).not.toContain('sheets_qa');
             });
@@ -150,6 +160,7 @@ describe('AgentProfileFactory', () => {
                 expect(tasks.buildAgent).toHaveBeenCalledWith(ctx);
                 expect(meetings.buildAgent).toHaveBeenCalledWith(ctx);
                 expect(vocalAi.buildAgent).toHaveBeenCalledWith(ctx);
+                expect(files.buildAgent).toHaveBeenCalledWith(ctx);
             });
         },
     );
@@ -170,7 +181,9 @@ describe('AgentProfileFactory', () => {
         it('keeps the orchestrator prompt unchanged when the flag is off', () => {
             create(new ClientProfileRegistry(), false).build('manager-app', ctx);
 
-            expect(promptOf()).toBe(buildOrchestratorPrompt([catalog, tasks, meetings, vocalAi]));
+            expect(promptOf()).toBe(
+                buildOrchestratorPrompt([catalog, tasks, meetings, vocalAi, files]),
+            );
         });
 
         it('does not touch the telegram profile even when the flag is on', () => {
@@ -196,6 +209,7 @@ describe('AgentProfileFactory', () => {
             expect(catalog.buildAgent).not.toHaveBeenCalled();
             expect(meetings.buildAgent).not.toHaveBeenCalled();
             expect(vocalAi.buildAgent).not.toHaveBeenCalled();
+            expect(files.buildAgent).not.toHaveBeenCalled();
         });
     });
 
@@ -214,6 +228,7 @@ describe('AgentProfileFactory', () => {
         expect(tasks.buildAgent).not.toHaveBeenCalled();
         expect(meetings.buildAgent).not.toHaveBeenCalled();
         expect(vocalAi.buildAgent).not.toHaveBeenCalled();
+        expect(files.buildAgent).not.toHaveBeenCalled();
     });
 
     it('follows the registry when a client gets its own profile', () => {

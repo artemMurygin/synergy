@@ -14,6 +14,13 @@ export type ChatsLayoutProps = {
 const PANEL = 'overflow-hidden rounded-[20px] bg-surface shadow-panel'
 
 /** Раскладка экрана чатов (VHpuS, b4IMkD): две белые панели; в mobile один экран. */
+/**
+ * The top bar floats over the feed, so scroll areas of the chat start below it. Areas inside a
+ * dialog (the quick search sheet) are not part of the feed and keep their own spacing.
+ */
+const FEED_INSET_TOP = '[&_.overflow-y-auto:not([role=dialog]_*)]:pt-[76px]'
+const FEED_INSET_TOP_SEARCH = 'has-[[role=search]]:[&_.overflow-y-auto:not([role=dialog]_*)]:pt-[140px]'
+
 export function ChatsLayout({ list, chat, listHidden = false, mobileScreen = 'chat' }: ChatsLayoutProps) {
   const mode = useLayoutMode()
 
@@ -48,7 +55,7 @@ export function ChatsLayout({ list, chat, listHidden = false, mobileScreen = 'ch
           'flex min-w-0 flex-1 flex-col',
           // On mobile the top bar floats over the feed: the feed scrolls under it and starts below it.
           mobile
-            ? 'relative min-h-0 overflow-hidden [&_.overflow-y-auto]:pt-[76px]'
+            ? cn('relative min-h-0 overflow-hidden', FEED_INSET_TOP)
             : cn(
                 'relative h-full',
                 PANEL,
@@ -56,7 +63,8 @@ export function ChatsLayout({ list, chat, listHidden = false, mobileScreen = 'ch
                 // the feed scrolls under them and starts below them.
                 '[&_header]:absolute [&_header]:inset-x-0 [&_header]:top-0 [&_header]:z-20',
                 '[&_[role=search]]:absolute [&_[role=search]]:inset-x-0 [&_[role=search]]:top-16 [&_[role=search]]:z-20',
-                '[&_.overflow-y-auto]:pt-[76px] has-[[role=search]]:[&_.overflow-y-auto]:pt-[140px]',
+                FEED_INSET_TOP,
+                FEED_INSET_TOP_SEARCH,
               ),
           mobile && mobileScreen === 'list' && 'hidden',
         )}

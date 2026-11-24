@@ -52,4 +52,58 @@ describe('AgentRunContext', () => {
         const ctx = AgentRunContext.create({ userId: 'u-1', threadId: 't-1', attachments });
         expect(ctx.attachments).toBe(attachments);
     });
+
+    describe('onFinish / finish', () => {
+        const make = (): AgentRunContext =>
+            AgentRunContext.create({ userId: 'u-1', threadId: 't-1' });
+
+        it('runs every registered action once, in order', async () => {
+            const ctx = make();
+            const calls: string[] = [];
+            ctx.onFinish(() => void calls.push('a'));
+            ctx.onFinish(() => Promise.resolve(void calls.push('b')));
+
+            await ctx.finish();
+            await ctx.finish();
+
+            expect(calls).toEqual(['a', 'b']);
+        });
+
+        it('does not stop at a failing action', async () => {
+            const ctx = make();
+            const calls: string[] = [];
+            ctx.onFinish(() => {
+                throw new Error('boom');
+            });
+            ctx.onFinish(() => {
+                calls.push('after');
+                return Promise.resolve();
+            });
+
+            await expect(ctx.finish()).resolves.toBeUndefined();
+
+            expect(calls).toEqual(['after']);
+        });
+
+        it('reports a failing action to onFinishError', async () => {
+            const failure = new Error('boom');
+            const reported: unknown[] = [];
+            const ctx = AgentRunContext.create({
+                userId: 'u1',
+                threadId: 't1',
+                onFinishError: (error) => reported.push(error),
+            });
+            ctx.onFinish(() => {
+                throw failure;
+            });
+
+            await ctx.finish();
+
+            expect(reported).toEqual([failure]);
+        });
+
+        it('finish without actions is a no-op', async () => {
+            await expect(make().finish()).resolves.toBeUndefined();
+        });
+    });
 });

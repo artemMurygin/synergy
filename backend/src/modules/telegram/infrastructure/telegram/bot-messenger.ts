@@ -9,6 +9,8 @@ import { unescapeHtml } from '../../application/bot-replies';
 import { sendErrorReasonOf } from '../../application/send-error-reason';
 import { BotApiClient, UnparsableEntitiesError } from './bot-api-client';
 
+const HTML_TAG = /<[^>]+>/g;
+
 @Injectable()
 export class BotMessenger extends BotMessengerPort {
     constructor(
@@ -35,14 +37,17 @@ export class BotMessenger extends BotMessengerPort {
 
     /**
      * A part whose HTML Telegram cannot parse is resent as plain text, so the text still arrives;
-     * its entities are turned back into characters, so the user sees «&», not «&amp;».
+     * its tags are dropped and its entities are turned back into characters, so the user sees
+     * «&», not «&amp;».
      */
     private async sendFormattedOrPlain(chatId: bigint, html: string): Promise<SentBotMessage> {
         try {
             return await this.client.sendMessage(chatId, html);
         } catch (error: unknown) {
             if (!(error instanceof UnparsableEntitiesError)) throw error;
-            return this.client.sendMessage(chatId, unescapeHtml(html), { plainText: true });
+            return this.client.sendMessage(chatId, unescapeHtml(html.replace(HTML_TAG, '')), {
+                plainText: true,
+            });
         }
     }
 }

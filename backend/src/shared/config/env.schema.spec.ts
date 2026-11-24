@@ -679,3 +679,44 @@ describe('validateEnv essay-check settings', () => {
         expect(() => validateEnv({ ...REQUIRED_ENV, ESSAY_CHECK_MAX_FILE_MB: '0' })).toThrow();
     });
 });
+
+describe('validateEnv agent-files settings', () => {
+    it('uses defaults', () => {
+        const env = validateEnv(REQUIRED_ENV);
+
+        expect(env.VISION_MODEL).toBeUndefined();
+        expect(env.VISION_MAX_SIDE_PX).toBe(2000);
+        expect(env.AGENT_WORKSPACE_ROOT).toBeUndefined();
+        expect(env.AGENT_WORKSPACE_MAX_MB).toBe(100);
+        expect(env.AGENT_WORKSPACE_MAX_FILES).toBe(20);
+    });
+
+    it('treats empty VISION_MODEL as missing', () => {
+        expect(validateEnv({ ...REQUIRED_ENV, VISION_MODEL: '' }).VISION_MODEL).toBeUndefined();
+    });
+
+    it('uses provided values', () => {
+        const env = validateEnv({
+            ...REQUIRED_ENV,
+            VISION_MODEL: 'vendor/vision',
+            VISION_MAX_SIDE_PX: '1024',
+            AGENT_WORKSPACE_ROOT: '/data/ws',
+            AGENT_WORKSPACE_MAX_MB: '10',
+            AGENT_WORKSPACE_MAX_FILES: '5',
+        });
+
+        expect(env.VISION_MODEL).toBe('vendor/vision');
+        expect(env.VISION_MAX_SIDE_PX).toBe(1024);
+        expect(env.AGENT_WORKSPACE_ROOT).toBe('/data/ws');
+        expect(env.AGENT_WORKSPACE_MAX_MB).toBe(10);
+        expect(env.AGENT_WORKSPACE_MAX_FILES).toBe(5);
+    });
+
+    it.each([
+        ['VISION_MAX_SIDE_PX', '0'],
+        ['AGENT_WORKSPACE_MAX_MB', '-1'],
+        ['AGENT_WORKSPACE_MAX_FILES', 'many'],
+    ])('rejects %s=%s', (name, value) => {
+        expect(() => validateEnv({ ...REQUIRED_ENV, [name]: value })).toThrow(name);
+    });
+});

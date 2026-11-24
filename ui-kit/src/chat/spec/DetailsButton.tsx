@@ -11,8 +11,12 @@ type DetailsButtonProps = {
 /** How long the button waits for the run to start before it is unlocked again. */
 const NO_RUN_UNLOCK_MS = 3000
 
+function subject(id?: string): string {
+  return id?.startsWith('КРС-') ? 'курсе' : 'программе'
+}
+
 export function detailsMessage(title: string, id?: string): string {
-  return `Расскажи подробнее о программе «${title}»${id ? ` (${id})` : ''}`
+  return `Расскажи подробнее о ${subject(id)} «${title}»${id ? ` (${id})` : ''}`
 }
 
 /** "Подробнее": asks the agent about the program; blocked until the answer (no double send). */
@@ -46,7 +50,7 @@ export function DetailsButton({ title, id }: DetailsButtonProps) {
 
   return (
     <Chip
-      aria-label={`Подробнее о программе «${title}»`}
+      aria-label={`Подробнее о ${subject(id)} «${title}»`}
       disabled={disabled || sent}
       onClick={() => {
         if (sentRef.current || disabled) return

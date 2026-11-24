@@ -28,6 +28,16 @@ describe('ChatsLayout', () => {
     }
   })
 
+  it.each<LayoutMode>(['desktop', 'tablet', 'mobile'])(
+    'in %s mode the feed inset under the top bar skips scroll areas inside a dialog',
+    (mode) => {
+      setup(mode)
+      const insets = screen.getByRole('main').className.split(/\s+/).filter((name) => name.includes('overflow-y-auto'))
+      expect(insets.length).toBeGreaterThan(0)
+      for (const name of insets) expect(name).toContain(':not([role=dialog]_*)')
+    },
+  )
+
   it('gives the whole place to the chat when the list is hidden', () => {
     setup('desktop', { listHidden: true })
     expect(screen.queryByText('Список')).toBeNull()
