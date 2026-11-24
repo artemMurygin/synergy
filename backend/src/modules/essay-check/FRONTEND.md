@@ -129,7 +129,7 @@ interface EssayCheck {
 
 ## GET /essay-checks/{id}/report.pdf
 
-`200 OK`: `Content-Type: application/pdf`, `Content-Disposition: attachment; filename="essay-check-YYYY-MM-DD.pdf"`. Доступен только при `status = done`, иначе `409`.
+`200 OK`: `Content-Type: application/pdf`, `Content-Disposition: attachment; filename="essay-check-YYYY-MM-DD.pdf"; filename*=UTF-8''essay-check-YYYY-MM-DD.pdf`. Доступен только при `status = done`, иначе `409`.
 
 ## Ошибки
 
