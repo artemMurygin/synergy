@@ -4,6 +4,7 @@ import type { AuthService } from './auth/application/auth-service'
 import { createAuthService } from './auth/auth-composition'
 import { TokenVault } from './auth/infrastructure/token-vault'
 import { registerAuthIpc } from './auth/interface/auth-ipc'
+import { installAutoUpdateForApp } from './auto-update/auto-update-composition'
 import { getBackendUrl, getPortalUrl } from './backend-config'
 import { installMediaPermissions } from './media-permissions'
 import { install as installCcApi, registerScheme as registerCcApiScheme } from './cc-api-protocol'
@@ -82,6 +83,7 @@ void app.whenReady().then(() => {
   }
   createWindow()
   auth.restore().catch(() => undefined)
+  if (app.isPackaged) installAutoUpdateForApp()
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow()
   })
