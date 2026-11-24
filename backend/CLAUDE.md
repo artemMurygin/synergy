@@ -98,7 +98,7 @@ Change `programs-catalog-search-agent`. Агент `catalog` (`mode='isolated'`)
 
 ## Проверка итогового сочинения (`src/modules/essay-check`)
 
-Публичное API для сайта synergy.ru (без авторизации), описание для команды сайта — `src/modules/essay-check/README.md`.
+Публичное API для сайта synergy.ru (без авторизации), описание API — `src/modules/essay-check/README.md`, инструкция для фронтенда сайта — `src/modules/essay-check/FRONTEND.md`.
 
 | Что | Где |
 |---|---|
