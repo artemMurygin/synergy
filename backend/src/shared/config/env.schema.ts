@@ -207,7 +207,7 @@ export const envSchema = z
         // Запросов на IP в окне (фиксированное окно в Redis)
         ESSAY_CHECK_RATE_LIMIT: positiveInt(5),
         ESSAY_CHECK_RATE_WINDOW_MINUTES: positiveInt(60),
-        ESSAY_CHECK_RETENTION_DAYS: positiveInt(30),
+        ESSAY_CHECK_RETENTION_DAYS: positiveInt(3),
         // queued/processing старше срока отдаются как failed
         ESSAY_CHECK_STALE_MINUTES: positiveInt(10),
         ESSAY_CHECK_CONCURRENCY: positiveInt(4),

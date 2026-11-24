@@ -666,7 +666,7 @@ describe('validateEnv essay-check settings', () => {
         expect(env.ESSAY_CHECK_MAX_FILE_MB).toBe(10);
         expect(env.ESSAY_CHECK_RATE_LIMIT).toBe(5);
         expect(env.ESSAY_CHECK_RATE_WINDOW_MINUTES).toBe(60);
-        expect(env.ESSAY_CHECK_RETENTION_DAYS).toBe(30);
+        expect(env.ESSAY_CHECK_RETENTION_DAYS).toBe(3);
         expect(env.ESSAY_CHECK_STALE_MINUTES).toBe(10);
         expect(env.ESSAY_CHECK_CONCURRENCY).toBe(4);
         expect(env.ESSAY_CHECK_PURGE_CRON).toBe('30 3 * * *');

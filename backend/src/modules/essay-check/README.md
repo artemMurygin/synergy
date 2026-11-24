@@ -8,7 +8,7 @@
 2. `GET /essay-checks/:id` раз в 2 секунды, пока `status` не станет `done` или `failed`.
 3. При `done` в ответе есть `result` и `reportUrl`; PDF скачивается через `GET /essay-checks/:id/report.pdf`.
 
-Проверка хранится 30 дней (`ESSAY_CHECK_RETENTION_DAYS`), затем удаляется. Текст сочинения в ответах API не возвращается.
+Проверка хранится 3 дня (`ESSAY_CHECK_RETENTION_DAYS`), затем удаляется. Текст сочинения в ответах API не возвращается.
 
 ## POST /essay-checks
 

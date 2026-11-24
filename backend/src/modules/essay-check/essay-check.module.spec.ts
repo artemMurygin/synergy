@@ -46,7 +46,7 @@ const values: Record<string, unknown> = {
     ESSAY_CHECK_MAX_FILE_MB: 10,
     ESSAY_CHECK_RATE_LIMIT: 5,
     ESSAY_CHECK_RATE_WINDOW_MINUTES: 60,
-    ESSAY_CHECK_RETENTION_DAYS: 30,
+    ESSAY_CHECK_RETENTION_DAYS: 3,
     ESSAY_CHECK_STALE_MINUTES: 10,
 };
 
@@ -140,7 +140,7 @@ describe('EssayCheckModule', () => {
             maxFileBytes: 10 * 1024 * 1024,
             rateLimit: 5,
             rateWindowMinutes: 60,
-            retentionDays: 30,
+            retentionDays: 3,
             staleMinutes: 10,
         });
     });
