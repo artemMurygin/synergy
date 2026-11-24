@@ -192,17 +192,27 @@ const now = (): Date => new Date();
         },
         {
             provide: ProcessEssayCheckUseCase,
-            inject: [ESSAY_CHECK_REPOSITORY, ESSAY_GRADER, ESSAY_INDEPENDENCE_CHECKER],
+            inject: [
+                ESSAY_CHECK_REPOSITORY,
+                ESSAY_GRADER,
+                ESSAY_INDEPENDENCE_CHECKER,
+                ESSAY_CHECK_SETTINGS,
+                PinoLogger,
+            ],
             useFactory: (
                 repository: EssayCheckRepository,
                 grader: EssayGrader,
                 independenceChecker: IndependenceChecker,
+                settings: EssayCheckSettings,
+                logger: PinoLogger,
             ): ProcessEssayCheckUseCase =>
                 new ProcessEssayCheckUseCase({
                     repository,
                     grader,
                     independenceChecker,
                     rules: EssayRules.default,
+                    staleMinutes: settings.staleMinutes,
+                    logger,
                     now,
                 }),
         },

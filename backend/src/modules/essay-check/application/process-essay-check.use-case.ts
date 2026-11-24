@@ -1,3 +1,4 @@
+import type { PinoLogger } from 'nestjs-pino';
 import type { EssayCheckResult } from '../domain/essay-check-result';
 import { EssayEvaluation } from '../domain/essay-evaluation';
 import type { EssayRules } from '../domain/essay-rules';
@@ -13,17 +14,29 @@ export interface ProcessEssayCheckDeps {
     readonly grader: EssayGrader;
     readonly independenceChecker: IndependenceChecker;
     readonly rules: EssayRules;
+    readonly staleMinutes: number;
+    readonly logger: PinoLogger;
     readonly now: () => Date;
 }
 
 export class ProcessEssayCheckUseCase {
-    constructor(private readonly deps: ProcessEssayCheckDeps) {}
+    constructor(private readonly deps: ProcessEssayCheckDeps) {
+        this.deps.logger.setContext(ProcessEssayCheckUseCase.name);
+    }
 
     /** Throws on a failed non-last attempt so the queue retries; on the last one marks the check failed. */
     async execute(input: { checkId: string; isLastAttempt: boolean }): Promise<void> {
-        const { repository, rules, now } = this.deps;
+        const { repository, rules, now, logger } = this.deps;
         const check = await repository.findById(input.checkId);
         if (!check || check.status === 'done' || check.status === 'failed') return;
+
+        // Already reported to the client as failed (GET computes it): do not spend an LLM call.
+        if (check.isStale(now(), this.deps.staleMinutes)) {
+            check.fail(ESSAY_CHECK_FAILED_CODE, now());
+            await repository.update(check);
+            logger.warn({ checkId: input.checkId }, 'Stale essay check skipped');
+            return;
+        }
 
         // A retry finds the check already in `processing`.
         if (check.status === 'queued') {
@@ -40,7 +53,16 @@ export class ProcessEssayCheckUseCase {
             check.complete(result, now());
             await repository.update(check);
         } catch (error) {
-            if (!input.isLastAttempt) throw error;
+            // The error carries only name and code: never the essay text.
+            const err = {
+                type: error instanceof Error ? error.name : 'unknown',
+                code: (error as { code?: unknown } | null)?.code,
+            };
+            if (!input.isLastAttempt) {
+                logger.warn({ checkId: input.checkId, err }, 'Essay check attempt failed');
+                throw error;
+            }
+            logger.error({ checkId: input.checkId, err }, 'Essay check failed');
             check.fail(ESSAY_CHECK_FAILED_CODE, now());
             await repository.update(check);
         }

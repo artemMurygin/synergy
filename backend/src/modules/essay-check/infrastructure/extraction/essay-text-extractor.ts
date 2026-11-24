@@ -1,9 +1,11 @@
 import { fileTypeFromBuffer } from 'file-type';
-import JSZip from 'jszip';
 import { EssayFileUnreadableError, EssayFileUnsupportedError } from '../../domain/errors';
 import type { EssayTextExtractor } from '../../domain/ports/essay-text-extractor.port';
-import { extractDocxText } from './docx-text';
+import { DocxDocumentMissingError, extractDocxText } from './docx-text';
 import { extractPdfText } from './pdf-text';
+
+/** Имя потока, который есть только у docx, защищённого паролем (в каталоге CFB хранится как UTF-16LE). */
+const ENCRYPTED_PACKAGE = Buffer.from('EncryptedPackage', 'utf16le');
 
 /** Тип определяется по сигнатуре содержимого, имя файла не учитывается. */
 export class ZipPdfEssayTextExtractor implements EssayTextExtractor {
@@ -16,19 +18,18 @@ export class ZipPdfEssayTextExtractor implements EssayTextExtractor {
             return { text: await extractPdfText(input.buffer), source: 'pdf' };
         }
         if (type?.ext === 'docx' || type?.ext === 'zip') {
-            await this.assertWordDocument(input.buffer);
-            return { text: await extractDocxText(input.buffer), source: 'docx' };
+            try {
+                return { text: await extractDocxText(input.buffer), source: 'docx' };
+            } catch (error) {
+                if (error instanceof DocxDocumentMissingError)
+                    throw new EssayFileUnsupportedError();
+                throw error;
+            }
         }
-        throw new EssayFileUnsupportedError();
-    }
-
-    private async assertWordDocument(buffer: Buffer): Promise<void> {
-        let zip: JSZip;
-        try {
-            zip = await JSZip.loadAsync(buffer);
-        } catch {
+        // docx с паролем лежит в CFB-контейнере (как и старый .doc, который не поддерживается).
+        if (type?.ext === 'cfb' && input.buffer.includes(ENCRYPTED_PACKAGE)) {
             throw new EssayFileUnreadableError();
         }
-        if (!zip.file('word/document.xml')) throw new EssayFileUnsupportedError();
+        throw new EssayFileUnsupportedError();
     }
 }

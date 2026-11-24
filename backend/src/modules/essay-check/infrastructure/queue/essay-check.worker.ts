@@ -5,6 +5,7 @@ import { ConfigService } from '@nestjs/config';
 import { UnrecoverableError, type Job } from 'bullmq';
 import { PinoLogger } from 'nestjs-pino';
 import { z } from 'zod';
+import { RequestContext } from '../../../../shared/context/request-context';
 import { GracefulWorkerHost } from '../../../../shared/queue/graceful-worker-host';
 import { EssayCheckMaintenance } from './essay-check-maintenance';
 import {
@@ -18,7 +19,10 @@ export interface EssayCheckWorkerConfig {
     ESSAY_CHECK_CONCURRENCY: number;
 }
 
-const jobDataSchema = z.object({ checkId: z.string().min(1) });
+const jobDataSchema = z.object({
+    checkId: z.string().min(1),
+    requestIds: z.object({ requestId: z.string(), correlationId: z.string() }).optional(),
+});
 
 @Processor(ESSAY_CHECK_QUEUE_NAME)
 export class EssayCheckWorker extends GracefulWorkerHost implements OnApplicationBootstrap {
@@ -47,7 +51,10 @@ export class EssayCheckWorker extends GracefulWorkerHost implements OnApplicatio
         }
         // `attemptsMade` counts finished failed attempts; the current one is not included.
         const isLastAttempt = job.attemptsMade + 1 >= (job.opts.attempts ?? 1);
-        await this.processCheck.execute({ checkId: parsed.data.checkId, isLastAttempt });
+        const { checkId, requestIds } = parsed.data;
+        const execute = (): Promise<unknown> =>
+            this.processCheck.execute({ checkId, isLastAttempt });
+        await (requestIds === undefined ? execute() : RequestContext.run(requestIds, execute));
         return undefined;
     }
 }

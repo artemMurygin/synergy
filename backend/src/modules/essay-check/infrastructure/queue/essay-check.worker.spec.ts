@@ -2,6 +2,7 @@ import { ConfigService } from '@nestjs/config';
 import type { Job } from 'bullmq';
 import { describe, expect, it, vi } from 'vitest';
 import { recordingLogger } from '../../../transcription/application/test-doubles';
+import { RequestContext } from '../../../../shared/context/request-context';
 import { GracefulWorkerHost } from '../../../../shared/queue/graceful-worker-host';
 import { EssayCheckWorker, type EssayCheckWorkerConfig } from './essay-check.worker';
 import { EssayCheckMaintenance, type EssayCheckMaintenanceConfig } from './essay-check-maintenance';
@@ -44,6 +45,19 @@ describe('EssayCheckWorker', () => {
     it('rethrows the use case error so BullMQ retries', async () => {
         const { worker } = make(vi.fn().mockRejectedValue(new Error('llm failed')));
         await expect(worker.process(job({ checkId: 'c1' }, 0))).rejects.toThrow('llm failed');
+    });
+
+    it('restores the request context from the payload while running the use case', async () => {
+        const seen: unknown[] = [];
+        const { worker } = make(
+            vi.fn().mockImplementation(() => {
+                seen.push(RequestContext.getIds());
+                return Promise.resolve();
+            }),
+        );
+        const ids = { requestId: 'r1', correlationId: 'abc' };
+        await worker.process(job({ checkId: 'c1', requestIds: ids }, 0));
+        expect(seen).toEqual([ids]);
     });
 
     it('rejects an invalid payload without calling the use case', async () => {

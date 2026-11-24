@@ -107,10 +107,11 @@ export class EssayCheck {
         this.props = { ...this.props, status: 'failed', result: null, errorCode, completedAt: now };
     }
 
-    /** queued/processing for longer than `staleMinutes` since creation. */
+    /** queued/processing for longer than `staleMinutes` since processing started (queued: since creation). */
     isStale(now: Date, staleMinutes: number): boolean {
         if (this.props.status !== 'queued' && this.props.status !== 'processing') return false;
-        return now.getTime() - this.props.createdAt.getTime() > staleMinutes * 60_000;
+        const since = this.props.startedAt ?? this.props.createdAt;
+        return now.getTime() - since.getTime() > staleMinutes * 60_000;
     }
 
     private assertFrom(allowed: readonly EssayCheckStatus[], to: EssayCheckStatus): void {

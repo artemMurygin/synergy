@@ -76,7 +76,30 @@ describe('SubmitEssayCheckUseCase', () => {
         await expect(useCase.execute(base)).rejects.toBeInstanceOf(EssayCheckInvalidInputError);
     });
 
-    it('does not consume the limit on invalid topic, text or unreadable file', async () => {
+    it('consumes the limit before parsing a file and does not parse when limited', async () => {
+        const { useCase, rateLimiter, extractor } = setup();
+        rateLimiter.decision = { allowed: false, retryAfterSec: 10 };
+        await expect(
+            useCase.execute({ ...base, file: { buffer: Buffer.from('x'), fileName: 'a.pdf' } }),
+        ).rejects.toBeInstanceOf(EssayCheckRateLimitedError);
+        expect(extractor.calls).toEqual([]);
+        expect(rateLimiter.consumed).toEqual(['1.2.3.4']);
+    });
+
+    it('rejects an invalid topic before parsing a file', async () => {
+        const { useCase, rateLimiter, extractor } = setup();
+        await expect(
+            useCase.execute({
+                ...base,
+                topic: ' ',
+                file: { buffer: Buffer.from('x'), fileName: 'a.pdf' },
+            }),
+        ).rejects.toBeInstanceOf(EssayCheckInvalidInputError);
+        expect(extractor.calls).toEqual([]);
+        expect(rateLimiter.consumed).toEqual([]);
+    });
+
+    it('does not consume the limit on invalid topic or text', async () => {
         const { useCase, rateLimiter } = setup();
         await expect(
             useCase.execute({ ...base, topic: '  ', text: 'слово' }),
@@ -84,12 +107,15 @@ describe('SubmitEssayCheckUseCase', () => {
         await expect(useCase.execute({ ...base, text: '123 456' })).rejects.toBeInstanceOf(
             EssayCheckInvalidInputError,
         );
+        expect(rateLimiter.consumed).toEqual([]);
+    });
+
+    it('an unreadable file still consumes the limit (parsing was done)', async () => {
         const bad = setup(new FakeTextExtractor(new EssayFileUnreadableError()));
         await expect(
             bad.useCase.execute({ ...base, file: { buffer: Buffer.from('x'), fileName: 'a.pdf' } }),
         ).rejects.toBeInstanceOf(EssayFileUnreadableError);
-        expect(rateLimiter.consumed).toEqual([]);
-        expect(bad.rateLimiter.consumed).toEqual([]);
+        expect(bad.rateLimiter.consumed).toEqual(['1.2.3.4']);
     });
 
     it('throws rate limited with retryAfterSec and neither saves nor enqueues', async () => {

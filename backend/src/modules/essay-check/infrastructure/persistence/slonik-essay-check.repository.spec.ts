@@ -206,6 +206,30 @@ describe.skipIf(adminUrl === undefined)('SlonikEssayCheckRepository', () => {
             expect(failed?.completedAt?.getTime()).toBe(minutes(12).getTime());
         });
 
+        it('counts processing staleness from started_at, not created_at', async () => {
+            const check = create(T0);
+            await repo.save(check);
+            check.start(minutes(9));
+            await repo.update(check);
+            expect(await repo.failStale(minutes(12), 10)).toBe(0);
+            expect(await repo.failStale(minutes(20), 10)).toBe(1);
+        });
+
+        it('update never overwrites a check that is already failed or done', async () => {
+            const check = create(T0);
+            await repo.save(check);
+            const stale = await repo.findById(check.id);
+            if (!stale) throw new Error('missing check');
+            await repo.failStale(minutes(12), 10);
+            stale.start(minutes(12));
+            await repo.update(stale);
+            stale.complete(RESULT, minutes(13));
+            await repo.update(stale);
+            const stored = await repo.findById(check.id);
+            expect(stored?.status).toBe('failed');
+            expect(stored?.result).toBeNull();
+        });
+
         it('returns 0 when nothing is stale', async () => {
             await repo.save(create(T0));
             expect(await repo.failStale(minutes(5), 10)).toBe(0);

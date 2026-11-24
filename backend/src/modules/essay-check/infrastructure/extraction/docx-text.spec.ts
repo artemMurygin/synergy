@@ -8,7 +8,10 @@ const NS = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/mai
 async function buildDocx(body: string): Promise<Buffer> {
     const zip = new JSZip();
     zip.file('[Content_Types].xml', '<?xml version="1.0"?><Types/>');
-    zip.file('word/document.xml', `<?xml version="1.0"?><w:document ${NS}><w:body>${body}</w:body></w:document>`);
+    zip.file(
+        'word/document.xml',
+        `<?xml version="1.0"?><w:document ${NS}><w:body>${body}</w:body></w:document>`,
+    );
     return zip.generateAsync({ type: 'nodebuffer' });
 }
 
@@ -33,9 +36,9 @@ describe('extractDocxText', () => {
     });
 
     it('битый zip -> EssayFileUnreadableError', async () => {
-        await expect(extractDocxText(Buffer.from('PK\x03\x04 not a zip at all'))).rejects.toBeInstanceOf(
-            EssayFileUnreadableError,
-        );
+        await expect(
+            extractDocxText(Buffer.from('PK\x03\x04 not a zip at all')),
+        ).rejects.toBeInstanceOf(EssayFileUnreadableError);
     });
 
     it('zip без word/document.xml -> EssayFileUnreadableError', async () => {
@@ -43,5 +46,11 @@ describe('extractDocxText', () => {
         zip.file('a.txt', 'x');
         const buf = await zip.generateAsync({ type: 'nodebuffer' });
         await expect(extractDocxText(buf)).rejects.toBeInstanceOf(EssayFileUnreadableError);
+    });
+
+    it('распакованный word/document.xml сверх лимита -> EssayFileUnreadableError', async () => {
+        const docx = await buildDocx(`<w:p><w:r><w:t>${'a'.repeat(5000)}</w:t></w:r></w:p>`);
+        await expect(extractDocxText(docx, 1000)).rejects.toBeInstanceOf(EssayFileUnreadableError);
+        await expect(extractDocxText(docx)).resolves.toHaveLength(5000);
     });
 });

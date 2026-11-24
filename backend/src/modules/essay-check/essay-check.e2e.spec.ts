@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { z } from 'zod';
+import { recordingLogger } from '../transcription/application/test-doubles';
 import { startHttpFixture, type HttpFixture } from '../files/interface/http/testing/http-fixture';
 import { GetEssayCheckUseCase } from './application/get-essay-check.use-case';
 import { ProcessEssayCheckUseCase } from './application/process-essay-check.use-case';
@@ -52,6 +53,8 @@ describe('essay-check end to end (fake grader, in-process queue)', () => {
                 grader,
                 independenceChecker: new LlmIndependenceChecker(),
                 rules: EssayRules.default,
+                staleMinutes: 10,
+                logger: recordingLogger().logger,
                 now: () => new Date(),
             });
         // In-process queue: runs the worker use case right after the request returns.

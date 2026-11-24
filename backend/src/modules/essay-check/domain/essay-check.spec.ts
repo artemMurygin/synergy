@@ -126,7 +126,14 @@ describe('EssayCheck', () => {
         expect(check.isStale(new Date('2026-01-01T10:09:59Z'), 10)).toBe(false);
         expect(check.isStale(new Date('2026-01-01T10:10:01Z'), 10)).toBe(true);
         check.start(t1);
-        expect(check.isStale(new Date('2026-01-01T10:10:01Z'), 10)).toBe(true);
+        expect(check.isStale(new Date(t1.getTime() + 10 * 60_000 + 1000), 10)).toBe(true);
+    });
+
+    it('isStale: processing считается от начала обработки', () => {
+        const check = makeCheck();
+        check.start(new Date('2026-01-01T10:08:00Z'));
+        expect(check.isStale(new Date('2026-01-01T10:12:00Z'), 10)).toBe(false);
+        expect(check.isStale(new Date('2026-01-01T10:18:01Z'), 10)).toBe(true);
     });
 
     it('isStale: done и failed никогда не зависшие', () => {

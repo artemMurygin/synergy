@@ -35,9 +35,15 @@ export class SubmitEssayCheckUseCase {
             throw new EssayCheckInvalidInputError('Provide exactly one of text or file');
         }
 
+        // The topic is checked before the expensive file parsing.
+        const topic = EssayTopic.create(input.topic);
+
         let raw: string;
         let source: EssaySource;
         if (file) {
+            // Parsing a file is expensive: the limit is consumed before it, otherwise
+            // requests that fail validation would never be limited.
+            await this.consumeLimit(input.clientIp);
             const extracted = await this.deps.extractor.extract(file);
             raw = extracted.text;
             source = extracted.source;
@@ -46,11 +52,8 @@ export class SubmitEssayCheckUseCase {
             source = 'text';
         }
 
-        const topic = EssayTopic.create(input.topic);
         const essay = EssayText.create(raw);
-
-        const decision = await this.deps.rateLimiter.consume(input.clientIp);
-        if (!decision.allowed) throw new EssayCheckRateLimitedError(decision.retryAfterSec);
+        if (!file) await this.consumeLimit(input.clientIp);
 
         const check = EssayCheck.create({
             id: this.deps.generateId(),
@@ -63,5 +66,10 @@ export class SubmitEssayCheckUseCase {
         await this.deps.repository.save(check);
         await this.deps.queue.enqueue(check.id);
         return { id: check.id, status: 'queued' };
+    }
+
+    private async consumeLimit(clientIp: string): Promise<void> {
+        const decision = await this.deps.rateLimiter.consume(clientIp);
+        if (!decision.allowed) throw new EssayCheckRateLimitedError(decision.retryAfterSec);
     }
 }

@@ -1,3 +1,5 @@
+import type { RequestIds } from '../../../../shared/context/request-id';
+
 export const ESSAY_CHECK_QUEUE_NAME = 'essay-check';
 
 export const ESSAY_CHECK_JOB_NAMES = {
@@ -12,6 +14,8 @@ export const ESSAY_CHECK_BACKOFF_MS = 5_000;
 
 export interface EssayCheckJobData {
     readonly checkId: string;
+    /** Request context of the POST that queued the job (see logging.md). */
+    readonly requestIds?: RequestIds;
 }
 
 /** Narrow views of the application use cases the queue adapters call. */

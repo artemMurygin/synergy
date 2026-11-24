@@ -96,6 +96,7 @@ export class SlonikEssayCheckRepository implements EssayCheckRepository {
         return row === null ? null : toEssayCheck(row);
     }
 
+    /** Writes only while the stored check is queued/processing: a finished one is never overwritten. */
     async update(check: EssayCheck): Promise<void> {
         await this.transactions.executor().query(sql.unsafe`
             UPDATE synergy_essay_checks SET
@@ -105,7 +106,7 @@ export class SlonikEssayCheckRepository implements EssayCheckRepository {
                 started_at = ${toTimestampOrNull(check.startedAt)},
                 completed_at = ${toTimestampOrNull(check.completedAt)},
                 expires_at = ${sql.timestamp(check.expiresAt)}
-            WHERE id = ${check.id}`);
+            WHERE id = ${check.id} AND status IN ('queued', 'processing')`);
     }
 
     async deleteExpired(now: Date): Promise<number> {
@@ -123,7 +124,7 @@ export class SlonikEssayCheckRepository implements EssayCheckRepository {
                 error_code = ${STALE_ERROR_CODE},
                 completed_at = ${sql.timestamp(now)}
             WHERE status IN ('queued', 'processing')
-              AND created_at < ${sql.timestamp(staleBefore)}`);
+              AND COALESCE(started_at, created_at) < ${sql.timestamp(staleBefore)}`);
         return result.rowCount;
     }
 }

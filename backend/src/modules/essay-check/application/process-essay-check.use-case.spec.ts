@@ -1,3 +1,4 @@
+import { recordingLogger } from '../../transcription/application/test-doubles';
 import { describe, expect, it } from 'vitest';
 import { EssayGradingFailedError } from '../domain/errors';
 import { EssayRules } from '../domain/essay-rules';
@@ -13,16 +14,20 @@ function setup(
     repository: InMemoryEssayCheckRepository;
     grader: FakeGrader;
     independence: FakeIndependenceChecker;
+    log: ReturnType<typeof recordingLogger>;
 } {
     const repository = new InMemoryEssayCheckRepository();
+    const log = recordingLogger();
     const useCase = new ProcessEssayCheckUseCase({
         repository,
         grader,
         independenceChecker: independence,
         rules: EssayRules.default,
+        staleMinutes: 10,
+        logger: log.logger,
         now: () => T0,
     });
-    return { useCase, repository, grader, independence };
+    return { useCase, repository, grader, independence, log };
 }
 
 describe('ProcessEssayCheckUseCase', () => {
@@ -74,6 +79,28 @@ describe('ProcessEssayCheckUseCase', () => {
         const check = repository.items.get(CHECK_ID);
         expect(check?.status).toBe('failed');
         expect(check?.errorCode).toBe('ESSAY_CHECK_FAILED');
+    });
+
+    it('logs an error with checkId and error name/code, without the essay text, on the last attempt', async () => {
+        const { useCase, repository, log } = setup(new FakeGrader(new EssayGradingFailedError()));
+        await repository.save(queuedCheck(300));
+        await useCase.execute({ checkId: CHECK_ID, isLastAttempt: true });
+        expect(log.error).toHaveBeenCalledWith(
+            {
+                checkId: CHECK_ID,
+                err: { type: 'EssayGradingFailedError', code: 'ESSAY_GRADING_FAILED' },
+            },
+            'Essay check failed',
+        );
+        expect(log.dump()).not.toContain('слово слово');
+    });
+
+    it('does not call the LLM for a stale check and marks it failed', async () => {
+        const { useCase, repository, grader } = setup();
+        await repository.save(queuedCheck(300, new Date(T0.getTime() - 11 * 60_000)));
+        await useCase.execute({ checkId: CHECK_ID, isLastAttempt: false });
+        expect(repository.items.get(CHECK_ID)?.status).toBe('failed');
+        expect(grader.calls).toBe(0);
     });
 
     it.each([
