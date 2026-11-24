@@ -6,6 +6,7 @@ import { MeetingTranscriptionErrorCode } from '../domain/errors';
 export function registerMeetingTranscriptionErrorStatuses(): void {
     registerErrorStatuses({
         [MeetingTranscriptApplicationErrorCode.NotFound]: HttpStatus.NOT_FOUND,
+        [MeetingTranscriptApplicationErrorCode.AccessDenied]: HttpStatus.FORBIDDEN,
         [MeetingTranscriptionErrorCode.NotRetryable]: HttpStatus.CONFLICT,
         [MeetingTranscriptionErrorCode.NotReady]: HttpStatus.CONFLICT,
         [MeetingTranscriptionErrorCode.UnknownSpeaker]: HttpStatus.UNPROCESSABLE_ENTITY,

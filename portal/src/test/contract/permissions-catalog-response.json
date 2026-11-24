@@ -1,0 +1,63 @@
+[
+  {
+    "permission": "tasks.read",
+    "description": "Просмотр задач",
+    "scoped": true,
+    "scopes": [
+      "own",
+      "department",
+      "subordinates",
+      "all"
+    ]
+  },
+  {
+    "permission": "tasks.update",
+    "description": "Изменение задач, смена статуса, вложения",
+    "scoped": true,
+    "scopes": [
+      "own",
+      "department",
+      "subordinates",
+      "all"
+    ]
+  },
+  {
+    "permission": "tasks.delete",
+    "description": "Удаление задач",
+    "scoped": true,
+    "scopes": [
+      "own",
+      "department",
+      "subordinates",
+      "all"
+    ]
+  },
+  {
+    "permission": "tasks.create",
+    "description": "Создание задач",
+    "scoped": false,
+    "scopes": []
+  },
+  {
+    "permission": "transcripts.read",
+    "description": "Просмотр расшифровок",
+    "scoped": true,
+    "scopes": [
+      "own",
+      "department",
+      "subordinates",
+      "all"
+    ]
+  },
+  {
+    "permission": "transcripts.update",
+    "description": "Изменение расшифровок и повторный запуск",
+    "scoped": true,
+    "scopes": [
+      "own",
+      "department",
+      "subordinates",
+      "all"
+    ]
+  }
+]

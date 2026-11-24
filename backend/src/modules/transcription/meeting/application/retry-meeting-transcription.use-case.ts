@@ -6,8 +6,9 @@ import { ReleaseFileHoldUseCase } from '../../../files/application/release-file-
 import { MeetingTranscriptNotRetryableError } from '../domain/errors';
 import type { MeetingTranscript, TranscriptFailure } from '../domain/meeting-transcript';
 import { MeetingTranscriptRepositoryPort } from '../domain/ports/meeting-transcript-repository.port';
+import { TranscriptAccessPolicy } from '../domain/ports/transcript-access-policy.port';
 import { MeetingTranscriptionQueuePort } from '../domain/ports/meeting-transcription-queue.port';
-import { findOwnedTranscript } from './find-owned-transcript';
+import { loadAccessibleTranscript } from './load-accessible-transcript';
 import type { MeetingTranscriptOfOwnerInput } from './meeting-transcript-view';
 
 // BullMQ запрещает собственный jobId с одним двоеточием, поэтому не `${fileId}:${attempts}`.
@@ -16,7 +17,7 @@ export function retryJobId(fileId: string, attempts: number): string {
 }
 
 /**
- * 404 — чужая, 409 — не `failed`, 410 — запись удалена (FileGoneError из HoldFile).
+ * 404 — недоступна, 403 — видна без `transcripts.update`, 409 — не `failed`, 410 — запись удалена (FileGoneError из HoldFile).
  * Удержание и `pending` сохраняются в одной транзакции; job ставится после коммита,
  * а если не встал, расшифровка возвращается в `failed` и удержание снимается.
  */
@@ -29,12 +30,19 @@ export class RetryMeetingTranscriptionUseCase {
         private readonly queue: MeetingTranscriptionQueuePort,
         private readonly transactions: TransactionRunnerPort,
         private readonly logger: PinoLogger,
+        private readonly policy: TranscriptAccessPolicy,
     ) {
         this.logger.setContext(RetryMeetingTranscriptionUseCase.name);
     }
 
     async execute({ ownerId, fileId }: MeetingTranscriptOfOwnerInput): Promise<void> {
-        const transcript = await findOwnedTranscript(this.transcripts, ownerId, fileId);
+        const transcript = await loadAccessibleTranscript(
+            this.transcripts,
+            this.policy,
+            ownerId,
+            fileId,
+            'update',
+        );
         if (transcript.status !== 'failed') {
             throw new MeetingTranscriptNotRetryableError(
                 `Only a failed transcript can be retried, status is ${transcript.status}`,

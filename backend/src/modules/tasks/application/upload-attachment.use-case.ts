@@ -2,7 +2,6 @@ import { Injectable, Logger } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import type { Readable } from 'node:stream';
 import type { Actor } from '../domain/actor';
-import { TaskAccessDeniedError } from '../domain/access-denied.error';
 import { AttachmentLimitReachedError, TaskNotFoundError } from '../domain/errors';
 import { FileName } from '../domain/file-name';
 import { Clock } from '../domain/ports/clock.port';
@@ -15,6 +14,7 @@ import {
 import { TaskRepository } from '../domain/ports/task-repository.port';
 import { TasksSettings } from '../domain/ports/tasks-settings.port';
 import { TaskAttachment } from '../domain/task-attachment';
+import { loadAccessibleTask } from './load-accessible-task';
 import { toAttachmentView, type AttachmentView } from './attachment-view';
 
 export interface UploadedFile {
@@ -37,11 +37,7 @@ export class UploadAttachmentUseCase {
     ) {}
 
     async execute(actor: Actor, taskId: string, file: UploadedFile): Promise<AttachmentView> {
-        const task = await this.tasks.findById(taskId);
-        if (task === null) throw new TaskNotFoundError(taskId);
-        if (!this.policy.canUpdate(actor, task)) {
-            throw new TaskAccessDeniedError(actor.userId, 'update', taskId);
-        }
+        await loadAccessibleTask(this.tasks, this.policy, actor, taskId, 'update');
         const originalName = FileName.of(file.name);
         const count = await this.attachments.countByTask(taskId);
         if (count >= this.settings.maxFilesPerTask) {

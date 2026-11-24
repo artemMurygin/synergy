@@ -58,7 +58,7 @@ function build(userId = 'me', threadId = 'thread-1'): TaskTools {
     const transactions = new SnapshotTransactionRunner([tasks, drafts]);
     const events = new RecordingEventPublisher(transactions);
     const attachments = new InMemoryAttachmentRepository();
-    createTask = new CreateTaskUseCase(tasks, directory, fakeClock, transactions, events);
+    createTask = new CreateTaskUseCase(tasks, directory, fakeClock, transactions, events, policy);
     ctx = AgentRunContext.create({ userId, threadId });
     return createTaskTools(
         {
@@ -393,7 +393,7 @@ describe('create_tasks', () => {
     });
 
     it('summarises a created task the user cannot read with its title, assignee and creator', async () => {
-        policy.canRead.mockReturnValue(false);
+        policy.canRead.mockResolvedValue(false);
 
         const { created } = await proposeAndCreate([
             { title: 'Скрытая', assigneeId: 'anna', creatorId: 'petr-1' },
@@ -624,7 +624,7 @@ describe('update_task', () => {
     });
 
     it('reports a denied update as unavailable and keeps the data', async () => {
-        policy.allowed = false;
+        policy.updatable = false;
 
         const result = await call(tools.updateTask, { taskId, status: 'done' });
 

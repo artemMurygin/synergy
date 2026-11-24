@@ -2,9 +2,10 @@ import { Injectable } from '@nestjs/common';
 import { TransactionRunnerPort } from '../../../../database/postgres/transaction-runner.port';
 import { MeetingTranscriptRepositoryPort } from '../domain/ports/meeting-transcript-repository.port';
 import { TranscriptSegmentRepositoryPort } from '../domain/ports/transcript-segment-repository.port';
+import { TranscriptAccessPolicy } from '../domain/ports/transcript-access-policy.port';
 import type { SpeakerAssignmentInput } from '../domain/speaker-assignment';
 import { summarizeSpeakers, type SpeakerSummary } from '../domain/speaker-summary';
-import { MeetingTranscriptNotFoundError } from './errors';
+import { loadAccessibleTranscript } from './load-accessible-transcript';
 
 export interface RenameSpeakersInput {
     ownerId: string;
@@ -13,7 +14,7 @@ export interface RenameSpeakersInput {
 }
 
 /**
- * Назначает имена собеседникам одним вызовом: всё или ничего. 404 — чужая или нет,
+ * Назначает имена собеседникам одним вызовом: всё или ничего. 404 — недоступна или нет, 403 — нет `transcripts.update`,
  * 409 — не `completed`, 422 — неизвестный собеседник или некорректное имя.
  * Возвращает всех собеседников с именами и временем речи.
  */
@@ -23,6 +24,7 @@ export class RenameSpeakersUseCase {
         private readonly transcripts: MeetingTranscriptRepositoryPort,
         private readonly segments: TranscriptSegmentRepositoryPort,
         private readonly transactions: TransactionRunnerPort,
+        private readonly policy: TranscriptAccessPolicy,
     ) {}
 
     async execute({
@@ -31,8 +33,14 @@ export class RenameSpeakersUseCase {
         assignments,
     }: RenameSpeakersInput): Promise<SpeakerSummary[]> {
         const transcript = await this.transactions.run(async () => {
-            const current = await this.transcripts.findByFileIdForUpdate(fileId);
-            if (current?.ownerId !== ownerId) throw new MeetingTranscriptNotFoundError(fileId);
+            const current = await loadAccessibleTranscript(
+                this.transcripts,
+                this.policy,
+                ownerId,
+                fileId,
+                'update',
+                true,
+            );
             current.assignSpeakers(assignments);
             await this.transcripts.save(current);
             return current;

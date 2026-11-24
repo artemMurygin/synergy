@@ -128,12 +128,20 @@ describe('UploadAttachmentUseCase', () => {
         expect(storage.save).not.toHaveBeenCalled();
     });
 
-    it('does not write the file when the policy refuses', async () => {
-        policy.allowed = false;
+    it('answers 403 and does not write the file when the task is visible but not updatable', async () => {
+        policy.updatable = false;
 
         await expect(upload().execute(me, 't1', file())).rejects.toBeInstanceOf(
             TaskAccessDeniedError,
         );
+
+        expect(storage.save).not.toHaveBeenCalled();
+    });
+
+    it('answers 404 and does not write the file when the task is invisible', async () => {
+        policy.readable = false;
+
+        await expect(upload().execute(me, 't1', file())).rejects.toBeInstanceOf(TaskNotFoundError);
 
         expect(storage.save).not.toHaveBeenCalled();
     });
@@ -241,13 +249,11 @@ describe('DownloadAttachmentUseCase', () => {
         );
     });
 
-    it('refuses when the policy forbids reading the task', async () => {
+    it('answers 404 when the task is invisible', async () => {
         await seedAttachment();
-        policy.allowed = false;
+        policy.readable = false;
 
-        await expect(download().execute(me, 't1', 'a1')).rejects.toBeInstanceOf(
-            TaskAccessDeniedError,
-        );
+        await expect(download().execute(me, 't1', 'a1')).rejects.toBeInstanceOf(TaskNotFoundError);
     });
 
     it('returns 404 and logs an error when the file is missing in storage', async () => {
@@ -310,13 +316,21 @@ describe('DeleteAttachmentUseCase', () => {
         );
     });
 
-    it('refuses when the policy forbids updating the task', async () => {
+    it('answers 403 when the task is visible but not updatable', async () => {
         await seedAttachment();
-        policy.allowed = false;
+        policy.updatable = false;
 
         await expect(remove().execute(me, 't1', 'a1')).rejects.toBeInstanceOf(
             TaskAccessDeniedError,
         );
+        expect(attachments.byId.has('a1')).toBe(true);
+    });
+
+    it('answers 404 when the task is invisible', async () => {
+        await seedAttachment();
+        policy.readable = false;
+
+        await expect(remove().execute(me, 't1', 'a1')).rejects.toBeInstanceOf(TaskNotFoundError);
         expect(attachments.byId.has('a1')).toBe(true);
     });
 

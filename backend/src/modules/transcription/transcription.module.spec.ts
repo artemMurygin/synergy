@@ -5,6 +5,8 @@ import { getQueueToken } from '@nestjs/bullmq';
 import { Test } from '@nestjs/testing';
 import { LoggerModule } from 'nestjs-pino';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { AuthModule } from '../auth/auth.module';
+import { ACCESS_SCOPE_RESOLVER } from '../auth/auth.tokens';
 import { PostgresModule } from '../../database/postgres/postgres.module';
 import { InMemoryTransactionRunner } from '../../database/postgres/testing/in-memory-transaction-runner';
 import { TransactionRunnerPort } from '../../database/postgres/transaction-runner.port';
@@ -43,6 +45,8 @@ import { WholeFileStt } from './meeting/infrastructure/openrouter/whole-file-stt
 import { TranscribeMeetingUseCase } from './meeting/application/transcribe-meeting.use-case';
 import { MeetingTranscriberPort } from './meeting/domain/ports/meeting-transcriber.port';
 import { MeetingFilesPort } from './meeting/domain/ports/meeting-files.port';
+import { TranscriptAccessPolicy } from './meeting/domain/ports/transcript-access-policy.port';
+import { RoleBasedTranscriptAccessPolicy } from './meeting/infrastructure/role-based-transcript-access-policy';
 import { MeetingTranscriptRepositoryPort } from './meeting/domain/ports/meeting-transcript-repository.port';
 import { MeetingTranscriptionQueuePort } from './meeting/domain/ports/meeting-transcription-queue.port';
 import { WholeFileMeetingTranscriber } from './meeting/infrastructure/whole-file-meeting-transcriber';
@@ -113,6 +117,12 @@ class FakeFilesModule {}
 })
 class FakePostgresModule {}
 
+@Module({
+    providers: [{ provide: ACCESS_SCOPE_RESOLVER, useValue: { resolve: vi.fn() } }],
+    exports: [ACCESS_SCOPE_RESOLVER],
+})
+class FakeAuthModule {}
+
 const queueToken = getQueueToken(MEETING_TRANSCRIPTION_QUEUE_NAME);
 
 @Module({
@@ -139,6 +149,8 @@ describe('TranscriptionModule', () => {
             .useModule(FakeFilesModule)
             .overrideModule(PostgresModule)
             .useModule(FakePostgresModule)
+            .overrideModule(AuthModule)
+            .useModule(FakeAuthModule)
             .overrideModule(MeetingTranscriptionQueueModule)
             .useModule(FakeQueueModule)
             // Без Redis воркер не создаётся.
@@ -160,6 +172,12 @@ describe('TranscriptionModule', () => {
 
         expect(app.get(TranscribeVoiceUseCase)).toBeInstanceOf(TranscribeVoiceUseCase);
         expect(app.get(TranscriberPort)).toBeInstanceOf(Transcriber);
+    });
+
+    it('binds the transcript access policy to the role-based adapter', async () => {
+        app = await createApp();
+
+        expect(app.get(TranscriptAccessPolicy)).toBeInstanceOf(RoleBasedTranscriptAccessPolicy);
     });
 
     it('exports the voice use case, the meetings capability and what the chat notifier needs', () => {

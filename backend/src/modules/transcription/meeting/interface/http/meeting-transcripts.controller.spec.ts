@@ -7,7 +7,10 @@ import {
     startHttpFixture,
     USER_ID,
 } from '../../../../files/interface/http/testing/http-fixture';
-import { MeetingTranscriptNotFoundError } from '../../application/errors';
+import {
+    MeetingTranscriptAccessDeniedError,
+    MeetingTranscriptNotFoundError,
+} from '../../application/errors';
 import { GetMeetingTranscriptUseCase } from '../../application/get-meeting-transcript.use-case';
 import type { MeetingTranscriptView } from '../../application/meeting-transcript-view';
 import { RenameSpeakersUseCase } from '../../application/rename-speakers.use-case';
@@ -269,6 +272,16 @@ describe('MeetingTranscriptsController', () => {
             expect(response.status).toBe(404);
         });
 
+        it('answers 403 for a visible transcript without transcripts.update', async () => {
+            renameSpeakers.execute.mockRejectedValue(
+                new MeetingTranscriptAccessDeniedError(FILE_ID),
+            );
+
+            const response = await putSpeakers({ speakers: [{ speaker: 1, name: 'Анна' }] });
+
+            expect(response.status).toBe(403);
+        });
+
         it('answers 400 for a malformed id', async () => {
             const response = await putSpeakers(
                 { speakers: [{ speaker: 1, name: 'Анна' }] },
@@ -327,6 +340,17 @@ describe('MeetingTranscriptsController', () => {
             );
 
             expect((await retry()).status).toBe(404);
+        });
+
+        it('answers 403 for a visible transcript without transcripts.update', async () => {
+            retryTranscription.execute.mockRejectedValue(
+                new MeetingTranscriptAccessDeniedError(FILE_ID),
+            );
+
+            const response = await retry();
+
+            expect(response.status).toBe(403);
+            expect(await codeOf(response)).toBe('MEETING_TRANSCRIPT_ACCESS_DENIED');
         });
 
         it('answers 400 for a malformed id', async () => {

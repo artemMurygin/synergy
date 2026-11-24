@@ -16,7 +16,7 @@
 
 Для клиентов, которые не умеют слать Authorization при скачивании (например `chrome.downloads`).
 
-1. Клиент вызывает `POST .../download-link`. Нужно право чтения задачи (`TaskAccessPolicy.canRead`), иначе та же ошибка, что у обычного скачивания.
+1. Клиент вызывает `POST .../download-link`. Нужно право чтения задачи (`TaskAccessPolicy.canRead`), иначе та же ошибка, что у обычного скачивания (404: невидимая задача не раскрывается).
 2. Ответ: `url` вида `/tasks/{id}/attachments/{attachmentId}/content?token=…` (относительный, клиент добавляет адрес backend) и `expiresAt`.
 3. `GET .../content?token=` открыт без Authorization. Ответ: `Content-Disposition: attachment` с исходным именем, сохранённый `Content-Type`, `X-Content-Type-Options: nosniff`.
 
@@ -33,3 +33,25 @@
 | 403 | `TASK_ATTACHMENT_TOKEN_INVALID` | токен просрочен, подделан, чужого вложения или с другим `aud` |
 | 404 | `TASK_NOT_FOUND`, `TASK_ATTACHMENT_NOT_FOUND` | задачи нет, вложение не из этой задачи, вложение или файл удалены |
 | 503 | `TASK_ATTACHMENT_LINKS_UNAVAILABLE` | не задан `FILES_DOWNLOAD_TOKEN_SECRET` |
+
+## Доступ
+
+Политика `TaskAccessPolicy` (порт, async) реализована как `RoleBasedTaskAccessPolicy`. Область доступа берётся из фасада `AccessScopeResolver` модуля `auth` через свой порт `TaskAccessScopes` и адаптер `AuthTaskAccessScopes`; домен `auth` модуль не импортирует. Права считаются на каждый запрос, в токене их нет.
+
+Право действует на задачу, если один из её владельцев попадает в область пользователя (`own`, `department`, `subordinates`, `all`):
+
+| Действие | Право | Владельцы задачи |
+|---|---|---|
+| чтение, скачивание вложений | `tasks.read` | постановщик, инициатор, ответственный, наблюдатель |
+| изменение, статус, загрузка и удаление вложений | `tasks.update` | постановщик, инициатор, ответственный (без наблюдателя) |
+| удаление | `tasks.delete` | постановщик, инициатор, ответственный (без наблюдателя) |
+| создание | `tasks.create` | без области |
+
+Ответы:
+
+| Статус | Когда |
+|---|---|
+| 404 `TASK_NOT_FOUND` | задачи нет или она не видна по `tasks.read` (существование не раскрывается) |
+| 403 `TASK_ACCESS_DENIED` | задача видна, но нет права `tasks.update` / `tasks.delete`; для создания нет `tasks.create` |
+
+Use-case'ы (HTTP и агент) проверяют право в `loadAccessibleTask`: сначала видимость, потом право на действие. `AllowAllTaskAccessPolicy` удалён. Список `GET /tasks` пока не сужается по `readScope` (отдельная задача change).

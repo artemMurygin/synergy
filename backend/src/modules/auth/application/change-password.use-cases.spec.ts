@@ -1,3 +1,4 @@
+import { EffectivePermissions } from '../domain/access/effective-permissions';
 /* eslint-disable @typescript-eslint/explicit-function-return-type */
 import { describe, expect, it, vi } from 'vitest';
 import { AuthSession } from '../domain/auth-session';
@@ -84,6 +85,9 @@ function setup() {
     const me = new GetCurrentUserUseCase(
         users,
         new FakeEmployeeQuery(users, profiles, new FakeDepartments(profiles)),
+        {
+            effective: () => Promise.resolve({ permissions: EffectivePermissions.from(new Map()) }),
+        } as never,
     );
     return { change, me, users, sessions, tokens };
 }

@@ -9,9 +9,10 @@ import {
 } from '../domain/errors';
 import { MeetingTranscript } from '../domain/meeting-transcript';
 import { TranscriptSegment } from '../domain/transcript-segment';
+import { FakeTranscriptAccessPolicy } from '../testing/fake-transcript-access-policy';
 import { InMemoryMeetingTranscriptRepository } from '../testing/in-memory-meeting-transcript.repository';
 import { InMemoryTranscriptSegmentRepository } from '../testing/in-memory-transcript-segment.repository';
-import { MeetingTranscriptNotFoundError } from './errors';
+import { MeetingTranscriptAccessDeniedError, MeetingTranscriptNotFoundError } from './errors';
 import { RenameSpeakersUseCase } from './rename-speakers.use-case';
 
 const FILE_ID = '0b9f1c2e-7d4a-4f61-9c3b-2a5e8d7f6a10';
@@ -29,6 +30,7 @@ describe('RenameSpeakersUseCase', () => {
     let transcripts: InMemoryMeetingTranscriptRepository;
     let segments: InMemoryTranscriptSegmentRepository;
     let transactions: InMemoryTransactionRunner;
+    let policy: FakeTranscriptAccessPolicy;
     let useCase: RenameSpeakersUseCase;
 
     async function stored(): Promise<MeetingTranscript> {
@@ -52,11 +54,12 @@ describe('RenameSpeakersUseCase', () => {
     }
 
     beforeEach(() => {
+        policy = new FakeTranscriptAccessPolicy();
         transactions = new InMemoryTransactionRunner();
         transcripts = new InMemoryMeetingTranscriptRepository();
         transcripts.transactions = transactions;
         segments = new InMemoryTranscriptSegmentRepository();
-        useCase = new RenameSpeakersUseCase(transcripts, segments, transactions);
+        useCase = new RenameSpeakersUseCase(transcripts, segments, transactions, policy);
     });
 
     it('assigns names atomically and returns all speakers with their talk time', async () => {
@@ -126,6 +129,35 @@ describe('RenameSpeakersUseCase', () => {
 
         await expect(result).rejects.toBeInstanceOf(MeetingTranscriptNotFoundError);
         await expect(result).rejects.toBeInstanceOf(NotFoundError);
+    });
+
+    it('renames speakers of a subordinate transcript when the policy allows updating', async () => {
+        await seed('completed');
+        policy.read = [OWNER_ID];
+        policy.update = [OWNER_ID];
+
+        const speakers = await useCase.execute({
+            ownerId: 'boss',
+            fileId: FILE_ID,
+            assignments: [{ speaker: 1, name: 'Анна' }],
+        });
+
+        expect(speakers[0]).toMatchObject({ speaker: 1, name: 'Анна' });
+    });
+
+    it('rejects a visible transcript without transcripts.update with 403 and renames nothing', async () => {
+        await seed('completed');
+        policy.read = 'all';
+        policy.update = [];
+
+        const result = useCase.execute({
+            ownerId: 'viewer',
+            fileId: FILE_ID,
+            assignments: [{ speaker: 1, name: 'Анна' }],
+        });
+
+        await expect(result).rejects.toBeInstanceOf(MeetingTranscriptAccessDeniedError);
+        expect((await stored()).speakerNames.entries()).toEqual([]);
     });
 
     it.each(['processing', 'no_speech'] as const)(

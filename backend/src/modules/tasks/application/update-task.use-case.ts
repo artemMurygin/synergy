@@ -1,7 +1,5 @@
 import { Injectable } from '@nestjs/common';
 import type { Actor } from '../domain/actor';
-import { TaskAccessDeniedError } from '../domain/access-denied.error';
-import { TaskNotFoundError } from '../domain/errors';
 import { Clock } from '../domain/ports/clock.port';
 import { TaskAccessPolicy } from '../domain/ports/task-access-policy.port';
 import { TaskAttachmentRepository } from '../domain/ports/task-attachment-repository.port';
@@ -9,6 +7,7 @@ import { TaskRepository } from '../domain/ports/task-repository.port';
 import { UserDirectory } from '../domain/ports/user-directory.port';
 import { TaskStatus } from '../domain/task-status';
 import { TaskTitle } from '../domain/task-title';
+import { loadAccessibleTask } from './load-accessible-task';
 import { assertActiveUsers, toTaskView, type TaskView } from './task-view';
 
 /** Only provided keys change; `null` clears the deadline or the assignee. */
@@ -32,11 +31,7 @@ export class UpdateTaskUseCase {
     ) {}
 
     async execute(actor: Actor, id: string, patch: TaskPatch): Promise<TaskView> {
-        const task = await this.tasks.findById(id);
-        if (task === null) throw new TaskNotFoundError(id);
-        if (!this.policy.canUpdate(actor, task)) {
-            throw new TaskAccessDeniedError(actor.userId, 'update', id);
-        }
+        const task = await loadAccessibleTask(this.tasks, this.policy, actor, id, 'update');
 
         // Everything that can fail is checked before the task is touched.
         const title = patch.title === undefined ? undefined : TaskTitle.of(patch.title);

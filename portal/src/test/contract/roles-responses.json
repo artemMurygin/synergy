@@ -1,0 +1,97 @@
+{
+  "list": [
+    {
+      "id": "00000000-0000-4000-8000-000000000001",
+      "name": "Администратор",
+      "description": "Полный доступ",
+      "system": true,
+      "grants": [
+        {
+          "permission": "tasks.create"
+        },
+        {
+          "permission": "tasks.read",
+          "scope": "all"
+        },
+        {
+          "permission": "tasks.update",
+          "scope": "all"
+        },
+        {
+          "permission": "tasks.delete",
+          "scope": "all"
+        },
+        {
+          "permission": "transcripts.read",
+          "scope": "all"
+        },
+        {
+          "permission": "transcripts.update",
+          "scope": "all"
+        }
+      ],
+      "permissionCount": 6,
+      "employeeCount": 2
+    },
+    {
+      "id": "f1d2d2f9-24e1-4f6a-9a8c-4a52f3a5b7c1",
+      "name": "Руководитель отдела",
+      "description": "Видит задачи подчинённых",
+      "system": false,
+      "grants": [
+        {
+          "permission": "tasks.create"
+        },
+        {
+          "permission": "tasks.read",
+          "scope": "subordinates"
+        },
+        {
+          "permission": "transcripts.read",
+          "scope": "department"
+        }
+      ],
+      "permissionCount": 3,
+      "employeeCount": 0
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000002",
+      "name": "Наблюдатель",
+      "description": "",
+      "system": false,
+      "grants": [],
+      "permissionCount": 0,
+      "employeeCount": 5
+    }
+  ],
+  "created": {
+    "id": "f1d2d2f9-24e1-4f6a-9a8c-4a52f3a5b7c1",
+    "name": "Руководитель отдела",
+    "description": "Видит задачи подчинённых",
+    "system": false,
+    "grants": [
+      {
+        "permission": "tasks.create"
+      },
+      {
+        "permission": "tasks.read",
+        "scope": "subordinates"
+      },
+      {
+        "permission": "transcripts.read",
+        "scope": "department"
+      }
+    ],
+    "permissionCount": 3,
+    "employeeCount": 0
+  },
+  "updated": {
+    "id": "f1d2d2f9-24e1-4f6a-9a8c-4a52f3a5b7c1",
+    "name": "Руководитель отдела",
+    "description": "Видит задачи подчинённых",
+    "system": false,
+    "grants": [],
+    "permissionCount": 0,
+    "employeeCount": 0
+  }
+}

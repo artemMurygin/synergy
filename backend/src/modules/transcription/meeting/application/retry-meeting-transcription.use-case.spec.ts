@@ -12,8 +12,9 @@ import { recordingLogger, type RecordingLogger } from '../../application/test-do
 import { MeetingTranscriptNotRetryableError } from '../domain/errors';
 import { MeetingTranscript } from '../domain/meeting-transcript';
 import { FakeMeetingTranscriptionQueue } from '../testing/fake-meeting-transcription-queue';
+import { FakeTranscriptAccessPolicy } from '../testing/fake-transcript-access-policy';
 import { InMemoryMeetingTranscriptRepository } from '../testing/in-memory-meeting-transcript.repository';
-import { MeetingTranscriptNotFoundError } from './errors';
+import { MeetingTranscriptAccessDeniedError, MeetingTranscriptNotFoundError } from './errors';
 import { RetryMeetingTranscriptionUseCase } from './retry-meeting-transcription.use-case';
 
 const FILE_ID = '0b9f1c2e-7d4a-4f61-9c3b-2a5e8d7f6a10';
@@ -39,6 +40,7 @@ describe('RetryMeetingTranscriptionUseCase', () => {
     let holdFile: MockInstance<HoldFileUseCase['execute']>;
     let releaseHold: MockInstance<ReleaseFileHoldUseCase['execute']>;
     let log: RecordingLogger;
+    let policy: FakeTranscriptAccessPolicy;
     let useCase: RetryMeetingTranscriptionUseCase;
 
     const stored = async (): Promise<MeetingTranscript> => {
@@ -48,6 +50,7 @@ describe('RetryMeetingTranscriptionUseCase', () => {
     };
 
     beforeEach(() => {
+        policy = new FakeTranscriptAccessPolicy();
         transcripts = new InMemoryMeetingTranscriptRepository();
         queue = new FakeMeetingTranscriptionQueue();
         transactions = new InMemoryTransactionRunner();
@@ -74,6 +77,7 @@ describe('RetryMeetingTranscriptionUseCase', () => {
             queue,
             transactions,
             log.logger,
+            policy,
         );
     });
 
@@ -196,6 +200,38 @@ describe('RetryMeetingTranscriptionUseCase', () => {
         ).rejects.toBeInstanceOf(MeetingTranscriptNotFoundError);
 
         expect(holdFile).not.toHaveBeenCalled();
+    });
+
+    it('retries a subordinate transcript when the policy allows updating', async () => {
+        await transcripts.save(failedTranscript());
+        policy.read = [OWNER_ID];
+        policy.update = [OWNER_ID];
+
+        await useCase.execute({ ownerId: 'boss', fileId: FILE_ID });
+
+        expect((await transcripts.findByFileId(FILE_ID))?.status).toBe('pending');
+    });
+
+    it('rejects a visible transcript without transcripts.update with 403 and keeps it failed', async () => {
+        await transcripts.save(failedTranscript());
+        policy.read = 'all';
+        policy.update = [];
+
+        await expect(
+            useCase.execute({ ownerId: 'viewer', fileId: FILE_ID }),
+        ).rejects.toBeInstanceOf(MeetingTranscriptAccessDeniedError);
+
+        expect(holdFile).not.toHaveBeenCalled();
+        expect(queue.jobs.size).toBe(0);
+    });
+
+    it('answers 404 rather than 403 for an invisible transcript without update rights', async () => {
+        await transcripts.save(failedTranscript());
+        policy.update = [];
+
+        await expect(
+            useCase.execute({ ownerId: 'owner-2', fileId: FILE_ID }),
+        ).rejects.toBeInstanceOf(MeetingTranscriptNotFoundError);
     });
 
     it('rejects a missing transcript with 404', async () => {

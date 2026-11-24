@@ -3,6 +3,7 @@ import { NotFoundError } from '../../../../shared/errors';
 import { DiarizedTranscript } from '../domain/diarized-transcript';
 import { MeetingTranscript } from '../domain/meeting-transcript';
 import { TranscriptSegment } from '../domain/transcript-segment';
+import { FakeTranscriptAccessPolicy } from '../testing/fake-transcript-access-policy';
 import { InMemoryMeetingTranscriptRepository } from '../testing/in-memory-meeting-transcript.repository';
 import { InMemoryTranscriptSegmentRepository } from '../testing/in-memory-transcript-segment.repository';
 import { MeetingTranscriptNotFoundError } from './errors';
@@ -27,6 +28,7 @@ const dialog = (): DiarizedTranscript =>
 describe('GetMeetingTranscriptUseCase', () => {
     let transcripts: InMemoryMeetingTranscriptRepository;
     let segments: InMemoryTranscriptSegmentRepository;
+    let policy: FakeTranscriptAccessPolicy;
     let useCase: GetMeetingTranscriptUseCase;
 
     async function completed(): Promise<MeetingTranscript> {
@@ -41,7 +43,8 @@ describe('GetMeetingTranscriptUseCase', () => {
     beforeEach(() => {
         transcripts = new InMemoryMeetingTranscriptRepository();
         segments = new InMemoryTranscriptSegmentRepository();
-        useCase = new GetMeetingTranscriptUseCase(transcripts, segments);
+        policy = new FakeTranscriptAccessPolicy();
+        useCase = new GetMeetingTranscriptUseCase(transcripts, segments, policy);
     });
 
     it('returns the status without segments and speakers while processing', async () => {
@@ -133,6 +136,25 @@ describe('GetMeetingTranscriptUseCase', () => {
         await expect(result).rejects.toBeInstanceOf(NotFoundError);
     });
 
+    it('lets a reader outside the owner see the transcript when the policy allows it', async () => {
+        await completed();
+        policy.read = [OWNER_ID];
+
+        const view = await useCase.execute({ ownerId: 'boss', fileId: FILE_ID });
+
+        expect(view.segments).toHaveLength(2);
+    });
+
+    it('reads a transcript without transcripts.update', async () => {
+        await completed();
+        policy.read = 'all';
+        policy.update = [];
+
+        const view = await useCase.execute({ ownerId: 'viewer', fileId: FILE_ID });
+
+        expect(view.status).toBe('completed');
+    });
+
     it('rejects a missing transcript with 404', async () => {
         await expect(
             useCase.execute({ ownerId: OWNER_ID, fileId: FILE_ID }),
@@ -143,7 +165,7 @@ describe('GetMeetingTranscriptUseCase', () => {
     it('stays available after the recording is deleted', async () => {
         await completed();
 
-        expect(GetMeetingTranscriptUseCase.length).toBe(2);
+        expect(GetMeetingTranscriptUseCase.length).toBe(3);
         const view = await useCase.execute({ ownerId: OWNER_ID, fileId: FILE_ID });
         expect(view.segments).toHaveLength(2);
     });

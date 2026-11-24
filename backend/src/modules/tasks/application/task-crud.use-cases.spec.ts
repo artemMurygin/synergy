@@ -75,7 +75,17 @@ const attachmentOf = (id: string, taskId: string): TaskAttachment =>
 
 describe('CreateTaskUseCase', () => {
     const create = (): CreateTaskUseCase =>
-        new CreateTaskUseCase(tasks, directory, fakeClock, transactions, events);
+        new CreateTaskUseCase(tasks, directory, fakeClock, transactions, events, policy);
+
+    it('answers 403 and saves nothing without tasks.create', async () => {
+        policy.creatable = false;
+
+        await expect(create().execute(me, { title: 'Отчёт' })).rejects.toBeInstanceOf(
+            TaskAccessDeniedError,
+        );
+        expect(tasks.byId.size).toBe(0);
+        expect(events.published).toEqual([]);
+    });
 
     it('creates a task with the actor as creator and defaults', async () => {
         const view = await create().execute(me, { title: '  Отчёт  ' });
@@ -312,11 +322,11 @@ describe('GetTaskUseCase', () => {
         await expect(get().execute(me, 't1')).rejects.toBeInstanceOf(TaskNotFoundError);
     });
 
-    it('asks the policy and stops when read is denied', async () => {
+    it('answers 404 (not 403) when the task is invisible', async () => {
         await seed();
-        policy.allowed = false;
+        policy.readable = false;
 
-        await expect(get().execute(me, 't1')).rejects.toBeInstanceOf(TaskAccessDeniedError);
+        await expect(get().execute(me, 't1')).rejects.toBeInstanceOf(TaskNotFoundError);
         expect(policy.canRead).toHaveBeenCalledOnce();
     });
 
@@ -438,9 +448,19 @@ describe('UpdateTaskUseCase', () => {
         );
     });
 
-    it('asks the policy and stops when update is denied', async () => {
+    it('answers 404 when the task is invisible, without asking about update', async () => {
         await seed();
-        policy.allowed = false;
+        policy.readable = false;
+
+        await expect(update().execute(me, 't1', { title: 'Другое' })).rejects.toBeInstanceOf(
+            TaskNotFoundError,
+        );
+        expect(policy.canUpdate).not.toHaveBeenCalled();
+    });
+
+    it('answers 403 and stops when the task is visible but update is denied', async () => {
+        await seed();
+        policy.updatable = false;
 
         await expect(update().execute(me, 't1', { title: 'Другое' })).rejects.toBeInstanceOf(
             TaskAccessDeniedError,
@@ -474,9 +494,18 @@ describe('DeleteTaskUseCase', () => {
         await expect(remove().execute(me, 'nope')).rejects.toBeInstanceOf(TaskNotFoundError);
     });
 
-    it('asks the policy and stops when delete is denied', async () => {
+    it('answers 404 when the task is invisible, without asking about delete', async () => {
         await seed();
-        policy.allowed = false;
+        policy.readable = false;
+
+        await expect(remove().execute(me, 't1')).rejects.toBeInstanceOf(TaskNotFoundError);
+        expect(policy.canDelete).not.toHaveBeenCalled();
+        expect(tasks.byId.get('t1')?.deletedAt).toBeNull();
+    });
+
+    it('answers 403 and stops when the task is visible but delete is denied', async () => {
+        await seed();
+        policy.deletable = false;
 
         await expect(remove().execute(me, 't1')).rejects.toBeInstanceOf(TaskAccessDeniedError);
         expect(policy.canDelete).toHaveBeenCalledOnce();

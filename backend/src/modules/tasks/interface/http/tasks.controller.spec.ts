@@ -160,6 +160,15 @@ describe('TasksController', () => {
         });
     });
 
+    describe('POST /tasks without tasks.create', () => {
+        it('answers 403 TASK_ACCESS_DENIED', async () => {
+            create.execute.mockRejectedValue(new TaskAccessDeniedError(USER_ID, 'create'));
+            const response = await call('POST', '/tasks', { title: 'a' });
+            expect(response.status).toBe(403);
+            expect(await response.json()).toMatchObject({ code: 'TASK_ACCESS_DENIED' });
+        });
+    });
+
     describe('GET /tasks/:id', () => {
         it('includes attachmentCount', async () => {
             const response = await call('GET', `/tasks/${TASK_ID}`);

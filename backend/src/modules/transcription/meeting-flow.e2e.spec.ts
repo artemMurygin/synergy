@@ -28,6 +28,14 @@ import { OutboxSettings } from '../../shared/outbox/infrastructure/outbox-settin
 import { OutboxModule } from '../../shared/outbox/outbox.module';
 import { QueueRootModule } from '../../shared/queue/queue-root.module';
 import { connectTestRedis, testRedisOptions } from '../../shared/testing/test-redis';
+import { AccessScopeResolver } from '../auth/application/access-scope-resolver';
+import { ACCESS_SCOPE_RESOLVER } from '../auth/auth.tokens';
+import { HierarchyQuery } from '../auth/domain/ports/hierarchy-query.port';
+import { RoleRepository } from '../auth/domain/ports/role-repository.port';
+import { SlonikHierarchyQuery } from '../auth/infrastructure/slonik-hierarchy.query';
+import { SlonikRoleRepository } from '../auth/infrastructure/slonik-role.repository';
+import { ListDepartmentsUseCase } from '../auth/application/list-departments.use-case';
+import { ListEmployeesUseCase } from '../auth/application/list-employees.use-case';
 import { FindActiveUserUseCase } from '../auth/application/find-active-user.use-case';
 import { AuthModule } from '../auth/auth.module';
 import { AccessTokenService } from '../auth/domain/ports/access-token-service.port';
@@ -79,11 +87,24 @@ const tokens = new JwtAccessTokenService({
     providers: [
         { provide: AccessTokenService, useValue: tokens },
         { provide: UserRepository, useClass: SlonikUserRepository },
+        { provide: RoleRepository, useClass: SlonikRoleRepository },
+        { provide: HierarchyQuery, useClass: SlonikHierarchyQuery },
+        AccessScopeResolver,
+        { provide: ACCESS_SCOPE_RESOLVER, useExisting: AccessScopeResolver },
         FindActiveUserUseCase,
+        // Нужны только для сборки VocalAiModule (через AssistantModule); в сценарии не вызываются.
+        { provide: ListEmployeesUseCase, useValue: {} },
+        { provide: ListDepartmentsUseCase, useValue: {} },
         { provide: APP_GUARD, useClass: JwtAuthGuard },
         { provide: APP_GUARD, useClass: PasswordChangeGuard },
     ],
-    exports: [AccessTokenService, FindActiveUserUseCase],
+    exports: [
+        AccessTokenService,
+        FindActiveUserUseCase,
+        ACCESS_SCOPE_RESOLVER,
+        ListEmployeesUseCase,
+        ListDepartmentsUseCase,
+    ],
 })
 class AuthStubModule {}
 
@@ -653,5 +674,95 @@ describe.skipIf(adminUrl === undefined || s3Endpoint === undefined)(
             const count = await client?.query<{ n: string }>('SELECT count(*) AS n FROM task');
             expect(count?.rows[0]?.n).toBe('1');
         }, 90_000);
+
+        /** Расшифровка в статусе failed, записанная прямо в БД: права проверяются на настоящем резолвере. */
+        async function seedFailedTranscript(owner: User): Promise<string> {
+            const fileId = randomUUID();
+            await client?.query(
+                `INSERT INTO stored_file (id, owner_id, original_name, media_type, kind, size_bytes,
+                        storage_key, expires_at, uploaded_at)
+                 VALUES ($1, $2, 'rec.ogg', 'audio/ogg', 'recording', 10, $3,
+                        now() + interval '1 day', now())`,
+                [fileId, owner.id, `e2e/${fileId}`],
+            );
+            await client?.query(
+                `INSERT INTO meeting_transcript (file_id, owner_id, status, failure_reason, completed_at)
+                 VALUES ($1, $2, 'failed', 'timeout', now())`,
+                [fileId, owner.id],
+            );
+            return fileId;
+        }
+
+        /** Роль с правами на расшифровки: чтение в области `readScope`, правка в `own`. */
+        async function giveTranscriptRole(
+            user: User,
+            readScope: 'own' | 'subordinates',
+            updateScope: 'own' | 'subordinates',
+        ): Promise<void> {
+            const roleId = randomUUID();
+            await client?.query(`INSERT INTO auth_roles (id, name, name_key) VALUES ($1, $2, $2)`, [
+                roleId,
+                `transcripts-${roleId}`,
+            ]);
+            await client?.query(
+                `INSERT INTO auth_role_permissions (role_id, permission, scope)
+                 VALUES ($1, 'transcripts.read', $2), ($1, 'transcripts.update', $3)`,
+                [roleId, readScope, updateScope],
+            );
+            await client?.query('INSERT INTO auth_user_roles (user_id, role_id) VALUES ($1, $2)', [
+                user.id,
+                roleId,
+            ]);
+        }
+
+        it('applies transcripts.read and transcripts.update scopes: subordinates read, strangers get 404, no update gives 403', async (ctx) => {
+            if (redis === null) {
+                ctx.skip();
+                return;
+            }
+            const boss = await addUser('boss');
+            const subordinate = await addUser('sub');
+            const stranger = await addUser('stranger');
+            await client?.query(
+                'INSERT INTO auth_user_profiles (user_id, manager_id) VALUES ($1, $2), ($3, NULL)',
+                [subordinate.id, boss.id, stranger.id],
+            );
+            await giveTranscriptRole(boss, 'subordinates', 'own');
+            const ofSubordinate = await seedFailedTranscript(subordinate);
+            const ofStranger = await seedFailedTranscript(stranger);
+            const schema = z.object({ status: z.string() });
+
+            // Руководитель читает расшифровку подчинённого, а чужую при области subordinates не видит.
+            expect(await getJson(boss, `/transcripts/${ofSubordinate}`, schema)).toMatchObject({
+                status: 'failed',
+            });
+            const invisible = await fetch(`${base}/transcripts/${ofStranger}`, {
+                headers: bearer(boss),
+            });
+            expect(invisible.status).toBe(404);
+
+            // Сотрудник с ролью по умолчанию (own) видит только свою и не видит чужую.
+            const outsider = await fetch(`${base}/transcripts/${ofSubordinate}`, {
+                headers: bearer(stranger),
+            });
+            expect(outsider.status).toBe(404);
+
+            // Видимая без transcripts.update (там own): повтор и имена дают 403, без изменений.
+            const retried = await sendJson(boss, 'POST', `/transcripts/${ofSubordinate}/retry`, {});
+            expect(retried.status).toBe(403);
+            const renamed = await sendJson(boss, 'PUT', `/transcripts/${ofSubordinate}/speakers`, {
+                speakers: [{ speaker: 1, name: 'Анна' }],
+            });
+            expect(renamed.status).toBe(403);
+            const status = await client?.query<{ status: string }>(
+                'SELECT status FROM meeting_transcript WHERE file_id = $1',
+                [ofSubordinate],
+            );
+            expect(status?.rows[0]?.status).toBe('failed');
+
+            // Невидимая расшифровка при правах на изменение остаётся 404, а не 403.
+            const hidden = await sendJson(boss, 'POST', `/transcripts/${ofStranger}/retry`, {});
+            expect(hidden.status).toBe(404);
+        }, 30_000);
     },
 );

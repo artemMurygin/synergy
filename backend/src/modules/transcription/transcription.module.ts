@@ -8,6 +8,7 @@ import {
 import { ConfigService } from '@nestjs/config';
 import { Redis } from 'ioredis';
 import { PinoLogger } from 'nestjs-pino';
+import { AuthModule } from '../auth/auth.module';
 import { PostgresModule } from '../../database/postgres/postgres.module';
 import type { Env } from '../../shared/config/env.schema';
 import { MEETINGS_AGENT_CAPABILITY } from '../../shared/agent-capability';
@@ -44,6 +45,8 @@ import { MeetingAudioPreparerPort } from './meeting/domain/ports/meeting-audio-p
 import { WholeFileSttPort } from './meeting/domain/ports/whole-file-stt.port';
 import { MeetingFilesPort } from './meeting/domain/ports/meeting-files.port';
 import { MeetingTranscriberPort } from './meeting/domain/ports/meeting-transcriber.port';
+import { TranscriptAccessPolicy } from './meeting/domain/ports/transcript-access-policy.port';
+import { RoleBasedTranscriptAccessPolicy } from './meeting/infrastructure/role-based-transcript-access-policy';
 import { MeetingTranscriptRepositoryPort } from './meeting/domain/ports/meeting-transcript-repository.port';
 import { MeetingTranscriptionQueuePort } from './meeting/domain/ports/meeting-transcription-queue.port';
 import { TaskExtractorPort } from './meeting/domain/ports/task-extractor.port';
@@ -81,7 +84,13 @@ class VoiceRedisLifecycle implements OnApplicationShutdown {
 
 // Маршруты закрыты глобальным JwtAuthGuard из AuthModule.
 @Module({
-    imports: [PostgresModule, FilesModule, DocumentsModule, MeetingTranscriptionQueueModule],
+    imports: [
+        PostgresModule,
+        AuthModule,
+        FilesModule,
+        DocumentsModule,
+        MeetingTranscriptionQueueModule,
+    ],
     controllers: [MeetingTranscriptsController, VoiceTranscriptionsController],
     providers: [
         // Голосовые Telegram.
@@ -200,6 +209,7 @@ class VoiceRedisLifecycle implements OnApplicationShutdown {
         FailMeetingTranscriptionOnFileDeleted,
         MeetingTranscriptionEventSubscriptions,
         MeetingTranscriptionProcessor,
+        { provide: TranscriptAccessPolicy, useClass: RoleBasedTranscriptAccessPolicy },
         { provide: MeetingFilesPort, useClass: MeetingFiles },
         { provide: MeetingTranscriptRepositoryPort, useClass: MeetingTranscriptRepository },
         { provide: TranscriptSegmentRepositoryPort, useClass: TranscriptSegmentRepository },

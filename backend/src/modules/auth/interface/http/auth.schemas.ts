@@ -45,6 +45,9 @@ export const currentUserResponseSchema = z.object({
     roles: z
         .array(z.enum(['developer', 'admin']))
         .describe('Roles from the access token; [] if none'),
+    permissions: z
+        .array(z.object({ permission: z.string(), scope: z.string().optional() }))
+        .describe('Effective permissions now (not at token issue); scope absent if unscoped'),
     fullName: z.string().describe('The login for a user without a profile'),
     lastName: z.string().nullable(),
     firstName: z.string().nullable(),

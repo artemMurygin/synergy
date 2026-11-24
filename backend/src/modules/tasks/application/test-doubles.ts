@@ -5,6 +5,7 @@ import { vi } from 'vitest';
 import { TransactionRunnerPort } from '../../../database/postgres/transaction-runner.port';
 import { DomainEventPublisherPort, type DomainEvent } from '../../../shared/ddd';
 import type { Actor } from '../domain/actor';
+import { OwnerScope } from '../domain/owner-scope';
 import type { DirectoryUser } from '../domain/ports/user-directory.port';
 import type { Task } from '../domain/task';
 import type { TaskFilter } from '../domain/task-filter';
@@ -253,10 +254,23 @@ export class FakeMeetingRecordings extends MeetingRecordingsPort {
 }
 
 export class FakeAccessPolicy implements TaskAccessPolicy {
-    allowed = true;
-    canRead = vi.fn((_actor: Actor, _task: Task) => this.allowed);
-    canUpdate = vi.fn((_actor: Actor, _task: Task) => this.allowed);
-    canDelete = vi.fn((_actor: Actor, _task: Task) => this.allowed);
+    readable = true;
+    updatable = true;
+    deletable = true;
+    creatable = true;
+    scope = OwnerScope.all();
+    /** Switches every right at once. */
+    set allowed(value: boolean) {
+        this.readable = value;
+        this.updatable = value;
+        this.deletable = value;
+        this.creatable = value;
+    }
+    canRead = vi.fn((_actor: Actor, _task: Task) => Promise.resolve(this.readable));
+    canUpdate = vi.fn((_actor: Actor, _task: Task) => Promise.resolve(this.updatable));
+    canDelete = vi.fn((_actor: Actor, _task: Task) => Promise.resolve(this.deletable));
+    canCreate = vi.fn((_actor: Actor) => Promise.resolve(this.creatable));
+    readScope = vi.fn((_actor: Actor) => Promise.resolve(this.scope));
 }
 
 export class FakeTasksSettings implements TasksSettings {
