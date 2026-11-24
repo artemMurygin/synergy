@@ -20,6 +20,7 @@ import { TasksModule } from './modules/tasks/tasks.module';
 import { FilesModule } from './modules/files/files.module';
 import { TelegramModule } from './modules/telegram/telegram.module';
 import { MeetingChatModule } from './modules/transcription/meeting/meeting-chat.module';
+import { EssayCheckModule } from './modules/essay-check/essay-check.module';
 
 @Module({
     imports: [
@@ -41,6 +42,7 @@ import { MeetingChatModule } from './modules/transcription/meeting/meeting-chat.
         NotificationsModule,
         TelegramModule,
         MeetingChatModule,
+        EssayCheckModule,
     ],
     providers: [{ provide: APP_FILTER, useClass: HttpExceptionFilter }],
 })

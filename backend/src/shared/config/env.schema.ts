@@ -192,6 +192,20 @@ export const envSchema = z
         // Расшифровка голоса по HTTP: запросов на пользователя в минуту (окно 60 с)
         VOICE_TRANSCRIPTION_MAX_PER_MINUTE: positiveInt(20),
 
+        // Проверка итогового сочинения (synergy.ru): модель OpenRouter, таймаут LLM, лимиты и сроки
+        ESSAY_CHECK_MODEL: z.string().min(1).default('anthropic/claude-sonnet-5.5'),
+        ESSAY_CHECK_LLM_TIMEOUT_SEC: positiveInt(90),
+        ESSAY_CHECK_MAX_FILE_MB: positiveInt(10),
+        // Запросов на IP в окне (фиксированное окно в Redis)
+        ESSAY_CHECK_RATE_LIMIT: positiveInt(5),
+        ESSAY_CHECK_RATE_WINDOW_MINUTES: positiveInt(60),
+        ESSAY_CHECK_RETENTION_DAYS: positiveInt(30),
+        // queued/processing старше срока отдаются как failed
+        ESSAY_CHECK_STALE_MINUTES: positiveInt(10),
+        ESSAY_CHECK_CONCURRENCY: positiveInt(4),
+        // Ежедневная очистка (Europe/Moscow)
+        ESSAY_CHECK_PURGE_CRON: z.string().min(1).default('30 3 * * *'),
+
         MEETING_TRANSCRIPTION_MAX_DURATION_SEC: positiveInt(4500),
         MEETING_TRANSCRIPTION_ATTEMPTS: positiveInt(3),
         MEETING_TRANSCRIPTION_CONCURRENCY: positiveInt(2),

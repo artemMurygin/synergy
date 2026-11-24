@@ -656,3 +656,26 @@ describe('validateEnv CATALOG_EMBEDDING_MODEL', () => {
         ).toBe('vendor/model-x');
     });
 });
+
+describe('validateEnv essay-check settings', () => {
+    it('uses ESSAY_CHECK_* defaults from design', () => {
+        const env = validateEnv(REQUIRED_ENV);
+
+        expect(env.ESSAY_CHECK_MODEL).toBe('anthropic/claude-sonnet-5.5');
+        expect(env.ESSAY_CHECK_LLM_TIMEOUT_SEC).toBe(90);
+        expect(env.ESSAY_CHECK_MAX_FILE_MB).toBe(10);
+        expect(env.ESSAY_CHECK_RATE_LIMIT).toBe(5);
+        expect(env.ESSAY_CHECK_RATE_WINDOW_MINUTES).toBe(60);
+        expect(env.ESSAY_CHECK_RETENTION_DAYS).toBe(30);
+        expect(env.ESSAY_CHECK_STALE_MINUTES).toBe(10);
+        expect(env.ESSAY_CHECK_CONCURRENCY).toBe(4);
+        expect(env.ESSAY_CHECK_PURGE_CRON).toBe('30 3 * * *');
+    });
+
+    it('overrides essay-check settings and rejects non-positive numbers', () => {
+        expect(
+            validateEnv({ ...REQUIRED_ENV, ESSAY_CHECK_RATE_LIMIT: '2' }).ESSAY_CHECK_RATE_LIMIT,
+        ).toBe(2);
+        expect(() => validateEnv({ ...REQUIRED_ENV, ESSAY_CHECK_MAX_FILE_MB: '0' })).toThrow();
+    });
+});
