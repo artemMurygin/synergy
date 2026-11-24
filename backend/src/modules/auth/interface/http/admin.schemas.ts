@@ -63,6 +63,7 @@ export const createEmployeeBodySchema = z.object({
     position: position.optional(),
     email: email.optional(),
     scrmEmployeeId: scrmEmployeeId.optional(),
+    managerId: id.optional(),
     roles: z.array(roleName).optional(),
 });
 export type CreateEmployeeBody = z.infer<typeof createEmployeeBodySchema>;
@@ -79,6 +80,7 @@ export const updateEmployeeBodySchema = z.object({
     position: position.nullable().optional(),
     email: email.nullable().optional(),
     scrmEmployeeId: scrmEmployeeId.nullable().optional(),
+    managerId: id.nullable().optional(),
 });
 export type UpdateEmployeeBody = z.infer<typeof updateEmployeeBodySchema>;
 
@@ -122,6 +124,8 @@ export function toEmployeeResponse(employee: EmployeeView): EmployeeResponse {
         email: employee.email,
         scrmEmployeeId: employee.scrmEmployeeId,
         roles: employee.roles,
+        managerId: employee.managerId,
+        manager: employee.manager,
         isActive: employee.isActive,
     };
 }

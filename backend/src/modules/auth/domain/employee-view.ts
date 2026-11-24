@@ -1,5 +1,10 @@
 import type { Role } from './role';
 
+export interface ManagerRef {
+    id: string;
+    fullName: string;
+}
+
 export interface DepartmentRef {
     id: string;
     name: string;
@@ -20,6 +25,9 @@ export interface EmployeeView {
     scrmEmployeeId: string | null;
     department: DepartmentRef | null;
     roles: Role[];
+    /** Id of the direct manager, null without one; `manager` carries the same id with the full name. */
+    managerId: string | null;
+    manager: ManagerRef | null;
 }
 
 export interface EmployeeListFilter {

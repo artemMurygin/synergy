@@ -23,6 +23,11 @@ const employeeRow = z.object({
     department_id: z.string().nullable(),
     department_name: z.string().nullable(),
     roles: z.array(z.string()),
+    manager_id: z.string().nullable(),
+    manager_login: z.string().nullable(),
+    manager_last_name: z.string().nullable(),
+    manager_first_name: z.string().nullable(),
+    manager_middle_name: z.string().nullable(),
 });
 
 const departmentRow = z.object({
@@ -47,10 +52,15 @@ const EMPLOYEE_SELECT = sql.fragment`
                 JOIN auth_roles ar ON ar.id = r.role_id
                 WHERE r.user_id = u.id AND ar.system_key IN ('admin', 'developer')),
                ARRAY[]::text[]
-           ) AS roles
+           ) AS roles,
+           p.manager_id, mu.login AS manager_login,
+           mp.last_name AS manager_last_name, mp.first_name AS manager_first_name,
+           mp.middle_name AS manager_middle_name
     FROM auth_users u
     LEFT JOIN auth_user_profiles p ON p.user_id = u.id
-    LEFT JOIN auth_departments d ON d.id = p.department_id`;
+    LEFT JOIN auth_departments d ON d.id = p.department_id
+    LEFT JOIN auth_users mu ON mu.id = p.manager_id
+    LEFT JOIN auth_user_profiles mp ON mp.user_id = p.manager_id`;
 
 function toEmployee(raw: unknown): EmployeeView {
     const row = employeeRow.parse(raw);
@@ -74,6 +84,21 @@ function toEmployee(raw: unknown): EmployeeView {
                 ? null
                 : { id: row.department_id, name: row.department_name ?? '' },
         roles: row.roles.map((role) => Role.of(role)),
+        managerId: row.manager_id,
+        manager:
+            row.manager_id === null
+                ? null
+                : {
+                      id: row.manager_id,
+                      fullName: formatFullName(
+                          {
+                              lastName: row.manager_last_name,
+                              firstName: row.manager_first_name,
+                              middleName: row.manager_middle_name,
+                          },
+                          row.manager_login ?? '',
+                      ),
+                  },
     };
 }
 

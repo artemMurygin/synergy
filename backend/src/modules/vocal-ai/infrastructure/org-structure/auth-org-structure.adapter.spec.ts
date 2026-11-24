@@ -30,6 +30,8 @@ const emp = (
     scrmEmployeeId: null,
     department,
     roles: [],
+    managerId: null,
+    manager: null,
 });
 
 interface Setup {

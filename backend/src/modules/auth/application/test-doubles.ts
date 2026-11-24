@@ -1,5 +1,6 @@
 import { vi } from 'vitest';
 import { InMemoryTransactionRunner } from '../../../database/postgres/testing/in-memory-transaction-runner';
+import type { AccessRole } from '../domain/access/access-role';
 import type { AuthSession } from '../domain/auth-session';
 import type { Department } from '../domain/department';
 import type { DepartmentName } from '../domain/department-name';
@@ -16,8 +17,11 @@ import { AdminLock } from '../domain/ports/admin-lock.port';
 import type { AuthSessionRepository } from '../domain/ports/auth-session-repository.port';
 import { DepartmentRepository } from '../domain/ports/department-repository.port';
 import { EmployeeQuery } from '../domain/ports/employee-query.port';
+import { HierarchyQuery } from '../domain/ports/hierarchy-query.port';
 import { PasswordResetRequestQueryPort } from '../domain/ports/password-reset-request-query.port';
 import { PasswordResetRequestRepositoryPort } from '../domain/ports/password-reset-request-repository.port';
+import { RoleQuery } from '../domain/ports/role-query.port';
+import { RoleRepository } from '../domain/ports/role-repository.port';
 import { UserProfileRepository } from '../domain/ports/user-profile-repository.port';
 import type { UserRepository } from '../domain/ports/user-repository.port';
 import type { Role } from '../domain/role';
@@ -155,6 +159,19 @@ export class FakeProfiles extends UserProfileRepository {
         this.byUserId.set(profile.userId, profile);
         return Promise.resolve();
     });
+    /** Manager per employee: the source of truth, like the column; `save` does not touch it. */
+    readonly managers = new Map<string, string>();
+    setManager = vi.fn((userId: string, managerId: string | null) => {
+        if (managerId === null) this.managers.delete(userId);
+        else this.managers.set(userId, managerId);
+        return Promise.resolve();
+    });
+    clearManagerOfSubordinates = vi.fn((managerId: string) => {
+        for (const [userId, current] of this.managers) {
+            if (current === managerId) this.managers.delete(userId);
+        }
+        return Promise.resolve();
+    });
     isEmailTaken = vi.fn((email: Email, exceptUserId?: string) =>
         Promise.resolve(
             [...this.byUserId.values()].some(
@@ -162,6 +179,24 @@ export class FakeProfiles extends UserProfileRepository {
             ),
         ),
     );
+}
+
+/** Manager chain walks FakeProfiles.managers; the other queries are plain stubs. */
+export class FakeHierarchy extends HierarchyQuery {
+    constructor(private readonly profiles: FakeProfiles) {
+        super();
+    }
+    subordinatesOf = vi.fn(() => Promise.resolve<string[]>([]));
+    departmentMembers = vi.fn(() => Promise.resolve<string[]>([]));
+    managerChain = vi.fn((userId: string) => {
+        const chain: string[] = [];
+        let current = this.profiles.managers.get(userId);
+        while (current !== undefined && !chain.includes(current) && current !== userId) {
+            chain.push(current);
+            current = this.profiles.managers.get(current);
+        }
+        return Promise.resolve(chain);
+    });
 }
 
 export class FakeDepartments extends DepartmentRepository {
@@ -235,7 +270,23 @@ export class FakeEmployeeQuery extends EmployeeQuery {
                     ? null
                     : { id: department.id, name: department.name.value },
             roles: [...(this.users.roles.get(userId) ?? [])],
+            managerId: this.profiles.managers.get(userId) ?? null,
+            manager: this.managerRef(userId),
         };
+    }
+
+    private managerRef(userId: string): { id: string; fullName: string } | null {
+        const managerId = this.profiles.managers.get(userId);
+        if (managerId === undefined) return null;
+        const manager = this.users.byId.get(managerId);
+        const name = this.profiles.byUserId.get(managerId)?.name;
+        const fullName =
+            name === undefined
+                ? (manager?.login.value ?? '')
+                : [name.lastName, name.firstName, name.middleName]
+                      .filter((part) => part !== undefined)
+                      .join(' ');
+        return { id: managerId, fullName };
     }
 
     list = vi.fn((filter: EmployeeListFilter) => {
@@ -359,4 +410,44 @@ export class FakePasswordResetRequestQuery extends PasswordResetRequestQueryPort
         const request = this.requests.byId.get(id);
         return request === undefined ? null : await this.view(request);
     });
+}
+
+/** In-memory roles: repository and assignment-count query over one store. */
+export class FakeRoles extends RoleRepository {
+    readonly byId = new Map<string, AccessRole>();
+    /** Number of assignments per role id. */
+    readonly assignments = new Map<string, number>();
+    save = vi.fn((role: AccessRole) => {
+        this.byId.set(role.id, role);
+        return Promise.resolve();
+    });
+    findById = vi.fn((id: string) => Promise.resolve(this.byId.get(id) ?? null));
+    findByIds = vi.fn((ids: readonly string[]) =>
+        Promise.resolve(ids.flatMap((id) => this.byId.get(id) ?? [])),
+    );
+    findByNameKey = vi.fn((key: string) =>
+        Promise.resolve([...this.byId.values()].find((r) => r.name.key === key) ?? null),
+    );
+    delete = vi.fn((id: string) => {
+        this.byId.delete(id);
+        return Promise.resolve();
+    });
+}
+
+export class FakeRoleQuery extends RoleQuery {
+    constructor(private readonly roles: FakeRoles) {
+        super();
+    }
+    list = vi.fn(() =>
+        Promise.resolve(
+            [...this.roles.byId.values()]
+                .sort((a, b) => a.name.value.localeCompare(b.name.value))
+                .map((role) => ({
+                    role,
+                    assignmentCount: this.roles.assignments.get(role.id) ?? 0,
+                })),
+        ),
+    );
+    countAssignments = vi.fn((id: string) => Promise.resolve(this.roles.assignments.get(id) ?? 0));
+    findForUser = vi.fn(() => Promise.resolve([] as AccessRole[]));
 }

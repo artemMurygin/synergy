@@ -17,6 +17,7 @@ import {
     FakeAdminLock,
     FakeDepartments,
     FakeEmployeeQuery,
+    FakeHierarchy,
     FakePasswordResetRequests,
     FakeProfiles,
     FakeSessions,
@@ -27,6 +28,8 @@ import {
     NOW,
 } from '../../application/test-doubles';
 import { UpdateDepartmentUseCase } from '../../application/update-department.use-case';
+import { SetEmployeeManagerUseCase } from '../../application/set-employee-manager.use-case';
+import { HierarchyQuery } from '../../domain/ports/hierarchy-query.port';
 import { UpdateEmployeeProfileUseCase } from '../../application/update-employee-profile.use-case';
 import { AuthSession } from '../../domain/auth-session';
 import { Login } from '../../domain/login';
@@ -97,6 +100,8 @@ describe('administration API (end to end)', () => {
                 GetEmployeeUseCase,
                 CreateEmployeeUseCase,
                 UpdateEmployeeProfileUseCase,
+                SetEmployeeManagerUseCase,
+                { provide: HierarchyQuery, useValue: new FakeHierarchy(profiles) },
                 ReplaceEmployeeRolesUseCase,
                 DismissEmployeeUseCase,
                 RestoreEmployeeUseCase,
@@ -117,6 +122,7 @@ describe('administration API (end to end)', () => {
         users.roles.clear();
         sessions.byId.clear();
         profiles.byUserId.clear();
+        profiles.managers.clear();
         departments.byId.clear();
     });
 

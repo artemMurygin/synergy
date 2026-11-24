@@ -8,6 +8,8 @@ export interface EmployeeProfileProps {
     position?: string;
     email?: Email;
     scrmEmployeeId?: string;
+    /** Direct manager (a user id). Written only through the manager assignment, not by `save`. */
+    managerId?: string;
 }
 
 /**
@@ -59,6 +61,9 @@ export class EmployeeProfile {
     }
     get scrmEmployeeId(): string | undefined {
         return this.props.scrmEmployeeId;
+    }
+    get managerId(): string | undefined {
+        return this.props.managerId;
     }
 
     /** Validates everything first, so a rejected patch leaves the profile untouched. */

@@ -27,5 +27,7 @@ export function registerAuthErrorStatuses(): void {
         [AuthErrorCode.PasswordResetRequestClosed]: HttpStatus.CONFLICT,
         [AuthErrorCode.EmployeeDismissed]: HttpStatus.CONFLICT,
         [AuthErrorCode.OwnPasswordResetForbidden]: HttpStatus.CONFLICT,
+        [AuthErrorCode.ManagerCycle]: HttpStatus.CONFLICT,
+        [AuthErrorCode.ManagerInvalid]: HttpStatus.BAD_REQUEST,
     });
 }

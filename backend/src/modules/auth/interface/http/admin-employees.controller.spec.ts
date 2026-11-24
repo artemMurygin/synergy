@@ -16,6 +16,8 @@ import {
     EmployeeNotFoundError,
     LastAdminError,
     LoginTakenError,
+    ManagerCycleError,
+    ManagerInvalidError,
     OwnPasswordResetForbiddenError,
 } from '../../domain/errors';
 import { AdminEmployeesController } from './admin-employees.controller';
@@ -50,6 +52,8 @@ function employee(overrides: Partial<EmployeeView> = {}): EmployeeView {
         scrmEmployeeId: null,
         department: null,
         roles: [],
+        managerId: null,
+        manager: null,
         ...overrides,
     };
 }
@@ -209,6 +213,8 @@ describe('AdminEmployeesController', () => {
                         scrmEmployeeId: 'scrm-1',
                         roles: ['developer'],
                         isActive: true,
+                        managerId: null,
+                        manager: null,
                     },
                 ],
                 total: 41,
@@ -327,6 +333,45 @@ describe('AdminEmployeesController', () => {
             expect(useCases.create.execute).toHaveBeenCalledWith(full);
         });
 
+        it('passes managerId to the use case', async () => {
+            const managerId = randomUUID();
+            await call('POST', '', { body: { ...body, managerId } });
+            expect(useCases.create.execute).toHaveBeenCalledWith({ ...body, managerId });
+        });
+
+        it('rejects a managerId that is not a uuid with 400', async () => {
+            const res = await call('POST', '', { body: { ...body, managerId: 'x' } });
+            expect(res.status).toBe(400);
+            expect(useCases.create.execute).not.toHaveBeenCalled();
+        });
+
+        it('maps ManagerInvalidError to 400 and ManagerCycleError to 409 MANAGER_CYCLE', async () => {
+            useCases.create.execute.mockRejectedValueOnce(new ManagerInvalidError('dismissed'));
+            expect((await call('POST', '', { body })).status).toBe(400);
+            useCases.create.execute.mockRejectedValueOnce(new ManagerCycleError());
+            const res = await call('POST', '', { body });
+            expect(res.status).toBe(409);
+            expect(await res.json()).toMatchObject({ code: 'MANAGER_CYCLE' });
+        });
+
+        it('returns the manager as id and full name in the card', async () => {
+            const managerId = randomUUID();
+            useCases.create.execute.mockResolvedValue({
+                employee: employee({
+                    managerId,
+                    manager: { id: managerId, fullName: 'Петров Пётр' },
+                }),
+                temporaryPassword: 'Temp-Pass-1',
+            });
+            const json = (await (await call('POST', '', { body })).json()) as {
+                employee: Record<string, unknown>;
+            };
+            expect(json.employee).toMatchObject({
+                managerId,
+                manager: { id: managerId, fullName: 'Петров Пётр' },
+            });
+        });
+
         it('does not put the password into the employee object', async () => {
             const json = (await (await call('POST', '', { body })).json()) as {
                 employee: Record<string, unknown>;
@@ -397,6 +442,27 @@ describe('AdminEmployeesController', () => {
                 departmentId: null,
                 position: '',
             });
+        });
+
+        it('passes managerId, including null that clears it', async () => {
+            const managerId = randomUUID();
+            await call('PATCH', `/${ID}`, { body: { managerId } });
+            expect(useCases.update.execute).toHaveBeenLastCalledWith(ID, { managerId });
+            await call('PATCH', `/${ID}`, { body: { managerId: null } });
+            expect(useCases.update.execute).toHaveBeenLastCalledWith(ID, { managerId: null });
+        });
+
+        it('rejects a managerId that is not a uuid with 400', async () => {
+            const res = await call('PATCH', `/${ID}`, { body: { managerId: 'x' } });
+            expect(res.status).toBe(400);
+            expect(useCases.update.execute).not.toHaveBeenCalled();
+        });
+
+        it('answers 409 MANAGER_CYCLE for a cycle', async () => {
+            useCases.update.execute.mockRejectedValueOnce(new ManagerCycleError());
+            const res = await call('PATCH', `/${ID}`, { body: { managerId: randomUUID() } });
+            expect(res.status).toBe(409);
+            expect(await res.json()).toMatchObject({ code: 'MANAGER_CYCLE' });
         });
 
         it('ignores a login in the body: the login is not editable', async () => {
@@ -533,6 +599,8 @@ describe('AdminEmployeesController', () => {
                     scrmEmployeeId: null,
                     roles: [],
                     isActive: true,
+                    managerId: null,
+                    manager: null,
                 },
                 temporaryPassword: 'Temp-Pass-2',
             });

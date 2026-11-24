@@ -162,8 +162,88 @@ describe.skipIf(adminUrl === undefined)('SlonikEmployeeQuery and PgAdminLock', (
                     scrmEmployeeId: 'scrm-1',
                     department: { id: dep.id, name: 'Разработка' },
                     roles: ['admin', 'developer'],
+                    managerId: null,
+                    manager: null,
                 },
             ]);
+        });
+
+        it('returns the manager as id and full name in the card and the list', async () => {
+            const boss = await seed({
+                login: 'petrov',
+                name: { lastName: 'Петров', firstName: 'Пётр' },
+            });
+            const bare = await seed({ login: 'bare-boss' });
+            const sub = await seed({ login: 'sub', name: { lastName: 'Сидоров', firstName: 'С' } });
+            const sub2 = await seed({
+                login: 'sub2',
+                name: { lastName: 'Яковлев', firstName: 'Я' },
+            });
+            await profiles.setManager(sub.id, boss.id);
+            await profiles.setManager(sub2.id, bare.id);
+
+            const card = await query.findById(sub.id);
+            expect(card?.managerId).toBe(boss.id);
+            expect(card?.manager).toEqual({ id: boss.id, fullName: 'Петров Пётр' });
+            const { items } = await page();
+            expect(items.find((item) => item.id === sub.id)?.manager?.fullName).toBe('Петров Пётр');
+            // A manager without a profile shows the login, like any other full name.
+            expect((await query.findById(sub2.id))?.manager).toEqual({
+                id: bare.id,
+                fullName: 'bare-boss',
+            });
+            expect((await query.findById(boss.id))?.manager).toBeNull();
+        });
+
+        async function managerOf(userId: string): Promise<string | null> {
+            const result = await client.query<{ manager_id: string | null }>(
+                'SELECT manager_id FROM auth_user_profiles WHERE user_id = $1',
+                [userId],
+            );
+            return result.rows[0]?.manager_id ?? null;
+        }
+
+        it('setManager creates a missing profile row, clears with null and leaves save alone', async () => {
+            const boss = await seed({ login: 'boss' });
+            const worker = await seed({ login: 'worker' });
+            await profiles.setManager(worker.id, boss.id);
+            expect(await managerOf(worker.id)).toBe(boss.id);
+            // A nameless row is still an empty profile for the domain.
+            expect(await profiles.findByUserId(worker.id)).toBeNull();
+
+            // save with a stale copy does not overwrite the manager
+            await profiles.save(
+                EmployeeProfile.restore({
+                    userId: worker.id,
+                    name: PersonName.of({ lastName: 'Рабочий', firstName: 'Р' }),
+                }),
+            );
+            expect(await managerOf(worker.id)).toBe(boss.id);
+            expect((await profiles.findByUserId(worker.id))?.managerId).toBe(boss.id);
+
+            await profiles.setManager(worker.id, null);
+            expect(await managerOf(worker.id)).toBeNull();
+        });
+
+        it('clearManagerOfSubordinates clears direct subordinates only', async () => {
+            const top = await seed({ login: 'top' });
+            const mid = await seed({ login: 'mid' });
+            const low = await seed({ login: 'low' });
+            await profiles.setManager(mid.id, top.id);
+            await profiles.setManager(low.id, mid.id);
+
+            await profiles.clearManagerOfSubordinates(mid.id);
+
+            expect(await managerOf(low.id)).toBeNull();
+            expect(await managerOf(mid.id)).toBe(top.id);
+        });
+
+        it('deleting a manager user sets the manager of his subordinates to null (FK)', async () => {
+            const boss = await seed({ login: 'boss2' });
+            const worker = await seed({ login: 'worker2' });
+            await profiles.setManager(worker.id, boss.id);
+            await client.query('DELETE FROM auth_users WHERE id = $1', [boss.id]);
+            expect(await managerOf(worker.id)).toBeNull();
         });
 
         it('returns a user without a profile row: login as full name, nulls, no roles', async () => {

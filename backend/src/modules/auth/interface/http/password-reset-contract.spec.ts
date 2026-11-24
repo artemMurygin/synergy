@@ -57,6 +57,8 @@ const employee: EmployeeView = {
     scrmEmployeeId: null,
     department: { id: 'dev', name: 'Разработка' },
     roles: ['developer'],
+    managerId: null,
+    manager: null,
 };
 
 const actual = JSON.parse(

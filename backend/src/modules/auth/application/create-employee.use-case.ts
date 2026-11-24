@@ -8,6 +8,7 @@ import { PersonName } from '../domain/person-name';
 import { EmployeeQuery } from '../domain/ports/employee-query.port';
 import { Role } from '../domain/role';
 import { ProvisionEmployee } from './provision-employee';
+import { SetEmployeeManagerUseCase } from './set-employee-manager.use-case';
 
 export interface CreateEmployeeInput {
     login: string;
@@ -18,6 +19,8 @@ export interface CreateEmployeeInput {
     position?: string;
     email?: string;
     scrmEmployeeId?: string;
+    /** Direct manager: an existing active employee. */
+    managerId?: string;
     /** Raw role names; an unknown one rejects the whole request. */
     roles?: string[];
 }
@@ -34,6 +37,7 @@ export class CreateEmployeeUseCase {
         private readonly provision: ProvisionEmployee,
         private readonly employees: EmployeeQuery,
         private readonly tx: TransactionRunnerPort,
+        private readonly setManager: SetEmployeeManagerUseCase,
     ) {}
 
     async execute(input: CreateEmployeeInput): Promise<CreateEmployeeResult> {
@@ -57,6 +61,9 @@ export class CreateEmployeeUseCase {
                 scrmEmployeeId: emptyToUndefined(input.scrmEmployeeId),
                 roles,
             });
+            if (input.managerId !== undefined) {
+                await this.setManager.assign(created.userId, input.managerId);
+            }
             const employee = await this.employees.findById(created.userId);
             if (employee === null || created.generatedPassword === undefined) {
                 throw new EmployeeNotFoundError();
