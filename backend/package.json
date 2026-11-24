@@ -35,6 +35,7 @@
     "@types/cookie-parser": "^1.4.10",
     "@types/express": "^5.0.6",
     "@types/node": "^26.6.5",
+    "@types/pdfkit": "^0.17.7",
     "@types/pg": "^8.23.1",
     "eslint": "^10.13.0",
     "eslint-config-prettier": "^10.1.8",
@@ -87,6 +88,7 @@
     "jszip": "^3.10.2",
     "langchain": "^1.5.19",
     "nestjs-pino": "^5.3.1",
+    "pdfkit": "^0.21.0",
     "pg": "^8.23.1",
     "pino": "^10.4.0",
     "pino-http": "^11.0.0",
@@ -95,6 +97,7 @@
     "rxjs": "^7.8.2",
     "slonik": "^49.11.0",
     "socket.io": "^4.8.4",
+    "unpdf": "^2.2.2",
     "zod": "^4.6.7"
   }
 }
