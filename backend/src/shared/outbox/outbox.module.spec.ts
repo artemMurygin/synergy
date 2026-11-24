@@ -82,14 +82,14 @@ describe('OutboxModule', () => {
         expect(source.registry).toBe(app.get(DomainEventRegistry));
     });
 
-    it('reads the settings from the environment', async () => {
+    it('takes the settings from OUTBOX_CONFIG, ignoring the environment', async () => {
         app = await createApp();
 
         expect(app.get(OutboxSettings)).toMatchObject({
-            pollIntervalMs: 250,
-            batchSize: 20,
-            maxAttempts: 4,
-            retentionDays: 3,
+            pollIntervalMs: 1000,
+            batchSize: 50,
+            maxAttempts: 10,
+            retentionDays: 7,
         });
     });
 

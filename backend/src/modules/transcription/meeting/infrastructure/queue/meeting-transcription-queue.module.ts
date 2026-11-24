@@ -1,19 +1,16 @@
 import { Module } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
 import { BullModule } from '@nestjs/bullmq';
 import type { DefaultJobOptions } from 'bullmq';
-import type { Env } from '../../../../../shared/config/env.schema';
+import { TRANSCRIPTION_CONFIG } from '../../../transcription.config';
 import { MEETING_TRANSCRIPTION_QUEUE_NAME } from './meeting-transcription-queue.constants';
 
 const BACKOFF_DELAY_MS = 30_000;
 const COMPLETED_RETENTION_COUNT = 100;
 const FAILED_RETENTION_COUNT = 500;
 
-export function meetingTranscriptionJobOptions(
-    config: ConfigService<Env, true>,
-): DefaultJobOptions {
+export function meetingTranscriptionJobOptions(): DefaultJobOptions {
     return {
-        attempts: config.get('MEETING_TRANSCRIPTION_ATTEMPTS', { infer: true }),
+        attempts: TRANSCRIPTION_CONFIG.base.attempts,
         backoff: { type: 'exponential', delay: BACKOFF_DELAY_MS },
         removeOnComplete: COMPLETED_RETENTION_COUNT,
         removeOnFail: FAILED_RETENTION_COUNT,
@@ -25,9 +22,8 @@ export function meetingTranscriptionJobOptions(
     imports: [
         BullModule.registerQueueAsync({
             name: MEETING_TRANSCRIPTION_QUEUE_NAME,
-            inject: [ConfigService],
-            useFactory: (config: ConfigService<Env, true>) => ({
-                defaultJobOptions: meetingTranscriptionJobOptions(config),
+            useFactory: () => ({
+                defaultJobOptions: meetingTranscriptionJobOptions(),
             }),
         }),
     ],

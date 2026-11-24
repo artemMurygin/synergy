@@ -1,20 +1,14 @@
 import { Injectable } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
-import type { Env } from '../../../shared/config/env.schema';
+import { FILES_CONFIG } from '../../files/files.config';
 import { TasksSettings } from '../domain/ports/tasks-settings.port';
+import { TASKS_CONFIG } from '../tasks.config';
 
 const BYTES_IN_MB = 1024 * 1024;
 
+/** Лимиты вложений — из TASKS_CONFIG, TTL ссылок на скачивание — из FILES_CONFIG. */
 @Injectable()
 export class EnvTasksSettings extends TasksSettings {
-    readonly maxFileSizeBytes: number;
-    readonly maxFilesPerTask: number;
-    readonly downloadLinkTtlSec: number;
-
-    constructor(config: ConfigService<Env, true>) {
-        super();
-        this.maxFileSizeBytes = config.get('TASKS_MAX_FILE_SIZE_MB', { infer: true }) * BYTES_IN_MB;
-        this.maxFilesPerTask = config.get('TASKS_MAX_FILES_PER_TASK', { infer: true });
-        this.downloadLinkTtlSec = config.get('FILES_DOWNLOAD_LINK_TTL_SEC', { infer: true });
-    }
+    readonly maxFileSizeBytes = TASKS_CONFIG.base.maxFileSizeMb * BYTES_IN_MB;
+    readonly maxFilesPerTask = TASKS_CONFIG.base.maxFilesPerTask;
+    readonly downloadLinkTtlSec = FILES_CONFIG.base.downloadLinkTtlSec;
 }

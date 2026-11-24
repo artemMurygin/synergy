@@ -1,7 +1,6 @@
-import type { ConfigService } from '@nestjs/config';
 import type { JobSchedulerJson, JobSchedulerTemplateOptions, Queue, RepeatOptions } from 'bullmq';
 import { describe, expect, it, vi } from 'vitest';
-import type { Env } from '../../../../shared/config/env.schema';
+import { createVocalAiSettings } from '../config/vocal-ai-settings.test-support';
 import { VocalAiSyncScheduler } from './vocal-ai-sync-scheduler';
 import { JOB_NAMES } from './queue.constants';
 
@@ -34,29 +33,33 @@ function createScheduler(
     getJobSchedulers: ReturnType<typeof vi.fn<GetJobSchedulersFn>>;
     removeJobScheduler: ReturnType<typeof vi.fn<RemoveJobSchedulerFn>>;
 } {
-    const values: Record<string, unknown> = {
-        VOCAL_AI_PROJECT_IDS: overrides.projectIds ?? ['project-1', 'project-2'],
-        VOCAL_AI_SYNC_INTERVAL_MINUTES: overrides.intervalMinutes ?? 15,
-        VOCAL_AI_SYNC_ATTEMPTS: overrides.attempts ?? 4,
-        VOCAL_AI_SYNC_BACKOFF_MS: overrides.backoffMs ?? 7000,
-    };
+    const settings = createVocalAiSettings({
+        projectIds: overrides.projectIds ?? ['project-1', 'project-2'],
+        syncIntervalMinutes: overrides.intervalMinutes ?? 15,
+        syncAttempts: overrides.attempts ?? 4,
+        syncBackoffMs: overrides.backoffMs ?? 7000,
+    });
     const upsertJobScheduler = vi.fn<UpsertFn>().mockResolvedValue();
     const getJobSchedulers = vi
         .fn<GetJobSchedulersFn>()
         .mockResolvedValue((overrides.existingSchedulerKeys ?? []).map(createJobScheduler));
     const removeJobScheduler = vi.fn<RemoveJobSchedulerFn>().mockResolvedValue(true);
-    const config = { get: vi.fn((key: string) => values[key]) } as unknown as ConfigService<
-        Env,
-        true
-    >;
     const scheduler = new VocalAiSyncScheduler(
         { upsertJobScheduler, getJobSchedulers, removeJobScheduler } as unknown as Queue,
-        config,
+        settings,
     );
     return { scheduler, upsertJobScheduler, getJobSchedulers, removeJobScheduler };
 }
 
 describe('VocalAiSyncScheduler', () => {
+    it('registers no job when projectIds is empty', async () => {
+        const { scheduler, upsertJobScheduler } = createScheduler({ projectIds: [] });
+
+        await scheduler.register();
+
+        expect(upsertJobScheduler).not.toHaveBeenCalled();
+    });
+
     it('registers a separate job scheduler per project id with the interval from config', async () => {
         const { scheduler, upsertJobScheduler } = createScheduler();
 

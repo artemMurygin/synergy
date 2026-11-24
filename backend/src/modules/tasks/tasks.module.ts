@@ -9,7 +9,7 @@ import { ObjectStoragePort } from '../files/domain/ports/object-storage.port';
 import { FilesModule } from '../files/files.module';
 import type { Env } from '../../shared/config/env.schema';
 import { createChatModel } from '../../shared/llm';
-import { TASKS_AGENT_CONFIG } from './tasks-agent.config';
+import { TASKS_AGENT_CONFIG } from './tasks.config';
 import { DomainEventRegistry } from '../../shared/outbox/application/domain-event-registry';
 import { CreateAttachmentDownloadLinkUseCase } from './application/create-attachment-download-link.use-case';
 import { CreateTaskUseCase } from './application/create-task.use-case';
@@ -66,9 +66,8 @@ import { registerTaskErrorStatuses } from './interface/tasks-error-status';
         FilesModule,
         DocumentsModule,
         MulterModule.registerAsync({
-            inject: [ConfigService],
-            useFactory: (config: ConfigService<Env, true>) => ({
-                limits: { fileSize: new EnvTasksSettings(config).maxFileSizeBytes },
+            useFactory: () => ({
+                limits: { fileSize: new EnvTasksSettings().maxFileSizeBytes },
             }),
         }),
     ],

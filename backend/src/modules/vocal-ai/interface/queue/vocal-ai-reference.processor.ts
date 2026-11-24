@@ -1,7 +1,6 @@
 import { Processor } from '@nestjs/bullmq';
-import { ConfigService } from '@nestjs/config';
 import { PinoLogger } from 'nestjs-pino';
-import type { Env } from '../../../../shared/config/env.schema';
+import { VocalAiSettings } from '../../infrastructure/config/vocal-ai-settings';
 import { SyncReferenceDataUseCase } from '../../application/use-cases/sync-reference-data.use-case';
 import { GracefulWorkerHost } from '../../../../shared/queue/graceful-worker-host';
 import { QUEUE_NAMES } from '../../infrastructure/queue/queue.constants';
@@ -10,7 +9,7 @@ import { QUEUE_NAMES } from '../../infrastructure/queue/queue.constants';
 export class VocalAiReferenceProcessor extends GracefulWorkerHost {
     constructor(
         private readonly syncReferenceData: SyncReferenceDataUseCase,
-        private readonly config: ConfigService<Env, true>,
+        private readonly settings: VocalAiSettings,
         private readonly logger: PinoLogger,
     ) {
         super();
@@ -18,7 +17,7 @@ export class VocalAiReferenceProcessor extends GracefulWorkerHost {
     }
 
     async process(): Promise<void> {
-        const projectIds = this.config.get('VOCAL_AI_PROJECT_IDS', { infer: true });
+        const { projectIds } = this.settings;
         if (projectIds.length === 0) {
             return;
         }

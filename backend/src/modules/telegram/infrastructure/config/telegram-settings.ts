@@ -2,6 +2,8 @@ import type { ConfigService } from '@nestjs/config';
 import type { Env } from '../../../../shared/config/env.schema';
 import { ArgumentNotProvidedError, ArgumentOutOfRangeError } from '../../../../shared/errors';
 import type { OutboxSettings } from '../../../../shared/outbox/infrastructure/outbox-settings';
+import { configProfile } from '../../../../shared/config/config-profile';
+import { TELEGRAM_CONFIG, type TelegramEnv } from '../../telegram.config';
 import { normalizeBotUsername } from '../../domain/bot-username';
 import {
     TelegramSettingsPort,
@@ -79,16 +81,19 @@ export class TelegramSettings extends TelegramSettingsPort {
     }
 
     static fromConfig(config: ConfigService<Env, true>, outbox: OutboxSettings): TelegramSettings {
+        const profile = TELEGRAM_CONFIG.forProfile(configProfile(config));
+        const get = <K extends keyof TelegramEnv>(key: K): TelegramEnv[K] =>
+            config.get(key, { infer: true });
         return new TelegramSettings({
-            botToken: config.get('TELEGRAM_BOT_TOKEN', { infer: true }),
-            botUsername: config.get('TELEGRAM_BOT_USERNAME', { infer: true }),
-            updatesMode: config.get('TELEGRAM_UPDATES_MODE', { infer: true }),
-            webhookUrl: config.get('TELEGRAM_WEBHOOK_URL', { infer: true }),
-            webhookSecret: config.get('TELEGRAM_WEBHOOK_SECRET', { infer: true }),
-            linkTokenTtlSeconds: config.get('TELEGRAM_LINK_TOKEN_TTL_SECONDS', { infer: true }),
-            deliveryReservationMs: config.get('TELEGRAM_DELIVERY_RESERVATION_MS', { infer: true }),
-            apiBaseUrl: config.get('TELEGRAM_API_BASE_URL', { infer: true }),
-            portalUrl: config.get('PORTAL_PUBLIC_URL', { infer: true }),
+            botToken: get('TELEGRAM_BOT_TOKEN'),
+            botUsername: profile.botUsername,
+            updatesMode: profile.updatesMode,
+            webhookUrl: get('TELEGRAM_WEBHOOK_URL'),
+            webhookSecret: get('TELEGRAM_WEBHOOK_SECRET'),
+            linkTokenTtlSeconds: profile.linkTokenTtlSeconds,
+            deliveryReservationMs: profile.deliveryReservationMs,
+            apiBaseUrl: get('TELEGRAM_API_BASE_URL'),
+            portalUrl: get('PORTAL_PUBLIC_URL'),
             outboxHandlerTimeoutMs: outbox.handlerTimeoutMs,
         });
     }
@@ -108,9 +113,14 @@ function configuredBotUsername(botUsername: string | undefined): string | null {
 
 function resolveWebhook(values: TelegramSettingsValues): TelegramWebhookSettings | null {
     if (values.updatesMode !== 'webhook') return null;
-    if (values.webhookUrl === undefined || values.webhookSecret === undefined) {
+    if (values.webhookUrl === undefined) {
         throw new ArgumentNotProvidedError(
-            'Telegram webhook url and secret are required in webhook mode',
+            'TELEGRAM_WEBHOOK_URL is required in Telegram webhook mode',
+        );
+    }
+    if (values.webhookSecret === undefined) {
+        throw new ArgumentNotProvidedError(
+            'TELEGRAM_WEBHOOK_SECRET is required in Telegram webhook mode',
         );
     }
     return { url: values.webhookUrl, secret: values.webhookSecret };

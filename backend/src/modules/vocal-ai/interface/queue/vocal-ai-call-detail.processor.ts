@@ -1,13 +1,11 @@
-import type { OnApplicationBootstrap } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
 import { OnWorkerEvent, Processor } from '@nestjs/bullmq';
 import type { Job } from 'bullmq';
 import { PinoLogger } from 'nestjs-pino';
-import type { Env } from '../../../../shared/config/env.schema';
 import { FetchCallDetailUseCase } from '../../application/use-cases/fetch-call-detail.use-case';
 import { CallId } from '../../domain/value-objects/call-id.value-object';
 import { GracefulWorkerHost } from '../../../../shared/queue/graceful-worker-host';
 import { QUEUE_NAMES } from '../../infrastructure/queue/queue.constants';
+import { VOCAL_AI_CONFIG } from '../../vocal-ai.config';
 
 interface VocalAiCallDetailJobData {
     callId: number;
@@ -22,27 +20,17 @@ type VocalAiCallDetailJob = Pick<
 const DEFAULT_ATTEMPTS = 1;
 const DETAIL_RATE_WINDOW_MS = 1000;
 
-// Лимит берётся из ConfigService при старте приложения (onApplicationBootstrap), а не из
-// process.env при импорте файла; до этого воркер стартует с минимальным лимитом 1 задача/с.
+// Лимит одинаков во всех профилях: берётся статически из `VOCAL_AI_CONFIG.base`.
 @Processor(QUEUE_NAMES.VOCAL_AI_CALL_DETAIL, {
-    limiter: { max: 1, duration: DETAIL_RATE_WINDOW_MS },
+    limiter: { max: VOCAL_AI_CONFIG.base.detailRatePerSecond, duration: DETAIL_RATE_WINDOW_MS },
 })
-export class VocalAiCallDetailProcessor
-    extends GracefulWorkerHost
-    implements OnApplicationBootstrap
-{
+export class VocalAiCallDetailProcessor extends GracefulWorkerHost {
     constructor(
         private readonly fetchCallDetail: FetchCallDetailUseCase,
         private readonly logger: PinoLogger,
-        private readonly config: ConfigService<Env, true>,
     ) {
         super();
         this.logger.setContext(VocalAiCallDetailProcessor.name);
-    }
-
-    onApplicationBootstrap(): void {
-        const max = this.config.get('VOCAL_AI_DETAIL_RATE_PER_SECOND', { infer: true });
-        this.worker.opts.limiter = { max, duration: DETAIL_RATE_WINDOW_MS };
     }
 
     async process(job: VocalAiCallDetailJob): Promise<void> {

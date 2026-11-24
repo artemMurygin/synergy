@@ -3,7 +3,9 @@ import { ConfigService } from '@nestjs/config';
 import type { Env } from '../../../shared/config/env.schema';
 import { LoginThrottlerLimits } from '../application/login-throttler';
 import { AuthHttpSettings } from '../interface/auth-http.settings';
+import { AUTH_CONFIG } from '../auth.config';
 
+/** Разрешённые Origin — из env (адреса развёртывания). */
 @Injectable()
 export class EnvAuthHttpSettings extends AuthHttpSettings {
     readonly allowedOrigins: string[];
@@ -14,14 +16,9 @@ export class EnvAuthHttpSettings extends AuthHttpSettings {
     }
 }
 
+/** Лимиты попыток входа — из AUTH_CONFIG. */
 @Injectable()
 export class EnvLoginThrottlerLimits extends LoginThrottlerLimits {
-    readonly maxAttempts: number;
-    readonly windowMs: number;
-
-    constructor(config: ConfigService<Env, true>) {
-        super();
-        this.maxAttempts = config.get('AUTH_LOGIN_MAX_ATTEMPTS', { infer: true });
-        this.windowMs = config.get('AUTH_LOGIN_WINDOW_MINUTES', { infer: true }) * 60_000;
-    }
+    readonly maxAttempts = AUTH_CONFIG.base.loginMaxAttempts;
+    readonly windowMs = AUTH_CONFIG.base.loginWindowMinutes * 60_000;
 }

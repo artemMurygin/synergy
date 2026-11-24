@@ -26,6 +26,7 @@ import {
 import { ClientAppGuard } from '../../../../shared/http/client-app.guard';
 import { CurrentUser, type AuthenticatedUser } from '../../../auth/interface/http/decorators';
 import { ownerOf } from '../../../auth/interface/http/owner-of';
+import { TRANSCRIPTION_CONFIG } from '../../transcription.config';
 import { MAX_VOICE_SIZE_BYTES } from '../../application/transcribe-voice.use-case';
 import {
     TranscribeUploadedVoiceUseCase,
@@ -86,8 +87,7 @@ export class VoiceTranscriptionsController {
     @ApiBearerAuth()
     @ApiOperation({
         summary: 'Transcribe a voice recording (multipart field "audio"); nothing is stored',
-        description:
-            'For the control-center and manager-helper apps. The duration is measured on the server; a recording over 3 minutes is rejected. At most VOICE_TRANSCRIPTION_MAX_PER_MINUTE requests per user per minute. The request is cancelled when the client closes the connection.',
+        description: `For the control-center and manager-helper apps. The duration is measured on the server; a recording over 3 minutes is rejected. At most ${String(TRANSCRIPTION_CONFIG.base.voiceMaxPerMinute)} requests per user per minute. The request is cancelled when the client closes the connection.`,
     })
     @ApiConsumes('multipart/form-data')
     @ApiBody({ type: VoiceUploadBody })

@@ -40,11 +40,6 @@ import { PasswordResetThrottlerGuard } from './interface/http/password-reset-thr
 const ORIGIN = 'chrome-extension://abc';
 const values: Record<string, unknown> = {
     JWT_SECRET: 's'.repeat(40),
-    AUTH_ACCESS_TTL: '15m',
-    AUTH_REFRESH_TTL: '14d',
-    AUTH_REFRESH_GRACE_SECONDS: 10,
-    AUTH_LOGIN_MAX_ATTEMPTS: 3,
-    AUTH_LOGIN_WINDOW_MINUTES: 15,
     AUTH_ALLOWED_ORIGINS: [ORIGIN],
     REDIS_HOST: 'localhost',
     REDIS_PORT: 6379,
@@ -234,8 +229,10 @@ describe('AuthModule', () => {
 
     it('maps credential failures and the rate limit to the contract statuses', async () => {
         const body = { login: 'anna', password: 'wrong-password-1' };
-        expect((await post('/auth/login', body, { 'x-client-type': 'desktop' })).status).toBe(401);
-        expect((await post('/auth/login', body, { 'x-client-type': 'desktop' })).status).toBe(401);
+        for (let attempt = 0; attempt < 4; attempt += 1) {
+            const response = await post('/auth/login', body, { 'x-client-type': 'desktop' });
+            expect(response.status).toBe(401);
+        }
         const limited = await post('/auth/login', body, { 'x-client-type': 'desktop' });
         expect(limited.status).toBe(429);
         expect(Number(limited.headers.get('retry-after'))).toBeGreaterThan(0);

@@ -1,3 +1,4 @@
+import { createVocalAiSettings } from '../../infrastructure/config/vocal-ai-settings.test-support';
 import { describe, expect, it, vi } from 'vitest';
 import type { Mock } from 'vitest';
 import { PinoLogger } from 'nestjs-pino';
@@ -81,7 +82,7 @@ function createFixture(cursor: Date | null): Fixture {
         referenceRepository as unknown as ReferenceRepositoryPort,
         syncReferenceData,
         detailQueue,
-        SWEEP_BATCH,
+        createVocalAiSettings({ detailSweepBatch: SWEEP_BATCH }),
         logger,
     );
     return {

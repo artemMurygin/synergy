@@ -1,8 +1,7 @@
 import { Injectable, type OnApplicationBootstrap } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
 import { InjectQueue } from '@nestjs/bullmq';
 import type { Queue } from 'bullmq';
-import type { Env } from '../../../../shared/config/env.schema';
+import { VocalAiSettings } from '../config/vocal-ai-settings';
 import { JOB_NAMES, QUEUE_NAMES } from './queue.constants';
 
 const SCHEDULER_ID_PREFIX = 'vocal-ai-sync';
@@ -12,7 +11,7 @@ const MINUTE_MS = 60_000;
 export class VocalAiSyncScheduler implements OnApplicationBootstrap {
     constructor(
         @InjectQueue(QUEUE_NAMES.VOCAL_AI_SYNC) private readonly queue: Queue,
-        private readonly config: ConfigService<Env, true>,
+        private readonly settings: VocalAiSettings,
     ) {}
 
     async onApplicationBootstrap(): Promise<void> {
@@ -20,10 +19,12 @@ export class VocalAiSyncScheduler implements OnApplicationBootstrap {
     }
 
     async register(): Promise<void> {
-        const projectIds = this.config.get('VOCAL_AI_PROJECT_IDS', { infer: true });
-        const intervalMinutes = this.config.get('VOCAL_AI_SYNC_INTERVAL_MINUTES', { infer: true });
-        const attempts = this.config.get('VOCAL_AI_SYNC_ATTEMPTS', { infer: true });
-        const backoffMs = this.config.get('VOCAL_AI_SYNC_BACKOFF_MS', { infer: true });
+        const {
+            projectIds,
+            syncIntervalMinutes: intervalMinutes,
+            syncAttempts: attempts,
+            syncBackoffMs: backoffMs,
+        } = this.settings;
 
         await this.removeStaleSchedulers(projectIds);
 
@@ -46,7 +47,7 @@ export class VocalAiSyncScheduler implements OnApplicationBootstrap {
         }
     }
 
-    /** Removes schedulers of projects no longer in `VOCAL_AI_PROJECT_IDS` so a rolled-back rollout actually stops. */
+    /** Removes schedulers of projects no longer in `projectIds` so a rolled-back rollout actually stops. */
     private async removeStaleSchedulers(projectIds: readonly string[]): Promise<void> {
         const expectedIds = new Set(
             projectIds.map((projectId) => `${SCHEDULER_ID_PREFIX}:${projectId}`),

@@ -1,7 +1,6 @@
 import { Injectable } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
-import type { Env } from '../../../shared/config/env.schema';
 import { AuthSettings } from '../domain/ports/auth-settings.port';
+import { AUTH_CONFIG } from '../auth.config';
 
 const UNIT_MS = { s: 1000, m: 60_000, h: 3_600_000, d: 86_400_000 } as const;
 
@@ -11,14 +10,9 @@ export function parseTtlMs(raw: string): number {
     return Number(match[1]) * UNIT_MS[match[2] as keyof typeof UNIT_MS];
 }
 
+/** Настройки сессий из AUTH_CONFIG. */
 @Injectable()
 export class EnvAuthSettings extends AuthSettings {
-    readonly refreshTtlMs: number;
-    readonly refreshGraceMs: number;
-
-    constructor(config: ConfigService<Env, true>) {
-        super();
-        this.refreshTtlMs = parseTtlMs(config.get('AUTH_REFRESH_TTL', { infer: true }));
-        this.refreshGraceMs = config.get('AUTH_REFRESH_GRACE_SECONDS', { infer: true }) * 1000;
-    }
+    readonly refreshTtlMs = parseTtlMs(AUTH_CONFIG.base.refreshTtl);
+    readonly refreshGraceMs = AUTH_CONFIG.base.refreshGraceSeconds * 1000;
 }

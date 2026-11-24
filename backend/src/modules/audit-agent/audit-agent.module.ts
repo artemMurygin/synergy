@@ -1,6 +1,5 @@
 import { Module } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
-import type { Env } from '../../shared/config/env.schema';
+import { AUDIT_AGENT_CONFIG } from './audit-agent.config';
 import { AuditMetricsPort } from './domain/ports/audit-metrics.port';
 import { AuditDealUseCase } from './application/use-cases/audit-deal.use-case';
 import {
@@ -33,9 +32,7 @@ const MINUTE_MS = 60_000;
         ...auditMetricProviders,
         {
             provide: DEAL_SYNC_DEFAULT_WINDOW_MS,
-            inject: [ConfigService],
-            useFactory: (config: ConfigService<Env, true>): number =>
-                config.get('DEAL_SYNC_DEFAULT_WINDOW_MINUTES', { infer: true }) * MINUTE_MS,
+            useValue: AUDIT_AGENT_CONFIG.base.dealSync.defaultWindowMinutes * MINUTE_MS,
         },
         { provide: AuditMetricsPort, useClass: AuditMetrics },
         SyncDealsUseCase,

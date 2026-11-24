@@ -1,10 +1,12 @@
 import { Module } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { LoggerModule } from 'nestjs-pino';
+import { configProfile } from '../config/config-profile';
 import type { Env } from '../config/env.schema';
 import { RequestContext } from '../context/request-context';
 import { resolveRequestIds } from '../context/request-id';
 import { LOG_REDACT_PATHS } from './log-redact-paths';
+import { LOGGER_CONFIG } from './logger.config';
 import { serializeRequest } from './request-serializer';
 
 @Module({
@@ -13,6 +15,7 @@ import { serializeRequest } from './request-serializer';
             inject: [ConfigService],
             useFactory: (config: ConfigService<Env, true>) => {
                 const lokiUrl = config.get('LOKI_URL', { infer: true });
+                const settings = LOGGER_CONFIG.forProfile(configProfile(config));
                 const isDev = config.get('NODE_ENV', { infer: true }) === 'development';
                 const targets = [
                     isDev
@@ -27,7 +30,7 @@ import { serializeRequest } from './request-serializer';
                                       batching: true,
                                       interval: 5,
                                       labels: {
-                                          app: config.get('LOKI_LABELS_APP', { infer: true }),
+                                          app: settings.lokiLabelsApp,
                                       },
                                   },
                               },
@@ -36,7 +39,7 @@ import { serializeRequest } from './request-serializer';
                 ];
                 return {
                     pinoHttp: {
-                        level: config.get('LOG_LEVEL', { infer: true }),
+                        level: settings.level,
                         genReqId: (req, res) => resolveRequestIds(req, res).requestId,
                         mixin: () => RequestContext.getIds() ?? {},
                         serializers: { req: serializeRequest },

@@ -56,21 +56,19 @@ import { MeetingAudioPreparer } from './meeting/infrastructure/ffmpeg/meeting-au
 import { WholeFileMeetingTranscriber } from './meeting/infrastructure/whole-file-meeting-transcriber';
 import { MeetingFiles } from './meeting/infrastructure/files/meeting-files';
 import { TaskExtractor } from './meeting/infrastructure/openrouter/task-extractor';
-import {
-    meetingTasksExtractionSettingsFromConfig,
-    meetingTasksModelSetting,
-} from './meeting/meeting-tasks-extraction.config';
 import { MeetingTranscriptionQueue } from './meeting/infrastructure/queue/meeting-transcription.queue';
 import { MeetingTranscriptionQueueModule } from './meeting/infrastructure/queue/meeting-transcription-queue.module';
 import { MeetingTranscriptionProcessor } from './meeting/infrastructure/queue/meeting-transcription.processor';
 import { MeetingTranscriptRepository } from './meeting/infrastructure/persistence/meeting-transcript.repository';
 import { TranscriptSegmentRepository } from './meeting/infrastructure/persistence/transcript-segment.repository';
 import { MeetingsAgentCapability } from './meeting/interface/agent/meetings-agent.capability';
-import { MEETINGS_AGENT_CONFIG } from './meeting/interface/agent/meetings-agent.config';
+import { TRANSCRIPTION_CONFIG } from './transcription.config';
 import { MeetingTranscriptsController } from './meeting/interface/http/meeting-transcripts.controller';
 import { registerMeetingTranscriptionErrorStatuses } from './meeting/interface/meeting-transcription-error-status';
 
 const VOICE_REDIS = Symbol('VOICE_REDIS');
+const WINDOW_OVERLAP_SECONDS = 2 * 60;
+const SECONDS_PER_MINUTE = 60;
 
 @Injectable()
 class VoiceRedisLifecycle implements OnApplicationShutdown {
@@ -126,17 +124,11 @@ class VoiceRedisLifecycle implements OnApplicationShutdown {
         VoiceRedisLifecycle,
         {
             provide: VoiceRateLimiterPort,
-            inject: [VOICE_REDIS, ConfigService, PinoLogger],
-            useFactory: (
-                redis: Redis,
-                config: ConfigService<Env, true>,
-                logger: PinoLogger,
-            ): VoiceRateLimiterPort =>
+            inject: [VOICE_REDIS, PinoLogger],
+            useFactory: (redis: Redis, logger: PinoLogger): VoiceRateLimiterPort =>
                 new RedisVoiceRateLimiter(
                     redis,
-                    {
-                        limit: config.get('VOICE_TRANSCRIPTION_MAX_PER_MINUTE', { infer: true }),
-                    },
+                    { limit: TRANSCRIPTION_CONFIG.base.voiceMaxPerMinute },
                     logger,
                 ),
         },
@@ -158,15 +150,22 @@ class VoiceRedisLifecycle implements OnApplicationShutdown {
         ExtractMeetingTasksUseCase,
         {
             provide: ExtractMeetingTasksSettings,
-            inject: [ConfigService],
-            useFactory: (config: ConfigService<Env, true>): ExtractMeetingTasksSettings =>
-                meetingTasksExtractionSettingsFromConfig(config),
+            useFactory: (): ExtractMeetingTasksSettings => ({
+                windowTokens: TRANSCRIPTION_CONFIG.base.tasksWindowTokens,
+                windowSec: TRANSCRIPTION_CONFIG.base.tasksWindowMinutes * SECONDS_PER_MINUTE,
+                overlapSec: WINDOW_OVERLAP_SECONDS,
+            }),
         },
         {
             provide: TaskExtractorPort,
             inject: [ConfigService],
             useFactory: (config: ConfigService<Env, true>): TaskExtractorPort =>
-                new TaskExtractor(() => createChatModel(config, meetingTasksModelSetting(config))),
+                new TaskExtractor(() =>
+                    createChatModel(config, {
+                        name: TRANSCRIPTION_CONFIG.base.tasksModel,
+                        provider: 'openrouter',
+                    }),
+                ),
         },
         RetryMeetingTranscriptionUseCase,
         {
@@ -201,7 +200,7 @@ class VoiceRedisLifecycle implements OnApplicationShutdown {
                         documents,
                         files,
                     },
-                    createChatModel(config, MEETINGS_AGENT_CONFIG.model),
+                    createChatModel(config, TRANSCRIPTION_CONFIG.base.agentModel),
                 ),
         },
         FailMeetingTranscriptionUseCase,
@@ -216,18 +215,9 @@ class VoiceRedisLifecycle implements OnApplicationShutdown {
         { provide: MeetingTranscriptionQueuePort, useClass: MeetingTranscriptionQueue },
         {
             provide: MeetingAudioPreparerPort,
-            inject: [ConfigService, PinoLogger],
-            useFactory: (
-                config: ConfigService<Env, true>,
-                logger: PinoLogger,
-            ): MeetingAudioPreparerPort =>
-                new MeetingAudioPreparer(
-                    MeetingAudioPreparer.settingsFromConfig(
-                        config,
-                        config.get('MEETING_TRANSCRIPTION_MAX_AUDIO_BYTES', { infer: true }),
-                    ),
-                    { logger },
-                ),
+            inject: [PinoLogger],
+            useFactory: (logger: PinoLogger): MeetingAudioPreparerPort =>
+                new MeetingAudioPreparer(MeetingAudioPreparer.settingsFromConfig(), { logger }),
         },
         {
             provide: WholeFileSttPort,

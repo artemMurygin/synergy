@@ -63,16 +63,6 @@ import { TranscriptionModule } from './transcription.module';
 const values: Record<string, unknown> = {
     OPENROUTER_API_KEY: 'sk-or-test',
     OPENROUTER_BASE_URL: 'https://openrouter.test/api/v1',
-    TRANSCRIPTION_MODEL: 'google/gemini-3.1-flash-lite',
-    MEETING_TRANSCRIPTION_MODEL: 'elevenlabs/scribe-v2',
-    MEETING_TRANSCRIPTION_STT_TIMEOUT_MS: 240_000,
-    MEETING_TRANSCRIPTION_MAX_AUDIO_BYTES: 18_000_000,
-    MEETING_TRANSCRIPTION_MAX_DURATION_SEC: 4500,
-    MEETING_TRANSCRIPTION_ATTEMPTS: 3,
-    MEETING_TRANSCRIPTION_CONCURRENCY: 2,
-    MEETING_TRANSCRIPTION_JOB_TIMEOUT_MS: 7_200_000,
-    MEETING_TASKS_WINDOW_TOKENS: 60_000,
-    MEETING_TASKS_WINDOW_MINUTES: 30,
 };
 
 // Новый реестр на каждое приложение: события нельзя зарегистрировать дважды.

@@ -1,10 +1,9 @@
 import { type ChildProcess, type SpawnOptions, spawn as nodeSpawn } from 'node:child_process';
 import { rm, stat } from 'node:fs/promises';
 import { join } from 'node:path';
-import type { ConfigService } from '@nestjs/config';
 import type { PinoLogger } from 'nestjs-pino';
 import { z } from 'zod';
-import type { Env } from '../../../../../shared/config/env.schema';
+import { TRANSCRIPTION_CONFIG } from '../../../transcription.config';
 import { TranscriptionPermanentError } from '../../domain/errors';
 import {
     MeetingAudioPreparerPort,
@@ -72,13 +71,10 @@ export class MeetingAudioPreparer extends MeetingAudioPreparerPort {
         this.spawn = deps.spawn ?? nodeSpawn;
     }
 
-    static settingsFromConfig(
-        config: ConfigService<Env, true>,
-        maxBytes: number,
-    ): MeetingAudioPreparerSettings {
+    static settingsFromConfig(): MeetingAudioPreparerSettings {
         return {
-            maxDurationSec: config.get('MEETING_TRANSCRIPTION_MAX_DURATION_SEC', { infer: true }),
-            maxBytes,
+            maxDurationSec: TRANSCRIPTION_CONFIG.base.maxDurationSec,
+            maxBytes: TRANSCRIPTION_CONFIG.base.maxAudioBytes,
         };
     }
 

@@ -1,5 +1,6 @@
 import type { ConfigService } from '@nestjs/config';
 import { z } from 'zod';
+import { TRANSCRIPTION_CONFIG } from '../../transcription.config';
 import type { Env } from '../../../../shared/config/env.schema';
 import { TranscriptionProviderError } from '../../domain/errors';
 import { TranscriberPort } from '../../domain/ports/transcriber.port';
@@ -62,7 +63,7 @@ export class Transcriber extends TranscriberPort {
         return {
             apiKey: config.get('OPENROUTER_API_KEY', { infer: true }),
             baseUrl: config.get('OPENROUTER_BASE_URL', { infer: true }),
-            model: config.get('TRANSCRIPTION_MODEL', { infer: true }),
+            model: TRANSCRIPTION_CONFIG.base.voiceModel,
         };
     }
 

@@ -27,6 +27,7 @@ import { ObjectStoragePort } from './domain/ports/object-storage.port';
 import { StoredFileRepositoryPort } from './domain/ports/stored-file-repository.port';
 import { RetentionPolicy } from './domain/retention-policy';
 import { createDownloadTokenService } from './infrastructure/download-token.factory';
+import { FILES_CONFIG } from './files.config';
 import { FilesSettings } from './infrastructure/files-settings';
 import { MediaTypeDetector } from './infrastructure/media-type-detector';
 import { FilesMaintenanceQueueModule } from './infrastructure/queue/files-maintenance-queue.module';
@@ -65,12 +66,11 @@ import { FilesController } from './interface/http/files.controller';
         { provide: MediaTypeDetectorPort, useClass: MediaTypeDetector },
         {
             provide: RetentionPolicy,
-            inject: [ConfigService],
-            useFactory: (config: ConfigService<Env, true>): RetentionPolicy =>
+            useFactory: (): RetentionPolicy =>
                 new RetentionPolicy({
-                    documentDays: config.get('FILES_DOCUMENT_RETENTION_DAYS', { infer: true }),
-                    recordingDays: config.get('FILES_RECORDING_RETENTION_DAYS', { infer: true }),
-                    maxHoldDays: config.get('FILES_MAX_HOLD_DAYS', { infer: true }),
+                    documentDays: FILES_CONFIG.base.documentRetentionDays,
+                    recordingDays: FILES_CONFIG.base.recordingRetentionDays,
+                    maxHoldDays: FILES_CONFIG.base.maxHoldDays,
                 }),
         },
         {

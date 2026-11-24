@@ -1,12 +1,11 @@
 import { InjectQueue } from '@nestjs/bullmq';
 import { Injectable } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
 import type { Queue } from 'bullmq';
-import type { Env } from '../../../../shared/config/env.schema';
 import {
     type CallDetailQueueItem,
     CallDetailQueuePort,
 } from '../../domain/ports/call-detail-queue.port';
+import { VocalAiSettings } from '../config/vocal-ai-settings';
 import { JOB_NAMES, QUEUE_NAMES } from './queue.constants';
 
 const JOB_ID_PREFIX = 'vocal-ai-call-detail';
@@ -17,7 +16,7 @@ const FAILED_JOB_RETENTION_SECONDS = 86_400;
 export class BullMqCallDetailQueue extends CallDetailQueuePort {
     constructor(
         @InjectQueue(QUEUE_NAMES.VOCAL_AI_CALL_DETAIL) private readonly queue: Queue,
-        private readonly config: ConfigService<Env, true>,
+        private readonly settings: VocalAiSettings,
     ) {
         super();
     }
@@ -26,8 +25,7 @@ export class BullMqCallDetailQueue extends CallDetailQueuePort {
         if (items.length === 0) {
             return;
         }
-        const attempts = this.config.get('VOCAL_AI_DETAIL_ATTEMPTS', { infer: true });
-        const backoffMs = this.config.get('VOCAL_AI_DETAIL_BACKOFF_MS', { infer: true });
+        const { detailAttempts: attempts, detailBackoffMs: backoffMs } = this.settings;
         await this.queue.addBulk(
             items.map((item) => ({
                 name: JOB_NAMES.FETCH_CALL_DETAIL,

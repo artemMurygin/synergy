@@ -1,12 +1,11 @@
 import { AIMessage, type BaseMessage } from '@langchain/core/messages';
 import { BaseChatModel } from '@langchain/core/language_models/chat_models';
 import type { ChatResult } from '@langchain/core/outputs';
-import type { ConfigService } from '@nestjs/config';
 import { Counter, Registry } from '@prometheus-io/client';
 import type { Job, JobsOptions, Queue } from 'bullmq';
 import type { PinoLogger } from 'nestjs-pino';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Env } from '../../shared/config/env.schema';
+import { AUDIT_AGENT_CONFIG } from './audit-agent.config';
 import type { DealAudit } from './domain/aggregates/deal-audit.aggregate';
 import { DealAuditRepositoryPort } from './domain/ports/deal-audit-repository.port';
 import type { DealId } from './domain/value-objects/deal-id.value-object';
@@ -32,9 +31,9 @@ const NOW = new Date('2026-01-20T00:00:00Z');
 const LATER = new Date('2026-01-21T00:00:00Z');
 const MINUTE_MS = 60_000;
 const DAY_MS = 24 * 60 * MINUTE_MS;
-const INTERVAL_MINUTES = 15;
-const ATTEMPTS = 3;
-const BACKOFF_MS = 4000;
+const INTERVAL_MINUTES = AUDIT_AGENT_CONFIG.base.dealSync.intervalMinutes;
+const ATTEMPTS = AUDIT_AGENT_CONFIG.base.dealSync.attempts;
+const BACKOFF_MS = AUDIT_AGENT_CONFIG.base.dealSync.backoffMs;
 const DEAL_JSON_PATTERN = /<deal>(.*)<\/deal>/;
 
 interface FakeJob {
@@ -227,15 +226,6 @@ function createLogger(): PinoLogger {
     } as unknown as PinoLogger;
 }
 
-function createConfig(): ConfigService<Env, true> {
-    const values: Record<string, number> = {
-        DEAL_SYNC_INTERVAL_MINUTES: INTERVAL_MINUTES,
-        DEAL_SYNC_ATTEMPTS: ATTEMPTS,
-        DEAL_SYNC_BACKOFF_MS: BACKOFF_MS,
-    };
-    return { get: (key: string) => values[key] } as unknown as ConfigService<Env, true>;
-}
-
 function createHarness(): Harness {
     const queues = {
         dealSync: new FakeQueue(),
@@ -304,7 +294,7 @@ function createHarness(): Harness {
         } while (queues.dealSync.jobs.length + queues.audit.jobs.length > 0);
     };
 
-    const scheduler = new DealSyncScheduler(asQueue(queues.dealSync), createConfig());
+    const scheduler = new DealSyncScheduler(asQueue(queues.dealSync));
 
     return {
         queues,

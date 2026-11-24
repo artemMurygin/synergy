@@ -1,6 +1,7 @@
 import { ConfigService } from '@nestjs/config';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
+import { TRANSCRIPTION_CONFIG } from '../../transcription.config';
 import type { Env } from '../../../../shared/config/env.schema';
 import { TranscriptionProviderError } from '../../domain/errors';
 import { VoiceClip } from '../../domain/voice-clip';
@@ -259,11 +260,10 @@ describe('Transcriber', () => {
         expect(fetchMock).not.toHaveBeenCalled();
     });
 
-    it('takes the key, the base url and the model from env', () => {
+    it('takes the key and the base url from env and the model from TRANSCRIPTION_CONFIG', () => {
         const config = new ConfigService<Env, true>({
             OPENROUTER_API_KEY: API_KEY,
             OPENROUTER_BASE_URL: 'https://openrouter.test/api/v1',
-            TRANSCRIPTION_MODEL: 'google/other-audio-model',
         });
 
         const settings = Transcriber.settingsFromConfig(config);
@@ -271,7 +271,7 @@ describe('Transcriber', () => {
         expect(settings).toEqual({
             apiKey: API_KEY,
             baseUrl: 'https://openrouter.test/api/v1',
-            model: 'google/other-audio-model',
+            model: TRANSCRIPTION_CONFIG.base.voiceModel,
         });
     });
 });

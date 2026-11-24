@@ -1,6 +1,7 @@
 import { ChatOpenAI } from '@langchain/openai';
 import type { ConfigService } from '@nestjs/config';
 import type { Env } from '../config/env.schema';
+import { LLM_CONFIG } from './llm.config';
 
 /** How a chat model is reached. */
 export interface ChatModelSetting {
@@ -24,8 +25,8 @@ export function createChatModel(
             model: setting.name,
             apiKey: config.get('OPENAI_API_KEY', { infer: true }),
             temperature: 0,
-            timeout: config.get('OPENAI_TIMEOUT_MS', { infer: true }),
-            maxRetries: config.get('OPENAI_MAX_RETRIES', { infer: true }),
+            timeout: LLM_CONFIG.base.timeoutMs,
+            maxRetries: LLM_CONFIG.base.maxRetries,
             ...(baseURL === undefined ? {} : { configuration: { baseURL } }),
         });
     }

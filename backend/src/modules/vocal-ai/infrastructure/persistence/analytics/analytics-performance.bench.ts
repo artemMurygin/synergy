@@ -1,3 +1,4 @@
+import { createVocalAiSettings } from '../../config/vocal-ai-settings.test-support';
 /**
  * Замер производительности аналитических запросов VocalAI на синтетическом объёме.
  * Запуск вручную (не входит в `npm test`), из `backend/`:
@@ -181,7 +182,10 @@ async function main(): Promise<void> {
                 },
             ],
         });
-        const repository = new SlonikCallAnalyticsRepository(pool, TIMEOUT_MS);
+        const repository = new SlonikCallAnalyticsRepository(
+            pool,
+            createVocalAiSettings({ analyticsStatementTimeoutMs: TIMEOUT_MS }),
+        );
 
         const month = {
             from: new Date('2026-03-01T00:00:00+03:00'),

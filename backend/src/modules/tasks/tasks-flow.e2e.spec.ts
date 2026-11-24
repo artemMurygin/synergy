@@ -158,8 +158,6 @@ describe('tasks flow (TasksModule wired end to end)', () => {
                     ignoreEnvVars: true,
                     load: [
                         () => ({
-                            TASKS_MAX_FILE_SIZE_MB: 1,
-                            TASKS_MAX_FILES_PER_TASK: 2,
                             // The tasks agent model is built at wiring time; no request is sent.
                             OPENROUTER_API_KEY: 'test-key',
                         }),
@@ -356,7 +354,7 @@ describe('tasks flow (TasksModule wired end to end)', () => {
 
         const created = await json('POST', '/tasks', ANNA, { title: 'Большой файл' });
         const form = new FormData();
-        form.append('file', new Blob([Buffer.alloc(1024 * 1024 + 10)]), 'big.bin');
+        form.append('file', new Blob([Buffer.alloc(20 * 1024 * 1024 + 10)]), 'big.bin');
         const tooBig = await fetch(`${base}/tasks/${created.body.id}/attachments`, {
             method: 'POST',
             headers: bearer(ANNA),

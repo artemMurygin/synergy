@@ -72,11 +72,11 @@ describe('TelegramSettings', () => {
         expect(new TelegramSettings(BASE_VALUES)).toBeInstanceOf(TelegramSettingsPort);
     });
 
-    it('reads defaults from the validated env', () => {
+    it('reads defaults from the module config in the development profile', () => {
         const settings = TelegramSettings.fromConfig(configFrom({}), outboxSettings);
 
         expect(settings.botToken).toBeNull();
-        expect(settings.botUsername).toBeNull();
+        expect(settings.botUsername).toBe('Synergy_kd_assistant_bot');
         expect(settings.updatesMode).toBe('off');
         expect(settings.webhook).toBeNull();
         expect(settings.linkTokenTtlSeconds).toBe(600);
@@ -85,33 +85,50 @@ describe('TelegramSettings', () => {
         expect(settings.isConfigured()).toBe(false);
     });
 
-    it('reads a webhook configuration from the validated env', () => {
+    it('reads secrets and urls from env and the rest from the production profile', () => {
         const settings = TelegramSettings.fromConfig(
             configFrom({
+                NODE_ENV: 'production',
+                S3_ACCESS_KEY: 'key',
+                S3_SECRET_KEY: 'secret',
                 TELEGRAM_BOT_TOKEN: BOT_TOKEN,
-                TELEGRAM_BOT_USERNAME: '@synergy_helper_bot',
-                TELEGRAM_UPDATES_MODE: 'webhook',
                 TELEGRAM_WEBHOOK_URL: 'https://api.example.com/telegram/webhook',
                 TELEGRAM_WEBHOOK_SECRET: 's'.repeat(32),
-                TELEGRAM_LINK_TOKEN_TTL_SECONDS: '300',
-                TELEGRAM_DELIVERY_RESERVATION_MS: '90000',
                 TELEGRAM_API_BASE_URL: 'http://127.0.0.1:8081/',
             }),
             outboxSettings,
         );
 
         expect(settings.botToken).toBe(BOT_TOKEN);
-        expect(settings.botUsername).toBe('synergy_helper_bot');
+        expect(settings.botUsername).toBe('Synergy_kd_assistant_bot');
         expect(settings.updatesMode).toBe('webhook');
         expect(settings.webhook).toEqual({
             url: 'https://api.example.com/telegram/webhook',
             secret: 's'.repeat(32),
         });
-        expect(settings.linkTokenTtlSeconds).toBe(300);
-        expect(settings.deliveryReservationMs).toBe(90_000);
+        expect(settings.linkTokenTtlSeconds).toBe(600);
+        expect(settings.deliveryReservationMs).toBe(120_000);
         expect(settings.apiBaseUrl).toBe('http://127.0.0.1:8081');
         expect(settings.isConfigured()).toBe(true);
     });
+
+    it.each(['TELEGRAM_WEBHOOK_URL', 'TELEGRAM_WEBHOOK_SECRET'])(
+        'fails in production without %s and names the variable',
+        (missing) => {
+            const raw: Record<string, string> = {
+                NODE_ENV: 'production',
+                S3_ACCESS_KEY: 'key',
+                S3_SECRET_KEY: 'secret',
+                TELEGRAM_WEBHOOK_URL: 'https://api.example.com/telegram/webhook',
+                TELEGRAM_WEBHOOK_SECRET: 's'.repeat(32),
+            };
+            delete raw[missing];
+
+            expect(() => TelegramSettings.fromConfig(configFrom(raw), outboxSettings)).toThrow(
+                missing,
+            );
+        },
+    );
 
     it('ignores webhook values outside webhook mode', () => {
         const settings = new TelegramSettings({
@@ -137,15 +154,6 @@ describe('TelegramSettings', () => {
             );
         },
     );
-
-    it('fails at startup when the env reservation does not outlive the outbox handler timeout', () => {
-        expect(() =>
-            TelegramSettings.fromConfig(
-                configFrom({ TELEGRAM_DELIVERY_RESERVATION_MS: String(HANDLER_TIMEOUT_MS) }),
-                outboxSettings,
-            ),
-        ).toThrow(ArgumentOutOfRangeError);
-    });
 
     it('accepts a reservation longer than the handler timeout', () => {
         const settings = new TelegramSettings({

@@ -1,6 +1,7 @@
 import type { ConfigService } from '@nestjs/config';
 import type { Env } from '../../config/env.schema';
 import { ArgumentOutOfRangeError } from '../../errors';
+import { OUTBOX_CONFIG } from '../outbox.config';
 
 export const DEFAULT_CLAIM_LEASE_MS = 5 * 60 * 1000;
 export const DEFAULT_HANDLER_TIMEOUT_MS = 60 * 1000;
@@ -47,12 +48,8 @@ export class OutboxSettings {
         }
     }
 
-    static fromConfig(config: ConfigService<Env, true>): OutboxSettings {
-        return new OutboxSettings({
-            pollIntervalMs: config.get('OUTBOX_POLL_INTERVAL_MS', { infer: true }),
-            batchSize: config.get('OUTBOX_BATCH_SIZE', { infer: true }),
-            maxAttempts: config.get('OUTBOX_MAX_ATTEMPTS', { infer: true }),
-            retentionDays: config.get('OUTBOX_RETENTION_DAYS', { infer: true }),
-        });
+    /** Значения берутся из `OUTBOX_CONFIG`; `config` оставлен для совместимости вызовов и не читается. */
+    static fromConfig(_config?: ConfigService<Env, true>): OutboxSettings {
+        return new OutboxSettings({ ...OUTBOX_CONFIG.base });
     }
 }

@@ -17,15 +17,12 @@ import type { SearchSpec } from '../../../domain/analytics/search-spec.value-obj
 import { AnalyticsQueryTimeoutError } from '../../../domain/errors';
 import type { CallAnalyticsQueryPort } from '../../../domain/ports/call-analytics-query.port';
 import type { CallId } from '../../../domain/value-objects/call-id.value-object';
+import { VocalAiSettings } from '../../config/vocal-ai-settings';
 import { aggregateCalls } from './analytics-aggregate.query';
 import { anyEmployeeKnown, findEmployees, lookupReference } from './analytics-lookup.query';
 import { unsupportedProblemRuleProjects } from './analytics-problem-rule.query';
 import { getSections } from './analytics-sections.query';
 import { searchCalls } from './analytics-search.query';
-
-export const VOCAL_AI_ANALYTICS_STATEMENT_TIMEOUT_MS = Symbol(
-    'VOCAL_AI_ANALYTICS_STATEMENT_TIMEOUT_MS',
-);
 
 export const ANALYTICS_TIMEOUT_HINT = 'запрос слишком тяжёлый, сузьте период или фильтр';
 
@@ -52,7 +49,7 @@ const isStatementTimeout = (error: unknown): boolean => {
 export class SlonikCallAnalyticsRepository implements CallAnalyticsQueryPort {
     constructor(
         @Inject(PG_POOL) private readonly pool: DatabasePool,
-        @Inject(VOCAL_AI_ANALYTICS_STATEMENT_TIMEOUT_MS) private readonly timeoutMs: number,
+        private readonly settings: VocalAiSettings,
     ) {}
 
     async runReadOnly<T>(work: (connection: CommonQueryMethods) => Promise<T>): Promise<T> {
@@ -60,7 +57,7 @@ export class SlonikCallAnalyticsRepository implements CallAnalyticsQueryPort {
             return await this.pool.transaction(async (connection) => {
                 await connection.query(sql.unsafe`SET TRANSACTION READ ONLY`);
                 await connection.query(
-                    sql.unsafe`SELECT set_config('statement_timeout', ${String(this.timeoutMs)}, true)`,
+                    sql.unsafe`SELECT set_config('statement_timeout', ${String(this.settings.analyticsStatementTimeoutMs)}, true)`,
                 );
                 return work(connection);
             });

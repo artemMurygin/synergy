@@ -1,3 +1,4 @@
+import { createVocalAiSettings } from '../../config/vocal-ai-settings.test-support';
 import { beforeEach, expect, it } from 'vitest';
 import { sql } from 'slonik';
 import { AggregationSpec } from '../../../domain/analytics/aggregation-spec.value-object';
@@ -11,7 +12,10 @@ import { SlonikCallAnalyticsRepository } from './slonik-call-analytics.repositor
 
 describeWithAnalyticsDb('SlonikCallAnalyticsRepository', (getDb) => {
     const repo = (timeoutMs = 5000): SlonikCallAnalyticsRepository =>
-        new SlonikCallAnalyticsRepository(getDb().pool, timeoutMs);
+        new SlonikCallAnalyticsRepository(
+            getDb().pool,
+            createVocalAiSettings({ analyticsStatementTimeoutMs: timeoutMs }),
+        );
 
     beforeEach(async () => {
         const db = getDb();
@@ -59,7 +63,10 @@ describeWithAnalyticsDb('SlonikCallAnalyticsRepository', (getDb) => {
     });
 
     it('превышение statement_timeout даёт AnalyticsQueryTimeoutError с подсказкой', async () => {
-        const slow = new SlonikCallAnalyticsRepository(getDb().pool, 50);
+        const slow = new SlonikCallAnalyticsRepository(
+            getDb().pool,
+            createVocalAiSettings({ analyticsStatementTimeoutMs: 50 }),
+        );
         const run = slow.runReadOnly((c) => c.query(sql.unsafe`SELECT pg_sleep(2)`));
         await expect(run).rejects.toBeInstanceOf(AnalyticsQueryTimeoutError);
         await expect(run).rejects.toThrow('запрос слишком тяжёлый, сузьте период или фильтр');

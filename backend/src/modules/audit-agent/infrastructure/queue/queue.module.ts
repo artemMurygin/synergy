@@ -1,7 +1,6 @@
 import { Module } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
 import { BullModule } from '@nestjs/bullmq';
-import type { Env } from '../../../../shared/config/env.schema';
+import { AUDIT_AGENT_CONFIG } from '../../audit-agent.config';
 import { AuditQueuePort } from '../../domain/ports/audit-queue.port';
 import { NotificationQueuePort } from '../../domain/ports/notification-queue.port';
 import { AuditQueueAdapter } from './audit-queue.adapter';
@@ -18,13 +17,12 @@ const FAILED_RETENTION_COUNT = 5000;
         BullModule.registerQueueAsync(
             {
                 name: QUEUE_NAMES.DEAL_SYNC,
-                inject: [ConfigService],
-                useFactory: (config: ConfigService<Env, true>) => ({
+                useFactory: () => ({
                     defaultJobOptions: {
-                        attempts: config.get('DEAL_SYNC_ATTEMPTS', { infer: true }),
+                        attempts: AUDIT_AGENT_CONFIG.base.dealSync.attempts,
                         backoff: {
                             type: 'exponential',
-                            delay: config.get('DEAL_SYNC_BACKOFF_MS', { infer: true }),
+                            delay: AUDIT_AGENT_CONFIG.base.dealSync.backoffMs,
                         },
                         removeOnComplete: COMPLETED_RETENTION_COUNT,
                         removeOnFail: FAILED_RETENTION_COUNT,
@@ -33,13 +31,12 @@ const FAILED_RETENTION_COUNT = 5000;
             },
             {
                 name: QUEUE_NAMES.AUDIT,
-                inject: [ConfigService],
-                useFactory: (config: ConfigService<Env, true>) => ({
+                useFactory: () => ({
                     defaultJobOptions: {
-                        attempts: config.get('AUDIT_ATTEMPTS', { infer: true }),
+                        attempts: AUDIT_AGENT_CONFIG.base.audit.attempts,
                         backoff: {
                             type: 'exponential',
-                            delay: config.get('AUDIT_BACKOFF_MS', { infer: true }),
+                            delay: AUDIT_AGENT_CONFIG.base.audit.backoffMs,
                         },
                         removeOnComplete: true,
                         removeOnFail: true,
@@ -48,13 +45,12 @@ const FAILED_RETENTION_COUNT = 5000;
             },
             {
                 name: QUEUE_NAMES.NOTIFICATION,
-                inject: [ConfigService],
-                useFactory: (config: ConfigService<Env, true>) => ({
+                useFactory: () => ({
                     defaultJobOptions: {
-                        attempts: config.get('NOTIFICATION_ATTEMPTS', { infer: true }),
+                        attempts: AUDIT_AGENT_CONFIG.base.notification.attempts,
                         backoff: {
                             type: 'exponential',
-                            delay: config.get('NOTIFICATION_BACKOFF_MS', { infer: true }),
+                            delay: AUDIT_AGENT_CONFIG.base.notification.backoffMs,
                         },
                         removeOnComplete: COMPLETED_RETENTION_COUNT,
                         removeOnFail: FAILED_RETENTION_COUNT,

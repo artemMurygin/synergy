@@ -1,10 +1,8 @@
-import type { OnApplicationBootstrap } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
 import { OnWorkerEvent, Processor, WorkerHost } from '@nestjs/bullmq';
 import { UnrecoverableError, type Job } from 'bullmq';
 import { PinoLogger } from 'nestjs-pino';
 import { RequestContext } from '../../../../../shared/context/request-context';
-import type { Env } from '../../../../../shared/config/env.schema';
+import { TRANSCRIPTION_CONFIG } from '../../../transcription.config';
 import { FailMeetingTranscriptionUseCase } from '../../application/fail-meeting-transcription.use-case';
 import { TranscribeMeetingUseCase } from '../../application/transcribe-meeting.use-case';
 import { TranscriptionPermanentError } from '../../domain/errors';
@@ -18,24 +16,19 @@ export type ProcessableJob = Pick<Job, 'id' | 'data' | 'attemptsMade' | 'opts' |
 
 const UNFINISHED_FAILURE_REASON = 'provider-unavailable';
 
-@Processor(MEETING_TRANSCRIPTION_QUEUE_NAME)
-export class MeetingTranscriptionProcessor extends WorkerHost implements OnApplicationBootstrap {
+// Concurrency одинакова во всех профилях: берётся статически из `TRANSCRIPTION_CONFIG.base`.
+@Processor(MEETING_TRANSCRIPTION_QUEUE_NAME, {
+    concurrency: TRANSCRIPTION_CONFIG.base.concurrency,
+})
+export class MeetingTranscriptionProcessor extends WorkerHost {
     constructor(
         private readonly transcribeMeeting: TranscribeMeetingUseCase,
         private readonly failMeetingTranscription: FailMeetingTranscriptionUseCase,
         private readonly queue: MeetingTranscriptionQueuePort,
-        private readonly config: ConfigService<Env, true>,
         private readonly logger: PinoLogger,
     ) {
         super();
         this.logger.setContext(MeetingTranscriptionProcessor.name);
-    }
-
-    // `@Processor` принимает только статические опции, поэтому concurrency ставится после старта.
-    onApplicationBootstrap(): void {
-        this.worker.concurrency = this.config.get('MEETING_TRANSCRIPTION_CONCURRENCY', {
-            infer: true,
-        });
     }
 
     async process(job: ProcessableJob): Promise<void> {
@@ -47,9 +40,7 @@ export class MeetingTranscriptionProcessor extends WorkerHost implements OnAppli
         const { fileId, requestIds } = parsed.data;
         // `attemptsMade` — число уже упавших попыток, текущая в него не входит.
         const isFinalAttempt = job.attemptsMade + 1 >= (job.opts.attempts ?? 1);
-        const deadline = AbortSignal.timeout(
-            this.config.get('MEETING_TRANSCRIPTION_JOB_TIMEOUT_MS', { infer: true }),
-        );
+        const deadline = AbortSignal.timeout(TRANSCRIPTION_CONFIG.base.jobTimeoutMs);
         const run = (): Promise<void> => this.transcribe(fileId, isFinalAttempt, deadline);
         await (requestIds === undefined ? run() : RequestContext.run(requestIds, run));
     }

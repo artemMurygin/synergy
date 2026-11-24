@@ -1,3 +1,4 @@
+import { createVocalAiSettings } from './infrastructure/config/vocal-ai-settings.test-support';
 import { beforeAll, expect, it } from 'vitest';
 import { AggregationSpec } from './domain/analytics/aggregation-spec.value-object';
 import { CallSectionsSpec } from './domain/analytics/call-sections-spec.value-object';
@@ -28,7 +29,7 @@ describeWithAnalyticsDb('VocalAI analytics: сквозной сценарий', 
     );
 
     const repo = (): SlonikCallAnalyticsRepository =>
-        new SlonikCallAnalyticsRepository(getDb().pool, 5000);
+        new SlonikCallAnalyticsRepository(getDb().pool, createVocalAiSettings());
 
     beforeAll(async () => {
         const db = getDb();

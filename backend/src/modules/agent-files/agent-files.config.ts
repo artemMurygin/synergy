@@ -4,7 +4,7 @@ import type { ConfigService } from '@nestjs/config';
 import type { Env } from '../../shared/config/env.schema';
 import type { ChatModelSetting } from '../../shared/llm';
 import { WorkspaceLimits } from './domain/workspace-limits';
-import { TASKS_AGENT_CONFIG } from '../tasks/tasks-agent.config';
+import { TASKS_AGENT_CONFIG } from '../tasks/tasks.config';
 
 const BYTES_IN_MB = 1024 * 1024;
 

@@ -1,4 +1,6 @@
+import type { ConfigService } from '@nestjs/config';
 import { describe, expect, it } from 'vitest';
+import type { Env } from '../../config/env.schema';
 import { ArgumentOutOfRangeError } from '../../errors';
 import { OutboxSettings } from './outbox-settings';
 
@@ -15,5 +17,18 @@ describe('OutboxSettings', () => {
         expect(
             () => new OutboxSettings({ ...base, claimLeaseMs: 10_000, handlerTimeoutMs: 10_000 }),
         ).toThrow(ArgumentOutOfRangeError);
+    });
+});
+
+describe('OutboxSettings.fromConfig', () => {
+    it('берёт значения из OUTBOX_CONFIG, а не из env', () => {
+        const config = { get: () => 1 } as unknown as ConfigService<Env, true>;
+
+        const settings = OutboxSettings.fromConfig(config);
+
+        expect(settings.pollIntervalMs).toBe(1000);
+        expect(settings.batchSize).toBe(50);
+        expect(settings.maxAttempts).toBe(10);
+        expect(settings.retentionDays).toBe(7);
     });
 });

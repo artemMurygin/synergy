@@ -1,8 +1,7 @@
-import type { ConfigService } from '@nestjs/config';
 import { PinoLogger } from 'nestjs-pino';
 import { describe, expect, it, vi } from 'vitest';
 import type { SyncReferenceDataUseCase } from '../../application/use-cases/sync-reference-data.use-case';
-import type { Env } from '../../../../shared/config/env.schema';
+import { createVocalAiSettings } from '../../infrastructure/config/vocal-ai-settings.test-support';
 import { VocalAiReferenceProcessor } from './vocal-ai-reference.processor';
 
 function createProcessor(projectIds: string[]): {
@@ -13,10 +12,10 @@ function createProcessor(projectIds: string[]): {
     const execute = vi
         .fn<SyncReferenceDataUseCase['execute']>()
         .mockResolvedValue({ syncedProjects: projectIds, failedProjects: [] });
-    const config = { get: vi.fn(() => projectIds) } as unknown as ConfigService<Env, true>;
+    const settings = createVocalAiSettings({ projectIds });
     const processor = new VocalAiReferenceProcessor(
         { execute } as unknown as SyncReferenceDataUseCase,
-        config,
+        settings,
         logger,
     );
     return { processor, execute };

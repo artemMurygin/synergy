@@ -26,6 +26,7 @@ import { RefreshSessionUseCase } from './application/refresh-session.use-case';
 import { ProvisionEmployee } from './application/provision-employee';
 import { SeedDirectoryUseCase } from './application/seed-users.use-case';
 import { AccessScopeResolver } from './application/access-scope-resolver';
+import { AUTH_CONFIG } from './auth.config';
 import { ACCESS_SCOPE_RESOLVER, AUTH_REDIS } from './auth.tokens';
 import { ActiveAdminGuard } from './application/active-admin-guard';
 import { CreateDepartmentUseCase } from './application/create-department.use-case';
@@ -191,7 +192,7 @@ class RedisLifecycle implements OnApplicationShutdown {
             useFactory: (config: ConfigService<Env, true>, clock: Clock): AccessTokenService =>
                 new JwtAccessTokenService({
                     secret: config.get('JWT_SECRET', { infer: true }),
-                    ttlSeconds: parseTtlMs(config.get('AUTH_ACCESS_TTL', { infer: true })) / 1000,
+                    ttlSeconds: parseTtlMs(AUTH_CONFIG.base.accessTtl) / 1000,
                     clock,
                 }),
         },

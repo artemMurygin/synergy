@@ -32,7 +32,7 @@ export interface VocalAiToolsDeps {
     readonly aggregateCalls: AggregateCallsUseCase;
     readonly searchCalls: SearchCallsUseCase;
     readonly getCallSections: GetCallSectionsUseCase;
-    /** `VOCAL_AI_TOOL_RESPONSE_MAX_CHARS`. */
+    /** `VocalAiSettings.toolResponseMaxChars`. */
     readonly responseMaxChars: number;
 }
 

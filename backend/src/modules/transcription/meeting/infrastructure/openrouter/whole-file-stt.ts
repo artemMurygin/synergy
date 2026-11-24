@@ -2,6 +2,7 @@ import { readFile } from 'node:fs/promises';
 import type { PinoLogger } from 'nestjs-pino';
 import { z } from 'zod';
 import type { ConfigService } from '@nestjs/config';
+import { TRANSCRIPTION_CONFIG } from '../../../transcription.config';
 import type { Env } from '../../../../../shared/config/env.schema';
 import {
     TranscriptionPermanentError,
@@ -85,10 +86,10 @@ export class WholeFileStt extends WholeFileSttPort {
         return {
             apiKey: config.get('OPENROUTER_API_KEY', { infer: true }),
             baseUrl: config.get('OPENROUTER_BASE_URL', { infer: true }),
-            model: config.get('MEETING_TRANSCRIPTION_MODEL', { infer: true }),
-            language: config.get('MEETING_TRANSCRIPTION_LANGUAGE', { infer: true }),
-            timeoutMs: config.get('MEETING_TRANSCRIPTION_STT_TIMEOUT_MS', { infer: true }),
-            maxAudioBytes: config.get('MEETING_TRANSCRIPTION_MAX_AUDIO_BYTES', { infer: true }),
+            model: TRANSCRIPTION_CONFIG.base.meetingModel,
+            language: TRANSCRIPTION_CONFIG.base.language,
+            timeoutMs: TRANSCRIPTION_CONFIG.base.sttTimeoutMs,
+            maxAudioBytes: TRANSCRIPTION_CONFIG.base.maxAudioBytes,
         };
     }
 

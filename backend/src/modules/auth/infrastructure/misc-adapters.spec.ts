@@ -40,12 +40,8 @@ describe('parseTtlMs', () => {
 });
 
 describe('EnvAuthSettings', () => {
-    it('derives refresh ttl and grace from env', () => {
-        const values: Record<string, unknown> = {
-            AUTH_REFRESH_TTL: '14d',
-            AUTH_REFRESH_GRACE_SECONDS: 10,
-        };
-        const settings = new EnvAuthSettings({ get: (k: string) => values[k] } as never);
+    it('derives refresh ttl and grace from AUTH_CONFIG', () => {
+        const settings = new EnvAuthSettings();
         expect(settings.refreshTtlMs).toBe(14 * 86_400_000);
         expect(settings.refreshGraceMs).toBe(10_000);
     });

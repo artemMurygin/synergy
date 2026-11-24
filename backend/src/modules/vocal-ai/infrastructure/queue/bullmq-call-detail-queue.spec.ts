@@ -1,7 +1,6 @@
-import type { ConfigService } from '@nestjs/config';
 import type { Queue } from 'bullmq';
 import { describe, expect, it, vi } from 'vitest';
-import type { Env } from '../../../../shared/config/env.schema';
+import { createVocalAiSettings } from '../config/vocal-ai-settings.test-support';
 import { CallDetailVersion } from '../../domain/value-objects/call-detail-version.value-object';
 import { BullMqCallDetailQueue } from './bullmq-call-detail-queue';
 import { JOB_NAMES } from './queue.constants';
@@ -10,16 +9,9 @@ function createQueue(): {
     queue: BullMqCallDetailQueue;
     addBulk: ReturnType<typeof vi.fn>;
 } {
-    const values: Record<string, unknown> = {
-        VOCAL_AI_DETAIL_ATTEMPTS: 6,
-        VOCAL_AI_DETAIL_BACKOFF_MS: 3000,
-    };
+    const settings = createVocalAiSettings({ detailAttempts: 6, detailBackoffMs: 3000 });
     const addBulk = vi.fn().mockResolvedValue([]);
-    const config = { get: vi.fn((key: string) => values[key]) } as unknown as ConfigService<
-        Env,
-        true
-    >;
-    return { queue: new BullMqCallDetailQueue({ addBulk } as unknown as Queue, config), addBulk };
+    return { queue: new BullMqCallDetailQueue({ addBulk } as unknown as Queue, settings), addBulk };
 }
 
 const scoredAt = new Date('2026-05-01T10:00:00.000Z');

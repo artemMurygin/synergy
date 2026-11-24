@@ -1,9 +1,8 @@
-import { ConfigService } from '@nestjs/config';
-import { UnrecoverableError, type Worker } from 'bullmq';
+import { UnrecoverableError } from 'bullmq';
 import { beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest';
 import { InMemoryTransactionRunner } from '../../../../../database/postgres/testing/in-memory-transaction-runner';
 import { RequestContext } from '../../../../../shared/context/request-context';
-import type { Env } from '../../../../../shared/config/env.schema';
+import { TRANSCRIPTION_CONFIG } from '../../../transcription.config';
 import { OpenFileForProcessingUseCase } from '../../../../files/application/open-file-for-processing.use-case';
 import { ReleaseFileHoldUseCase } from '../../../../files/application/release-file-hold.use-case';
 import {
@@ -28,13 +27,6 @@ import {
 } from './meeting-transcription.processor';
 
 const FILE_ID = '0b9f1c2e-7d4a-4f61-9c3b-2a5e8d7f6a10';
-const JOB_TIMEOUT_MS = 60_000;
-
-const ENV = {
-    MEETING_TRANSCRIPTION_CONCURRENCY: 2,
-    MEETING_TRANSCRIPTION_JOB_TIMEOUT_MS: JOB_TIMEOUT_MS,
-} satisfies Partial<Env>;
-
 function job(
     attemptsMade: number,
     attempts?: number,
@@ -58,14 +50,8 @@ describe('MeetingTranscriptionProcessor', () => {
     let queue: FakeMeetingTranscriptionQueue;
     let log: RecordingLogger;
 
-    const createProcessor = (env: Partial<Env> = ENV): MeetingTranscriptionProcessor =>
-        new MeetingTranscriptionProcessor(
-            transcribe,
-            fail,
-            queue,
-            new ConfigService<Env, true>(env),
-            log.logger,
-        );
+    const createProcessor = (): MeetingTranscriptionProcessor =>
+        new MeetingTranscriptionProcessor(transcribe, fail, queue, log.logger);
 
     beforeEach(() => {
         const transcripts = new InMemoryMeetingTranscriptRepository();
@@ -217,13 +203,13 @@ describe('MeetingTranscriptionProcessor', () => {
         });
     });
 
-    it('takes the worker concurrency from env', () => {
-        const processor = createProcessor({ ...ENV, MEETING_TRANSCRIPTION_CONCURRENCY: 5 });
-        const worker: Pick<Worker, 'concurrency'> = { concurrency: 1 };
-        Object.defineProperty(processor, 'worker', { get: () => worker });
+    it('passes the worker concurrency statically from TRANSCRIPTION_CONFIG to @Processor', () => {
+        const options = Reflect.getMetadata(
+            'bullmq:worker_metadata',
+            MeetingTranscriptionProcessor,
+        ) as { concurrency?: number };
 
-        processor.onApplicationBootstrap();
-
-        expect(worker.concurrency).toBe(5);
+        expect(options.concurrency).toBe(TRANSCRIPTION_CONFIG.base.concurrency);
+        expect('onApplicationBootstrap' in createProcessor()).toBe(false);
     });
 });

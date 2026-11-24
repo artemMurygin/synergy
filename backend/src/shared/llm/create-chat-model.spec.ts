@@ -9,7 +9,7 @@ function configOf(values: Record<string, unknown>): ConfigService<Env, true> {
 }
 
 describe('createChatModel', () => {
-    it('builds an omniroute model with the timeout and the retry limit from the config', () => {
+    it('builds an omniroute model with the timeout and the retry limit from LLM_CONFIG, ignoring env', () => {
         const model = createChatModel(
             configOf({
                 OPENAI_API_KEY: 'key',
@@ -20,8 +20,8 @@ describe('createChatModel', () => {
         );
 
         expect(model.model).toBe('gpt-x');
-        expect(model.timeout).toBe(12_000);
-        expect(model.lc_kwargs).toMatchObject({ maxRetries: 3 });
+        expect(model.timeout).toBe(60_000);
+        expect(model.lc_kwargs).toMatchObject({ maxRetries: 1 });
     });
 
     it('requires the OpenRouter key for an openrouter model', () => {

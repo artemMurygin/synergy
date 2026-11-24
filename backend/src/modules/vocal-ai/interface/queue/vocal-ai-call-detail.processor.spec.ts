@@ -1,7 +1,7 @@
-import type { ConfigService } from '@nestjs/config';
+import 'reflect-metadata';
 import type { Job } from 'bullmq';
-import type { Env } from '../../../../shared/config/env.schema';
 import { PinoLogger } from 'nestjs-pino';
+import { VOCAL_AI_CONFIG } from '../../vocal-ai.config';
 import { describe, expect, it, vi } from 'vitest';
 import type { MockInstance } from 'vitest';
 import type { FetchCallDetailUseCase } from '../../application/use-cases/fetch-call-detail.use-case';
@@ -25,7 +25,6 @@ function createFixture(): Fixture {
     const processor = new VocalAiCallDetailProcessor(
         { execute } as unknown as FetchCallDetailUseCase,
         logger,
-        { get: vi.fn().mockReturnValue(7) } as unknown as ConfigService<Env, true>,
     );
     return { execute, error, warn, processor };
 }
@@ -35,14 +34,24 @@ function createJob(attemptsMade: number, attempts: number | undefined): JobStub 
 }
 
 describe('VocalAiCallDetailProcessor', () => {
-    it('applies the rate limit from ConfigService to the worker on bootstrap', () => {
+    it('statically passes the rate limit from VOCAL_AI_CONFIG.base to @Processor', () => {
+        const options = Reflect.getMetadata(
+            'bullmq:worker_metadata',
+            VocalAiCallDetailProcessor,
+        ) as {
+            limiter?: { max: number; duration: number };
+        };
+
+        expect(options.limiter).toEqual({
+            max: VOCAL_AI_CONFIG.base.detailRatePerSecond,
+            duration: 1000,
+        });
+    });
+
+    it('does not patch the worker limiter after bootstrap', () => {
         const { processor } = createFixture();
-        const worker = { opts: { limiter: { max: 1, duration: 1000 } } };
-        Object.defineProperty(processor, 'worker', { value: worker });
 
-        processor.onApplicationBootstrap();
-
-        expect(worker.opts.limiter).toEqual({ max: 7, duration: 1000 });
+        expect('onApplicationBootstrap' in processor).toBe(false);
     });
 
     it('runs the fetch use case for the call of its own job', async () => {

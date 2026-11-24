@@ -104,7 +104,7 @@ Bearer-токен обязателен, Swagger: `/docs`, тег `transcripts`. 
 
 ### Специалист по встречам
 
-`MeetingsAgentCapability` (`meeting/interface/agent`, имя `meetings`, режим `fork`) — подагент оркестратора профиля `app` модуля `assistant`. Регистрируется под токеном `MEETINGS_AGENT_CAPABILITY` и экспортируется из `TranscriptionModule`. Режим `fork` нужен, потому что специалист находит запись по блоку `[Вложения]` в истории чата (`id=…; имя; recording; размер`) и видит сообщения системы о готовности. Модель — `meetings-agent.config.ts`.
+`MeetingsAgentCapability` (`meeting/interface/agent`, имя `meetings`, режим `fork`) — подагент оркестратора профиля `app` модуля `assistant`. Регистрируется под токеном `MEETINGS_AGENT_CAPABILITY` и экспортируется из `TranscriptionModule`. Режим `fork` нужен, потому что специалист находит запись по блоку `[Вложения]` в истории чата (`id=…; имя; recording; размер`) и видит сообщения системы о готовности. Модель — `transcription.config.ts`.
 
 Инструменты (`meeting-tools.ts`), пользователь берётся только из контекста запуска:
 

@@ -1,7 +1,6 @@
 import { Module } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
-import type { Env } from '../../../shared/config/env.schema';
 import { AssistantModule } from '../../assistant/assistant.module';
+import { TRANSCRIPTION_CONFIG } from '../transcription.config';
 import { TranscriptionModule } from '../transcription.module';
 import { MeetingChatEventSubscriptions } from './application/meeting-chat-event-subscriptions';
 import {
@@ -23,13 +22,8 @@ import { AssistantMeetingChat } from './infrastructure/assistant/assistant-meeti
         { provide: MeetingChatPort, useClass: AssistantMeetingChat },
         {
             provide: NotifyChatOnTranscriptFinishedSettings,
-            inject: [ConfigService],
-            useFactory: (
-                config: ConfigService<Env, true>,
-            ): NotifyChatOnTranscriptFinishedSettings => ({
-                maxRecordingSec: config.get('MEETING_TRANSCRIPTION_MAX_DURATION_SEC', {
-                    infer: true,
-                }),
+            useFactory: (): NotifyChatOnTranscriptFinishedSettings => ({
+                maxRecordingSec: TRANSCRIPTION_CONFIG.base.maxDurationSec,
             }),
         },
     ],
