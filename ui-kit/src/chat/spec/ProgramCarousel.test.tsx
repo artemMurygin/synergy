@@ -84,7 +84,7 @@ describe('ProgramCarousel', () => {
     expect(screen.queryByText(/Показать/)).toBeNull()
   })
 
-  it('the mini card shows the title, the id and the first three columns only', () => {
+  it('the mini card shows the title, the id and all filled columns', () => {
     setup()
     const card = screen.getAllByRole('listitem')[0]
     if (!card) throw new Error('no card')
@@ -94,15 +94,16 @@ describe('ProgramCarousel', () => {
     expect(within(card).getByText('Срок')).toBeTruthy()
     expect(within(card).getByText('Стоимость')).toBeTruthy()
     expect(within(card).getByText(/1\s000/)).toBeTruthy()
-    expect(within(card).queryByText('Лишняя')).toBeNull()
+    expect(within(card).getByText('Лишняя')).toBeTruthy()
     expect(within(card).getByRole('button', { name: /Подробнее/ })).toBeTruthy()
   })
 
-  it('with fewer than three columns shows as many as there are; empty value is a dash', () => {
-    setup({ columns: columns.slice(0, 2), rows: [{ title: 'А', id: undefined, values: { form: null } }] })
+  it('does not show fields with an empty value', () => {
+    setup({ columns: columns.slice(0, 2), rows: [{ title: 'А', id: undefined, values: { form: null, term: '4 г.' } }] })
     const card = screen.getByRole('listitem')
-    expect(within(card).getAllByText(/^(Форма|Срок)$/)).toHaveLength(2)
-    expect(within(card).getAllByText('—')).toHaveLength(2)
+    expect(within(card).getByText('Срок')).toBeTruthy()
+    expect(within(card).queryByText('Форма')).toBeNull()
+    expect(within(card).queryByText('—')).toBeNull()
   })
 
   it('shows the counter and has the accessible names', () => {
@@ -186,5 +187,93 @@ describe('ProgramCarousel', () => {
     expect(marks).toHaveLength(1)
     expect(marks[0]?.textContent).toBe('Программа 10')
     expect(screen.getAllByRole('listitem')[9]?.contains(marks[0] ?? null)).toBe(true)
+  })
+})
+
+describe('ProgramCarousel: все непустые поля и признак', () => {
+  it('показывает все непустые поля, пустые не показывает, признак чипом без «Да»', () => {
+    const cols: ProgramColumn[] = [
+      { key: 'spec', label: 'Специализация', align: 'left', format: 'text' },
+      { key: 'a', label: 'А', align: 'left', format: 'text' },
+      { key: 'b', label: 'Б', align: 'left', format: 'text' },
+      { key: 'c', label: 'В', align: 'left', format: 'text' },
+      { key: 'd', label: 'Г', align: 'left', format: 'text' },
+      { key: 'gs', label: 'Господдержка', align: 'left', format: 'flag' },
+    ]
+    const r: ProgramRow[] = [{ title: 'П', id: 'П-1', values: { spec: '—', a: '1', b: '2', c: '3', d: '4', gs: true } }]
+    setup({ columns: cols, rows: r })
+    const card = screen.getByRole('listitem')
+    for (const label of ['А', 'Б', 'В', 'Г']) expect(within(card).getByText(label)).toBeTruthy()
+    expect(within(card).queryByText('Специализация')).toBeNull()
+    expect(within(card).getAllByText('Господдержка').length).toBeGreaterThan(0)
+    expect(within(card).queryByText('Да')).toBeNull()
+  })
+})
+
+describe('ProgramCarousel: поля малой карточки', () => {
+  const col = (key: string, label: string, format: ProgramColumn['format'] = 'text'): ProgramColumn => ({
+    key,
+    label,
+    align: 'left',
+    format,
+  })
+
+  it('шесть полей строки: все непустые в порядке колонок', () => {
+    const cols = ['a', 'b', 'c', 'd', 'e', 'f'].map((k) => col(k, `Поле ${k}`))
+    const values = Object.fromEntries(['a', 'b', 'c', 'd', 'e', 'f'].map((k) => [k, `знач ${k}`]))
+    setup({ columns: cols, rows: [{ title: 'П', id: 'П-1', values }] })
+    const labels = Array.from(screen.getByRole('listitem').querySelectorAll('dt')).map((d) => d.textContent)
+    expect(labels).toEqual(['Поле a', 'Поле b', 'Поле c', 'Поле d', 'Поле e', 'Поле f'])
+  })
+
+  it('меньше трёх колонок: только имеющиеся поля, без пустых подписей', () => {
+    setup({ columns: [col('a', 'Форма'), col('b', 'Срок')], rows: [{ title: 'П', id: 'П-1', values: { a: 'Очно', b: '4 г.' } }] })
+    expect(screen.getByRole('listitem').querySelectorAll('dt')).toHaveLength(2)
+  })
+
+  it('пустое поле не показывается: ни подписи, ни прочерка', () => {
+    setup({
+      columns: [col('a', 'Форма'), col('b', 'Срок'), col('c', 'Профиль')],
+      rows: [{ title: 'П', id: 'П-1', values: { a: 'Очно', b: '', c: null } }],
+    })
+    const card = screen.getByRole('listitem')
+    expect(within(card).queryByText('Срок')).toBeNull()
+    expect(within(card).queryByText('Профиль')).toBeNull()
+    expect(card.textContent).not.toContain('—')
+  })
+
+  it('господдержка: чип с подписью колонки без «да»', () => {
+    setup({ columns: [col('g', 'Господдержка', 'flag')], rows: [{ title: 'П', id: 'П-1', values: { g: true } }] })
+    const card = screen.getByRole('listitem')
+    expect(within(card).getAllByText('Господдержка').length).toBeGreaterThan(0)
+    expect(within(card).queryByText(/^да$/i)).toBeNull()
+  })
+
+  it('двенадцать полей: показаны все, без лимита', () => {
+    const keys = Array.from({ length: 12 }, (_, i) => `k${String(i)}`)
+    setup({
+      columns: keys.map((k) => col(k, `П ${k}`)),
+      rows: [{ title: 'П', id: 'П-1', values: Object.fromEntries(keys.map((k) => [k, `в ${k}`])) }],
+    })
+    expect(screen.getByRole('listitem').querySelectorAll('dt')).toHaveLength(12)
+  })
+
+  it('длинное примечание: значение в ClampText на 2 строки', () => {
+    const long = 'Очень длинное примечание. '.repeat(20)
+    setup({ columns: [col('n', 'Примечания')], rows: [{ title: 'П', id: 'П-1', values: { n: long } }] })
+    const card = screen.getByRole('listitem')
+    const clamped = Array.from(card.querySelectorAll<HTMLElement>('span')).find((s) => s.style.webkitLineClamp === '2')
+    expect(clamped).toBeTruthy()
+    expect(clamped?.textContent).toContain('Очень длинное примечание.')
+  })
+})
+
+describe('ProgramCarousel: равная высота', () => {
+  it('лента items-stretch, у карточки нет фиксированной высоты, «Подробнее» с mt-auto', () => {
+    const { strip } = setup()
+    expect(strip.className).toContain('items-stretch')
+    const card = screen.getAllByRole('listitem')[0]
+    expect(card?.className).not.toMatch(/(^|\s)h-\[?\d/)
+    expect(buttonNamed(/Подробнее/).closest('div')?.className).toContain('mt-auto')
   })
 })

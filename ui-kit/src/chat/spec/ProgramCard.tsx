@@ -1,7 +1,8 @@
 import type { SpecComponentProps } from 'generative-frame/spec/react'
 import { HighlightedSpan } from '../HighlightedText'
 import { BlockStub } from './block-stub'
-import { formatCell } from './cell-format'
+import { CellValue } from './CellValue'
+import { ClampText } from './ClampText'
 import { toProgramCardData, type ProgramField } from './program-data'
 
 function FieldList({ fields }: { fields: ProgramField[] }) {
@@ -13,7 +14,7 @@ function FieldList({ fields }: { fields: ProgramField[] }) {
             <HighlightedSpan text={field.label} />
           </dt>
           <dd className="min-w-0 flex-1 font-medium break-words text-ink">
-            <HighlightedSpan text={formatCell(field.value, field.format)} />
+            <CellValue value={field.value} format={field.format} label={field.label} linkify />
           </dd>
         </div>
       ))}
@@ -25,7 +26,7 @@ function FieldList({ fields }: { fields: ProgramField[] }) {
 export function ProgramCard({ props }: SpecComponentProps) {
   const data = toProgramCardData(props)
   // No title, or every field the agent sent was unusable: show the stub instead of a card with a bare heading.
-  if (!data || (data.suppliedFields > 0 && data.fields.length === 0 && data.sections.every((s) => s.fields.length === 0))) {
+  if (!data || (data.suppliedFields > 0 && data.fields.length === 0 && data.sections.every((s) => s.fields.length === 0 && s.text === undefined))) {
     return <BlockStub reason="invalid-props" />
   }
   return (
@@ -51,7 +52,8 @@ export function ProgramCard({ props }: SpecComponentProps) {
           <h4 className="text-[13px] font-semibold break-words">
             <HighlightedSpan text={section.title} />
           </h4>
-          <FieldList fields={section.fields} />
+          {section.fields.length > 0 && <FieldList fields={section.fields} />}
+          {section.text !== undefined && <ClampText text={section.text} lines={4} className="text-ink-80" linkify />}
         </section>
       ))}
     </div>

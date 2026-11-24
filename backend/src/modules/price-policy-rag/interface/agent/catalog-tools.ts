@@ -21,6 +21,8 @@ export interface CatalogToolsDeps {
     readonly details: GetCatalogDetailsUseCase;
     /** `PRICE_POLICY_RAG_CONFIG.maxToolResponseChars`. */
     readonly responseMaxChars: number;
+    /** `PRICE_POLICY_RAG_CONFIG.maxDetailsAllResponseChars` - бюджет get_details при fields="all". */
+    readonly detailsAllResponseMaxChars: number;
 }
 
 export const CATALOG_TOOL_NAMES = ['search_catalog', 'get_details'] as const;
@@ -31,12 +33,12 @@ const SEARCH_DESCRIPTION =
     'filters {format_group[] (distance|offline|part_time|evening_weekend), organisation[], price_max (руб.), level[] (только программы), admission_base[] (только программы), government_support (только программы), course_kind[] (только курсы)}, ' +
     'sort (relevance|price_asc|title; без query по умолчанию price_asc), limit (1..20, по умолчанию 8). ' +
     'Значения внутри одного фильтра - ИЛИ, разные фильтры - И. Фильтры программ и курсов вместе не задавать. Нужен query или хотя бы один фильтр. ' +
-    'Ответ: results (карточки: kind, source_id, title, subtitle, organisation, formats, price, why), total, facets, relax_hints (при total<3), skipped_kind, degraded. ' +
+    'Ответ: results (карточки: kind, source_id, title, subtitle, organisation, formats, price, why, у программ ещё details: level, government_support, direction, direction_code, specialization, profile, qualification_diploma, notes, durations, admission_bases, offer_notes), total, facets, relax_hints (при total<3), skipped_kind, degraded. ' +
     'Пример: {"query":"психология","kind":"program","filters":{"admission_base":["grade11"],"format_group":["distance"]}}.';
 
 const DETAILS_DESCRIPTION =
-    'Подробности по найденным программам или курсам. Вход: entity (program|course), ids (1..5 source_id: ПРГ-… или КРС-…), fields (1..10 разделов). ' +
-    'Разделы программы: overview, prices, exams, about, disciplines, careers, practice, teachers, advantages, alumni, study_process, graduation, facilities, extra, qualification, documents. ' +
+    'Подробности по найденным программам или курсам. Вход: entity (program|course), ids (1..5 source_id: ПРГ-… или КРС-…), fields ("all" - все разделы одной записи, только при одном id, пустые разделы опускаются; либо 1..10 разделов). ' +
+    'Разделы программы: overview, prices, exams, about, disciplines, careers, practice, teachers, advantages, alumni, study_process, graduation, facilities, extra, goals, teaching_career, academic_degree, freshman_kit, qualification, documents. ' +
     'Разделы курса: overview, prices, about, audience, disciplines, practice, teachers, advantages, study_process, goals, alumni, faq, admission_documents, documents. ' +
     'overview возвращается всегда. «нет данных» означает, что в каталоге этого нет. Неизвестные id приходят в not_found. ' +
     'Пример: {"entity":"program","ids":["ПРГ-0012"],"fields":["prices","exams"]}.';
@@ -56,6 +58,7 @@ function presentCard(card: CatalogCard): Record<string, unknown> {
         formats: card.formats,
         price: card.price,
         why: card.why,
+        ...(card.details ? { details: card.details } : {}),
     };
 }
 
@@ -134,7 +137,9 @@ export function createCatalogTools(deps: CatalogToolsDeps, _ctx: AgentRunContext
                         })),
                         not_found: result.notFound,
                     },
-                    deps.responseMaxChars,
+                    parsed.data.fields === 'all'
+                        ? deps.detailsAllResponseMaxChars
+                        : deps.responseMaxChars,
                 );
             } catch (error) {
                 return explain(error);

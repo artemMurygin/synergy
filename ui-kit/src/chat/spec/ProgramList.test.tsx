@@ -1,5 +1,5 @@
 import type { ChatModelAdapter } from '@assistant-ui/react'
-import { render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen } from '@testing-library/react'
 import { createStateStore } from 'generative-frame/spec'
 import { describe, expect, it } from 'vitest'
 import { LayoutModeProvider, type LayoutMode } from '../../layout/layout-mode'
@@ -79,5 +79,119 @@ describe('ProgramList: раскладка по режиму', () => {
   it('невалидные данные показывают заглушку', () => {
     widget('desktop', { columns: 'нет' })
     expect(screen.getByRole('note').textContent).toBe('Не удалось показать блок')
+  })
+})
+
+describe('ProgramList: группы по уровню', () => {
+  const grouped = [
+    { title: 'Б1', id: 'П-1', group: 'Бакалавриат', values: { form: 'Очно', price: 1 } },
+    { title: 'М1', id: 'П-2', group: 'Магистратура', values: { form: 'Очно', price: 2 } },
+    { title: 'Б2', id: 'П-3', group: 'Бакалавриат', values: { form: 'Заочно', price: 3 } },
+  ]
+
+  it('desktop: отдельная таблица на группу с заголовком и счётчиком', () => {
+    widget('desktop', { columns, rows: grouped })
+    expect(screen.getAllByRole('table')).toHaveLength(2)
+    expect(screen.getByRole('group', { name: 'Бакалавриат' })).toBeTruthy()
+    expect(screen.getAllByRole('heading', { level: 4 }).map((h) => h.textContent)).toContain('Бакалавриат · 2')
+    expect(screen.getAllByRole('heading', { level: 4 }).map((h) => h.textContent)).toContain('Магистратура · 1')
+  })
+
+  it('mobile: отдельная карусель на группу', () => {
+    widget('mobile', { columns, rows: grouped })
+    expect(screen.getAllByRole('list')).toHaveLength(2)
+    expect(screen.getAllByRole('heading', { level: 4 }).map((h) => h.textContent)).toContain('Бакалавриат · 2')
+  })
+
+  it('колонки скрываются по группе', () => {
+    const mixed = [
+      { title: 'Б', group: 'Бакалавриат', values: { form: 'Очно' } },
+      { title: 'М', group: 'Магистратура', values: { price: 5 } },
+    ]
+    widget('desktop', { columns, rows: mixed })
+    const [first, second] = screen.getAllByRole('table')
+    if (!first || !second) throw new Error('tables')
+    expect(first.textContent).toContain('Форма')
+    expect(first.textContent).not.toContain('Стоимость')
+    expect(second.textContent).toContain('Стоимость')
+  })
+})
+
+describe('ProgramList: порядок групп, одна группа, курсы', () => {
+  it('порядок групп — по первой записи; без group — последняя группа без заголовка', () => {
+    widget('desktop', {
+      columns,
+      rows: [
+        { title: 'М1', group: 'Магистратура', values: { form: 'Очно' } },
+        { title: 'Б1', group: 'Бакалавриат', values: { form: 'Очно' } },
+        { title: 'Х', values: { form: 'Очно' } },
+      ],
+    })
+    const heads = screen.getAllByRole('heading', { level: 4 }).map((h) => h.textContent)
+    expect(heads).toEqual(['Магистратура · 1', 'Бакалавриат · 1'])
+    expect(screen.getAllByRole('table')).toHaveLength(3)
+    expect(screen.getAllByRole('group')).toHaveLength(2)
+  })
+
+  it('одна группа: заголовка и role=group нет', () => {
+    widget('desktop', { columns, rows: [{ title: 'Б1', group: 'Бакалавриат', values: { form: 'Очно' } }, { title: 'Б2', group: 'Бакалавриат', values: { form: 'Очно' } }] })
+    expect(screen.queryAllByRole('group')).toHaveLength(0)
+    expect(screen.queryByText(/·/)).toBeNull()
+    expect(screen.getAllByRole('table')).toHaveLength(1)
+  })
+
+  it('программы и курсы: группа «Курсы» рядом с уровнями, колонки по группе', () => {
+    widget('desktop', {
+      columns: [...columns, { key: 'hours', label: 'Вид и часы' }],
+      rows: [
+        { title: 'Б1', group: 'Бакалавриат', values: { form: 'Очно' } },
+        { title: 'К1', id: 'КРС-1', group: 'Курсы', values: { hours: '72 ч' } },
+      ],
+    })
+    expect(screen.getByRole('group', { name: 'Курсы' })).toBeTruthy()
+    const [first, second] = screen.getAllByRole('table')
+    expect(first?.textContent).not.toContain('Вид и часы')
+    expect(second?.textContent).toContain('Вид и часы')
+    expect(second?.textContent).not.toContain('Форма')
+  })
+
+  it('спойлер работает в каждой таблице отдельно', () => {
+    const many = (g: string) => Array.from({ length: 4 }, (_, i) => ({ title: `${g}${String(i)}`, group: g, values: { form: 'Очно' } }))
+    widget('desktop', { columns, rows: [...many('A'), ...many('B')], visibleRows: 2 })
+    expect(screen.getAllByRole('button', { name: 'Показать ещё 2' })).toHaveLength(2)
+  })
+
+  it('пустой список: «Нет данных»', () => {
+    widget('desktop', { columns, rows: [] })
+    expect(screen.getByText('Нет данных')).toBeTruthy()
+  })
+})
+
+describe('ProgramList: положение карусели в группе', () => {
+  it('у каждой группы своя карусель со счётчиком; пролистывание одной не двигает другую', () => {
+    const many = [
+      ...[1, 2, 3].map((n) => ({ title: `Б${String(n)}`, id: `Б-${String(n)}`, group: 'Бакалавриат', values: { form: 'Очно' } })),
+      ...[1, 2, 3].map((n) => ({ title: `М${String(n)}`, id: `М-${String(n)}`, group: 'Магистратура', values: { form: 'Очно' } })),
+    ]
+    widget('mobile', { columns, rows: many })
+    const carousels = screen.getAllByRole('group', { name: /^(Бакалавриат|Магистратура)$/ }).filter(
+      (el) => el.getAttribute('aria-roledescription') === 'карусель',
+    )
+    expect(carousels.map((el) => el.getAttribute('aria-label'))).toEqual(['Бакалавриат', 'Магистратура'])
+    const [first, second] = screen.getAllByRole('list')
+    if (!first || !second) throw new Error('strips')
+    for (const strip of [first, second]) {
+      Object.defineProperty(strip, 'clientWidth', { configurable: true, value: 348 })
+      Object.defineProperty(strip, 'scrollWidth', { configurable: true, value: 3 * 288 - 8 })
+      Array.from(strip.children).forEach((card, i) => {
+        Object.defineProperty(card, 'offsetLeft', { configurable: true, value: i * 288 })
+      })
+    }
+    first.scrollLeft = 288
+    act(() => {
+      fireEvent.scroll(first)
+    })
+    const counters = screen.getAllByRole('status').map((el) => el.textContent)
+    expect(counters).toEqual(['2 из 3', '1 из 3'])
   })
 })

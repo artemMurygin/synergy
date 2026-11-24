@@ -2,9 +2,9 @@ import type { SpecComponentProps } from 'generative-frame/spec/react'
 import { Inbox } from '../../icons'
 import { useOptionalLayoutMode } from '../../layout/layout-mode'
 import { BlockStub } from './block-stub'
-import { toProgramListData } from './program-data'
-import { ProgramCarousel } from './ProgramCarousel'
-import { ProgramTable } from './ProgramTable'
+import { groupRows, toProgramListData } from './program-data'
+import { ProgramGroup } from './ProgramGroup'
+import { HighlightedSpan } from '../HighlightedText'
 
 /** Empty list: one line in a bordered card (design frames NG69M / is3Em). */
 function EmptyList() {
@@ -26,9 +26,40 @@ export function ProgramList({ props }: SpecComponentProps) {
   // No usable columns, or every row the agent sent was unusable: show the stub, not an empty or "no data" block.
   if (!data || (data.suppliedRows > 0 && data.rows.length === 0)) return <BlockStub reason="invalid-props" />
   if (data.rows.length === 0) return <EmptyList />
-  return mode === 'desktop' ? (
-    <ProgramTable title={data.title} columns={data.columns} rows={data.rows} visibleRows={data.visibleRows} />
-  ) : (
-    <ProgramCarousel title={data.title} columns={data.columns} rows={data.rows} />
+  const layout = mode === 'desktop' ? 'table' : 'carousel'
+  const groups = groupRows(data.rows)
+  const [only] = groups
+  // One group: no level heading, the list is the whole block.
+  if (groups.length === 1 && only !== undefined) {
+    return (
+      <ProgramGroup
+        title={data.title}
+        count={only.rows.length}
+        columns={data.columns}
+        rows={only.rows}
+        visibleRows={data.visibleRows}
+        layout={layout}
+      />
+    )
+  }
+  return (
+    <div className="flex w-full max-w-full min-w-0 flex-col gap-3.5 font-chat">
+      {data.title !== undefined && (
+        <p className="text-[13px] leading-[1.35] font-semibold text-ink">
+          <HighlightedSpan text={data.title} />
+        </p>
+      )}
+      {groups.map((group, index) => (
+        <ProgramGroup
+          key={group.label ?? `ungrouped-${String(index)}`}
+          label={group.label}
+          count={group.rows.length}
+          columns={data.columns}
+          rows={group.rows}
+          visibleRows={data.visibleRows}
+          layout={layout}
+        />
+      ))}
+    </div>
   )
 }

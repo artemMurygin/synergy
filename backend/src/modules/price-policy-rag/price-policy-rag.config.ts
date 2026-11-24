@@ -18,6 +18,10 @@ export const PRICE_POLICY_RAG_CONFIG = {
     rrfK: 60,
     /** Бюджет размера ответа инструмента агента, символов. */
     maxToolResponseChars: 12_000,
+    /** Бюджет ответа get_details при fields="all" (одна запись, все разделы), символов. */
+    maxDetailsAllResponseChars: 20_000,
+    /** Предел длины notes и offer_notes в карточке выдачи, символов. */
+    cardNotesMaxChars: 200,
 } as const;
 
 /** Настройки агента каталога (capability `catalog`). */
@@ -27,5 +31,5 @@ export const CATALOG_AGENT_CONFIG = {
     /** LangGraph recursion limit. */
     maxSteps: 10,
     /** Тайм-аут обёртки на один вопрос, мс. */
-    timeoutMs: 25_000,
+    timeoutMs: 45_000,
 } as const;

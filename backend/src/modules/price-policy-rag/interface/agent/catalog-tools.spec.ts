@@ -1,17 +1,27 @@
 import { describe, expect, it } from 'vitest';
+import type { CatalogCard } from '../../domain/search/catalog-card';
 import type { AgentRunContext } from '../../../../shared/agent-capability';
 import type { GetCatalogDetailsUseCase } from '../../application/use-cases/get-catalog-details.use-case';
-import type { SearchCatalogUseCase } from '../../application/use-cases/search-catalog.use-case';
+import type {
+    SearchCatalogResult,
+    SearchCatalogUseCase,
+} from '../../application/use-cases/search-catalog.use-case';
+import { DetailsAllMultipleIdsError } from '../../domain/errors';
 import { CatalogFilterError } from '../../domain/search/catalog-filter';
 import { createCatalogTools } from './catalog-tools';
 
 const ctx = {} as AgentRunContext;
-const tools = (search: Partial<SearchCatalogUseCase>): ReturnType<typeof createCatalogTools> =>
+const tools = (
+    search: Partial<SearchCatalogUseCase>,
+    details: Partial<GetCatalogDetailsUseCase> = {},
+    limits: { responseMaxChars?: number; detailsAllResponseMaxChars?: number } = {},
+): ReturnType<typeof createCatalogTools> =>
     createCatalogTools(
         {
             search: search as SearchCatalogUseCase,
-            details: {} as GetCatalogDetailsUseCase,
-            responseMaxChars: 10_000,
+            details: details as GetCatalogDetailsUseCase,
+            responseMaxChars: limits.responseMaxChars ?? 10_000,
+            detailsAllResponseMaxChars: limits.detailsAllResponseMaxChars ?? 20_000,
         },
         ctx,
     );
@@ -35,5 +45,184 @@ describe('createCatalogTools', () => {
                 query: 'x',
             }),
         ).rejects.toThrow('db down');
+    });
+
+    describe('search_catalog: бюджет с details', () => {
+        const fullCard = (i: number): CatalogCard => ({
+            kind: 'program',
+            sourceId: `ПРГ-${String(i).padStart(4, '0')}`,
+            title: `Экономика ${String(i)} — Финансы`,
+            subtitle: 'Бакалавриат · 38.03.01',
+            organisation: 'Синергия',
+            formats: ['Дистанционная', 'Очная'],
+            price: '180 000–240 000 ₽ в год, первый год',
+            why: 'о программе '.repeat(7).trim(),
+            details: {
+                level: 'Бакалавриат',
+                government_support: true,
+                direction: 'Направление подготовки',
+                direction_code: '38.03.01',
+                specialization: 'Специализация программы',
+                profile: 'Профиль программы',
+                qualification_diploma: 'Бакалавр экономики',
+                notes: 'н'.repeat(200),
+                durations: ['4 года', '3 года 6 месяцев'],
+                admission_bases: ['11 классов', 'СПО'],
+                offer_notes: ['п'.repeat(200)],
+            },
+        });
+        const facetValues = (n: number): { value: string; count: number }[] =>
+            Array.from({ length: n }, (_, i) => ({ value: `Значение ${String(i)}`, count: i }));
+        const outcome = (n: number): SearchCatalogResult => ({
+            results: Array.from({ length: n }, (_, i) => fullCard(i + 1)),
+            total: n,
+            facets: {
+                kind: facetValues(2),
+                level: facetValues(5),
+                formatGroup: facetValues(4),
+                organisation: facetValues(10),
+                courseKind: facetValues(0),
+            },
+            degraded: [],
+            timings: { embeddingMs: 0, facetsMs: 0, sqlMs: 0, rerankMs: 0, totalMs: 0 },
+        });
+        const run = async (n: number, max: number): Promise<Record<string, unknown>> => {
+            const search = tools(
+                { execute: () => Promise.resolve(outcome(n)) },
+                {},
+                { responseMaxChars: max },
+            );
+            const text = await search.search_catalog.invoke({ query: 'x' });
+            return JSON.parse(text) as Record<string, unknown>;
+        };
+
+        it('10 карточек программ с полными details и фасетами помещаются в 12 000 без усечения', async () => {
+            const out = await run(10, 12_000);
+            expect(out.truncated).toBeUndefined();
+            expect(out.results).toHaveLength(10);
+            expect((out.results as { details: unknown }[])[9].details).toBeDefined();
+        });
+
+        it('при превышении бюджета карточки отбрасываются с конца с пометкой', async () => {
+            const out = await run(10, 6000);
+            expect(out.truncated).toBe(true);
+            expect((out.results as unknown[]).length).toBeLessThan(10);
+            expect(out.shown).toBe((out.results as unknown[]).length);
+        });
+    });
+
+    describe('get_details', () => {
+        const record = (sections: Record<string, unknown>): unknown => ({
+            entity: 'program',
+            id: 'ПРГ-0001',
+            sections,
+        });
+
+        it("принимает fields: 'all' и передаёт в use case", async () => {
+            let received: unknown;
+            const out = await tools(
+                {},
+                {
+                    execute: (input) => {
+                        received = input;
+                        return Promise.resolve({
+                            records: [record({ overview: { title: 'A' } })] as never,
+                            notFound: [],
+                        });
+                    },
+                },
+            ).get_details.invoke({ entity: 'program', ids: ['ПРГ-0001'], fields: 'all' });
+            expect(received).toMatchObject({ fields: 'all' });
+            expect(out).toContain('ПРГ-0001');
+        });
+
+        it('принимает список разделов, в том числе новые', async () => {
+            const out = await tools(
+                {},
+                {
+                    execute: () =>
+                        Promise.resolve({
+                            records: [record({ overview: {}, goals: 'цели' })] as never,
+                            notFound: [],
+                        }),
+                },
+            ).get_details.invoke({
+                entity: 'program',
+                ids: ['ПРГ-0001'],
+                fields: ['goals', 'freshman_kit'],
+            });
+            expect(out).toContain('цели');
+        });
+
+        it('пустой список и лишние элементы отклоняются текстом', async () => {
+            const t = tools({}, {});
+            const empty = await t.get_details.invoke({
+                entity: 'program',
+                ids: ['ПРГ-0001'],
+                fields: [],
+            });
+            expect(empty).toContain('Неверный вход');
+            const bad = await t.get_details.invoke({
+                entity: 'program',
+                ids: ['ПРГ-0001'],
+                fields: 'some',
+            });
+            expect(bad).toContain('Неверный вход');
+        });
+
+        it("ошибка 'all' с двумя id возвращается текстом", async () => {
+            const out = await tools(
+                {},
+                { execute: () => Promise.reject(new DetailsAllMultipleIdsError(2)) },
+            ).get_details.invoke({
+                entity: 'program',
+                ids: ['ПРГ-0001', 'ПРГ-0002'],
+                fields: 'all',
+            });
+            expect(out).toContain('одной записи');
+        });
+
+        it("бюджет 'all' 20 000: большой ответ не усекается 12 000, overview и prices целы", async () => {
+            const big = 'я'.repeat(14_000);
+            const execute = (): Promise<never> =>
+                Promise.resolve({
+                    records: [record({ overview: { title: 'A' }, prices: [{ a: 1 }], about: big })],
+                    notFound: [],
+                } as never);
+            const all = await tools({}, { execute }).get_details.invoke({
+                entity: 'program',
+                ids: ['ПРГ-0001'],
+                fields: 'all',
+            });
+            expect(all).not.toContain('truncated');
+            const some = await tools({}, { execute }).get_details.invoke({
+                entity: 'program',
+                ids: ['ПРГ-0001'],
+                fields: ['about'],
+            });
+            expect(some).toContain('truncated');
+        });
+
+        it("длинный ответ 'all' усекается с пометкой, overview и prices целы", async () => {
+            const execute = (): Promise<never> =>
+                Promise.resolve({
+                    records: [
+                        record({
+                            overview: { title: 'A' },
+                            prices: [{ a: 1 }],
+                            about: 'я'.repeat(30_000),
+                        }),
+                    ],
+                    notFound: [],
+                } as never);
+            const out = await tools({}, { execute }).get_details.invoke({
+                entity: 'program',
+                ids: ['ПРГ-0001'],
+                fields: 'all',
+            });
+            expect(out.length).toBeLessThanOrEqual(20_000);
+            expect(out).toContain('усечено');
+            expect(out).toContain('"title":"A"');
+        });
     });
 });

@@ -24,6 +24,9 @@ export interface ProgramFixture {
     readonly organisation?: string | null;
     readonly governmentSupport?: boolean;
     readonly directionCode?: string | null;
+    readonly specialization?: string | null;
+    readonly qualificationDiploma?: string | null;
+    readonly notes?: string | null;
 }
 
 export interface ProgramOfferFixture {
@@ -31,6 +34,8 @@ export interface ProgramOfferFixture {
     readonly format: string;
     /** Код базы (grade9/grade11/spo/vo) или null. */
     readonly base?: string | null;
+    readonly duration?: string | null;
+    readonly notes?: string | null;
     readonly firstYear?: number | null;
     readonly firstYearGuarantee?: number | null;
     readonly nextYears?: number | null;
@@ -85,8 +90,10 @@ export class CatalogSearchFixtures {
         const orgId = await this.organisationId(fixture.organisation);
         await this.client.query(
             `INSERT INTO programs (id, source_id, organization_id, program_level_id, has_government_support,
-                                   direction, profile, direction_code)
-             VALUES ($1, $2, $3, (SELECT id FROM program_levels WHERE code = $4), $5, $6, $7, $8)`,
+                                   direction, profile, direction_code, specialization,
+                                   qualification_diploma, notes)
+             VALUES ($1, $2, $3, (SELECT id FROM program_levels WHERE code = $4), $5, $6, $7, $8,
+                     $9, $10, $11)`,
             [
                 id,
                 fixture.sourceId === undefined ? `ПРГ-${id.slice(0, 8)}` : fixture.sourceId,
@@ -96,6 +103,9 @@ export class CatalogSearchFixtures {
                 fixture.direction ?? 'Дизайн',
                 fixture.profile ?? null,
                 fixture.directionCode ?? null,
+                fixture.specialization ?? null,
+                fixture.qualificationDiploma ?? null,
+                fixture.notes ?? null,
             ],
         );
         return id;
@@ -104,10 +114,17 @@ export class CatalogSearchFixtures {
     async programOffer(programId: string, fixture: ProgramOfferFixture): Promise<string> {
         const id = randomUUID();
         await this.client.query(
-            `INSERT INTO program_offers (id, program_id, study_format_id, admission_base_id)
+            `INSERT INTO program_offers (id, program_id, study_format_id, admission_base_id, duration, notes)
              VALUES ($1, $2, (SELECT id FROM study_formats WHERE code = $3),
-                     (SELECT id FROM admission_bases WHERE code = $4))`,
-            [id, programId, fixture.format, fixture.base ?? null],
+                     (SELECT id FROM admission_bases WHERE code = $4), $5, $6)`,
+            [
+                id,
+                programId,
+                fixture.format,
+                fixture.base ?? null,
+                fixture.duration ?? null,
+                fixture.notes ?? null,
+            ],
         );
         const prices: [string, string, number | null | undefined][] = [
             ['first_year', 'standard', fixture.firstYear],

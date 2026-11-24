@@ -13,6 +13,7 @@ function wrap(Icon: ComponentType<LucideProps>): ComponentType<LucideProps> {
 }
 
 export const Bell = wrap(lucide.Bell)
+export const BadgeCheck = wrap(lucide.BadgeCheck)
 export const Check = wrap(lucide.Check)
 export const ChevronLeft = wrap(lucide.ChevronLeft)
 export const ChevronRight = wrap(lucide.ChevronRight)

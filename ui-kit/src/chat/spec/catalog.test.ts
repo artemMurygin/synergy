@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { SPEC_EXAMPLE, SPEC_RULES, buildSpecWidgetsPrompt, catalog } from './catalog'
+import { SPEC_EXAMPLE, SPEC_RULES, buildSpecWidgetsPrompt, catalog, trimGenericPrompt } from './catalog'
 
 const list = {
   title: 'Программы',
@@ -67,6 +67,32 @@ describe('catalog ProgramList', () => {
   })
 })
 
+describe('catalog extra fields', () => {
+  it('accepts group, boolean cells and the flag format', () => {
+    const data = {
+      columns: [{ key: 'gov', label: 'Господдержка', format: 'flag' }],
+      rows: [{ title: 'A', group: 'Бакалавриат', values: { gov: true } }, { title: 'B', values: { gov: false } }],
+    }
+    expect(catalog.validateProps('ProgramList', data)).toEqual([])
+  })
+
+  it('rejects a wrong type of group or cell', () => {
+    const columns = [{ key: 'a', label: 'A' }]
+    expect(catalog.validateProps('ProgramList', { columns, rows: [{ title: 'A', group: 5 }] }).length).toBeGreaterThan(0)
+    expect(catalog.validateProps('ProgramList', { columns, rows: [{ title: 'A', values: { a: {} } }] }).length).toBeGreaterThan(0)
+  })
+
+  it('accepts a card with a flag field and section text, rejects a non-string text', () => {
+    const card = {
+      title: 'T',
+      fields: [{ label: 'Господдержка', value: true, format: 'flag' }],
+      sections: [{ title: 'Цели', text: 'Текст' }, { title: 'Условия', fields: [] }],
+    }
+    expect(catalog.validateProps('ProgramCard', card)).toEqual([])
+    expect(catalog.validateProps('ProgramCard', { ...card, sections: [{ title: 'Цели', text: 5 }] }).length).toBeGreaterThan(0)
+  })
+})
+
 describe('catalog ProgramCard', () => {
   it('accepts a valid card', () => {
     const card = {
@@ -105,5 +131,67 @@ describe('buildSpecWidgetsPrompt', () => {
     for (const word of ['Table', 'Stack', 'Heading']) {
       expect(prompt).not.toContain(word)
     }
+  })
+})
+
+describe('buildSpecWidgetsPrompt: только каталог', () => {
+  it('нет разделов про state, вычисления и repeat', () => {
+    const prompt = buildSpecWidgetsPrompt()
+    expect(prompt).not.toContain('## Actions')
+    expect(prompt).not.toContain('## Expressions')
+    expect(prompt).not.toContain('## Visibility and repetition')
+    expect(prompt).not.toContain('$state')
+    expect(prompt).not.toContain('$calc')
+    expect(prompt).not.toContain('$repeat')
+    expect(prompt).not.toContain('$item')
+  })
+})
+
+describe('buildSpecWidgetsPrompt: сокращение протокола', () => {
+  it('нет упоминаний state, repeat, on, watch, visible; Components, Rules, Example на месте', () => {
+    const prompt = buildSpecWidgetsPrompt()
+    expect(prompt).not.toContain('$calc')
+    expect(prompt).not.toMatch(/"state"|"repeat"|"visible"|"watch"|"on"\?|`\/state/)
+    expect(prompt).not.toMatch(/repeat\?|\$repeat|\bwatch\b|\bvisible\?/)
+    expect(prompt).toContain('## Components')
+    expect(prompt).toContain('## Rules')
+    expect(prompt).toContain('## Example')
+  })
+
+  it('trimGenericPrompt бросает ошибку, если заголовка нет', () => {
+    expect(() => trimGenericPrompt('## Components\nx\n')).toThrow(/## Actions/)
+    expect(() => trimGenericPrompt('## Actions\na\n\n## Expressions\nb\n')).toThrow(/Visibility/)
+  })
+
+  it('trimGenericPrompt вырезает раздел целиком и оставляет соседние', () => {
+    const text = '## A\n1\n\n## Actions\na\n\n## Expressions\nb\n\n## Visibility and repetition\nc\n\n## Rules\nr\n'
+    const out = trimGenericPrompt(text)
+    expect(out).toBe('## A\n1\n\n## Rules\nr\n')
+  })
+})
+
+describe('SPEC_RULES: поля программ', () => {
+  const all = SPEC_RULES.join('\n')
+  it('содержит правила про обязательный ProgramList, group, пустые, flag и ProgramCard', () => {
+    expect(all).toMatch(/two or more programs or courses.*ProgramList block is required/s)
+    expect(all).toContain('group')
+    expect(all).toContain('«Курсы»')
+    expect(all).not.toContain('Courses')
+    expect(all).toMatch(/never write empty/i)
+    expect(all).toContain('flag')
+    expect(all).toContain('Данных карточки')
+    expect(all).toMatch(/course.*ProgramCard/s)
+  })
+  it('правило про адреса: полностью, без изменений, без markdown', () => {
+    expect(all).toMatch(/addresses.*in full.*unchanged/s)
+    expect(all).toMatch(/no markdown/i)
+    expect(all).toContain('ProgramCard')
+  })
+  it('нет правила про основные поля (organization, form, duration, start)', () => {
+    expect(all).not.toContain('organization, form, duration, start')
+  })
+  it('пример содержит group у строк', () => {
+    const line = SPEC_EXAMPLE.split('\n').find((l) => l.includes('"type":"ProgramList"')) ?? ''
+    expect(line.match(/"group":/g)?.length).toBe(2)
   })
 })

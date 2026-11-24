@@ -21,7 +21,8 @@ export const VARIANTS_CTE = sql.fragment`
     variants AS (
         SELECT 'program'::text AS kind, po.program_id AS owner_id, po.id AS offer_id,
                sf.id AS format_id, sf.code AS format_code, sf.name AS format_name,
-               ab.code AS base_code, NULL::int AS hours, fy.amount::float8 AS price
+               ab.code AS base_code, NULL::int AS hours, fy.amount::float8 AS price,
+               po.duration AS duration, ab.name AS base_name, po.notes AS offer_notes
         FROM program_offers po
         JOIN study_formats sf ON sf.id = po.study_format_id
         LEFT JOIN admission_bases ab ON ab.id = po.admission_base_id
@@ -30,7 +31,8 @@ export const VARIANTS_CTE = sql.fragment`
         UNION ALL
         SELECT 'course'::text, co.course_id, co.id,
                sf.id, sf.code, sf.name,
-               NULL::text, co.hours, coalesce(cf.amount, cl.amount)::float8
+               NULL::text, co.hours, coalesce(cf.amount, cl.amount)::float8,
+               NULL::text, NULL::text, NULL::text
         FROM course_offers co
         LEFT JOIN study_formats sf ON sf.id = co.study_format_id
         LEFT JOIN course_prices cf ON cf.course_offer_id = co.id AND cf.kind = 'full'
@@ -78,7 +80,10 @@ export function matchedCte(flags: VariantFlags): Fragment {
     matched AS (
         SELECT v.kind, v.owner_id,
                min(v.price) AS min_price, max(v.price) AS max_price, min(v.hours) AS min_hours,
-               array_agg(DISTINCT v.format_name) FILTER (WHERE v.format_name IS NOT NULL) AS formats
+               array_agg(DISTINCT v.format_name) FILTER (WHERE v.format_name IS NOT NULL) AS formats,
+               array_agg(DISTINCT nullif(btrim(v.duration), '')) AS durations,
+               array_agg(DISTINCT nullif(btrim(v.base_name), '')) AS base_names,
+               array_agg(DISTINCT nullif(btrim(v.offer_notes), '')) AS offer_notes_list
         FROM variants v
         WHERE ${flags.format} AND ${flags.base} AND ${flags.price}
         GROUP BY v.kind, v.owner_id

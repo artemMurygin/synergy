@@ -101,6 +101,16 @@ export class InvalidDetailsSectionError extends Error {
     }
 }
 
+/** Режим «все разделы» запрошен для нескольких записей; текст предназначен модели агента. */
+export class DetailsAllMultipleIdsError extends Error {
+    constructor(readonly idsCount: number) {
+        super(
+            `fields="all" (все разделы) допустимы только для одной записи, передано id: ${String(idsCount)}. Запросите записи по одной или перечислите нужные разделы списком.`,
+        );
+        this.name = 'DetailsAllMultipleIdsError';
+    }
+}
+
 /** Идентификатор относится к другой сущности, чем заданная в запросе деталей. */
 export class CatalogIdEntityMismatchError extends Error {
     constructor(

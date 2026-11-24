@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 import { ThreadActionsContext, type ThreadActions } from '../thread-context'
 import { RuntimeHarness } from '../test-helpers'
-import { DetailsButton } from './DetailsButton'
+import { DetailsButton, detailsMessage } from './DetailsButton'
 
 const received: string[] = []
 let release: (() => void) | null = null
@@ -37,7 +37,23 @@ function setup(props: { title: string; id?: string }, actions: Partial<ThreadAct
   return button
 }
 
+describe('detailsMessage', () => {
+  it('asks about a course for a КРС- id and about a program otherwise', () => {
+    expect(detailsMessage('Excel', 'КРС-0012')).toBe('Расскажи подробнее о курсе «Excel» (КРС-0012)')
+    expect(detailsMessage('Менеджмент', 'БАК-1')).toBe('Расскажи подробнее о программе «Менеджмент» (БАК-1)')
+    expect(detailsMessage('Менеджмент')).toBe('Расскажи подробнее о программе «Менеджмент»')
+  })
+})
+
 describe('DetailsButton', () => {
+  it('names the button after a course or a program', () => {
+    expect(setup({ title: 'Excel', id: 'КРС-1' }).getAttribute('aria-label')).toBe('Подробнее о курсе «Excel»')
+  })
+
+  it('names the button after a program', () => {
+    expect(setup({ title: 'Менеджмент', id: 'БАК-1' }).getAttribute('aria-label')).toBe('Подробнее о программе «Менеджмент»')
+  })
+
   it('has an accessible name with the program title', () => {
     const button = setup({ title: 'Менеджмент', id: 'БАК-1' })
     expect(button.getAttribute('aria-label')).toContain('Менеджмент')

@@ -13,6 +13,7 @@
 Фильтры: общие `format_group[]` (`distance|offline|part_time|evening_weekend`), `organisation[]`, `price_max` (руб); только программы `level[]`, `admission_base[]` (`grade9|grade11|spo|vo`), `government_support`; только курсы `course_kind[]`. Значения внутри фильтра — ИЛИ, разные фильтры — И; `format_group`, `admission_base` и `price_max` выполняются одним вариантом. Нужен `query` или фильтр. Фильтры программ и курсов одновременно или противоречащие `kind` — ошибка; при `kind=any` и фильтре одного типа ищется один тип, в ответе `skipped_kind`.
 
 Ответ (`SearchOutcome`):
+
 - `results[]` — карточки: `kind`, `source_id`, `title`, `subtitle`, организация, формы подходящих вариантов, цена min/max с пояснением («в год, первый год» / «за курс»), `why` (до 160 символов). Без полного summary и внутреннего id.
 - `total`; `facets` (тип, уровень, группа форматов, организация, вид курса; до 10 значений);
 - `relax_hints?` (при `total < 3`): `without_filter`, `unknown_values`;

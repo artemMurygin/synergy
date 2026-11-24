@@ -1,3 +1,5 @@
+import { DetailsAllMultipleIdsError, InvalidDetailsSectionError } from '../errors';
+
 export const PROGRAM_DETAILS_SECTIONS = [
     'overview',
     'prices',
@@ -13,6 +15,10 @@ export const PROGRAM_DETAILS_SECTIONS = [
     'graduation',
     'facilities',
     'extra',
+    'goals',
+    'teaching_career',
+    'academic_degree',
+    'freshman_kit',
     'qualification',
     'documents',
 ] as const;
@@ -42,4 +48,31 @@ export type DetailsSection = ProgramDetailsSection | CourseDetailsSection;
 
 export function sectionsOf(entity: DetailsEntity): readonly DetailsSection[] {
     return entity === 'program' ? PROGRAM_DETAILS_SECTIONS : COURSE_DETAILS_SECTIONS;
+}
+
+/** Поле `fields` запроса деталей: `'all'` (все разделы одной записи) или явный список. */
+export type DetailsFields = 'all' | readonly DetailsSection[];
+
+export interface ResolvedDetailsSections {
+    /** Разделы в порядке выдачи; `overview` всегда первый. */
+    readonly sections: readonly DetailsSection[];
+    /** Пустые разделы опускаются (режим `'all'`), иначе в них «нет данных». */
+    readonly omitEmpty: boolean;
+}
+
+export function resolveDetailsSections(
+    entity: DetailsEntity,
+    fields: DetailsFields,
+    idsCount: number,
+): ResolvedDetailsSections {
+    const allowed = sectionsOf(entity);
+    if (fields === 'all') {
+        if (idsCount > 1) throw new DetailsAllMultipleIdsError(idsCount);
+        return { sections: allowed, omitEmpty: true };
+    }
+    const invalid = fields.filter((field) => !allowed.includes(field));
+    if (invalid.length > 0) throw new InvalidDetailsSectionError(entity, invalid, allowed);
+    const sections: DetailsSection[] = ['overview'];
+    for (const field of fields) if (!sections.includes(field)) sections.push(field);
+    return { sections, omitEmpty: false };
 }

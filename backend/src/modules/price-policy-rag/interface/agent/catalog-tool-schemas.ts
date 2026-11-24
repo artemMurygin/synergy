@@ -6,7 +6,11 @@ import {
     PROGRAM_DETAILS_SECTIONS,
     type DetailsSection,
 } from '../../domain/details/details-sections';
-import { CatalogIdEntityMismatchError, InvalidDetailsSectionError } from '../../domain/errors';
+import {
+    CatalogIdEntityMismatchError,
+    DetailsAllMultipleIdsError,
+    InvalidDetailsSectionError,
+} from '../../domain/errors';
 import { CatalogFilterError } from '../../domain/search/catalog-filter';
 import { FORMAT_GROUP_CODES } from '../../domain/search/format-groups';
 import type { SearchCatalogInput } from '../../application/use-cases/search-catalog.use-case';
@@ -52,7 +56,10 @@ export const SearchCatalogToolInput = z.strictObject({
 export const GetDetailsToolInput = z.strictObject({
     entity: z.enum(['program', 'course']),
     ids: z.array(z.string().min(1).max(40)).min(1).max(DETAILS_IDS_MAX),
-    fields: z.array(z.enum(ALL_DETAILS_SECTIONS)).min(1).max(DETAILS_FIELDS_MAX),
+    fields: z.union([
+        z.literal('all'),
+        z.array(z.enum(ALL_DETAILS_SECTIONS)).min(1).max(DETAILS_FIELDS_MAX),
+    ]),
 });
 
 export type SearchCatalogToolInputType = z.infer<typeof SearchCatalogToolInput>;
@@ -106,14 +113,19 @@ function loosen(node: unknown): unknown {
     const source = node as Json;
     const out: Json = {};
     for (const [key, value] of Object.entries(source)) {
-        if (VALIDATION_KEYWORDS.has(key) || key === 'enum') continue;
+        if (VALIDATION_KEYWORDS.has(key) || key === 'enum' || key === 'const') continue;
         out[key] =
             key === 'properties'
                 ? Object.fromEntries(Object.entries(value as Json).map(([k, v]) => [k, loosen(v)]))
                 : loosen(value);
     }
-    if (Array.isArray(source.enum)) {
-        const hint = `Допустимо: ${source.enum.map(String).join(', ')}`;
+    const allowedValues: unknown[] | undefined = Array.isArray(source.enum)
+        ? source.enum
+        : 'const' in source
+          ? [source.const]
+          : undefined;
+    if (allowedValues) {
+        const hint = `Допустимо: ${allowedValues.map(String).join(', ')}`;
         out.description =
             typeof out.description === 'string' ? `${out.description}. ${hint}` : hint;
     }
@@ -156,11 +168,12 @@ const pathLabel = (path: readonly PropertyKey[]): string =>
 
 /** Ошибка zod -> текст для модели: поле, что не так, что допустимо. */
 export function formatValidationError(error: z.ZodError, schema: z.ZodType): string {
-    const lines = error.issues.map((issue) => {
-        const where = pathLabel(issue.path);
+    const describe = (issue: z.core.$ZodIssue, base: readonly PropertyKey[]): string => {
+        const path = [...base, ...issue.path];
+        const where = pathLabel(path);
         switch (issue.code) {
             case 'unrecognized_keys': {
-                const allowed = allowedKeysAt(schema, issue.path);
+                const allowed = allowedKeysAt(schema, path);
                 const hint = allowed ? ` Допустимые поля: ${allowed.join(', ')}.` : '';
                 return `${where}: лишнее поле ${issue.keys.map((k) => `«${k}»`).join(', ')}.${hint}`;
             }
@@ -172,15 +185,20 @@ export function formatValidationError(error: z.ZodError, schema: z.ZodType): str
                 return `${where}: слишком большое значение или длина, максимум ${String(issue.maximum)}.`;
             case 'too_small':
                 return `${where}: слишком маленькое значение или длина, минимум ${String(issue.minimum)}.`;
+            case 'invalid_union':
+                return issue.errors
+                    .flat()
+                    .map((nested) => describe(nested, path))
+                    .join(' ');
             case 'custom':
             case 'invalid_element':
             case 'invalid_format':
             case 'invalid_key':
-            case 'invalid_union':
             case 'not_multiple_of':
                 return `${where}: ${issue.message}.`;
         }
-    });
+    };
+    const lines = error.issues.map((issue) => describe(issue, []));
     return `Неверный вход инструмента. ${lines.join(' ')}`;
 }
 
@@ -189,6 +207,7 @@ export function describeDomainError(error: unknown): string | null {
     if (
         error instanceof CatalogFilterError ||
         error instanceof InvalidDetailsSectionError ||
+        error instanceof DetailsAllMultipleIdsError ||
         error instanceof CatalogIdFormatError ||
         error instanceof CatalogIdEntityMismatchError
     ) {

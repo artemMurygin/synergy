@@ -522,6 +522,71 @@ describe.skipIf(adminUrl === undefined)('CatalogSearchQuery', () => {
             });
         });
 
+        it('loadCards: details программы - сырые поля и агрегаты только подходящих вариантов', async () => {
+            const p = await fx.program({
+                sourceId: 'ПРГ-0300',
+                direction: 'Дизайн',
+                level: 'БАК',
+                directionCode: '54.03.01',
+                organisation: 'Синергия',
+                governmentSupport: true,
+                specialization: '   ',
+                qualificationDiploma: 'Дизайнер',
+                notes: 'Примечание программы',
+            });
+            await fx.programOffer(p, {
+                format: 'distance',
+                base: 'grade11',
+                duration: '4 года',
+                notes: 'Скидка',
+                firstYear: 100000,
+            });
+            await fx.programOffer(p, {
+                format: 'distance',
+                base: 'vo',
+                duration: '3 года',
+                firstYear: 110000,
+            });
+            // заочный вариант - вне фильтра «очно»
+            await fx.programOffer(p, {
+                format: 'pko',
+                base: 'spo',
+                duration: '5 лет',
+                notes: 'Только заочно',
+                firstYear: 90000,
+            });
+            const c = await fx.course({ sourceId: 'КРС-0300', name: 'Курс' });
+            await fx.courseOffer(c, { format: 'course_online', hours: 10, lumpSum: 1000 });
+
+            const [card, course] = await query.loadCards(
+                [
+                    { kind: 'program', id: p },
+                    { kind: 'course', id: c },
+                ],
+                filterOf('any', { formatGroup: ['distance'] }),
+            );
+            expect(card.details).toMatchObject({
+                level: 'Бакалавриат',
+                governmentSupport: true,
+                direction: 'Дизайн',
+                directionCode: '54.03.01',
+                qualificationDiploma: 'Дизайнер',
+                notes: 'Примечание программы',
+            });
+            expect([...(card.details?.durations ?? [])].sort()).toEqual(['3 года', '4 года']);
+            expect(card.details?.admissionBases).toHaveLength(2);
+            expect((card.details?.offerNotes ?? []).filter((n) => n !== null)).toEqual(['Скидка']);
+            expect(card.details?.specialization?.trim()).toBe('');
+            expect(course.details).toBeUndefined();
+
+            const [all] = await query.loadCards(
+                [{ kind: 'program', id: p }],
+                filterOf('program', {}, 'q'),
+            );
+            expect(all.details?.durations).toHaveLength(3);
+            expect(all.details?.admissionBases).toHaveLength(3);
+        });
+
         it('loadCards: пустой список и запись без source_id', async () => {
             expect(await query.loadCards([], filterOf('any', {}, 'q'))).toEqual([]);
             const p = await fx.program({ sourceId: null });

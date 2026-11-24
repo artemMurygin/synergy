@@ -20,8 +20,8 @@ export function AppFrame({ nav, header, body, sections, activeSection, onSection
     return (
       <div className="flex h-full min-h-0 flex-col bg-surface [--tab-bar-inset:72px]">
         {header}
-        {/* Таб-бар плавает поверх содержимого: прокручиваемые области получают нижний отступ на его высоту. */}
-        <div className="flex min-h-0 flex-1 flex-col [&_.overflow-y-auto]:pb-(--tab-bar-inset)">{body}</div>
+        {/* Таб-бар плавает поверх содержимого: прокручиваемые области получают нижний отступ на его высоту (кроме областей внутри диалога). */}
+        <div className="flex min-h-0 flex-1 flex-col [&_.overflow-y-auto:not([role=dialog]_*)]:pb-(--tab-bar-inset)">{body}</div>
         <TabBar items={sections} active={activeSection} onSelect={onSectionChange} />
       </div>
     )
