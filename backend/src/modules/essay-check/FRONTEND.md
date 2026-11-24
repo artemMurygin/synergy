@@ -150,4 +150,20 @@ interface EssayCheck {
 ## CORS
 
 - Origin сайта должен быть в списке разрешённых на backend. Список доменов, включая тестовые, нужно передать команде backend.
-- Для CORS открыт только `Retry-After`. `Content-Disposition` из JS не читается, поэтому PDF лучше отдавать обычной ссылкой.
+- Cookies и `Authorization` не нужны, `credentials` не требуется.
+
+### Заголовки ответа, доступные из JS
+
+API и сайт на разных origin. Поэтому скрипту видны только CORS-safelisted заголовки ответа (`Content-Type`, `Content-Length` и др.) и те, что перечислены в `Access-Control-Expose-Headers`. Сейчас там только `Retry-After`.
+
+| Заголовок | Где приходит | Доступен из JS |
+|---|---|---|
+| `Retry-After` | `429` на `POST /essay-checks` | да; то же значение продублировано в теле, поле `retryAfterSeconds` |
+| `Content-Type` | все ответы | да (safelisted) |
+| `Content-Disposition` | `GET /essay-checks/{id}/report.pdf` | нет |
+
+### Скачивание PDF
+
+- **Навигация (рекомендуется).** Ссылка `<a href="{API_URL}{reportUrl}">` или `window.location`. Браузер скачивает файл сам, CORS не участвует, имя файла берётся из `Content-Disposition` (`essay-check-YYYY-MM-DD.pdf`). Атрибут `download` у cross-origin ссылки браузеры игнорируют, но он и не нужен: сервер уже отдаёт `attachment`.
+- **`fetch` + Blob.** Тело PDF доступно, а `response.headers.get('Content-Disposition')` вернёт `null`. Имя файла придётся задать на клиенте, например `essay-check-${new Date().toISOString().slice(0, 10)}.pdf`. Этот вариант нужен, если требуется свой индикатор загрузки или обработка `409`/`404` без перехода со страницы.
+- Если имя файла нужно читать именно из заголовка, backend может добавить `Content-Disposition` в `Access-Control-Expose-Headers`. Об этом нужно попросить команду backend; контракт API от этого не меняется.
