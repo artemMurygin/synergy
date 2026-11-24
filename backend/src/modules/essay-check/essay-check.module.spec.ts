@@ -41,7 +41,7 @@ const values: Record<string, unknown> = {
     REDIS_HOST: '127.0.0.1',
     REDIS_PORT: 6399,
     REDIS_DB: 0,
-    ESSAY_CHECK_MODEL: 'anthropic/claude-sonnet-5.5',
+    ESSAY_CHECK_MODEL: 'anthropic/claude-sonnet-4.5',
     ESSAY_CHECK_LLM_TIMEOUT_SEC: 90,
     ESSAY_CHECK_MAX_FILE_MB: 10,
     ESSAY_CHECK_RATE_LIMIT: 5,
@@ -135,7 +135,7 @@ describe('EssayCheckModule', () => {
         expect(app.get(ESSAY_TEXT_EXTRACTOR)).toBeDefined();
         expect(app.get(ESSAY_REPORT_RENDERER)).toBeDefined();
         expect(app.get(ESSAY_CHECK_SETTINGS)).toEqual({
-            modelName: 'anthropic/claude-sonnet-5.5',
+            modelName: 'anthropic/claude-sonnet-4.5',
             llmTimeoutMs: 90_000,
             maxFileBytes: 10 * 1024 * 1024,
             rateLimit: 5,

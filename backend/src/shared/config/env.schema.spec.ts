@@ -661,7 +661,7 @@ describe('validateEnv essay-check settings', () => {
     it('uses ESSAY_CHECK_* defaults from design', () => {
         const env = validateEnv(REQUIRED_ENV);
 
-        expect(env.ESSAY_CHECK_MODEL).toBe('anthropic/claude-sonnet-5.5');
+        expect(env.ESSAY_CHECK_MODEL).toBe('anthropic/claude-sonnet-4.5');
         expect(env.ESSAY_CHECK_LLM_TIMEOUT_SEC).toBe(90);
         expect(env.ESSAY_CHECK_MAX_FILE_MB).toBe(10);
         expect(env.ESSAY_CHECK_RATE_LIMIT).toBe(5);

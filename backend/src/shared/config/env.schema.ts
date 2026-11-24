@@ -193,7 +193,7 @@ export const envSchema = z
         VOICE_TRANSCRIPTION_MAX_PER_MINUTE: positiveInt(20),
 
         // Проверка итогового сочинения (synergy.ru): модель OpenRouter, таймаут LLM, лимиты и сроки
-        ESSAY_CHECK_MODEL: z.string().min(1).default('anthropic/claude-sonnet-5.5'),
+        ESSAY_CHECK_MODEL: z.string().min(1).default('anthropic/claude-sonnet-4.5'),
         ESSAY_CHECK_LLM_TIMEOUT_SEC: positiveInt(90),
         ESSAY_CHECK_MAX_FILE_MB: positiveInt(10),
         // Запросов на IP в окне (фиксированное окно в Redis)
