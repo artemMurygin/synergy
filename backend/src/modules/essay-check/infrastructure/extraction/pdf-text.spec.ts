@@ -8,7 +8,9 @@ function buildPdf(pages: string[]): Promise<Buffer> {
         const doc = new PDFDocument();
         const chunks: Buffer[] = [];
         doc.on('data', (c: Buffer) => chunks.push(c));
-        doc.on('end', () => resolve(Buffer.concat(chunks)));
+        doc.on('end', () => {
+            resolve(Buffer.concat(chunks));
+        });
         doc.on('error', reject);
         pages.forEach((text, i) => {
             if (i > 0) doc.addPage();
@@ -40,8 +42,8 @@ describe('extractPdfText', () => {
     });
 
     it('невалидный PDF (InvalidPDFException) -> EssayFileUnreadableError', async () => {
-        await expect(extractPdfText(Buffer.from('%PDF-1.4 garbage garbage'))).rejects.toBeInstanceOf(
-            EssayFileUnreadableError,
-        );
+        await expect(
+            extractPdfText(Buffer.from('%PDF-1.4 garbage garbage')),
+        ).rejects.toBeInstanceOf(EssayFileUnreadableError);
     });
 });
