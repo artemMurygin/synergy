@@ -27,7 +27,7 @@ const result = await transcribeVoice.execute(clip);
 
 `Transcriber` отправляет `POST {OPENROUTER_BASE_URL}/chat/completions` с `input_audio` (base64). Это тот же вызов, что в бенчмарке. Настройки берутся из env:
 
-- `TRANSCRIPTION_MODEL`, по умолчанию `google/gemini-3.1-flash-lite`;
+- `voiceModel`, по умолчанию `google/gemini-3.1-flash-lite`;
 - `OPENROUTER_API_KEY`;
 - `OPENROUTER_BASE_URL`.
 
@@ -47,8 +47,8 @@ const result = await transcribeVoice.execute(clip);
 Запись встречи загружается через `POST /files` модуля `files`. Если файл получил `kind: recording`, расшифровка стартует сама:
 
 1. Подписчик outbox `StartMeetingTranscriptionOnFileUploaded` на `file.uploaded` создаёт строку `meeting_transcript` со статусом `pending` (вставка идемпотентна) и ставит job в очередь BullMQ `meeting-transcription` с `jobId = fileId` (дубль отбрасывается). Подписчик нетранзакционный: строка коммитится до постановки job'а, иначе воркер мог бы взять job раньше коммита.
-2. `MeetingTranscriptionProcessor` (`MEETING_TRANSCRIPTION_CONCURRENCY` записей параллельно) вызывает `TranscribeMeetingUseCase`: статус `processing`, поток записи через `OpenFileForProcessingUseCase`, расшифровка через `MeetingTranscriberPort`.
-3. В одной транзакции сохраняются сегменты (`TranscriptSegmentRepositoryPort.insertAll`), финальный статус и событие `meeting-transcript.completed` (или `meeting-transcript.failed`). Затем снимается удержание записи (`ReleaseFileHoldUseCase`), и она удаляется через `FILES_RECORDING_RETENTION_DAYS`. Расшифровка остаётся и после удаления записи.
+2. `MeetingTranscriptionProcessor` (`concurrency` записей параллельно) вызывает `TranscribeMeetingUseCase`: статус `processing`, поток записи через `OpenFileForProcessingUseCase`, расшифровка через `MeetingTranscriberPort`.
+3. В одной транзакции сохраняются сегменты (`TranscriptSegmentRepositoryPort.insertAll`), финальный статус и событие `meeting-transcript.completed` (или `meeting-transcript.failed`). Затем снимается удержание записи (`ReleaseFileHoldUseCase`), и она удаляется через `recordingRetentionDays (files.config.ts)`. Расшифровка остаётся и после удаления записи.
 
 ### API
 
@@ -94,8 +94,8 @@ Bearer-токен обязателен, Swagger: `/docs`, тег `transcripts`. 
 
 `ExtractMeetingTasksUseCase` берёт готовую расшифровку и ничего не сохраняет: задачи в системе создаёт модуль `tasks` по черновику списка (`ProposeTasksUseCase`, `CreateTasksFromDraftUseCase`), когда пользователь согласится. 404 — чужая, 409 — не `completed`, у `no_speech` — пустой список.
 
-- Реплики уходят в `TaskExtractorPort` строками `[seq] [чч:мм:сс] Имя: текст` вместе с датой встречи и участниками. Если оценка длины (около трёх символов на токен) больше `MEETING_TASKS_WINDOW_TOKENS`, расшифровка режется на окна по `MEETING_TASKS_WINDOW_MINUTES` минут с перекрытием 2 минуты, а результаты окон сливаются вторым вызовом (`merge`).
-- `TaskExtractor` — structured output (zod-схема, `functionCalling`), температура 0, промпт запрещает придумывать задачи. Модель — `MEETING_TASKS_EXTRACTION_MODEL`, по умолчанию `anthropic/claude-haiku-5.5`.
+- Реплики уходят в `TaskExtractorPort` строками `[seq] [чч:мм:сс] Имя: текст` вместе с датой встречи и участниками. Если оценка длины (около трёх символов на токен) больше `tasksWindowTokens`, расшифровка режется на окна по `tasksWindowMinutes` минут с перекрытием 2 минуты, а результаты окон сливаются вторым вызовом (`merge`).
+- `TaskExtractor` — structured output (zod-схема, `functionCalling`), температура 0, промпт запрещает придумывать задачи. Модель — `tasksModel`, по умолчанию `anthropic/claude-haiku-5.5`.
 - `EvidenceValidator` отбрасывает задачу без названия или без основания: `seq` должен быть в расшифровке, а нормализованная цитата (нижний регистр, «ё» → «е», без внешних кавычек и знаков) — входить в текст этого сегмента. Так выдуманные задачи не доходят до пользователя.
 - `MeetingDueDateResolver` переводит срок из речи («до пятницы», «20 ноября») в момент времени по Москве от даты загрузки записи, без названного времени — 18:00. Непонятный срок — `null`.
 - Исполнитель — упоминание из речи как есть (`assigneeMention`) или `null`; сопоставление с пользователями делает `tasks`.
@@ -128,44 +128,46 @@ Bearer-токен обязателен, Swagger: `/docs`, тег `transcripts`. 
 
 `WholeFileMeetingTranscriber`:
 
-- поток из S3 пишется во временную папку (`mkdtemp` в `os.tmpdir()`), `ffprobe` даёт длительность. Запись длиннее `MEETING_TRANSCRIPTION_MAX_DURATION_SEC` или сжатый файл больше `MEETING_TRANSCRIPTION_MAX_AUDIO_BYTES` дают `failed('too-long')` до обращения к провайдеру, нечитаемый файл — `failed('unsupported-media')`;
+- поток из S3 пишется во временную папку (`mkdtemp` в `os.tmpdir()`), `ffprobe` даёт длительность. Запись длиннее `maxDurationSec` или сжатый файл больше `maxAudioBytes` дают `failed('too-long')` до обращения к провайдеру, нечитаемый файл — `failed('unsupported-media')`;
 - `ffmpeg` один раз перекодирует всю дорожку в mono 16 кГц opus 32 кбит/с (видео отбрасывается), без нарезки;
-- один `POST {OPENROUTER_BASE_URL}/audio/transcriptions` (JSON, `input_audio` base64 `ogg`, `MEETING_TRANSCRIPTION_MODEL`, диаризация, слова), без повторной диаризации и без fallback на куски. Тайминги отсчитываются от начала всей записи;
+- один `POST {OPENROUTER_BASE_URL}/audio/transcriptions` (JSON, `input_audio` base64 `ogg`, `meetingModel`, диаризация, слова), без повторной диаризации и без fallback на куски. Тайминги отсчитываются от начала всей записи;
 - слова превращаются в сегменты по смене спикера, спикеры нумеруются по первому появлению;
 - временная папка удаляется всегда; нарезки на куски нет, её переменные окружения удалены;
 - слова без метки собеседника попадают в реплики «Нераспознан» (`speaker = 0`), не занимают номер и не входят в `speakerCount`.
 
 ### Сбои и повторы
 
-- Запрос: таймаут `MEETING_TRANSCRIPTION_STT_TIMEOUT_MS`, повторы только на уровне job'а. Сеть, 429, 5xx и таймаут — временные ошибки; если таймаут случился и на последней попытке, итог — `failed('timeout')`. 400, 401 и 403 — сбой конфигурации (модель, параметры или ключ; лог уровня error без значения ключа), тоже временные: файл к этому моменту уже проверен `ffprobe`/`ffmpeg`. 413 — `too-long`, 415/422 — `unsupported-media`, без повторов.
-- Job: `MEETING_TRANSCRIPTION_ATTEMPTS` попыток, backoff экспоненциальный от 30 с. Постоянная ошибка или последняя попытка дают `failed`, событие `meeting-transcript.failed` и снятие удержания. Постоянная ошибка не повторяется (`UnrecoverableError`).
-- Попытка ограничена дедлайном `MEETING_TRANSCRIPTION_JOB_TIMEOUT_MS` (2 ч): по нему прерываются `ffmpeg`, `ffprobe` и запросы к провайдеру, расшифровка сразу получает `failed('timeout')` без повторов.
+- Запрос: таймаут `sttTimeoutMs`, повторы только на уровне job'а. Сеть, 429, 5xx и таймаут — временные ошибки; если таймаут случился и на последней попытке, итог — `failed('timeout')`. 400, 401 и 403 — сбой конфигурации (модель, параметры или ключ; лог уровня error без значения ключа), тоже временные: файл к этому моменту уже проверен `ffprobe`/`ffmpeg`. 413 — `too-long`, 415/422 — `unsupported-media`, без повторов.
+- Job: `attempts` попыток, backoff экспоненциальный от 30 с. Постоянная ошибка или последняя попытка дают `failed`, событие `meeting-transcript.failed` и снятие удержания. Постоянная ошибка не повторяется (`UnrecoverableError`).
+- Попытка ограничена дедлайном `jobTimeoutMs` (2 ч): по нему прерываются `ffmpeg`, `ffprobe` и запросы к провайдеру, расшифровка сразу получает `failed('timeout')` без повторов.
 - Если job окончательно упал вне use case (ошибка БД при смене статуса, сбой сохранения, воркер упал и job завис сверх `maxStalledCount`), процессор переводит незавершённую расшифровку в `failed('provider-unavailable')` и снимает удержание (`FailMeetingTranscriptionUseCase`).
 - Если запись удалили, а расшифровка не завершена, подписчик на `file.deleted` закрывает её: `failed('timeout')`, если запись удалила очистка по максимуму удержания, и `failed('file-deleted')`, если её удалил владелец. Так расшифровка не остаётся в `pending` навсегда, а повтор отвечает 410, а не 409.
 - Финальный статус ставится только из незавершённого: job и `FailMeetingTranscriptionUseCase` читают расшифровку `SELECT … FOR UPDATE` в транзакции, и job сохраняет результат, только если расшифровка всё ещё в `processing` с номером его попытки. Иначе результат отбрасывается без второго события. Если job застал запись уже удалённой, расшифровка получает `failed('file-deleted')`.
-- Если удержание снять не удалось, расшифровка не теряется: запись удалится по максимуму удержания (`FILES_MAX_HOLD_DAYS` + 1 день).
+- Если удержание снять не удалось, расшифровка не теряется: запись удалится по максимуму удержания (`maxHoldDays (files.config.ts)` + 1 день).
 
-### Переменные окружения
+### Настройки и переменные окружения
 
-| Переменная                                  | По умолчанию                 | Назначение                                                                                                        |
+Параметры (`concurrency`, `attempts`, модели, таймауты, окна) — в `transcription.config.ts` (`TRANSCRIPTION_CONFIG`, без профильных различий); переменные `MEETING_TRANSCRIPTION_*`, `MEETING_TASKS_*` и `TRANSCRIPTION_MODEL` в env игнорируются. В env — только ключ и адрес OpenRouter.
+
+| Переменная / параметр                                  | По умолчанию                 | Назначение                                                                                                        |
 | ------------------------------------------- | ---------------------------- | ----------------------------------------------------------------------------------------------------------------- |
 | `OPENROUTER_API_KEY`, `OPENROUTER_BASE_URL` | —                            | Ключ и адрес OpenRouter: расшифровка встреч, голосовые Telegram, извлечение задач                                 |
-| `MEETING_TRANSCRIPTION_MODEL`               | `elevenlabs/scribe-v2`       | Модель STT OpenRouter с диаризацией                                                                               |
-| `MEETING_TRANSCRIPTION_STT_TIMEOUT_MS`      | `240000`                     | Таймаут HTTP-запроса на всю запись; не больше 290000 и дедлайна job'а                                             |
-| `MEETING_TRANSCRIPTION_MAX_AUDIO_BYTES`     | `18000000`                   | Предел размера сжатого файла; проверяется до отправки. В base64 с JSON укладывается в лимит тела OpenRouter 25 МБ |
-| `MEETING_TRANSCRIPTION_LANGUAGE`            | не задан                     | Код языка (например, `ru`); пусто — автоопределение                                                               |
-| `MEETING_TRANSCRIPTION_MAX_DURATION_SEC`    | `4500`                       | Максимум длительности записи (75 мин)                                                                             |
-| `MEETING_TRANSCRIPTION_ATTEMPTS`            | `3`                          | Попытки job'а                                                                                                     |
-| `MEETING_TRANSCRIPTION_CONCURRENCY`         | `2`                          | Записи, которые воркер обрабатывает параллельно                                                                   |
-| `MEETING_TRANSCRIPTION_JOB_TIMEOUT_MS`      | `7200000`                    | Дедлайн одной попытки; по истечении — `failed('timeout')`                                                         |
-| `MEETING_TASKS_EXTRACTION_MODEL`            | `anthropic/claude-haiku-5.5` | Модель извлечения задач                                                                                           |
-| `MEETING_TASKS_WINDOW_TOKENS`               | `60000`                      | Порог оценки токенов, после которого расшифровка режется на окна                                                  |
-| `MEETING_TASKS_WINDOW_MINUTES`              | `30`                         | Длина окна в минутах (перекрытие 2 минуты)                                                                        |
+| `meetingModel`               | `elevenlabs/scribe-v2`       | Модель STT OpenRouter с диаризацией                                                                               |
+| `sttTimeoutMs`      | `240000`                     | Таймаут HTTP-запроса на всю запись; не больше 290000 и дедлайна job'а                                             |
+| `maxAudioBytes`     | `18000000`                   | Предел размера сжатого файла; проверяется до отправки. В base64 с JSON укладывается в лимит тела OpenRouter 25 МБ |
+| `language`            | не задан                     | Код языка (например, `ru`); пусто — автоопределение                                                               |
+| `maxDurationSec`    | `4500`                       | Максимум длительности записи (75 мин)                                                                             |
+| `attempts`            | `3`                          | Попытки job'а                                                                                                     |
+| `concurrency`         | `2`                          | Записи, которые воркер обрабатывает параллельно                                                                   |
+| `jobTimeoutMs`      | `7200000`                    | Дедлайн одной попытки; по истечении — `failed('timeout')`                                                         |
+| `tasksModel`            | `anthropic/claude-haiku-5.5` | Модель извлечения задач                                                                                           |
+| `tasksWindowTokens`               | `60000`                      | Порог оценки токенов, после которого расшифровка режется на окна                                                  |
+| `tasksWindowMinutes`              | `30`                         | Длина окна в минутах (перекрытие 2 минуты)                                                                        |
 
 ### Требования к окружению
 
 - `ffmpeg` и `ffprobe` в образе: `Dockerfile.dev` ставит их через `apk add --no-cache ffmpeg` (прод-образу нужно то же). Если `ffprobe` нет, попытка получает временную ошибку, а после всех попыток запись получает `failed('provider-unavailable')`.
-- Свободное место во временной папке: около 2 × `FILES_MAX_RECORDING_MB` × `MEETING_TRANSCRIPTION_CONCURRENCY` (исходная запись плюс сжатая копия), при значениях по умолчанию — около 4 ГБ. Папка попытки удаляется в конце. Папки `meeting-transcription-*` старше суток (остались от упавшего процесса) удаляются при старте модуля.
+- Свободное место во временной папке: около 2 × `maxRecordingMb (files.config.ts)` × `concurrency` (исходная запись плюс сжатая копия), при значениях по умолчанию — около 4 ГБ. Папка попытки удаляется в конце. Папки `meeting-transcription-*` старше суток (остались от упавшего процесса) удаляются при старте модуля.
 - Reverse proxy перед бэкендом должен пропускать большие тела запросов: `client_max_body_size` у nginx не меньше лимита записи (см. `../files/README.md`).
 
 ### Куда уходят записи

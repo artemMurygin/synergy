@@ -14,7 +14,7 @@
 
 ### Хранение файлов
 
-Содержимое вложений лежит в S3 (локально MinIO из `docker-compose.yml`) — в том же бакете `S3_BUCKET`, что и файлы модуля `files`, под ключом `task-attachments/<storage_key>`; в `task_attachment.storage_key` хранится только UUID. Адаптер `ObjectStorageFileStorage` (порт `FileStorage`) работает через `ObjectStoragePort`, который экспортирует `FilesModule`: клиент S3, создание бакета при старте и потоковая загрузка с лимитом общие. Превышение `TASKS_MAX_FILE_SIZE_MB` даёт `AttachmentTooLargeError`, объекта не остаётся.
+Содержимое вложений лежит в S3 (локально MinIO из `docker-compose.yml`) — в том же бакете `S3_BUCKET`, что и файлы модуля `files`, под ключом `task-attachments/<storage_key>`; в `task_attachment.storage_key` хранится только UUID. Адаптер `ObjectStorageFileStorage` (порт `FileStorage`) работает через `ObjectStoragePort`, который экспортирует `FilesModule`: клиент S3, создание бакета при старте и потоковая загрузка с лимитом общие. Превышение `maxFileSizeMb` из `tasks.config.ts` даёт `AttachmentTooLargeError`, объекта не остаётся.
 
 Перенос файлов, сохранённых раньше на локальный диск (`./storage/tasks/<xx>/<uuid>`):
 
@@ -35,9 +35,9 @@ npm run tasks:attachments-to-s3 -- [--dir=./storage/tasks]
 
 Токен: JWT HS256, `aud: 'task-attachment'`, `sub` равен id вложения. Адаптер `JwtAttachmentDownloadToken` (порт `AttachmentDownloadTokenPort`) не зависит от модуля `files`. Токен файла чата (`aud: 'file-download'`) не подходит, даже при общем секрете.
 
-Настройки (`env.schema.ts`):
-- `FILES_DOWNLOAD_TOKEN_SECRET` (необязательная, не короче 32 символов). Без неё выдача ссылок выключена.
-- `FILES_DOWNLOAD_LINK_TTL_SEC` (по умолчанию 300).
+Настройки:
+- env `FILES_DOWNLOAD_TOKEN_SECRET` (необязательная, не короче 32 символов). Без неё выдача ссылок выключена.
+- `downloadLinkTtlSec` в `files.config.ts` (по умолчанию 300).
 
 Ошибки:
 

@@ -10,7 +10,7 @@
   - `infrastructure/` — адаптеры портов (`slonik-*.repository.ts`, клиенты внешних API).
   - `interface/` — HTTP (`interface/http/*.controller.ts`, `*.schemas.ts` на Zod), маппинг ошибок в статусы (`*-error-status.ts`).
   - `<module>.module.ts`, токены DI — `<module>.tokens.ts`.
-- `src/shared/` — общее: `ddd`, `errors`, `http`, `config` (`env.schema.ts` — все переменные окружения), `logger`, `queue`, `realtime`, `outbox`, `testing`, `people`, `client` (`ClientId` — клиент запроса, общий для `assistant` и `transcription`).
+- `src/shared/` — общее: `ddd`, `errors`, `http`, `config` (`env.schema.ts` — только секреты, URL и `NODE_ENV`; `defineModuleConfig`, `configProfile`; остальные настройки — в `<module>.config.ts` модулей), `logger`, `queue`, `realtime`, `outbox`, `testing`, `people`, `client` (`ClientId` — клиент запроса, общий для `assistant` и `transcription`).
 - `src/database/postgres` — Slonik-пул и мигратор; тесты миграций `*-migration.spec.ts`.
 - `db/migrations/NNN_<name>.sql` — SQL-миграции, применяются при старте по порядку. Новый номер = последний + 1 (`ls db/migrations | tail -1`).
 
@@ -116,12 +116,12 @@ Change `programs-catalog-search-agent`. Агент `catalog` (`mode='isolated'`)
 | Таблица | `synergy_essay_checks`, миграция `054_synergy_essay_checks.sql`; хранится только текст, не файл |
 | Очередь | BullMQ `essay-check`: job `check-essay` (2 попытки), cron `purge-essay-checks` |
 | Оценка | один вызов LLM (`OpenRouterEssayGrader`); объём, К5 и итог считает код (`domain/essay-evaluation.ts`); пороги — `domain/essay-rules.ts` |
-| Env | `ESSAY_CHECK_*` в `env.schema.ts` и `.env.example`; нужны `OPENROUTER_API_KEY`, Redis, для сайта — домен в `AUTH_ALLOWED_ORIGINS` |
+| Настройки | `essay-check.config.ts` (`ESSAY_CHECK_CONFIG`: лимиты, срок хранения, модель); env `ESSAY_CHECK_*` игнорируется. Из env нужны `OPENROUTER_API_KEY`, Redis, для сайта — домен в `AUTH_ALLOWED_ORIGINS` |
 
 - Сквозной тест: `npx vitest run src/modules/essay-check/essay-check.e2e.spec.ts` (фейковый грейдер, очередь in-process).
 - Откат: убрать `EssayCheckModule` из `AppModule`; `DROP TABLE synergy_essay_checks; DELETE FROM schema_migrations WHERE name LIKE '054%';`
 
 ## Прочее
 
-- Переменные окружения — только через `src/shared/config/env.schema.ts` и `.env.example`.
+- Переменные окружения (секреты, URL, `NODE_ENV`) — только через `src/shared/config/env.schema.ts` и `.env.example`; остальные настройки — `<module>.config.ts` с профилями `development`/`production`.
 - Сиды: `npm run seed:users`, `npm run seed:portal` (после первого старта, когда миграции применены).

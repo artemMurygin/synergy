@@ -382,7 +382,7 @@ describe.skipIf(adminUrl === undefined)('telegram flow (modules wired end to end
                     ignoreEnvVars: true,
                     load: [
                         () => ({
-                            NODE_ENV: 'test',
+                            NODE_ENV: 'production',
                             POSTGRES_URL: databaseUrl,
                             REDIS_HOST: redisOptions.host,
                             REDIS_PORT: redisOptions.port,
