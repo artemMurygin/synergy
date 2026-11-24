@@ -4,7 +4,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { AgentRunContext } from '../../../../../shared/agent-capability';
 import type { StoredFileView } from '../../../../files/application/stored-file-view';
 import { FileGoneError } from '../../../../files/domain/errors';
-import { MeetingTranscriptNotFoundError } from '../../application/errors';
+import {
+    MeetingTranscriptAccessDeniedError,
+    MeetingTranscriptNotFoundError,
+} from '../../application/errors';
 import type { MeetingTranscriptView } from '../../application/meeting-transcript-view';
 import {
     MeetingTranscriptNotRetryableError,
@@ -417,6 +420,54 @@ describe('meeting tools', () => {
             });
 
             expect(String(result.error)).toMatch(/не найдена/);
+        });
+    });
+
+    describe('access limits', () => {
+        it('says "unavailable" without data when renaming is not allowed by transcripts.update', async () => {
+            deps.renameSpeakers.execute.mockRejectedValue(
+                new MeetingTranscriptAccessDeniedError(FILE_ID),
+            );
+            const { rename_speakers } = toolsOf(ctx);
+
+            const result = await call(rename_speakers, {
+                fileId: FILE_ID,
+                assignments: [{ speaker: 1, name: 'Анна' }],
+            });
+
+            expect(result.renamed).toBe(false);
+            expect(String(result.error)).toMatch(/недоступн/);
+            expect(JSON.stringify(result)).not.toContain(FILE_ID);
+            expect(deps.documents.issueTranscript).not.toHaveBeenCalled();
+        });
+
+        it('says "unavailable" when a retry is not allowed', async () => {
+            deps.retryTranscription.execute.mockRejectedValue(
+                new MeetingTranscriptAccessDeniedError(FILE_ID),
+            );
+            const { retry_transcription } = toolsOf(ctx);
+
+            const result = await call(retry_transcription, { fileId: FILE_ID });
+
+            expect(result.restarted).toBe(false);
+            expect(String(result.error)).toMatch(/недоступн/);
+        });
+
+        it('answers a foreign and a missing transcript with the same text', async () => {
+            deps.getTranscript.execute.mockRejectedValue(
+                new MeetingTranscriptNotFoundError(FILE_ID),
+            );
+            deps.files.findFile.mockResolvedValue(null);
+            const { get_meeting_transcript, extract_meeting_tasks } = toolsOf(ctx);
+
+            const transcript = await call(get_meeting_transcript, { fileId: FILE_ID });
+            deps.extractTasks.execute.mockRejectedValue(
+                new MeetingTranscriptNotFoundError('other'),
+            );
+            const tasks = await call(extract_meeting_tasks, { fileId: 'other' });
+
+            expect(transcript.error).toBe(tasks.error);
+            expect(String(transcript.error)).toMatch(/не найдена/);
         });
     });
 

@@ -5,11 +5,10 @@ import { Checkbox } from '@/components/ui/checkbox'
 import { controlClass, FormField } from '@/components/ui/form-field'
 import { SELECT_CHEVRON_STYLE, selectArrowClass } from '@/components/ui/select'
 import type { Department } from '@/features/departments'
-import type { Role } from '@/lib/schemas'
 import { cn } from '@/lib/utils'
 import type { EmployeeFormFieldErrors } from '../model/employee-form-errors'
 import type { CreateEmployeeInput, Employee, UpdateEmployeeInput } from '../model/employees.schema'
-import { ROLE_LABEL, ROLE_ORDER } from './role-labels'
+import type { RoleOption } from './role-labels'
 
 export type EmployeeFormErrors = EmployeeFormFieldErrors
 
@@ -22,6 +21,8 @@ export const EMAIL_FORMAT_MESSAGE = 'Проверьте адрес: наприм
 
 interface CommonProps {
   departments: Department[]
+  /** The dictionary of roles for the creation form */
+  roles?: RoleOption[]
   /** Server answers shown at the fields (409 login / email, 404 department) or as one general alert */
   fieldErrors?: EmployeeFormErrors
   pending?: boolean
@@ -40,13 +41,13 @@ interface Values {
   position: string
   email: string
   scrmEmployeeId: string
-  roles: Role[]
+  roleIds: string[]
 }
 
-type FieldKey = Exclude<keyof Values, 'roles'>
+type FieldKey = Exclude<keyof Values, 'roleIds'>
 type LocalErrors = Partial<Record<FieldKey, string>>
 
-const EMPTY: Values = { login: '', lastName: '', firstName: '', middleName: '', departmentId: '', position: '', email: '', scrmEmployeeId: '', roles: [] }
+const EMPTY: Values = { login: '', lastName: '', firstName: '', middleName: '', departmentId: '', position: '', email: '', scrmEmployeeId: '', roleIds: [] }
 
 const FOCUS_ORDER: FieldKey[] = ['login', 'lastName', 'firstName', 'middleName', 'departmentId', 'position', 'email', 'scrmEmployeeId']
 
@@ -60,7 +61,7 @@ function valuesOf(employee: Employee): Values {
     position: employee.position ?? '',
     email: employee.email ?? '',
     scrmEmployeeId: employee.scrmEmployeeId ?? '',
-    roles: []
+    roleIds: []
   }
 }
 
@@ -109,6 +110,7 @@ function SectionTitle({ children }: { children: string }) {
    Checks are its own (noValidate), the first field with an error gets the focus; what is typed survives a server error. */
 export function EmployeeForm(props: EmployeeFormProps) {
   const { mode, departments, fieldErrors, pending } = props
+  const roleOptions = props.roles ?? []
   const uid = useId()
   const base = mode === 'edit' ? valuesOf(props.initial) : EMPTY
   const baseKey = JSON.stringify(base)
@@ -154,7 +156,7 @@ export function EmployeeForm(props: EmployeeFormProps) {
   function set<K extends keyof Values>(key: K, value: Values[K]) {
     setValues((current) => ({ ...current, [key]: value }))
     if (key === 'departmentId') setDeptReset(false)
-    if (key !== 'roles') {
+    if (key !== 'roleIds') {
       const field = key as FieldKey
       setLocal((current) => ({ ...current, [field]: undefined }))
       setServerHidden((current) => ({ ...current, [field]: true }))
@@ -178,7 +180,7 @@ export function EmployeeForm(props: EmployeeFormProps) {
         login: trim(values.login),
         lastName: trim(values.lastName),
         firstName: trim(values.firstName),
-        roles: ROLE_ORDER.filter((role) => values.roles.includes(role))
+        roleIds: roleOptions.map((role) => role.id).filter((id) => values.roleIds.includes(id))
       }
       if (trim(values.middleName)) input.middleName = trim(values.middleName)
       if (values.departmentId) input.departmentId = values.departmentId
@@ -286,7 +288,7 @@ export function EmployeeForm(props: EmployeeFormProps) {
   const general = fieldErrors?.general
 
   if (props.mode === 'create') {
-    const toggle = (role: Role, on: boolean) => set('roles', on ? [...values.roles, role] : values.roles.filter((item) => item !== role))
+    const toggle = (id: string, on: boolean) => set('roleIds', on ? [...values.roleIds, id] : values.roleIds.filter((item) => item !== id))
     return (
       <form noValidate onSubmit={submit} className="flex w-full max-w-[720px] flex-col gap-6 rounded-lg border border-border bg-surface p-5 sm:p-7">
         <fieldset className="flex min-w-0 flex-col">
@@ -307,13 +309,13 @@ export function EmployeeForm(props: EmployeeFormProps) {
         </fieldset>
         <fieldset className="flex min-w-0 flex-col">
           <SectionTitle>Роли</SectionTitle>
-          {ROLE_ORDER.map((role) => (
+          {roleOptions.map((role) => (
             <Checkbox
-              key={role}
-              label={ROLE_LABEL[role]}
-              description={ROLE_HINT[role]}
-              checked={values.roles.includes(role)}
-              onCheckedChange={(on) => toggle(role, on)}
+              key={role.id}
+              label={role.name}
+              description={role.description || undefined}
+              checked={values.roleIds.includes(role.id)}
+              onCheckedChange={(on) => toggle(role.id, on)}
             />
           ))}
           <p className="mt-1 text-xs text-ink-60">Без ролей сотрудник видит только «Новую идею» и «Мои заявки»</p>
@@ -363,5 +365,3 @@ export function EmployeeForm(props: EmployeeFormProps) {
     </form>
   )
 }
-
-export const ROLE_HINT: Record<Role, string> = { developer: 'очередь заявок и навыки', admin: 'сотрудники и отделы' }

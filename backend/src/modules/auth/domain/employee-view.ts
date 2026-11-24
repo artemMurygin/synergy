@@ -1,4 +1,13 @@
-import type { Role } from './role';
+export interface ManagerRef {
+    id: string;
+    fullName: string;
+}
+
+/** A role assigned to the employee: the explicit assignments only, the implicit `employee` role is not listed. */
+export interface RoleRef {
+    id: string;
+    name: string;
+}
 
 export interface DepartmentRef {
     id: string;
@@ -19,7 +28,10 @@ export interface EmployeeView {
     email: string | null;
     scrmEmployeeId: string | null;
     department: DepartmentRef | null;
-    roles: Role[];
+    roles: RoleRef[];
+    /** Id of the direct manager, null without one; `manager` carries the same id with the full name. */
+    managerId: string | null;
+    manager: ManagerRef | null;
 }
 
 export interface EmployeeListFilter {

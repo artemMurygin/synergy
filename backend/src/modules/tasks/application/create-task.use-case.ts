@@ -3,7 +3,9 @@ import { randomUUID } from 'node:crypto';
 import { TransactionRunnerPort } from '../../../database/postgres/transaction-runner.port';
 import { DomainEventPublisherPort } from '../../../shared/ddd';
 import type { Actor } from '../domain/actor';
+import { TaskAccessDeniedError } from '../domain/access-denied.error';
 import { Clock } from '../domain/ports/clock.port';
+import { TaskAccessPolicy } from '../domain/ports/task-access-policy.port';
 import { TaskRepository } from '../domain/ports/task-repository.port';
 import { UserDirectory } from '../domain/ports/user-directory.port';
 import { Task } from '../domain/task';
@@ -31,10 +33,14 @@ export class CreateTaskUseCase {
         private readonly clock: Clock,
         private readonly transactions: TransactionRunnerPort,
         private readonly events: DomainEventPublisherPort,
+        private readonly policy: TaskAccessPolicy,
     ) {}
 
     /** `actor` — инициатор: аутентифицированный пользователь, который фактически создаёт задачу. */
     async execute(actor: Actor, input: CreateTaskInput): Promise<TaskView> {
+        if (!(await this.policy.canCreate(actor))) {
+            throw new TaskAccessDeniedError(actor.userId, 'create');
+        }
         const title = TaskTitle.of(input.title);
         await assertActiveUsers(this.users, [
             input.creatorId,

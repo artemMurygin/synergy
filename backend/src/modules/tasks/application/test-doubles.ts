@@ -5,6 +5,7 @@ import { vi } from 'vitest';
 import { TransactionRunnerPort } from '../../../database/postgres/transaction-runner.port';
 import { DomainEventPublisherPort, type DomainEvent } from '../../../shared/ddd';
 import type { Actor } from '../domain/actor';
+import { OwnerScope } from '../domain/owner-scope';
 import type { DirectoryUser } from '../domain/ports/user-directory.port';
 import type { Task } from '../domain/task';
 import type { TaskFilter } from '../domain/task-filter';
@@ -137,18 +138,32 @@ export class InMemoryTaskRepository implements TaskRepository, TransactionPartic
         return Promise.resolve();
     });
 
-    list = vi.fn((filter: TaskFilter, sort: TaskSort, page: TaskPageRequest): Promise<TaskPage> => {
-        const now = this.clock.now().getTime();
-        const matching = [...this.byId.values()]
-            .filter((task) => !task.isDeleted())
-            .filter((task) => matches(task, filter, now))
-            .sort((a, b) => compare(a, b, sort));
-        const start = page.page * page.limit;
-        return Promise.resolve({
-            items: matching.slice(start, start + page.limit),
-            total: matching.length,
-        });
-    });
+    list = vi.fn(
+        (
+            filter: TaskFilter,
+            sort: TaskSort,
+            page: TaskPageRequest,
+            scope: OwnerScope = OwnerScope.all(),
+        ): Promise<TaskPage> => {
+            const now = this.clock.now().getTime();
+            const matching = [...this.byId.values()]
+                .filter((task) => !task.isDeleted())
+                .filter((task) => scope.includes(readOwners(task)))
+                .filter((task) => matches(task, filter, now))
+                .sort((a, b) => compare(a, b, sort));
+            const start = page.page * page.limit;
+            return Promise.resolve({
+                items: matching.slice(start, start + page.limit),
+                total: matching.length,
+            });
+        },
+    );
+}
+
+function readOwners(task: Task): string[] {
+    const owners = [task.creatorId, task.initiatorId, ...task.watcherIds];
+    if (task.assigneeId !== null) owners.push(task.assigneeId);
+    return owners;
 }
 
 function matches(task: Task, filter: TaskFilter, now: number): boolean {
@@ -253,10 +268,23 @@ export class FakeMeetingRecordings extends MeetingRecordingsPort {
 }
 
 export class FakeAccessPolicy implements TaskAccessPolicy {
-    allowed = true;
-    canRead = vi.fn((_actor: Actor, _task: Task) => this.allowed);
-    canUpdate = vi.fn((_actor: Actor, _task: Task) => this.allowed);
-    canDelete = vi.fn((_actor: Actor, _task: Task) => this.allowed);
+    readable = true;
+    updatable = true;
+    deletable = true;
+    creatable = true;
+    scope = OwnerScope.all();
+    /** Switches every right at once. */
+    set allowed(value: boolean) {
+        this.readable = value;
+        this.updatable = value;
+        this.deletable = value;
+        this.creatable = value;
+    }
+    canRead = vi.fn((_actor: Actor, _task: Task) => Promise.resolve(this.readable));
+    canUpdate = vi.fn((_actor: Actor, _task: Task) => Promise.resolve(this.updatable));
+    canDelete = vi.fn((_actor: Actor, _task: Task) => Promise.resolve(this.deletable));
+    canCreate = vi.fn((_actor: Actor) => Promise.resolve(this.creatable));
+    readScope = vi.fn((_actor: Actor) => Promise.resolve(this.scope));
 }
 
 export class FakeTasksSettings implements TasksSettings {

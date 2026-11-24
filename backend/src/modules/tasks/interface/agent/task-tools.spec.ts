@@ -22,6 +22,7 @@ import {
 } from '../../application/test-doubles';
 import { UpdateTaskUseCase } from '../../application/update-task.use-case';
 import { Actor } from '../../domain/actor';
+import { OwnerScope } from '../../domain/owner-scope';
 import { createTaskTools, type TaskTools } from './task-tools';
 
 const users = [
@@ -58,7 +59,7 @@ function build(userId = 'me', threadId = 'thread-1'): TaskTools {
     const transactions = new SnapshotTransactionRunner([tasks, drafts]);
     const events = new RecordingEventPublisher(transactions);
     const attachments = new InMemoryAttachmentRepository();
-    createTask = new CreateTaskUseCase(tasks, directory, fakeClock, transactions, events);
+    createTask = new CreateTaskUseCase(tasks, directory, fakeClock, transactions, events, policy);
     ctx = AgentRunContext.create({ userId, threadId });
     return createTaskTools(
         {
@@ -76,7 +77,7 @@ function build(userId = 'me', threadId = 'thread-1'): TaskTools {
                 { issue: issueReport } as unknown as TasksReportDocument,
                 silentLogger(),
             ),
-            listTasks: new ListTasksUseCase(tasks, attachments, directory),
+            listTasks: new ListTasksUseCase(tasks, attachments, directory, policy),
             updateTask: new UpdateTaskUseCase(tasks, attachments, directory, policy, fakeClock),
             users: directory,
         },
@@ -393,7 +394,7 @@ describe('create_tasks', () => {
     });
 
     it('summarises a created task the user cannot read with its title, assignee and creator', async () => {
-        policy.canRead.mockReturnValue(false);
+        policy.canRead.mockResolvedValue(false);
 
         const { created } = await proposeAndCreate([
             { title: 'Скрытая', assigneeId: 'anna', creatorId: 'petr-1' },
@@ -624,7 +625,7 @@ describe('update_task', () => {
     });
 
     it('reports a denied update as unavailable and keeps the data', async () => {
-        policy.allowed = false;
+        policy.updatable = false;
 
         const result = await call(tools.updateTask, { taskId, status: 'done' });
 
@@ -662,5 +663,76 @@ describe('update_task', () => {
 
         expect(result.updated).toBe(false);
         expect(String(result.error)).toMatch(/пользовател/i);
+    });
+});
+
+describe('access boundaries of the agent', () => {
+    const SECRET = 'Секретный бюджет';
+    let hiddenId: string;
+    let ownId: string;
+
+    beforeEach(async () => {
+        ownId = await seed('me', { title: 'Моя задача', assigneeId: 'me' });
+        hiddenId = await seed('anna', { title: SECRET, assigneeId: 'petr-1' });
+        policy.scope = OwnerScope.of(['me']);
+        policy.canRead.mockImplementation((_actor, task) =>
+            Promise.resolve(policy.scope.includes([task.creatorId, task.initiatorId])),
+        );
+    });
+
+    it('searches only the visible tasks and counts only them', async () => {
+        const result = await call(tools.searchTasks, {});
+
+        expect(result.total).toBe(1);
+        expect((result.tasks as { id: string }[]).map((t) => t.id)).toEqual([ownId]);
+        expect(JSON.stringify(result)).not.toContain(SECRET);
+    });
+
+    it('answers "not found" when nothing is visible, without a query to the repository', async () => {
+        policy.scope = OwnerScope.none();
+
+        const result = await call(tools.searchTasks, { query: 'Секретный' });
+
+        expect(result.total).toBe(0);
+        expect(result.tasks).toEqual([]);
+        expect(String(result.message)).toMatch(/не найден/i);
+    });
+
+    it('treats an unreadable task as not found and leaks none of its details', async () => {
+        const result = await call(tools.updateTask, { taskId: hiddenId, status: 'done' });
+
+        expect(result.updated).toBe(false);
+        expect(String(result.error)).toMatch(/не найден/i);
+        const text = JSON.stringify(result);
+        expect(text).not.toContain(SECRET);
+        expect(text).not.toContain('petr.ivanov');
+        expect(tasks.byId.get(hiddenId)?.status).toBe('todo');
+    });
+
+    it('reports a change without the right as unavailable and names no details', async () => {
+        policy.updatable = false;
+
+        const result = await call(tools.updateTask, { taskId: ownId, status: 'done' });
+
+        expect(result.updated).toBe(false);
+        expect(String(result.error)).toMatch(/недоступн/i);
+        expect(JSON.stringify(result)).not.toContain('Моя задача');
+        expect(tasks.byId.get(ownId)?.status).toBe('todo');
+    });
+
+    it('checks the rights at the moment of each call, not when the tools were built', async () => {
+        expect(
+            (await call(tools.updateTask, { taskId: ownId, status: 'in_progress' })).updated,
+        ).toBe(true);
+
+        policy.updatable = false;
+        const denied = await call(tools.updateTask, { taskId: ownId, status: 'done' });
+        expect(denied.updated).toBe(false);
+
+        policy.updatable = true;
+        policy.scope = OwnerScope.all();
+        policy.canRead.mockImplementation(() => Promise.resolve(true));
+        const widened = await call(tools.searchTasks, {});
+        expect(widened.total).toBe(2);
     });
 });

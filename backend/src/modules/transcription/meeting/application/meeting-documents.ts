@@ -23,10 +23,12 @@ import { MeetingTranscriptRepositoryPort } from '../domain/ports/meeting-transcr
 import { TranscriptSegmentRepositoryPort } from '../domain/ports/transcript-segment-repository.port';
 import type { SpeakerNames } from '../domain/speaker-names';
 import type { TranscriptSegment } from '../domain/transcript-segment';
-import { findOwnedTranscript } from './find-owned-transcript';
+import { TranscriptAccessPolicy } from '../domain/ports/transcript-access-policy.port';
+import { loadAccessibleTranscript } from './load-accessible-transcript';
 import { describeRecording } from './recording-info';
 
 export interface IssueTranscriptDocumentInput {
+    /** Актор: документ собирается, если расшифровка ему доступна на чтение. */
     ownerId: string;
     fileId: string;
 }
@@ -63,6 +65,7 @@ const TASKS_HEADER = [
 export class MeetingDocuments {
     constructor(
         private readonly transcripts: MeetingTranscriptRepositoryPort,
+        private readonly policy: TranscriptAccessPolicy,
         private readonly segments: TranscriptSegmentRepositoryPort,
         private readonly renderer: DocumentRendererPort,
         private readonly files: MeetingFilesPort,
@@ -71,7 +74,7 @@ export class MeetingDocuments {
         this.logger.setContext(MeetingDocuments.name);
     }
 
-    /** 404 — чужая или нет, 409 — расшифровка не `completed`. */
+    /** 404 — вне `transcripts.read` или нет, 409 — расшифровка не `completed`. */
     async issueTranscript({
         ownerId,
         fileId,
@@ -96,13 +99,19 @@ export class MeetingDocuments {
         return this.store('transcript', ownerId, fileId, recording.name, doc, replicas.length);
     }
 
-    /** 404 — чужая или нет. */
+    /** 404 — вне `transcripts.read` или нет. */
     async issueTasks({
         ownerId,
         fileId,
         tasks,
     }: IssueTasksDocumentInput): Promise<MeetingDocumentFile> {
-        const transcript = await findOwnedTranscript(this.transcripts, ownerId, fileId);
+        const transcript = await loadAccessibleTranscript(
+            this.transcripts,
+            this.policy,
+            ownerId,
+            fileId,
+            'read',
+        );
         const recording = await describeRecording(this.files, transcript);
         const doc = DocumentModel.of({
             title: meetingDocumentTitle('tasks', recording.name),
@@ -128,7 +137,13 @@ export class MeetingDocuments {
     }
 
     private async completedTranscript(ownerId: string, fileId: string): Promise<MeetingTranscript> {
-        const transcript = await findOwnedTranscript(this.transcripts, ownerId, fileId);
+        const transcript = await loadAccessibleTranscript(
+            this.transcripts,
+            this.policy,
+            ownerId,
+            fileId,
+            'read',
+        );
         if (transcript.status !== 'completed') {
             throw new TranscriptNotReadyError(
                 `A transcript document needs a completed transcript, status is ${transcript.status}`,

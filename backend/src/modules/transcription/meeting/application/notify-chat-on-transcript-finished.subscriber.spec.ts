@@ -19,6 +19,7 @@ import {
 } from '../domain/ports/meeting-chat.port';
 import { TranscriptSegment } from '../domain/transcript-segment';
 import type { TranscriptionFailureReason } from '../domain/transcription-status';
+import { FakeTranscriptAccessPolicy } from '../testing/fake-transcript-access-policy';
 import { InMemoryMeetingTranscriptRepository } from '../testing/in-memory-meeting-transcript.repository';
 import { InMemoryTranscriptSegmentRepository } from '../testing/in-memory-transcript-segment.repository';
 import {
@@ -154,6 +155,7 @@ describe('NotifyChatOnTranscriptFinished', () => {
         chat.chats.set(`${OWNER_ID}/${FILE_ID}`, CHAT_ID);
         const documents = new MeetingDocuments(
             transcripts,
+            new FakeTranscriptAccessPolicy(),
             segments,
             renderer,
             new MeetingFiles(recordings.getFile, store.store),
@@ -331,6 +333,7 @@ describe('NotifyChatOnTranscriptFinished', () => {
             await seed('too-long');
             const documents = new MeetingDocuments(
                 transcripts,
+                new FakeTranscriptAccessPolicy(),
                 segments,
                 renderer,
                 new MeetingFiles(recordings.getFile, store.store),

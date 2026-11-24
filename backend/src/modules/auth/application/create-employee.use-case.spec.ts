@@ -3,17 +3,30 @@ import { describe, expect, it } from 'vitest';
 import { Department } from '../domain/department';
 import { DepartmentName } from '../domain/department-name';
 import { InvalidEmailError } from '../domain/email';
-import { DepartmentNotFoundError, EmailTakenError, LoginTakenError } from '../domain/errors';
+import {
+    DepartmentNotFoundError,
+    EmailTakenError,
+    LoginTakenError,
+    ManagerInvalidError,
+} from '../domain/errors';
 import { InvalidLoginError } from '../domain/login';
 import { InvalidPersonNameError } from '../domain/person-name';
-import { InvalidRoleError } from '../domain/role';
+import { AccessRole } from '../domain/access/access-role';
+import { RoleNotFoundError } from '../domain/access/errors';
+import { RoleName } from '../domain/access/role-name';
 import { CreateEmployeeUseCase } from './create-employee.use-case';
 import { ProvisionEmployee } from './provision-employee';
+import { SetEmployeeManagerUseCase } from './set-employee-manager.use-case';
+
 import {
     FakeDepartments,
+    FakeAdminLock,
     FakeEmployeeQuery,
+    FakeHierarchy,
     FakeProfiles,
+    FakeRoles,
     FakeUsers,
+    NOW,
     fakeClock,
     fakeHasher,
     fakeTx,
@@ -23,7 +36,26 @@ function setup() {
     const users = new FakeUsers();
     const profiles = new FakeProfiles();
     const departments = new FakeDepartments(profiles);
-    const query = new FakeEmployeeQuery(users, profiles, departments);
+    const roles = new FakeRoles();
+    for (const [id, name, systemKey] of [
+        ['r-sales', 'Продажи', null],
+        ['r-support', 'Поддержка', null],
+        ['r-employee', 'Сотрудник', 'employee'],
+    ] as const) {
+        roles.byId.set(
+            id,
+            AccessRole.restore({
+                id,
+                name: RoleName.of(name),
+                description: '',
+                systemKey,
+                grants: [],
+                createdAt: NOW,
+                updatedAt: NOW,
+            }),
+        );
+    }
+    const query = new FakeEmployeeQuery(users, profiles, departments, roles);
     let n = 0;
     const generator = { generate: () => `generated-${String((n += 1))}` };
     const provision = new ProvisionEmployee(
@@ -34,7 +66,15 @@ function setup() {
         generator,
         fakeClock,
     );
-    const useCase = new CreateEmployeeUseCase(provision, query, fakeTx);
+    const setManager = new SetEmployeeManagerUseCase(
+        users,
+        profiles,
+        new FakeHierarchy(profiles),
+        new FakeAdminLock(),
+        query,
+        fakeTx,
+    );
+    const useCase = new CreateEmployeeUseCase(provision, query, fakeTx, setManager, roles);
     return { users, profiles, departments, useCase };
 }
 
@@ -47,6 +87,34 @@ function expectNothingCreated(users: FakeUsers, profiles: FakeProfiles): void {
 }
 
 describe('CreateEmployeeUseCase', () => {
+    it('sets the manager and returns his id and full name in the card', async () => {
+        const { useCase } = setup();
+        const boss = await useCase.execute({ ...base, login: 'boss', lastName: 'Петров' });
+
+        const result = await useCase.execute({ ...base, managerId: boss.employee.id });
+
+        expect(result.employee.managerId).toBe(boss.employee.id);
+        expect(result.employee.manager).toEqual({
+            id: boss.employee.id,
+            fullName: 'Петров Иван',
+        });
+    });
+
+    it('creates the employee without a manager when none is given', async () => {
+        const { useCase } = setup();
+        const result = await useCase.execute(base);
+        expect(result.employee.managerId).toBeNull();
+        expect(result.employee.manager).toBeNull();
+    });
+
+    it('rejects an unknown manager (the transaction rolls the employee back)', async () => {
+        const { profiles, useCase } = setup();
+        await expect(useCase.execute({ ...base, managerId: 'ghost' })).rejects.toBeInstanceOf(
+            ManagerInvalidError,
+        );
+        expect(profiles.managers.size).toBe(0);
+    });
+
     it('returns the employee together with the temporary password', async () => {
         const { useCase } = setup();
 
@@ -82,7 +150,7 @@ describe('CreateEmployeeUseCase', () => {
             position: 'Тестировщик',
             email: 'Ivan@Example.com',
             scrmEmployeeId: 'scrm-1',
-            roles: ['developer'],
+            roleIds: ['r-sales', 'r-support'],
         });
 
         expect(result.employee).toMatchObject({
@@ -91,7 +159,10 @@ describe('CreateEmployeeUseCase', () => {
             position: 'Тестировщик',
             email: 'ivan@example.com',
             scrmEmployeeId: 'scrm-1',
-            roles: ['developer'],
+            roles: [
+                { id: 'r-sales', name: 'Продажи' },
+                { id: 'r-support', name: 'Поддержка' },
+            ],
         });
     });
 
@@ -151,14 +222,31 @@ describe('CreateEmployeeUseCase', () => {
         expectNothingCreated(users, profiles);
     });
 
-    it('rejects an invalid email and an unknown role and creates nothing', async () => {
+    it('rejects an unknown role id with RoleNotFoundError and creates nothing', async () => {
+        const { useCase, users, profiles } = setup();
+
+        await expect(
+            useCase.execute({ ...base, roleIds: ['r-sales', 'ghost'] }),
+        ).rejects.toBeInstanceOf(RoleNotFoundError);
+        expectNothingCreated(users, profiles);
+    });
+
+    it('does not store the implicit employee role and drops duplicate ids', async () => {
+        const { useCase, users } = setup();
+
+        const result = await useCase.execute({
+            ...base,
+            roleIds: ['r-employee', 'r-sales', 'r-sales'],
+        });
+
+        expect(users.byId.get(result.employee.id)?.roleIds).toEqual(['r-sales']);
+    });
+
+    it('rejects an invalid email and creates nothing', async () => {
         const { useCase, users, profiles } = setup();
 
         await expect(useCase.execute({ ...base, email: 'not-an-email' })).rejects.toBeInstanceOf(
             InvalidEmailError,
-        );
-        await expect(useCase.execute({ ...base, roles: ['boss'] })).rejects.toBeInstanceOf(
-            InvalidRoleError,
         );
         expectNothingCreated(users, profiles);
     });

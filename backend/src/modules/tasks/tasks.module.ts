@@ -4,6 +4,7 @@ import { MulterModule } from '@nestjs/platform-express';
 import { PostgresModule } from '../../database/postgres/postgres.module';
 import { TASKS_AGENT_CAPABILITY } from '../../shared/agent-capability';
 import { DocumentsModule } from '../../shared/documents';
+import { AuthModule } from '../auth/auth.module';
 import { FilesModule } from '../files/files.module';
 import type { Env } from '../../shared/config/env.schema';
 import { createChatModel } from '../../shared/llm';
@@ -29,17 +30,19 @@ import { FileStorage } from './domain/ports/file-storage.port';
 import { GeneratedDocumentStorePort } from './domain/ports/generated-document-store.port';
 import { MeetingRecordingsPort } from './domain/ports/meeting-recordings.port';
 import { TaskAccessPolicy } from './domain/ports/task-access-policy.port';
+import { TaskAccessScopes } from './domain/ports/task-access-scopes.port';
 import { TaskAttachmentRepository } from './domain/ports/task-attachment-repository.port';
 import { TaskBatchDraftRepositoryPort } from './domain/ports/task-batch-draft-repository.port';
 import { TaskRepository } from './domain/ports/task-repository.port';
 import { TasksSettings } from './domain/ports/tasks-settings.port';
 import { UserDirectory } from './domain/ports/user-directory.port';
-import { AllowAllTaskAccessPolicy } from './infrastructure/allow-all-task-access-policy';
+import { AuthTaskAccessScopes } from './infrastructure/auth-task-access-scopes';
 import { EnvTasksSettings } from './infrastructure/env-tasks-settings';
 import { GeneratedDocumentStore } from './infrastructure/generated-document-store';
 import { createAttachmentDownloadToken } from './infrastructure/jwt/attachment-download-token.service';
 import { LocalDiskFileStorage } from './infrastructure/local-disk-file-storage';
 import { MeetingRecordings } from './infrastructure/meeting-recordings';
+import { RoleBasedTaskAccessPolicy } from './infrastructure/role-based-task-access-policy';
 import { SlonikTaskAttachmentRepository } from './infrastructure/slonik-task-attachment.repository';
 import { TaskBatchDraftRepository } from './infrastructure/task-batch-draft.repository';
 import { SlonikTaskRepository } from './infrastructure/slonik-task.repository';
@@ -58,6 +61,7 @@ import { registerTaskErrorStatuses } from './interface/tasks-error-status';
 @Module({
     imports: [
         PostgresModule,
+        AuthModule,
         FilesModule,
         DocumentsModule,
         MulterModule.registerAsync({
@@ -90,7 +94,8 @@ import { registerTaskErrorStatuses } from './interface/tasks-error-status';
         { provide: GeneratedDocumentStorePort, useClass: GeneratedDocumentStore },
         { provide: MeetingRecordingsPort, useClass: MeetingRecordings },
         { provide: UserDirectory, useClass: SlonikUserDirectory },
-        { provide: TaskAccessPolicy, useClass: AllowAllTaskAccessPolicy },
+        { provide: TaskAccessScopes, useClass: AuthTaskAccessScopes },
+        { provide: TaskAccessPolicy, useClass: RoleBasedTaskAccessPolicy },
         { provide: Clock, useClass: SystemClock },
         {
             provide: AttachmentDownloadTokenPort,

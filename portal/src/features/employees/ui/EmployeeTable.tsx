@@ -3,7 +3,7 @@ import { Badge } from '@/components/ui/badge'
 import { PersonAvatar } from '@/components/ui/person-avatar'
 import { cn } from '@/lib/utils'
 import type { Employee } from '../model/employees.schema'
-import { ROLE_LABEL } from './role-labels'
+import { ADMIN_ROLE_ID } from './role-labels'
 
 export interface EmployeeTableProps {
   items: Employee[]
@@ -71,10 +71,10 @@ export function EmployeeTable({ items, busy }: EmployeeTableProps) {
                     <Badge tone="neutral">Сотрудник</Badge>
                   ) : (
                     [...employee.roles]
-                      .sort((a, b) => (a === 'admin' ? -1 : b === 'admin' ? 1 : 0))
+                      .sort((a, b) => (a.id === ADMIN_ROLE_ID ? -1 : b.id === ADMIN_ROLE_ID ? 1 : 0))
                       .map((role) => (
-                        <Badge key={role} tone={role === 'admin' ? 'red' : 'info'}>
-                          {ROLE_LABEL[role]}
+                        <Badge key={role.id} tone={role.id === ADMIN_ROLE_ID ? 'red' : 'info'}>
+                          {role.name}
                         </Badge>
                       ))
                   )}

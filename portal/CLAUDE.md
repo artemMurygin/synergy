@@ -14,6 +14,13 @@
 - `lib/` — `api-client.ts`, `errors.ts` (`ApiError` — нормализация ошибок API), `schemas/`, форматирование.
 - `test/helpers.tsx` — рендер с провайдерами для тестов.
 
+## Роли и права
+
+- Права пользователя приходят в `GET /auth/me` (`permissions: [{permission, scope?}]`) и лежат в сессии; хук `usePermissions()` из `features/auth` отдаёт `{ can(permission), scopeOf(permission) }`. Показ кнопок и пунктов меню решай через него, а не через проверку роли `admin`; сервер всё равно проверяет права сам.
+- `features/roles` — экран ролей для админа: `RolesTable`, `RoleForm`, `PermissionMatrix`, `DeleteRoleAction`; model: `roles.api.ts`, `roles.queries.ts` (`rolesListQuery`, `roleQuery(id)`, `permissionsCatalogQuery`), `roles.schema.ts`, `roles.errors.ts` (`ROLE_IN_USE`, `ROLE_SYSTEM_PROTECTED`, `ROLE_NAME_TAKEN`), мутации `use-create-role` / `use-update-role` / `use-delete-role`. Страницы `RolesPage` (`/admin/roles`) и `RolePage` (`/admin/roles/new`, `/admin/roles/:id`) под `RequireRole admin`.
+- `features/employees` получает список ролей пропсом (страница берёт `rolesListQuery` из `features/roles`: фичи друг друга не импортируют); поле «Начальник» — `ManagerSelect`, ошибка `MANAGER_CYCLE`.
+- Контракт с бэкендом — фикстуры `src/test/contract/*.json` (`me-response`, `roles-responses`, `permissions-catalog-response`, `employee-roles-manager-response`); обновляются на бэкенде командой `UPDATE_CONTRACT=1 npx vitest run <contract.spec>`.
+
 ## Тесты и проверка
 
 - Vitest + Testing Library, `*.test.ts(x)` рядом с кодом. Один файл: `npx vitest run src/features/employees/ui/EmployeeForm.test.tsx`.

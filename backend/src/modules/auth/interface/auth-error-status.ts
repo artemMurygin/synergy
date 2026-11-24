@@ -1,5 +1,6 @@
 import { HttpStatus } from '@nestjs/common';
 import { registerErrorStatuses } from '../../../shared/http/error-status.registry';
+import { AccessErrorCode } from '../domain/access/errors';
 import { AuthErrorCode } from '../domain/errors';
 
 export function registerAuthErrorStatuses(): void {
@@ -27,5 +28,14 @@ export function registerAuthErrorStatuses(): void {
         [AuthErrorCode.PasswordResetRequestClosed]: HttpStatus.CONFLICT,
         [AuthErrorCode.EmployeeDismissed]: HttpStatus.CONFLICT,
         [AuthErrorCode.OwnPasswordResetForbidden]: HttpStatus.CONFLICT,
+        [AuthErrorCode.ManagerCycle]: HttpStatus.CONFLICT,
+        [AuthErrorCode.ManagerInvalid]: HttpStatus.BAD_REQUEST,
+        [AuthErrorCode.AdminSelfRemovalForbidden]: HttpStatus.CONFLICT,
+        [AccessErrorCode.RoleNotFound]: HttpStatus.NOT_FOUND,
+        [AccessErrorCode.RoleInUse]: HttpStatus.CONFLICT,
+        [AccessErrorCode.RoleSystemProtected]: HttpStatus.CONFLICT,
+        [AccessErrorCode.RoleNameTaken]: HttpStatus.CONFLICT,
+        [AccessErrorCode.PermissionUnknown]: HttpStatus.BAD_REQUEST,
+        [AccessErrorCode.PermissionScopeInvalid]: HttpStatus.BAD_REQUEST,
     });
 }

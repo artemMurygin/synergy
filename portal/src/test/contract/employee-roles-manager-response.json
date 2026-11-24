@@ -1,0 +1,52 @@
+{
+  "withRolesAndManager": {
+    "id": "0d9a6f0e-5d52-4d3b-8f0a-7a1c2b3d4e01",
+    "login": "ivanov",
+    "lastName": "Иванов",
+    "firstName": "Иван",
+    "middleName": "Иванович",
+    "fullName": "Иванов Иван Иванович",
+    "department": {
+      "id": "dev",
+      "name": "Разработка"
+    },
+    "position": "Разработчик",
+    "email": "ivanov@example.com",
+    "scrmEmployeeId": null,
+    "roles": [
+      {
+        "id": "00000000-0000-4000-8000-000000000001",
+        "name": "Администратор"
+      },
+      {
+        "id": "f1d2d2f9-24e1-4f6a-9a8c-4a52f3a5b7c1",
+        "name": "Руководитель отдела"
+      }
+    ],
+    "managerId": "0d9a6f0e-5d52-4d3b-8f0a-7a1c2b3d4e09",
+    "manager": {
+      "id": "0d9a6f0e-5d52-4d3b-8f0a-7a1c2b3d4e09",
+      "fullName": "Петров Пётр Петрович"
+    },
+    "isActive": true
+  },
+  "withoutRolesAndManager": {
+    "id": "0d9a6f0e-5d52-4d3b-8f0a-7a1c2b3d4e02",
+    "login": "petrov",
+    "lastName": "Иванов",
+    "firstName": "Иван",
+    "middleName": "Иванович",
+    "fullName": "Иванов Иван Иванович",
+    "department": {
+      "id": "dev",
+      "name": "Разработка"
+    },
+    "position": "Разработчик",
+    "email": "ivanov@example.com",
+    "scrmEmployeeId": null,
+    "roles": [],
+    "managerId": null,
+    "manager": null,
+    "isActive": true
+  }
+}

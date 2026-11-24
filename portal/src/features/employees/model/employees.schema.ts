@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { pageSchema, roleSchema } from '@/lib/schemas'
+import { pageSchema } from '@/lib/schemas'
 
 export const employeeSchema = z.object({
   id: z.string(),
@@ -12,7 +12,9 @@ export const employeeSchema = z.object({
   position: z.string().nullable(),
   email: z.string().nullable(),
   scrmEmployeeId: z.string().nullable(),
-  roles: z.array(roleSchema),
+  roles: z.array(z.object({ id: z.string(), name: z.string() })),
+  managerId: z.string().nullish(),
+  manager: z.object({ id: z.string(), fullName: z.string() }).nullish(),
   isActive: z.boolean()
 })
 export type Employee = z.infer<typeof employeeSchema>
@@ -45,7 +47,8 @@ export interface CreateEmployeeInput {
   position?: string
   email?: string
   scrmEmployeeId?: string
-  roles?: z.infer<typeof roleSchema>[]
+  roleIds?: string[]
+  managerId?: string
 }
 
 /** Absent field stays as is, null clears it. */
@@ -57,4 +60,5 @@ export interface UpdateEmployeeInput {
   position?: string | null
   email?: string | null
   scrmEmployeeId?: string | null
+  managerId?: string | null
 }

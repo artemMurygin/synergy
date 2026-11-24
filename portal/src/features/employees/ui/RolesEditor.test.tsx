@@ -1,17 +1,23 @@
 import { cleanup, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import type { Role } from '@/lib/schemas'
 import { RolesEditor, type RolesEditorProps } from './RolesEditor'
 
 afterEach(cleanup)
 
 function setup(props: Partial<RolesEditorProps> = {}) {
   const onSave = vi.fn()
-  const element = (extra: Partial<RolesEditorProps> = {}) => <RolesEditor roles={['developer']} onSave={onSave} {...props} {...extra} />
+  const element = (extra: Partial<RolesEditorProps> = {}) => <RolesEditor value={[DEV]} roles={options} onSave={onSave} {...props} {...extra} />
   const view = render(element())
   return { onSave, rerender: (extra: Partial<RolesEditorProps>) => view.rerender(element(extra)) }
 }
+
+const ADMIN = '00000000-0000-4000-8000-000000000001'
+const DEV = 'role-dev'
+const options = [
+  { id: DEV, name: 'Разработчик', description: 'очередь заявок и навыки' },
+  { id: ADMIN, name: 'Администратор', description: 'сотрудники и отделы' }
+]
 
 const checkbox = (name: string) => screen.getByRole('checkbox', { name }) as HTMLInputElement
 const save = () => screen.getByRole('button', { name: /Сохранить роли|Сохраняем/ }) as HTMLButtonElement
@@ -27,7 +33,7 @@ describe('RolesEditor', () => {
   })
 
   it('checks the roles the employee has', () => {
-    setup({ roles: ['admin'] })
+    setup({ value: [ADMIN] })
     expect(checkbox('Разработчик').checked).toBe(false)
     expect(checkbox('Администратор').checked).toBe(true)
   })
@@ -56,7 +62,7 @@ describe('RolesEditor', () => {
     const { onSave } = setup()
     await userEvent.click(checkbox('Администратор'))
     await userEvent.click(save())
-    expect(onSave).toHaveBeenCalledWith(['developer', 'admin'] satisfies Role[])
+    expect(onSave).toHaveBeenCalledWith([DEV, ADMIN])
   })
 
   it('can save an empty set', async () => {
@@ -72,10 +78,10 @@ describe('RolesEditor', () => {
   })
 
   it('on LAST_ADMIN shows the message and returns to the server set', async () => {
-    const { rerender } = setup({ roles: ['admin'] })
+    const { rerender } = setup({ value: [ADMIN] })
     await userEvent.click(checkbox('Администратор'))
     expect(checkbox('Администратор').checked).toBe(false)
-    rerender({ roles: ['admin'], lastAdminError: true })
+    rerender({ value: [ADMIN], lastAdminError: true })
     const alert = screen.getByRole('alert')
     expect(within(alert).getByText('Нельзя оставить систему без администратора')).toBeTruthy()
     expect(within(alert).getByText('Сначала выдайте роль «Администратор» другому активному сотруднику')).toBeTruthy()
@@ -84,8 +90,8 @@ describe('RolesEditor', () => {
   })
 
   it('follows a new set of roles from the server', () => {
-    const { rerender } = setup({ roles: ['developer'] })
-    rerender({ roles: ['developer', 'admin'] })
+    const { rerender } = setup({ value: [DEV] })
+    rerender({ value: [DEV, ADMIN] })
     expect(checkbox('Администратор').checked).toBe(true)
   })
 
@@ -101,7 +107,7 @@ describe('RolesEditor', () => {
   })
 
   it('never shows a role name in Latin', () => {
-    setup({ roles: ['admin', 'developer'] })
+    setup({ value: [ADMIN, DEV] })
     expect(screen.queryByText(/\b(admin|developer)\b/)).toBeNull()
   })
 })

@@ -58,6 +58,17 @@ Bearer-токен обязателен, Swagger: `/docs`, тег `transcripts`. 
 - `PUT /transcripts/:fileId/speakers` с телом `{ speakers: [{ speaker, name }] }` → 200 и `{ speakers }` в той же форме. Имена назначаются одним вызовом, всё или ничего. Пустое имя или `null` сбрасывает спикера к метке «Спикер N». Одно имя может стоять у нескольких спикеров. 409 `MEETING_TRANSCRIPT_NOT_READY`, если расшифровка не `completed`; 422 `MEETING_TRANSCRIPT_UNKNOWN_SPEAKER` (номера нет в `1..speakerCount`) или `MEETING_TRANSCRIPT_INVALID_SPEAKER_NAME` (длина после обрезки пробелов не 1–100 символов), и тогда ни одно имя не меняется. Текст реплик не меняется никогда.
 - `POST /transcripts/:fileId/retry` → 202 и статус `pending`. Только для `failed` (иначе 409 `MEETING_TRANSCRIPTION_NOT_RETRYABLE`) и пока запись хранится (иначе 410 `FILE_GONE`). Удержание записи и статус `pending` сохраняются в одной транзакции, job ставится после коммита с новым `jobId`. Если job поставить не удалось, расшифровка возвращается в `failed` с прежней причиной, удержание снимается.
 
+### Доступ
+
+Права берутся из ролей (`auth`, `../auth/README.md`) через порт `TranscriptAccessPolicy` и адаптер `RoleBasedTranscriptAccessPolicy`; домен `auth` модуль не импортирует. Владелец расшифровки — `ownerId` записи; право действует, если владелец попадает в область пользователя (`own`, `department`, `subordinates`, `all`). Права считаются на каждый запрос, в токене их нет.
+
+| Действие | Право | Ответ без права |
+|---|---|---|
+| `GET /transcripts/:fileId`, образцы голосов | `transcripts.read` | 404 `MEETING_TRANSCRIPT_NOT_FOUND` (существование не раскрывается) |
+| `PUT .../speakers`, `POST .../retry` | `transcripts.update` | запись видна, но нет права: 403; не видна: 404 |
+
+`loadAccessibleTranscript(policy, actor, fileId, 'read' | 'update')` заменил `findOwnedTranscript`. Инструменты агента встреч и извлечение задач идут через те же use-case'ы с актором из контекста; подписчики событий (старт и завершение расшифровки) права не проверяют.
+
 Срок хранения записи и сама загрузка описаны в `../files/README.md`. Расшифровки хранятся без срока.
 
 ### Сегменты и имена спикеров

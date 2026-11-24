@@ -51,6 +51,16 @@
 - Увольнение сотрудника отменяет его открытый запрос.
 - Контракт с порталом: `interface/http/password-reset-contract.spec.ts` (фикстура `portal/src/test/contract/password-reset-responses.json`, обновление `UPDATE_CONTRACT=1`).
 
+## Роли и права (`src/modules/auth`)
+
+Роли редактируются администратором; подробности (каталог, области, миграция, эндпоинты, ошибки, замер) — `src/modules/auth/README.md`.
+
+- Каталог прав закрытый: `tasks.read|update|delete|create`, `transcripts.read|update`; области `own` < `department`, `subordinates` < `all` (без области только `tasks.create`). Права считаются на сервере на каждый запрос, в токене только системные роли (`rol`: admin/developer).
+- Фасад `AccessScopeResolver` (токен `ACCESS_SCOPE_RESOLVER` из `auth.tokens.ts`): `resolve(userId, permission)` -> `OwnerScope`, `effective(userId)`. `tasks` и `transcription` имеют свой порт политики и адаптер, домен `auth` не импортируют.
+- Миграция `053_access_roles.sql` (откат в комментарии к файлу): `auth_roles`, `auth_role_permissions`, `auth_user_roles.role_id`, `auth_user_profiles.manager_id`.
+- Проверка доступа сквозная: `src/modules/auth/access-flow.e2e.spec.ts`; контракт с порталом: `roles-contract.spec.ts` (`UPDATE_CONTRACT=1`). Любой e2e-тест, поднимающий `TasksModule` или модуль расшифровок с заглушкой `AuthModule`, обязан подставить провайдер `ACCESS_SCOPE_RESOLVER` в заглушку.
+- Замер: `PROGRAMS_ETL_TEST_ADMIN_URL=... node --import tsx scripts/access-bench/cli.ts`.
+
 ## Каталог программ (`price-policy-rag`)
 
 Таблицы каталога программ и курсов и поисковые документы. Код загрузчика — в `src/modules/price-policy-rag/` (подраздел «Загрузчик»). Подробности: `openspec/changes/archive/2026-11-23-programs-catalog-core/design.md`, маппинг колонок листа — `openspec/changes/archive/2026-11-23-programs-catalog-core/field-mapping.md`.

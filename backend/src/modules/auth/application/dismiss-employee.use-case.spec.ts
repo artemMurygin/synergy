@@ -33,7 +33,16 @@ function setup() {
         users,
         sessions,
         requests,
-        useCase: new DismissEmployeeUseCase(users, sessions, guard, query, requests, fakeClock),
+        profiles,
+        useCase: new DismissEmployeeUseCase(
+            users,
+            sessions,
+            guard,
+            query,
+            requests,
+            fakeClock,
+            profiles,
+        ),
     };
 }
 
@@ -66,6 +75,34 @@ function addSession(sessions: FakeSessions, id: string, userId: string) {
 }
 
 describe('DismissEmployeeUseCase', () => {
+    it('clears the manager of direct subordinates in the same transaction, deeper levels stay', async () => {
+        const { users, profiles, useCase } = setup();
+        addUser(users, 'a', ['admin']);
+        addUser(users, 'boss', []);
+        addUser(users, 'mid', []);
+        addUser(users, 'low', []);
+        profiles.managers.set('mid', 'boss');
+        profiles.managers.set('low', 'mid');
+        profiles.managers.set('boss', 'a');
+        const inTx: boolean[] = [];
+        profiles.clearManagerOfSubordinates.mockImplementationOnce((id: string) => {
+            inTx.push(fakeTx.isInTransaction());
+            for (const [userId, manager] of profiles.managers) {
+                if (manager === id) profiles.managers.delete(userId);
+            }
+            return Promise.resolve();
+        });
+
+        const view = await useCase.execute('boss');
+
+        expect(profiles.clearManagerOfSubordinates).toHaveBeenCalledWith('boss');
+        expect(inTx).toEqual([true]);
+        expect(profiles.managers.has('mid')).toBe(false);
+        expect(profiles.managers.get('low')).toBe('mid');
+        // The dismissed employee keeps his own manager.
+        expect(view.managerId).toBe('a');
+    });
+
     it('deactivates the employee and revokes all their sessions in one transaction', async () => {
         const { users, sessions, useCase } = setup();
         addUser(users, 'a', ['admin']);

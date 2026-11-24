@@ -25,6 +25,7 @@ const profileRow = z.object({
     position: z.string().nullable(),
     email: z.string().nullable(),
     scrm_employee_id: z.string().nullable(),
+    manager_id: z.string().nullable(),
 });
 
 function toProfile(raw: unknown): EmployeeProfile {
@@ -40,6 +41,7 @@ function toProfile(raw: unknown): EmployeeProfile {
         position: row.position ?? undefined,
         email: Email.optional(row.email),
         scrmEmployeeId: row.scrm_employee_id ?? undefined,
+        managerId: row.manager_id ?? undefined,
     });
 }
 
@@ -52,9 +54,13 @@ export class SlonikUserProfileRepository extends UserProfileRepository {
     async findByUserId(userId: string): Promise<EmployeeProfile | null> {
         const row = await this.tx.executor().maybeOne(sql.unsafe`
             SELECT user_id, last_name, first_name, middle_name, department_id, position,
-                   email, scrm_employee_id
+                   email, scrm_employee_id, manager_id
             FROM auth_user_profiles WHERE user_id = ${userId}`);
-        return row === null ? null : toProfile(row);
+        if (row === null) return null;
+        // A row made only by setManager has no name yet: it is still an empty profile.
+        const parsed = profileRow.parse(row);
+        if (parsed.last_name === null && parsed.first_name === null) return null;
+        return toProfile(row);
     }
 
     async save(profile: EmployeeProfile): Promise<void> {
@@ -88,6 +94,28 @@ export class SlonikUserProfileRepository extends UserProfileRepository {
             }
             throw error;
         }
+    }
+
+    async setManager(userId: string, managerId: string | null): Promise<void> {
+        try {
+            await this.tx.executor().query(sql.unsafe`
+                INSERT INTO auth_user_profiles (user_id, manager_id)
+                VALUES (${userId}, ${managerId})
+                ON CONFLICT (user_id) DO UPDATE SET manager_id = EXCLUDED.manager_id`);
+        } catch (error) {
+            if (
+                error instanceof ForeignKeyIntegrityConstraintViolationError &&
+                error.constraint === USER_FK
+            ) {
+                throw new EmployeeNotFoundError();
+            }
+            throw error;
+        }
+    }
+
+    async clearManagerOfSubordinates(managerId: string): Promise<void> {
+        await this.tx.executor().query(sql.unsafe`
+            UPDATE auth_user_profiles SET manager_id = NULL WHERE manager_id = ${managerId}`);
     }
 
     async isEmailTaken(email: Email, exceptUserId?: string): Promise<boolean> {

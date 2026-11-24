@@ -21,7 +21,8 @@ import { SeedDirectoryUseCase } from './application/seed-users.use-case';
 import { AuthModule } from './auth.module';
 import { ListDepartmentsUseCase } from './application/list-departments.use-case';
 import { ListEmployeesUseCase } from './application/list-employees.use-case';
-import { AUTH_REDIS } from './auth.tokens';
+import { AccessScopeResolver } from './application/access-scope-resolver';
+import { ACCESS_SCOPE_RESOLVER, AUTH_REDIS } from './auth.tokens';
 import { InMemoryLoginAttemptStore } from './interface/http/testing/in-memory-login-attempt-store';
 import { InMemoryTransactionRunner } from '../../database/postgres/testing/in-memory-transaction-runner';
 import { TransactionRunnerPort } from '../../database/postgres/transaction-runner.port';
@@ -154,6 +155,12 @@ describe('AuthModule', () => {
         expect(exported).toEqual(
             expect.arrayContaining([ListEmployeesUseCase, ListDepartmentsUseCase]),
         );
+    });
+
+    it('exports the access scope facade under ACCESS_SCOPE_RESOLVER', () => {
+        const exported = Reflect.getMetadata('exports', AuthModule) as unknown[];
+        expect(exported).toContain(ACCESS_SCOPE_RESOLVER);
+        expect(moduleRef.get(ACCESS_SCOPE_RESOLVER as never)).toBeInstanceOf(AccessScopeResolver);
     });
 
     it('resolves the password reset use cases, ports, guard and controller', () => {

@@ -11,14 +11,24 @@ import { GetEmployeeUseCase } from '../../application/get-employee.use-case';
 import { ListDepartmentsUseCase } from '../../application/list-departments.use-case';
 import { ListEmployeesUseCase } from '../../application/list-employees.use-case';
 import { ProvisionEmployee } from '../../application/provision-employee';
+import { CreateRoleUseCase } from '../../application/create-role.use-case';
+import { DeleteRoleUseCase } from '../../application/delete-role.use-case';
+import { GetRoleUseCase } from '../../application/get-role.use-case';
+import { ListPermissionsUseCase } from '../../application/list-permissions.use-case';
+import { ListRolesUseCase } from '../../application/list-roles.use-case';
+import { RoleAudit } from '../../application/role-audit';
+import { UpdateRoleUseCase } from '../../application/update-role.use-case';
 import { ReplaceEmployeeRolesUseCase } from '../../application/replace-employee-roles.use-case';
 import { RestoreEmployeeUseCase } from '../../application/restore-employee.use-case';
 import {
     FakeAdminLock,
     FakeDepartments,
     FakeEmployeeQuery,
+    FakeHierarchy,
     FakePasswordResetRequests,
     FakeProfiles,
+    FakeRoleQuery,
+    FakeRoles,
     FakeSessions,
     FakeUsers,
     fakeClock,
@@ -27,6 +37,8 @@ import {
     NOW,
 } from '../../application/test-doubles';
 import { UpdateDepartmentUseCase } from '../../application/update-department.use-case';
+import { SetEmployeeManagerUseCase } from '../../application/set-employee-manager.use-case';
+import { HierarchyQuery } from '../../domain/ports/hierarchy-query.port';
 import { UpdateEmployeeProfileUseCase } from '../../application/update-employee-profile.use-case';
 import { AuthSession } from '../../domain/auth-session';
 import { Login } from '../../domain/login';
@@ -42,11 +54,17 @@ import { PasswordGenerator } from '../../domain/ports/password-generator.port';
 import { PasswordHasher } from '../../domain/ports/password-hasher.port';
 import { UserProfileRepository } from '../../domain/ports/user-profile-repository.port';
 import { UserRepository } from '../../domain/ports/user-repository.port';
+import { AccessRole } from '../../domain/access/access-role';
+import { RoleName } from '../../domain/access/role-name';
+import { RoleQuery } from '../../domain/ports/role-query.port';
+import { RoleRepository } from '../../domain/ports/role-repository.port';
+import { DomainEventPublisherPort } from '../../../../shared/ddd';
 import { type Role } from '../../domain/role';
 import { User } from '../../domain/user';
 import { RandomPasswordGenerator } from '../../infrastructure/random-password-generator';
 import { AdminDepartmentsController } from './admin-departments.controller';
 import { AdminEmployeesController } from './admin-employees.controller';
+import { AdminRolesController } from './admin-roles.controller';
 import { Roles } from './decorators';
 import { type AdminHttpFixture, startAdminHttpFixture } from './testing/admin-http-fixture';
 
@@ -65,13 +83,47 @@ describe('administration API (end to end)', () => {
     const sessions = new FakeSessions();
     const profiles = new FakeProfiles();
     const departments = new FakeDepartments(profiles);
+    const roles = new FakeRoles();
+    const roleQuery = new FakeRoleQuery(roles, users);
+    const ADMIN_ROLE_ID = randomUUID();
+    const DEVELOPER_ROLE_ID = randomUUID();
+    const EMPLOYEE_ROLE_ID = randomUUID();
+    const SYSTEM_ROLE_IDS: Record<Role, string> = {
+        admin: ADMIN_ROLE_ID,
+        developer: DEVELOPER_ROLE_ID,
+    };
     let fixture: AdminHttpFixture;
 
+    function seedSystemRoles(): void {
+        roles.byId.clear();
+        for (const [id, name, systemKey] of [
+            [ADMIN_ROLE_ID, 'Администратор', 'admin'],
+            [DEVELOPER_ROLE_ID, 'Разработчик', 'developer'],
+            [EMPLOYEE_ROLE_ID, 'Сотрудник', 'employee'],
+        ] as const) {
+            roles.byId.set(
+                id,
+                AccessRole.restore({
+                    id,
+                    name: RoleName.of(name),
+                    description: '',
+                    systemKey,
+                    grants: [],
+                    createdAt: NOW,
+                    updatedAt: NOW,
+                }),
+            );
+        }
+    }
+
     beforeAll(async () => {
-        const query = new FakeEmployeeQuery(users, profiles, departments);
+        users.adminRoleIds.add(ADMIN_ROLE_ID);
+        seedSystemRoles();
+        const query = new FakeEmployeeQuery(users, profiles, departments, roles);
         fixture = await startAdminHttpFixture({
             controllers: [
                 AdminEmployeesController,
+                AdminRolesController,
                 AdminDepartmentsController,
                 DeveloperOnlyController,
             ],
@@ -81,6 +133,19 @@ describe('administration API (end to end)', () => {
                 { provide: UserProfileRepository, useValue: profiles },
                 { provide: DepartmentRepository, useValue: departments },
                 { provide: EmployeeQuery, useValue: query },
+                { provide: RoleRepository, useValue: roles },
+                { provide: RoleQuery, useValue: roleQuery },
+                {
+                    provide: DomainEventPublisherPort,
+                    useValue: { publish: () => Promise.resolve() },
+                },
+                RoleAudit,
+                CreateRoleUseCase,
+                UpdateRoleUseCase,
+                DeleteRoleUseCase,
+                GetRoleUseCase,
+                ListRolesUseCase,
+                ListPermissionsUseCase,
                 { provide: AdminLock, useClass: FakeAdminLock },
                 { provide: TransactionRunnerPort, useValue: fakeTx },
                 { provide: PasswordHasher, useValue: fakeHasher },
@@ -97,6 +162,8 @@ describe('administration API (end to end)', () => {
                 GetEmployeeUseCase,
                 CreateEmployeeUseCase,
                 UpdateEmployeeProfileUseCase,
+                SetEmployeeManagerUseCase,
+                { provide: HierarchyQuery, useValue: new FakeHierarchy(profiles) },
                 ReplaceEmployeeRolesUseCase,
                 DismissEmployeeUseCase,
                 RestoreEmployeeUseCase,
@@ -115,8 +182,10 @@ describe('administration API (end to end)', () => {
     beforeEach(() => {
         users.byId.clear();
         users.roles.clear();
+        seedSystemRoles();
         sessions.byId.clear();
         profiles.byUserId.clear();
+        profiles.managers.clear();
         departments.byId.clear();
     });
 
@@ -132,9 +201,9 @@ describe('administration API (end to end)', () => {
                 isActive: active,
                 createdAt: NOW,
                 passwordChangedAt: NOW,
+                roleIds: roles.map((role) => SYSTEM_ROLE_IDS[role]),
             }),
         );
-        users.roles.set(id, [...roles]);
         return id;
     }
 
@@ -223,14 +292,14 @@ describe('administration API (end to end)', () => {
                 lastName: 'Иванов',
                 firstName: 'Иван',
                 departmentId: department.id,
-                roles: ['developer'],
+                roleIds: [DEVELOPER_ROLE_ID],
             });
             const card = (await (await api('GET', `/admin/employees/${created.id}`)).json()) as {
                 department: { id: string; name: string };
-                roles: string[];
+                roles: { id: string; name: string }[];
             };
             expect(card.department).toEqual({ id: department.id, name: 'Колл-центр 1' });
-            expect(card.roles).toEqual(['developer']);
+            expect(card.roles).toEqual([{ id: DEVELOPER_ROLE_ID, name: 'Разработчик' }]);
         });
 
         it('answers 409 for a repeated login and a repeated email, creating nothing', async () => {
@@ -261,15 +330,20 @@ describe('administration API (end to end)', () => {
             expect(users.byId.size).toBe(0);
         });
 
-        it('answers 400 for blank names and unknown roles, creating nothing', async () => {
+        it('answers 400 for blank names and role names instead of ids, 404 for an unknown role id, creating nothing', async () => {
             const noName = await api('POST', '/admin/employees', {
                 body: { login: 'a', lastName: '  ', firstName: 'А' },
             });
             const badRole = await api('POST', '/admin/employees', {
-                body: { login: 'a', lastName: 'А', firstName: 'А', roles: ['root'] },
+                body: { login: 'a', lastName: 'А', firstName: 'А', roleIds: ['root'] },
+            });
+            const ghostRole = await api('POST', '/admin/employees', {
+                body: { login: 'a', lastName: 'А', firstName: 'А', roleIds: [randomUUID()] },
             });
             expect(noName.status).toBe(400);
             expect(badRole.status).toBe(400);
+            expect(ghostRole.status).toBe(404);
+            expect(await ghostRole.json()).toMatchObject({ code: 'ROLE_NOT_FOUND' });
             expect(users.byId.size).toBe(0);
         });
     });
@@ -362,32 +436,113 @@ describe('administration API (end to end)', () => {
     });
 
     describe('roles', () => {
-        it('grants and removes roles; an empty set is allowed', async () => {
+        const OTHER_ACTOR = randomUUID();
+
+        const createRole = async (name: string, grants: unknown[] = []): Promise<string> => {
+            const res = await api('POST', '/admin/roles', {
+                body: { name, description: '', grants },
+            });
+            expect(res.status).toBe(201);
+            return ((await res.json()) as { id: string }).id;
+        };
+
+        it('creates a role, assigns it, then removes it; an empty set is allowed', async () => {
             addUser('root', ['admin']);
             const { id } = await createEmployee({ login: 'a', lastName: 'А', firstName: 'А' });
+            const roleId = await createRole('Продажи', [
+                { permission: 'tasks.read', scope: 'department' },
+                { permission: 'tasks.create' },
+            ]);
+
             const granted = await api('PUT', `/admin/employees/${id}/roles`, {
-                body: { roles: ['developer'] },
+                body: { roleIds: [roleId] },
             });
-            expect(await granted.json()).toMatchObject({ roles: ['developer'] });
+            expect(granted.status).toBe(200);
+            expect(await granted.json()).toMatchObject({
+                roles: [{ id: roleId, name: 'Продажи' }],
+            });
+            const card = await api('GET', `/admin/employees/${id}`);
+            expect(await card.json()).toMatchObject({ roles: [{ id: roleId, name: 'Продажи' }] });
+            const list = (await (await api('GET', '/admin/employees')).json()) as {
+                items: { id: string; roles: unknown[] }[];
+            };
+            expect(list.items.find((e) => e.id === id)?.roles).toEqual([
+                { id: roleId, name: 'Продажи' },
+            ]);
+            const role = await api('GET', `/admin/roles/${roleId}`);
+            expect(await role.json()).toMatchObject({ employeeCount: 1, permissionCount: 2 });
+
             const cleared = await api('PUT', `/admin/employees/${id}/roles`, {
-                body: { roles: [] },
+                body: { roleIds: [] },
             });
             expect(await cleared.json()).toMatchObject({ roles: [] });
+            expect(users.byId.get(id)?.roleIds).toEqual([]);
         });
 
-        it('answers 400 for an unknown role and leaves the roles unchanged', async () => {
+        it('keeps a role assigned: deleting it answers 409 ROLE_IN_USE with the count, and works after removal', async () => {
             addUser('root', ['admin']);
+            const { id } = await createEmployee({ login: 'a', lastName: 'А', firstName: 'А' });
+            const roleId = await createRole('Временная');
+            await api('PUT', `/admin/employees/${id}/roles`, { body: { roleIds: [roleId] } });
+
+            const busy = await api('DELETE', `/admin/roles/${roleId}`);
+            expect(busy.status).toBe(409);
+            expect(await busy.json()).toMatchObject({ code: 'ROLE_IN_USE', assignmentCount: 1 });
+
+            await api('PUT', `/admin/employees/${id}/roles`, { body: { roleIds: [] } });
+            expect((await api('DELETE', `/admin/roles/${roleId}`)).status).toBe(204);
+            expect((await api('GET', `/admin/roles/${roleId}`)).status).toBe(404);
+        });
+
+        it('answers 404 ROLE_NOT_FOUND for an unknown role id and leaves the roles unchanged', async () => {
+            addUser('root', ['admin']);
+            const roleId = await createRole('Продажи');
             const { id } = await createEmployee({
                 login: 'a',
                 lastName: 'А',
                 firstName: 'А',
-                roles: ['developer'],
+                roleIds: [roleId],
             });
             const res = await api('PUT', `/admin/employees/${id}/roles`, {
-                body: { roles: ['root'] },
+                body: { roleIds: [roleId, randomUUID()] },
             });
-            expect(res.status).toBe(400);
-            expect(users.roles.get(id)).toEqual(['developer']);
+            expect(res.status).toBe(404);
+            expect(await res.json()).toMatchObject({ code: 'ROLE_NOT_FOUND' });
+            expect(users.byId.get(id)?.roleIds).toEqual([roleId]);
+        });
+
+        it('protects the system roles over the API and answers 409 for a repeated name', async () => {
+            await createRole('Продажи');
+            const repeated = await api('POST', '/admin/roles', {
+                body: { name: ' продажи ', description: '', grants: [] },
+            });
+            expect(repeated.status).toBe(409);
+            expect(await repeated.json()).toMatchObject({ code: 'ROLE_NAME_TAKEN' });
+            const protectedAdmin = await api('PATCH', `/admin/roles/${ADMIN_ROLE_ID}`, {
+                body: { grants: [] },
+            });
+            expect(protectedAdmin.status).toBe(409);
+            expect(await protectedAdmin.json()).toMatchObject({ code: 'ROLE_SYSTEM_PROTECTED' });
+            const del = await api('DELETE', `/admin/roles/${DEVELOPER_ROLE_ID}`);
+            expect(del.status).toBe(409);
+            const scope = await api('POST', '/admin/roles', {
+                body: { name: 'Х', grants: [{ permission: 'tasks.create', scope: 'all' }] },
+            });
+            expect(scope.status).toBe(400);
+            const unknown = await api('POST', '/admin/roles', {
+                body: { name: 'Y', grants: [{ permission: 'tasks.fly' }] },
+            });
+            expect(unknown.status).toBe(400);
+            expect(await unknown.json()).toMatchObject({ code: 'PERMISSION_UNKNOWN' });
+        });
+
+        it('serves the permission catalog and denies the role API to a non-admin', async () => {
+            const catalog = (await (await api('GET', '/admin/permissions')).json()) as {
+                permission: string;
+            }[];
+            expect(catalog.map((p) => p.permission)).toContain('tasks.read');
+            expect((await api('GET', '/admin/roles', { roles: ['developer'] })).status).toBe(403);
+            expect((await api('GET', '/admin/permissions', { roles: [] })).status).toBe(403);
         });
 
         it('a role revoked from the database stays valid in an issued token until it expires', async () => {
@@ -396,11 +551,11 @@ describe('administration API (end to end)', () => {
             // The token was issued while the user still was an admin.
             const stale = fixture.bearer({ roles: ['admin'], userId: second });
             const revoke = await api('PUT', `/admin/employees/${second}/roles`, {
-                body: { roles: [] },
+                body: { roleIds: [] },
                 as: adminId,
             });
             expect(revoke.status).toBe(200);
-            expect(users.roles.get(second)).toEqual([]);
+            expect(users.byId.get(second)?.roleIds).toEqual([]);
             const withOldToken = await fetch(`${fixture.base}/admin/employees`, { headers: stale });
             expect(withOldToken.status).toBe(200);
             // A token issued after the change carries no admin role.
@@ -408,39 +563,52 @@ describe('administration API (end to end)', () => {
             expect(fresh.status).toBe(403);
         });
 
-        it('answers 409 LAST_ADMIN when the only admin drops the role', async () => {
+        it('answers 409 LAST_ADMIN when another admin removes the role of the only admin', async () => {
             const adminId = addUser('root', ['admin']);
             const res = await api('PUT', `/admin/employees/${adminId}/roles`, {
-                body: { roles: ['developer'] },
-                as: adminId,
+                body: { roleIds: [DEVELOPER_ROLE_ID] },
+                as: OTHER_ACTOR,
             });
             expect(res.status).toBe(409);
             expect(await res.json()).toMatchObject({ code: 'LAST_ADMIN' });
             // The rollback itself needs a database; the in-memory runner does not undo writes.
         });
 
-        it('lets one of two admins drop the role, then protects the remaining one', async () => {
+        it('forbids an admin to remove admin from himself even with other admins around', async () => {
+            const first = addUser('first', ['admin']);
+            addUser('second', ['admin']);
+            const res = await api('PUT', `/admin/employees/${first}/roles`, {
+                body: { roleIds: [] },
+                as: first,
+            });
+            expect(res.status).toBe(409);
+            expect(await res.json()).toMatchObject({ code: 'ADMIN_SELF_REMOVAL_FORBIDDEN' });
+            expect(users.byId.get(first)?.roleIds).toEqual([ADMIN_ROLE_ID]);
+        });
+
+        it('lets one admin drop the role of another, then protects the remaining one', async () => {
             const first = addUser('first', ['admin']);
             const second = addUser('second', ['admin']);
-            const drop = await api('PUT', `/admin/employees/${first}/roles`, {
-                body: { roles: [] },
+            const drop = await api('PUT', `/admin/employees/${second}/roles`, {
+                body: { roleIds: [] },
                 as: first,
             });
             expect(drop.status).toBe(200);
-            const last = await api('PUT', `/admin/employees/${second}/roles`, {
-                body: { roles: [] },
+            const last = await api('PUT', `/admin/employees/${first}/roles`, {
+                body: { roleIds: [] },
                 as: second,
             });
             expect(last.status).toBe(409);
+            expect(await last.json()).toMatchObject({ code: 'LAST_ADMIN' });
         });
 
-        it('counts a dismissed admin out: the remaining one cannot drop the role', async () => {
+        it('counts a dismissed admin out: the remaining one cannot lose the role', async () => {
             const first = addUser('first', ['admin']);
             const second = addUser('second', ['admin']);
             expect((await api('POST', `/admin/employees/${second}/dismiss`)).status).toBe(200);
             const res = await api('PUT', `/admin/employees/${first}/roles`, {
-                body: { roles: [] },
-                as: first,
+                body: { roleIds: [] },
+                as: OTHER_ACTOR,
             });
             expect(res.status).toBe(409);
             expect(await res.json()).toMatchObject({ code: 'LAST_ADMIN' });

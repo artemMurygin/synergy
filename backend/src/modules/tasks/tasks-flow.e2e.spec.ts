@@ -22,6 +22,9 @@ import {
 } from '../../shared/outbox/testing/in-memory-outbox-store';
 import { RequestContextMiddleware } from '../../shared/context/request-context.middleware';
 import { HttpExceptionFilter } from '../../shared/http/http-exception.filter';
+import { OwnerScope } from '../auth/domain/access/owner-scope';
+import { ACCESS_SCOPE_RESOLVER } from '../auth/auth.tokens';
+import { AuthModule } from '../auth/auth.module';
 import { AccessTokenService } from '../auth/domain/ports/access-token-service.port';
 import { JwtAccessTokenService } from '../auth/infrastructure/jwt-access-token.service';
 import { JwtAuthGuard } from '../auth/interface/http/jwt-auth.guard';
@@ -45,6 +48,7 @@ import { TasksModule } from './tasks.module';
 const ANNA = '0b9a7c2e-1d3f-4a5b-8c6d-7e8f90a1b2c3';
 const BORIS = '5d2f6c1a-9b8e-4c7d-a1f0-3e4b5c6d7e8f';
 const VERA = '7a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d';
+const GLEB = '3c4d5e6f-7a8b-4c9d-8e0f-1a2b3c4d5e6f';
 const SECRET = 's'.repeat(40);
 
 const fakeLogger = {
@@ -117,8 +121,13 @@ class NoFilesModule {}
         { provide: APP_GUARD, useClass: JwtAuthGuard },
         { provide: APP_FILTER, useClass: HttpExceptionFilter },
         { provide: PinoLogger, useValue: fakeLogger },
+        // Everyone holds the starting employee rights: only their own tasks (own scope).
+        {
+            provide: ACCESS_SCOPE_RESOLVER,
+            useValue: { resolve: (userId: string) => Promise.resolve(OwnerScope.of([userId])) },
+        },
     ],
-    exports: [AccessTokenService],
+    exports: [AccessTokenService, ACCESS_SCOPE_RESOLVER],
 })
 class AuthStubModule {}
 
@@ -164,6 +173,8 @@ describe('tasks flow (TasksModule wired end to end)', () => {
                 TasksModule,
             ],
         })
+            .overrideModule(AuthModule)
+            .useModule(AuthStubModule)
             .overrideModule(PostgresModule)
             .useModule(NoDatabaseModule)
             .overrideModule(FilesModule)
@@ -178,6 +189,7 @@ describe('tasks flow (TasksModule wired end to end)', () => {
                     { id: ANNA, login: 'anna' },
                     { id: BORIS, login: 'boris' },
                     { id: VERA, login: 'vera' },
+                    { id: GLEB, login: 'gleb' },
                 ]),
             )
             .compile();
@@ -313,6 +325,28 @@ describe('tasks flow (TasksModule wired end to end)', () => {
 
         const notDone = await json('GET', '/tasks?status=todo', ANNA);
         expect(notDone.body.items.map((t) => t.id)).not.toContain(taskId);
+    });
+
+    it('hides a foreign task (404) and refuses a watcher to change it (403)', async () => {
+        const created = await json('POST', '/tasks', ANNA, {
+            title: 'Закрытая',
+            assigneeId: BORIS,
+            watcherIds: [VERA],
+        });
+        const taskId = created.body.id;
+
+        expect((await json('GET', `/tasks/${taskId}`, GLEB)).status).toBe(404);
+        expect((await json('PATCH', `/tasks/${taskId}`, GLEB, { status: 'done' })).status).toBe(
+            404,
+        );
+        expect((await json('DELETE', `/tasks/${taskId}`, GLEB)).status).toBe(404);
+
+        expect((await json('GET', `/tasks/${taskId}`, VERA)).status).toBe(200);
+        expect((await json('PATCH', `/tasks/${taskId}`, VERA, { status: 'done' })).status).toBe(
+            403,
+        );
+        expect((await json('DELETE', `/tasks/${taskId}`, VERA)).status).toBe(403);
+        expect((await json('GET', `/tasks/${taskId}`, ANNA)).status).toBe(200);
     });
 
     it('answers 404, 422 and 413 through the registered error statuses', async () => {

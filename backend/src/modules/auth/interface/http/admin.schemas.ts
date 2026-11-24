@@ -1,19 +1,22 @@
 import { z } from 'zod';
 import { paginationQuerySchema } from '../../../../shared/http/pagination.schema';
+import { MAX_ROLE_NAME_LENGTH } from '../../domain/access/role-name';
 import { MAX_DEPARTMENT_NAME_LENGTH } from '../../domain/department-name';
 import { Email, MAX_EMAIL_LENGTH } from '../../domain/email';
 import type { EmployeeView } from '../../domain/employee-view';
 import { MAX_LOGIN_LENGTH } from '../../domain/login';
 import { MAX_PERSON_NAME_PART_LENGTH } from '../../domain/person-name';
 import type { DepartmentView } from '../../domain/department-view';
+import type { RoleView } from '../../domain/role-view';
 import type { PasswordResetRequestView } from '../../domain/password-reset-request-view';
 import type { PasswordResetRequestStatus } from '../../domain/password-reset-request-status';
 
 export const MAX_EMPLOYEE_SEARCH_LENGTH = 100;
 export const MAX_POSITION_LENGTH = 200;
 export const MAX_SCRM_EMPLOYEE_ID_LENGTH = 64;
+export const MAX_ROLES_PER_EMPLOYEE = 100;
+export const MAX_ROLE_DESCRIPTION_LENGTH = 1000;
 
-const roleName = z.enum(['developer', 'admin']);
 const id = z.uuid();
 /** Department ids are opaque: seeded departments keep their text ids ("dev"), API ones are UUIDs. */
 export const MAX_DEPARTMENT_ID_LENGTH = 64;
@@ -63,7 +66,8 @@ export const createEmployeeBodySchema = z.object({
     position: position.optional(),
     email: email.optional(),
     scrmEmployeeId: scrmEmployeeId.optional(),
-    roles: z.array(roleName).optional(),
+    managerId: id.optional(),
+    roleIds: z.array(id).max(MAX_ROLES_PER_EMPLOYEE).optional(),
 });
 export type CreateEmployeeBody = z.infer<typeof createEmployeeBodySchema>;
 
@@ -79,11 +83,60 @@ export const updateEmployeeBodySchema = z.object({
     position: position.nullable().optional(),
     email: email.nullable().optional(),
     scrmEmployeeId: scrmEmployeeId.nullable().optional(),
+    managerId: id.nullable().optional(),
 });
 export type UpdateEmployeeBody = z.infer<typeof updateEmployeeBodySchema>;
 
-export const replaceRolesBodySchema = z.object({ roles: z.array(roleName) });
+/** Role ids of the whole set; the existence of every id is checked by the use case (ROLE_NOT_FOUND). */
+export const replaceRolesBodySchema = z.object({
+    roleIds: z.array(id).max(MAX_ROLES_PER_EMPLOYEE),
+});
 export type ReplaceRolesBody = z.infer<typeof replaceRolesBodySchema>;
+
+const roleNameField = z.string().trim().min(1).max(MAX_ROLE_NAME_LENGTH);
+const roleDescription = z.string().max(MAX_ROLE_DESCRIPTION_LENGTH);
+/**
+ * A grant as it arrives: the permission and the scope are checked against the catalog by the
+ * domain (PERMISSION_UNKNOWN, PERMISSION_SCOPE_INVALID), so the schema keeps them open strings.
+ */
+const grantSchema = z.object({
+    permission: z.string().min(1),
+    scope: z.string().nullable().optional(),
+});
+
+export const createRoleBodySchema = z.object({
+    name: roleNameField,
+    description: roleDescription.default(''),
+    grants: z.array(grantSchema).default([]),
+});
+export type CreateRoleBody = z.infer<typeof createRoleBodySchema>;
+
+/** The grants, when present, replace the whole set. */
+export const updateRoleBodySchema = z.object({
+    name: roleNameField.optional(),
+    description: roleDescription.optional(),
+    grants: z.array(grantSchema).optional(),
+});
+export type UpdateRoleBody = z.infer<typeof updateRoleBodySchema>;
+
+/** The wire shape of a role: an explicit list of fields. */
+export type RoleResponse = RoleView;
+
+export function toRoleResponse(role: RoleView): RoleResponse {
+    return {
+        id: role.id,
+        name: role.name,
+        description: role.description,
+        system: role.system,
+        grants: role.grants.map((grant) =>
+            grant.scope === undefined
+                ? { permission: grant.permission }
+                : { permission: grant.permission, scope: grant.scope },
+        ),
+        permissionCount: role.permissionCount,
+        employeeCount: role.employeeCount,
+    };
+}
 
 const departmentName = z.string().trim().min(1).max(MAX_DEPARTMENT_NAME_LENGTH);
 
@@ -122,6 +175,8 @@ export function toEmployeeResponse(employee: EmployeeView): EmployeeResponse {
         email: employee.email,
         scrmEmployeeId: employee.scrmEmployeeId,
         roles: employee.roles,
+        managerId: employee.managerId,
+        manager: employee.manager,
         isActive: employee.isActive,
     };
 }

@@ -36,19 +36,21 @@ function adminGrants(): PermissionGrant[] {
 /** Role aggregate: name, description and a set of permission grants. */
 export class AccessRole {
     private _name: RoleName;
+    private _description: string;
     private _grants: PermissionGrant[];
     private _updatedAt: Date;
 
     private constructor(
         readonly id: string,
         name: RoleName,
-        readonly description: string,
+        description: string,
         readonly systemKey: SystemRoleKey | null,
         grants: PermissionGrant[],
         readonly createdAt: Date,
         updatedAt: Date,
     ) {
         this._name = name;
+        this._description = description;
         this._grants = grants;
         this._updatedAt = updatedAt;
     }
@@ -92,6 +94,10 @@ export class AccessRole {
     }
 
     /** `admin` always has the whole catalog with scope `all`. */
+    get description(): string {
+        return this._description;
+    }
+
     get grants(): readonly PermissionGrant[] {
         return this.systemKey === 'admin' ? adminGrants() : [...this._grants];
     }
@@ -113,6 +119,14 @@ export class AccessRole {
             throw new RoleSystemProtectedError();
         }
         this._name = name;
+        this._updatedAt = now;
+    }
+
+    changeDescription(description: string, now: Date): void {
+        if (this.systemKey === 'admin') {
+            throw new RoleSystemProtectedError();
+        }
+        this._description = description;
         this._updatedAt = now;
     }
 

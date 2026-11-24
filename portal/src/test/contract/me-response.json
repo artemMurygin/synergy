@@ -1,0 +1,30 @@
+{
+  "id": "0d9a6f0e-5d52-4d3b-8f0a-7a1c2b3d4e01",
+  "login": "ivanov",
+  "mustChangePassword": false,
+  "roles": [
+    "admin"
+  ],
+  "permissions": [
+    {
+      "permission": "tasks.create"
+    },
+    {
+      "permission": "tasks.read",
+      "scope": "subordinates"
+    },
+    {
+      "permission": "transcripts.read",
+      "scope": "own"
+    }
+  ],
+  "fullName": "Иванов Иван Иванович",
+  "lastName": "Иванов",
+  "firstName": "Иван",
+  "middleName": "Иванович",
+  "position": "Разработчик",
+  "department": {
+    "id": "dev",
+    "name": "Разработка"
+  }
+}

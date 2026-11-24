@@ -1,4 +1,8 @@
 import { describe, expect, it } from 'vitest';
+import { AccessRole } from '../domain/access/access-role';
+import type { PermissionGrant } from '../domain/access/permission-grant';
+import { RoleName } from '../domain/access/role-name';
+import { EMPLOYEE_ROLE_ID } from '../domain/access/system-roles';
 import { Department } from '../domain/department';
 import { DepartmentName } from '../domain/department-name';
 import { Email } from '../domain/email';
@@ -8,14 +12,36 @@ import { Login } from '../domain/login';
 import { PasswordHash } from '../domain/password-hash';
 import { PersonName } from '../domain/person-name';
 import { User } from '../domain/user';
+import { AccessScopeResolver } from './access-scope-resolver';
 import { GetCurrentUserUseCase } from './get-current-user.use-case';
-import { FakeDepartments, FakeEmployeeQuery, FakeProfiles, FakeUsers, NOW } from './test-doubles';
+import {
+    FakeDepartments,
+    FakeEmployeeQuery,
+    FakeHierarchy,
+    FakeProfiles,
+    FakeRoles,
+    FakeUsers,
+    NOW,
+} from './test-doubles';
+
+function accessRole(id: string, name: string, grants: PermissionGrant[]): AccessRole {
+    return AccessRole.restore({
+        id,
+        name: RoleName.of(name),
+        description: '',
+        systemKey: null,
+        grants,
+        createdAt: NOW,
+        updatedAt: NOW,
+    });
+}
 
 function setup(): {
     useCase: GetCurrentUserUseCase;
     users: FakeUsers;
     profiles: FakeProfiles;
     departments: FakeDepartments;
+    roles: FakeRoles;
 } {
     const users = new FakeUsers();
     const profiles = new FakeProfiles();
@@ -33,7 +59,27 @@ function setup(): {
         }),
     );
     const query = new FakeEmployeeQuery(users, profiles, departments);
-    return { useCase: new GetCurrentUserUseCase(users, query), users, profiles, departments };
+    const roles = new FakeRoles();
+    roles.byId.set(
+        EMPLOYEE_ROLE_ID,
+        AccessRole.restore({
+            id: EMPLOYEE_ROLE_ID,
+            name: RoleName.of('Сотрудник'),
+            description: '',
+            systemKey: 'employee',
+            grants: [{ permission: 'tasks.create' }, { permission: 'tasks.read', scope: 'own' }],
+            createdAt: NOW,
+            updatedAt: NOW,
+        }),
+    );
+    const access = new AccessScopeResolver(users, roles, new FakeHierarchy(profiles));
+    return {
+        useCase: new GetCurrentUserUseCase(users, query, access),
+        users,
+        profiles,
+        departments,
+        roles,
+    };
 }
 
 function addDepartment(departments: FakeDepartments, id: string, name: string): void {
@@ -51,7 +97,54 @@ function profileOf(departmentId?: string): EmployeeProfile {
     });
 }
 
+const EMPLOYEE_PERMISSIONS = [
+    { permission: 'tasks.create' },
+    { permission: 'tasks.read', scope: 'own' },
+];
+
 describe('GetCurrentUserUseCase', () => {
+    it('returns the effective permissions: the implicit employee role plus assigned roles', async () => {
+        const { useCase, users, roles } = setup();
+        roles.byId.set(
+            'r-boss',
+            accessRole('r-boss', 'Руководитель', [
+                { permission: 'tasks.read', scope: 'subordinates' },
+                { permission: 'transcripts.read', scope: 'all' },
+            ]),
+        );
+        users.byId.get('u1')?.replaceRoleIds(['r-boss']);
+
+        const { permissions } = await useCase.execute('u1', []);
+
+        expect(permissions).toEqual(
+            expect.arrayContaining([
+                { permission: 'tasks.create' },
+                { permission: 'tasks.read', scope: 'subordinates' },
+                { permission: 'transcripts.read', scope: 'all' },
+            ]),
+        );
+        expect(permissions).not.toContainEqual({ permission: 'tasks.read', scope: 'own' });
+    });
+
+    it('reflects a role removed after the token was issued', async () => {
+        const { useCase, users, roles } = setup();
+        roles.byId.set(
+            'r-boss',
+            accessRole('r-boss', 'Руководитель', [{ permission: 'tasks.read', scope: 'all' }]),
+        );
+        users.byId.get('u1')?.replaceRoleIds(['r-boss']);
+        expect((await useCase.execute('u1', ['developer'])).permissions).toContainEqual({
+            permission: 'tasks.read',
+            scope: 'all',
+        });
+
+        users.byId.get('u1')?.replaceRoleIds([]);
+        const after = await useCase.execute('u1', ['developer']);
+
+        expect(after.permissions).toEqual(EMPLOYEE_PERMISSIONS);
+        expect(after.roles).toEqual(['developer']);
+    });
+
     it('returns the roles taken from the token claims', async () => {
         const { useCase } = setup();
 
@@ -89,6 +182,7 @@ describe('GetCurrentUserUseCase', () => {
             login: 'ivan',
             mustChangePassword: false,
             roles: [],
+            permissions: EMPLOYEE_PERMISSIONS,
             fullName: 'Иванов Иван Петрович',
             lastName: 'Иванов',
             firstName: 'Иван',

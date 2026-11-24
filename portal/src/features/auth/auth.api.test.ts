@@ -218,4 +218,28 @@ describe('auth api', () => {
     expect(result).toEqual({ id: 'f1' })
     expect(sent.map((s) => s.token)).toEqual(['Bearer stale', 'Bearer fresh'])
   })
+
+  it('fetchProfile keeps the effective permissions of /auth/me', async () => {
+    stubFetch(() =>
+      json({ ...profile, permissions: [{ permission: 'tasks.read', scope: 'subordinates' }, { permission: 'tasks.create' }] })
+    )
+    const result = await fetchProfile()
+    expect(result.permissions).toEqual([
+      { permission: 'tasks.read', scope: 'subordinates' },
+      { permission: 'tasks.create', scope: undefined }
+    ])
+  })
+
+  it('login stores the permissions in the session', async () => {
+    stubFetch((url) =>
+      path(url) === '/auth/login' ? json(tokens()) : json({ ...profile, permissions: [{ permission: 'tasks.read', scope: 'own' }] })
+    )
+    await login('ivan', 'pw')
+    expect(useSessionStore.getState().profile?.permissions).toEqual([{ permission: 'tasks.read', scope: 'own' }])
+  })
+
+  it('drops a permission unknown to this build instead of failing /auth/me', async () => {
+    stubFetch(() => json({ ...profile, permissions: [{ permission: 'tasks.fly', scope: 'all' }, { permission: 'tasks.create' }] }))
+    expect((await fetchProfile()).permissions).toEqual([{ permission: 'tasks.create' }])
+  })
 })

@@ -25,11 +25,19 @@ import { LogoutUseCase } from './application/logout.use-case';
 import { RefreshSessionUseCase } from './application/refresh-session.use-case';
 import { ProvisionEmployee } from './application/provision-employee';
 import { SeedDirectoryUseCase } from './application/seed-users.use-case';
-import { AUTH_REDIS } from './auth.tokens';
+import { AccessScopeResolver } from './application/access-scope-resolver';
+import { ACCESS_SCOPE_RESOLVER, AUTH_REDIS } from './auth.tokens';
 import { ActiveAdminGuard } from './application/active-admin-guard';
 import { CreateDepartmentUseCase } from './application/create-department.use-case';
 import { CreateEmployeeUseCase } from './application/create-employee.use-case';
 import { DeleteDepartmentUseCase } from './application/delete-department.use-case';
+import { CreateRoleUseCase } from './application/create-role.use-case';
+import { DeleteRoleUseCase } from './application/delete-role.use-case';
+import { GetRoleUseCase } from './application/get-role.use-case';
+import { ListPermissionsUseCase } from './application/list-permissions.use-case';
+import { ListRolesUseCase } from './application/list-roles.use-case';
+import { RoleAudit } from './application/role-audit';
+import { UpdateRoleUseCase } from './application/update-role.use-case';
 import { DismissEmployeeUseCase } from './application/dismiss-employee.use-case';
 import { GetEmployeeUseCase } from './application/get-employee.use-case';
 import { ListDepartmentsUseCase } from './application/list-departments.use-case';
@@ -40,8 +48,12 @@ import { RestoreEmployeeUseCase } from './application/restore-employee.use-case'
 import { UpdateDepartmentUseCase } from './application/update-department.use-case';
 import { UpdateEmployeeProfileUseCase } from './application/update-employee-profile.use-case';
 import { AdminLock } from './domain/ports/admin-lock.port';
+import { HierarchyQuery } from './domain/ports/hierarchy-query.port';
 import { PgAdminLock } from './infrastructure/pg-admin-lock';
+import { SlonikHierarchyQuery } from './infrastructure/slonik-hierarchy.query';
+import { SetEmployeeManagerUseCase } from './application/set-employee-manager.use-case';
 import { AdminDepartmentsController } from './interface/http/admin-departments.controller';
+import { AdminRolesController } from './interface/http/admin-roles.controller';
 import { AdminEmployeesController } from './interface/http/admin-employees.controller';
 import { AdminPasswordResetRequestsController } from './interface/http/admin-password-reset-requests.controller';
 import { ListOpenPasswordResetRequestsUseCase } from './application/list-open-password-reset-requests.use-case';
@@ -109,6 +121,7 @@ class RedisLifecycle implements OnApplicationShutdown {
         AuthController,
         UsersController,
         AdminEmployeesController,
+        AdminRolesController,
         AdminPasswordResetRequestsController,
         AdminDepartmentsController,
     ],
@@ -122,12 +135,22 @@ class RedisLifecycle implements OnApplicationShutdown {
         ListActiveUsersUseCase,
         SeedDirectoryUseCase,
         ProvisionEmployee,
+        SetEmployeeManagerUseCase,
         ActiveAdminGuard,
+        AccessScopeResolver,
+        { provide: ACCESS_SCOPE_RESOLVER, useExisting: AccessScopeResolver },
         ListEmployeesUseCase,
         GetEmployeeUseCase,
         CreateEmployeeUseCase,
         UpdateEmployeeProfileUseCase,
         ReplaceEmployeeRolesUseCase,
+        RoleAudit,
+        CreateRoleUseCase,
+        UpdateRoleUseCase,
+        DeleteRoleUseCase,
+        GetRoleUseCase,
+        ListRolesUseCase,
+        ListPermissionsUseCase,
         DismissEmployeeUseCase,
         RestoreEmployeeUseCase,
         ResetEmployeePasswordUseCase,
@@ -152,6 +175,7 @@ class RedisLifecycle implements OnApplicationShutdown {
         { provide: EmployeeQuery, useClass: SlonikEmployeeQuery },
         { provide: DepartmentRepository, useClass: SlonikDepartmentRepository },
         { provide: AdminLock, useClass: PgAdminLock },
+        { provide: HierarchyQuery, useClass: SlonikHierarchyQuery },
         { provide: UserProfileRepository, useClass: SlonikUserProfileRepository },
         { provide: AuthSessionRepository, useClass: SlonikAuthSessionRepository },
         { provide: PasswordHasher, useClass: Argon2PasswordHasher },
@@ -205,6 +229,7 @@ class RedisLifecycle implements OnApplicationShutdown {
     ],
     exports: [
         AccessTokenService,
+        ACCESS_SCOPE_RESOLVER,
         FindActiveUserUseCase,
         RolesGuard,
         ListEmployeesUseCase,

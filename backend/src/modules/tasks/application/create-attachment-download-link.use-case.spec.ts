@@ -1,6 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { Actor } from '../domain/actor';
-import { TaskAccessDeniedError } from '../domain/access-denied.error';
 import {
     AttachmentNotFoundError,
     TaskAttachmentLinksUnavailableError,
@@ -87,11 +86,9 @@ describe('CreateAttachmentDownloadLinkUseCase', () => {
         );
     });
 
-    it('refuses without read access, like DownloadAttachmentUseCase', async () => {
-        policy.allowed = false;
-        await expect(useCase().execute(me, 't1', 'a1')).rejects.toBeInstanceOf(
-            TaskAccessDeniedError,
-        );
+    it('answers 404 without read access, like DownloadAttachmentUseCase', async () => {
+        policy.readable = false;
+        await expect(useCase().execute(me, 't1', 'a1')).rejects.toBeInstanceOf(TaskNotFoundError);
         expect(tokens.sign).not.toHaveBeenCalled();
     });
 

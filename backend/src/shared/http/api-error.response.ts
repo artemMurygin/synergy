@@ -44,6 +44,13 @@ export class ApiErrorResponse {
     })
     readonly fileId?: string;
 
+    @ApiProperty({
+        required: false,
+        example: 3,
+        description: 'ROLE_IN_USE: number of employees the role is assigned to',
+    })
+    readonly assignmentCount?: number;
+
     constructor(props: ApiErrorResponse) {
         this.statusCode = props.statusCode;
         this.message = props.message;
@@ -54,5 +61,6 @@ export class ApiErrorResponse {
         if (props.violations !== undefined) this.violations = props.violations;
         if (props.retryAfterSeconds !== undefined) this.retryAfterSeconds = props.retryAfterSeconds;
         if (props.fileId !== undefined) this.fileId = props.fileId;
+        if (props.assignmentCount !== undefined) this.assignmentCount = props.assignmentCount;
     }
 }

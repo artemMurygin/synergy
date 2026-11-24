@@ -175,6 +175,7 @@ describe('AuthController', () => {
             login: 'anna',
             mustChangePassword: false,
             roles: [],
+            permissions: [],
         });
     });
 
@@ -641,6 +642,7 @@ describe('AuthController', () => {
                 login: 'anna',
                 mustChangePassword: false,
                 roles: [],
+                permissions: [],
             });
             expect(currentUser.execute).toHaveBeenCalledWith('u1', []);
         });
@@ -661,6 +663,31 @@ describe('AuthController', () => {
             currentUser.execute.mockResolvedValue(body);
 
             const response = await call('GET', '/auth/me', { headers: bearer({ rol: ['admin'] }) });
+
+            expect(response.status).toBe(200);
+            expect(await response.json()).toEqual(body);
+        });
+
+        it('returns the permissions as pairs, the scope absent for unscoped ones', async () => {
+            const body = {
+                id: 'u1',
+                login: 'anna',
+                mustChangePassword: false,
+                roles: [],
+                permissions: [
+                    { permission: 'tasks.create' },
+                    { permission: 'tasks.read', scope: 'subordinates' },
+                ],
+                fullName: 'anna',
+                lastName: null,
+                firstName: null,
+                middleName: null,
+                position: null,
+                department: null,
+            };
+            currentUser.execute.mockResolvedValue(body);
+
+            const response = await call('GET', '/auth/me', { headers: bearer() });
 
             expect(response.status).toBe(200);
             expect(await response.json()).toEqual(body);

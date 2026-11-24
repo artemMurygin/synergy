@@ -10,6 +10,7 @@ import { ProposeTasksUseCase, type ProposedItemInput } from './propose-tasks.use
 import type { TasksReportDocument } from './tasks-report-document';
 import {
     FakeMeetingRecordings,
+    FakeAccessPolicy,
     FakeUserDirectory,
     InMemoryTaskBatchDraftRepository,
     InMemoryTaskRepository,
@@ -59,6 +60,7 @@ beforeEach(() => {
         fakeClock,
         transactions,
         new RecordingEventPublisher(transactions),
+        new FakeAccessPolicy(),
     );
     issue = vi.fn(() => Promise.resolve(REPORT));
     useCase = new CreateTasksFromDraftUseCase(

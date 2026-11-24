@@ -29,7 +29,12 @@ import {
 
 const notFound = apiErrorResponse(
     HttpStatus.NOT_FOUND,
-    'MEETING_TRANSCRIPT_NOT_FOUND: no transcript or it belongs to another user',
+    'MEETING_TRANSCRIPT_NOT_FOUND: no transcript or it is outside transcripts.read',
+);
+
+const forbidden = apiErrorResponse(
+    HttpStatus.FORBIDDEN,
+    'MEETING_TRANSCRIPT_ACCESS_DENIED: visible transcript, but no transcripts.update',
 );
 
 @ApiTags('transcripts')
@@ -81,6 +86,7 @@ export class MeetingTranscriptsController {
         'MEETING_TRANSCRIPT_UNKNOWN_SPEAKER or MEETING_TRANSCRIPT_INVALID_SPEAKER_NAME; no name changed',
     )
     @notFound
+    @forbidden
     @apiUnauthorizedResponse
     async putSpeakers(
         @CurrentUser() user: AuthenticatedUser | undefined,
@@ -106,6 +112,7 @@ export class MeetingTranscriptsController {
     )
     @apiErrorResponse(HttpStatus.GONE, 'FILE_GONE: the recording is deleted')
     @notFound
+    @forbidden
     @apiUnauthorizedResponse
     async retry(
         @CurrentUser() user: AuthenticatedUser | undefined,

@@ -1,8 +1,26 @@
 import type { BaseChatModel } from '@langchain/core/language_models/chat_models';
 import type { BaseCheckpointSaver } from '@langchain/langgraph';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AgentRunContext } from '../../../../shared/agent-capability';
-import type { TaskToolsDeps } from './task-tools';
+import { CreateTaskUseCase } from '../../application/create-task.use-case';
+import { DeleteTaskUseCase } from '../../application/delete-task.use-case';
+import { GetTaskUseCase } from '../../application/get-task.use-case';
+import { ListTasksUseCase } from '../../application/list-tasks.use-case';
+import {
+    FakeAccessPolicy,
+    FakeUserDirectory,
+    InMemoryAttachmentRepository,
+    InMemoryTaskRepository,
+    RecordingEventPublisher,
+    SnapshotTransactionRunner,
+    fakeClock,
+} from '../../application/test-doubles';
+import { UpdateTaskUseCase } from '../../application/update-task.use-case';
+import { Actor } from '../../domain/actor';
+import { OwnerScope } from '../../domain/owner-scope';
+import { TasksController } from '../http/tasks.controller';
+import { type HttpFixture, startHttpFixture, USER_ID } from '../http/testing/http-fixture';
+import { createTaskTools, type TaskToolsDeps } from './task-tools';
 
 const createAgent = vi.hoisted(() => vi.fn());
 
@@ -191,6 +209,11 @@ describe('tasks agent prompt', () => {
         expect(TASKS_AGENT_OFF_TOPIC_REPLY.length).toBeGreaterThan(10);
     });
 
+    it('says that an unavailable task is reported as not found or unavailable and never guessed', () => {
+        expect(prompt).toMatch(/не найдена или недоступна/i);
+        expect(prompt).toMatch(/не (подсказывай|раскрывай|пересказывай)[^.]*недоступн/i);
+    });
+
     it('declines deleting tasks and changing attachments', () => {
         expect(prompt).toMatch(/удал/i);
         expect(prompt).toMatch(/вложени/i);
@@ -200,5 +223,125 @@ describe('tasks agent prompt', () => {
     it('requires naming the task and the change in the answer, and never claiming success on failure', () => {
         expect(prompt).toMatch(/назови задачу|называй задачу/i);
         expect(prompt).toMatch(/не сообщай, что/i);
+    });
+});
+
+describe('HTTP and the agent share one access check', () => {
+    const SECRET = 'Секретный бюджет';
+    const OTHER = '7a1c2d3e-4a5b-4c6d-8e7f-9a0b1c2d3e4f';
+    let fixture: HttpFixture;
+    let policy: FakeAccessPolicy;
+    let tasks: InMemoryTaskRepository;
+    let create: CreateTaskUseCase;
+    let tools: ReturnType<typeof createTaskTools>;
+
+    beforeAll(async () => {
+        tasks = new InMemoryTaskRepository();
+        policy = new FakeAccessPolicy();
+        const attachments = new InMemoryAttachmentRepository();
+        const directory = new FakeUserDirectory([
+            { id: USER_ID, login: 'me' },
+            { id: OTHER, login: 'boss' },
+        ]);
+        const transactions = new SnapshotTransactionRunner([tasks]);
+        const events = new RecordingEventPublisher(transactions);
+        create = new CreateTaskUseCase(tasks, directory, fakeClock, transactions, events, policy);
+        const get = new GetTaskUseCase(tasks, attachments, directory, policy);
+        const list = new ListTasksUseCase(tasks, attachments, directory, policy);
+        const update = new UpdateTaskUseCase(tasks, attachments, directory, policy, fakeClock);
+        fixture = await startHttpFixture({
+            controllers: [TasksController],
+            providers: [
+                { provide: CreateTaskUseCase, useValue: create },
+                { provide: GetTaskUseCase, useValue: get },
+                { provide: ListTasksUseCase, useValue: list },
+                { provide: UpdateTaskUseCase, useValue: update },
+                { provide: DeleteTaskUseCase, useValue: { execute: vi.fn() } },
+            ],
+        });
+        tools = createTaskTools(
+            {
+                proposeTasks: { execute: vi.fn() },
+                createTasksFromDraft: { execute: vi.fn() },
+                listTasks: list,
+                updateTask: update,
+                users: directory,
+            } as unknown as TaskToolsDeps,
+            AgentRunContext.create({ userId: USER_ID, threadId: 't-e2e' }),
+        );
+    });
+
+    afterAll(async () => {
+        await fixture.app.close();
+    });
+
+    let hiddenId: string;
+    beforeEach(async () => {
+        tasks.byId.clear();
+        policy.allowed = true;
+        policy.scope = OwnerScope.of([USER_ID]);
+        policy.canRead.mockImplementation((actor, task) =>
+            Promise.resolve(
+                OwnerScope.of([actor.userId]).includes([task.creatorId, task.initiatorId]) ||
+                    policy.scope.isAll,
+            ),
+        );
+        hiddenId = (await create.execute(Actor.of(OTHER), { title: SECRET })).id;
+    });
+
+    const http = (path: string): Promise<Response> =>
+        fetch(`${fixture.base}${path}`, { headers: fixture.bearer() });
+    const run = async (
+        tool: { invoke(input: never): Promise<unknown> },
+        input: object,
+    ): Promise<Record<string, unknown>> =>
+        JSON.parse((await tool.invoke(input as never)) as string) as Record<string, unknown>;
+
+    it('a task hidden from GET /tasks/{id} is hidden from the agent too', async () => {
+        expect((await http(`/tasks/${hiddenId}`)).status).toBe(404);
+
+        const found = await run(tools.searchTasks, { query: 'Секретный' });
+        const changed = await run(tools.updateTask, { taskId: hiddenId, status: 'done' });
+
+        expect(found.total).toBe(0);
+        expect(changed.updated).toBe(false);
+        expect(String(changed.error)).toMatch(/не найден/i);
+        expect(JSON.stringify([found, changed])).not.toContain(SECRET);
+    });
+
+    it('a role change in the middle of a dialog applies to the next call', async () => {
+        expect((await http(`/tasks/${hiddenId}`)).status).toBe(404);
+        expect((await run(tools.searchTasks, {})).total).toBe(0);
+
+        policy.scope = OwnerScope.all();
+
+        expect((await http(`/tasks/${hiddenId}`)).status).toBe(200);
+        const seen = await run(tools.searchTasks, {});
+        expect(seen.total).toBe(1);
+        expect((await run(tools.updateTask, { taskId: hiddenId, status: 'done' })).updated).toBe(
+            true,
+        );
+
+        policy.scope = OwnerScope.of([USER_ID]);
+        policy.updatable = false;
+
+        expect((await http(`/tasks/${hiddenId}`)).status).toBe(404);
+        expect((await run(tools.searchTasks, {})).total).toBe(0);
+    });
+
+    it('a visible task without the update right is 403 over HTTP and "unavailable" for the agent', async () => {
+        const own = (await create.execute(Actor.of(USER_ID), { title: 'Моя' })).id;
+        policy.updatable = false;
+
+        const response = await fetch(`${fixture.base}/tasks/${own}`, {
+            method: 'PATCH',
+            headers: { 'content-type': 'application/json', ...fixture.bearer() },
+            body: JSON.stringify({ status: 'done' }),
+        });
+        const result = await run(tools.updateTask, { taskId: own, status: 'done' });
+
+        expect(response.status).toBe(403);
+        expect(result.updated).toBe(false);
+        expect(String(result.error)).toMatch(/недоступн/i);
     });
 });

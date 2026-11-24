@@ -15,6 +15,7 @@ import { TASK_CREATED_EVENT_TYPE } from '../contracts/task-created.event';
 import { TaskNotFoundError } from '../domain/errors';
 import { FileName } from '../domain/file-name';
 import type { TaskPage } from '../domain/ports/task-repository.port';
+import { OwnerScope } from '../domain/owner-scope';
 import { Task } from '../domain/task';
 import { TaskAttachment } from '../domain/task-attachment';
 import { TaskFilter, type TaskFilterInput } from '../domain/task-filter';
@@ -98,8 +99,9 @@ describe.skipIf(adminUrl === undefined)('Slonik tasks repositories', () => {
         filter: TaskFilterInput = {},
         sort: TaskSortInput = {},
         page = { limit: 50, page: 0 },
+        scope: OwnerScope = OwnerScope.all(),
     ): Promise<TaskPage> {
-        return tasks.list(TaskFilter.of(filter), TaskSort.of(sort), page);
+        return tasks.list(TaskFilter.of(filter), TaskSort.of(sort), page, scope);
     }
 
     beforeAll(async () => {
@@ -383,6 +385,66 @@ describe.skipIf(adminUrl === undefined)('Slonik tasks repositories', () => {
         });
 
         describe('list', () => {
+            describe('visibility scope', () => {
+                it('shows tasks where a scope user is creator, initiator, assignee or watcher', async () => {
+                    const byCreator = makeTask({ creatorId: bob });
+                    const byAssignee = makeTask({ creatorId: alice, assigneeId: bob });
+                    const byWatcher = makeTask({ creatorId: alice, watcherIds: [bob] });
+                    const foreign = makeTask({ creatorId: alice, assigneeId: carol });
+                    for (const task of [byCreator, byAssignee, byWatcher, foreign]) {
+                        await tasks.save(task);
+                    }
+
+                    const result = await list({}, {}, undefined, OwnerScope.of([bob]));
+
+                    expect(result.items.map((t) => t.id).sort()).toEqual(
+                        [byCreator.id, byAssignee.id, byWatcher.id].sort(),
+                    );
+                    expect(result.total).toBe(3);
+                });
+
+                it('matches any user of a multi-user scope without duplicating tasks', async () => {
+                    const both = makeTask({
+                        creatorId: bob,
+                        assigneeId: carol,
+                        watcherIds: [bob, carol],
+                    });
+                    await tasks.save(both);
+                    await tasks.save(makeTask({ creatorId: alice }));
+
+                    const result = await list({}, {}, undefined, OwnerScope.of([bob, carol]));
+
+                    expect(result.items.map((t) => t.id)).toEqual([both.id]);
+                    expect(result.total).toBe(1);
+                });
+
+                it('counts and paginates visible tasks only, combined with filters by AND', async () => {
+                    const mine = [1, 2, 3].map(() => makeTask({ creatorId: bob }));
+                    for (const task of mine) await tasks.save(task);
+                    await tasks.save(makeTask({ creatorId: alice }));
+
+                    const page = await list({}, {}, { limit: 2, page: 1 }, OwnerScope.of([bob]));
+                    expect(page.items).toHaveLength(1);
+                    expect(page.total).toBe(3);
+
+                    const filtered = await list(
+                        { creatorId: alice },
+                        {},
+                        undefined,
+                        OwnerScope.of([bob]),
+                    );
+                    expect(filtered.total).toBe(0);
+                });
+
+                it('returns an empty page for an empty scope', async () => {
+                    await tasks.save(makeTask({ creatorId: bob }));
+
+                    const result = await list({}, {}, undefined, OwnerScope.none());
+
+                    expect(result).toEqual({ items: [], total: 0 });
+                });
+            });
+
             it('filters by status', async () => {
                 const todo = makeTask();
                 const done = makeTask();

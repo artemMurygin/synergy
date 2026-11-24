@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import type { PaginationQuery } from '../../../shared/http/pagination.schema';
 import type { Actor } from '../domain/actor';
+import { TaskAccessPolicy } from '../domain/ports/task-access-policy.port';
 import { TaskAttachmentRepository } from '../domain/ports/task-attachment-repository.port';
 import { TaskRepository } from '../domain/ports/task-repository.port';
 import { UserDirectory } from '../domain/ports/user-directory.port';
@@ -21,16 +22,19 @@ export class ListTasksUseCase {
         private readonly tasks: TaskRepository,
         private readonly attachments: TaskAttachmentRepository,
         private readonly users: UserDirectory,
+        private readonly policy: TaskAccessPolicy,
     ) {}
 
-    /** Access is not narrowed per task: any authenticated user lists all tasks (see TaskAccessPolicy). */
+    /** Lists only tasks visible to the actor; an empty read scope yields an empty page without a query. */
     async execute(
-        _actor: Actor,
+        actor: Actor,
         filter: TaskFilter,
         sort: TaskSort,
         page: PaginationQuery,
     ): Promise<TaskListResult> {
-        const { items, total } = await this.tasks.list(filter, sort, page);
+        const scope = await this.policy.readScope(actor);
+        if (scope.isEmpty) return { items: [], total: 0, limit: page.limit, page: page.page };
+        const { items, total } = await this.tasks.list(filter, sort, page, scope);
         const counts = await this.attachments.countByTasks(items.map((task) => task.id));
         return {
             items: await toTaskViews(items, this.users, counts),

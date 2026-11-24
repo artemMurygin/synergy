@@ -4,6 +4,7 @@ import { DiarizedTranscript } from '../domain/diarized-transcript';
 import { TranscriptNotReadyError } from '../domain/errors';
 import { MeetingTranscript } from '../domain/meeting-transcript';
 import { TranscriptSegment } from '../domain/transcript-segment';
+import { FakeTranscriptAccessPolicy } from '../testing/fake-transcript-access-policy';
 import { InMemoryMeetingTranscriptRepository } from '../testing/in-memory-meeting-transcript.repository';
 import { InMemoryTranscriptSegmentRepository } from '../testing/in-memory-transcript-segment.repository';
 import { MeetingTranscriptNotFoundError } from './errors';
@@ -35,6 +36,7 @@ const SEGMENTS = [
 describe('GetSpeakerSamplesUseCase', () => {
     let transcripts: InMemoryMeetingTranscriptRepository;
     let segments: InMemoryTranscriptSegmentRepository;
+    let policy: FakeTranscriptAccessPolicy;
     let useCase: GetSpeakerSamplesUseCase;
 
     async function seed(
@@ -58,9 +60,10 @@ describe('GetSpeakerSamplesUseCase', () => {
     }
 
     beforeEach(() => {
+        policy = new FakeTranscriptAccessPolicy();
         transcripts = new InMemoryMeetingTranscriptRepository();
         segments = new InMemoryTranscriptSegmentRepository();
-        useCase = new GetSpeakerSamplesUseCase(transcripts, segments);
+        useCase = new GetSpeakerSamplesUseCase(transcripts, segments, policy);
     });
 
     it('returns every speaker with the name and the share of speech', async () => {
@@ -117,6 +120,25 @@ describe('GetSpeakerSamplesUseCase', () => {
 
         await expect(result).rejects.toBeInstanceOf(MeetingTranscriptNotFoundError);
         await expect(result).rejects.toBeInstanceOf(NotFoundError);
+    });
+
+    it('shows a visible transcript of another owner when the policy allows reading', async () => {
+        await seed('completed');
+        policy.read = [OWNER_ID];
+
+        const { speakers } = await useCase.execute({ ownerId: 'boss', fileId: FILE_ID });
+
+        expect(speakers).toHaveLength(2);
+    });
+
+    it('does not require transcripts.update to read samples', async () => {
+        await seed('completed');
+        policy.read = 'all';
+        policy.update = [];
+
+        await expect(
+            useCase.execute({ ownerId: 'viewer', fileId: FILE_ID }),
+        ).resolves.toBeDefined();
     });
 
     it.each(['processing', 'no_speech'] as const)(
