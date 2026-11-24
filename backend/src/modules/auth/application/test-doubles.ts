@@ -35,6 +35,8 @@ export const REFRESH_TTL_MS = 14 * 24 * 3600 * 1000;
 export class FakeUsers implements UserRepository {
     readonly byId = new Map<string, User>();
     readonly roles = new Map<string, Role[]>();
+    /** Ids of roles that count as `admin` for users that carry role ids. */
+    readonly adminRoleIds = new Set<string>();
     findRoles = vi.fn((userId: string) => Promise.resolve([...(this.roles.get(userId) ?? [])]));
     assignRoles = vi.fn((userId: string, roles: Role[]) => {
         const current = this.roles.get(userId) ?? [];
@@ -60,7 +62,10 @@ export class FakeUsers implements UserRepository {
     countActiveAdmins = vi.fn(() =>
         Promise.resolve(
             [...this.byId.values()].filter(
-                (u) => u.isActive && (this.roles.get(u.id) ?? []).includes('admin'),
+                (u) =>
+                    u.isActive &&
+                    ((this.roles.get(u.id) ?? []).includes('admin') ||
+                        u.roleIds.some((id) => this.adminRoleIds.has(id))),
             ).length,
         ),
     );
@@ -235,8 +240,21 @@ export class FakeEmployeeQuery extends EmployeeQuery {
         private readonly users: FakeUsers,
         private readonly profiles: FakeProfiles,
         private readonly departments: FakeDepartments,
+        private readonly roleStore?: FakeRoles,
     ) {
         super();
+    }
+
+    private roleRefs(userId: string): { id: string; name: string }[] {
+        const legacy = (this.users.roles.get(userId) ?? []).map((role) => ({
+            id: role,
+            name: role,
+        }));
+        const assigned = (this.users.byId.get(userId)?.roleIds ?? []).map((id) => ({
+            id,
+            name: this.roleStore?.byId.get(id)?.name.value ?? id,
+        }));
+        return [...legacy, ...assigned];
     }
 
     private view(userId: string): EmployeeView | null {
@@ -269,7 +287,7 @@ export class FakeEmployeeQuery extends EmployeeQuery {
                 department === undefined
                     ? null
                     : { id: department.id, name: department.name.value },
-            roles: [...(this.users.roles.get(userId) ?? [])],
+            roles: this.roleRefs(userId),
             managerId: this.profiles.managers.get(userId) ?? null,
             manager: this.managerRef(userId),
         };
@@ -435,8 +453,19 @@ export class FakeRoles extends RoleRepository {
 }
 
 export class FakeRoleQuery extends RoleQuery {
-    constructor(private readonly roles: FakeRoles) {
+    constructor(
+        private readonly roles: FakeRoles,
+        /** When given, users carrying a role id count as assignments too. */
+        private readonly users?: FakeUsers,
+    ) {
         super();
+    }
+
+    private assigned(id: string): number {
+        const carried = [...(this.users?.byId.values() ?? [])].filter((u) =>
+            u.roleIds.includes(id),
+        ).length;
+        return (this.roles.assignments.get(id) ?? 0) + carried;
     }
     list = vi.fn(() =>
         Promise.resolve(
@@ -444,10 +473,10 @@ export class FakeRoleQuery extends RoleQuery {
                 .sort((a, b) => a.name.value.localeCompare(b.name.value))
                 .map((role) => ({
                     role,
-                    assignmentCount: this.roles.assignments.get(role.id) ?? 0,
+                    assignmentCount: this.assigned(role.id),
                 })),
         ),
     );
-    countAssignments = vi.fn((id: string) => Promise.resolve(this.roles.assignments.get(id) ?? 0));
+    countAssignments = vi.fn((id: string) => Promise.resolve(this.assigned(id)));
     findForUser = vi.fn(() => Promise.resolve([] as AccessRole[]));
 }

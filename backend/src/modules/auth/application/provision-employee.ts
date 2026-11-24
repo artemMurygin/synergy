@@ -22,7 +22,10 @@ export interface ProvisionEmployeeInput {
     position?: string;
     email?: Email;
     scrmEmployeeId?: string;
+    /** System role keys (seed, import). */
     roles: Role[];
+    /** Ids of the assigned roles (admin API); the caller has already checked that they exist. */
+    roleIds?: readonly string[];
     /** Temporary password; generated when omitted. Ignored when credentials are given. */
     password?: string;
     /** Hash prepared by the caller (before its transaction), so no hashing happens here. */
@@ -78,6 +81,7 @@ export class ProvisionEmployee {
             passwordHash,
             now: this.clock.now(),
         });
+        user.replaceRoleIds(input.roleIds ?? []);
         await this.users.save(user);
         await this.profiles.save(
             EmployeeProfile.create({

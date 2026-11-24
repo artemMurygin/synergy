@@ -27,6 +27,7 @@ export const AuthErrorCode = {
     OwnPasswordResetForbidden: 'OWN_PASSWORD_RESET_FORBIDDEN',
     ManagerCycle: 'MANAGER_CYCLE',
     ManagerInvalid: 'MANAGER_INVALID',
+    AdminSelfRemovalForbidden: 'ADMIN_SELF_REMOVAL_FORBIDDEN',
 } as const;
 
 export class InvalidCredentialsError extends BaseError {
@@ -244,5 +245,14 @@ export class ManagerInvalidError extends BaseError {
 
     constructor(reason: string) {
         super(`Invalid manager: ${reason}`);
+    }
+}
+
+/** An admin may not take the admin role away from himself, even while other admins exist. */
+export class AdminSelfRemovalForbiddenError extends BaseError {
+    readonly code = AuthErrorCode.AdminSelfRemovalForbidden;
+
+    constructor() {
+        super('An admin cannot remove the admin role from himself');
     }
 }

@@ -161,7 +161,10 @@ describe.skipIf(adminUrl === undefined)('SlonikEmployeeQuery and PgAdminLock', (
                     email: 'ivanov@example.com',
                     scrmEmployeeId: 'scrm-1',
                     department: { id: dep.id, name: 'Разработка' },
-                    roles: ['admin', 'developer'],
+                    roles: [
+                        { id: '00000000-0000-4000-8000-000000000001', name: 'Администратор' },
+                        { id: '00000000-0000-4000-8000-000000000002', name: 'Разработчик' },
+                    ],
                     managerId: null,
                     manager: null,
                 },
@@ -385,7 +388,7 @@ describe.skipIf(adminUrl === undefined)('SlonikEmployeeQuery and PgAdminLock', (
                 isActive: false,
                 fullName: 'Иванов Иван',
                 department: { id: dep.id, name: 'Разработка' },
-                roles: ['admin'],
+                roles: [{ id: '00000000-0000-4000-8000-000000000001', name: 'Администратор' }],
             });
         });
 

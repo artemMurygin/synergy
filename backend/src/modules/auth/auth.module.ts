@@ -25,7 +25,8 @@ import { LogoutUseCase } from './application/logout.use-case';
 import { RefreshSessionUseCase } from './application/refresh-session.use-case';
 import { ProvisionEmployee } from './application/provision-employee';
 import { SeedDirectoryUseCase } from './application/seed-users.use-case';
-import { AUTH_REDIS } from './auth.tokens';
+import { AccessScopeResolver } from './application/access-scope-resolver';
+import { ACCESS_SCOPE_RESOLVER, AUTH_REDIS } from './auth.tokens';
 import { ActiveAdminGuard } from './application/active-admin-guard';
 import { CreateDepartmentUseCase } from './application/create-department.use-case';
 import { CreateEmployeeUseCase } from './application/create-employee.use-case';
@@ -52,6 +53,7 @@ import { PgAdminLock } from './infrastructure/pg-admin-lock';
 import { SlonikHierarchyQuery } from './infrastructure/slonik-hierarchy.query';
 import { SetEmployeeManagerUseCase } from './application/set-employee-manager.use-case';
 import { AdminDepartmentsController } from './interface/http/admin-departments.controller';
+import { AdminRolesController } from './interface/http/admin-roles.controller';
 import { AdminEmployeesController } from './interface/http/admin-employees.controller';
 import { AdminPasswordResetRequestsController } from './interface/http/admin-password-reset-requests.controller';
 import { ListOpenPasswordResetRequestsUseCase } from './application/list-open-password-reset-requests.use-case';
@@ -119,6 +121,7 @@ class RedisLifecycle implements OnApplicationShutdown {
         AuthController,
         UsersController,
         AdminEmployeesController,
+        AdminRolesController,
         AdminPasswordResetRequestsController,
         AdminDepartmentsController,
     ],
@@ -134,6 +137,8 @@ class RedisLifecycle implements OnApplicationShutdown {
         ProvisionEmployee,
         SetEmployeeManagerUseCase,
         ActiveAdminGuard,
+        AccessScopeResolver,
+        { provide: ACCESS_SCOPE_RESOLVER, useExisting: AccessScopeResolver },
         ListEmployeesUseCase,
         GetEmployeeUseCase,
         CreateEmployeeUseCase,
@@ -224,6 +229,7 @@ class RedisLifecycle implements OnApplicationShutdown {
     ],
     exports: [
         AccessTokenService,
+        ACCESS_SCOPE_RESOLVER,
         FindActiveUserUseCase,
         RolesGuard,
         ListEmployeesUseCase,

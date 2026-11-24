@@ -6,7 +6,6 @@ import { formatFullName } from '../../../shared/people/full-name';
 import type { DepartmentView } from '../domain/department-view';
 import type { EmployeeListFilter, EmployeeView } from '../domain/employee-view';
 import { EmployeeQuery } from '../domain/ports/employee-query.port';
-import { Role } from '../domain/role';
 import { UserSearch } from '../domain/user-search';
 
 const employeeRow = z.object({
@@ -22,7 +21,7 @@ const employeeRow = z.object({
     scrm_employee_id: z.string().nullable(),
     department_id: z.string().nullable(),
     department_name: z.string().nullable(),
-    roles: z.array(z.string()),
+    roles: z.array(z.object({ id: z.string(), name: z.string() })),
     manager_id: z.string().nullable(),
     manager_login: z.string().nullable(),
     manager_last_name: z.string().nullable(),
@@ -47,11 +46,12 @@ const EMPLOYEE_SELECT = sql.fragment`
            p.last_name, p.first_name, p.middle_name, p.position, p.email, p.scrm_employee_id,
            p.department_id, d.name AS department_name,
            COALESCE(
-               (SELECT array_agg(ar.system_key ORDER BY ar.system_key)
+               (SELECT jsonb_agg(jsonb_build_object('id', ar.id::text, 'name', ar.name)
+                                 ORDER BY lower(ar.name), ar.id)
                 FROM auth_user_roles r
                 JOIN auth_roles ar ON ar.id = r.role_id
-                WHERE r.user_id = u.id AND ar.system_key IN ('admin', 'developer')),
-               ARRAY[]::text[]
+                WHERE r.user_id = u.id),
+               '[]'::jsonb
            ) AS roles,
            p.manager_id, mu.login AS manager_login,
            mp.last_name AS manager_last_name, mp.first_name AS manager_first_name,
@@ -83,7 +83,7 @@ function toEmployee(raw: unknown): EmployeeView {
             row.department_id === null
                 ? null
                 : { id: row.department_id, name: row.department_name ?? '' },
-        roles: row.roles.map((role) => Role.of(role)),
+        roles: row.roles,
         managerId: row.manager_id,
         manager:
             row.manager_id === null

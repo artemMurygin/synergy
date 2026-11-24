@@ -97,12 +97,21 @@ export class AdminEmployeesController {
     }
 
     @Put(':id/roles')
-    @ApiOperation({ summary: 'Replace the whole role set' })
+    @ApiOperation({ summary: 'Replace the whole role set by role ids' })
+    @ApiResponse({
+        status: HttpStatus.NOT_FOUND,
+        description: 'EMPLOYEE_NOT_FOUND | ROLE_NOT_FOUND',
+    })
+    @ApiResponse({
+        status: HttpStatus.CONFLICT,
+        description: 'LAST_ADMIN | ADMIN_SELF_REMOVAL_FORBIDDEN',
+    })
     async roles(
+        @CurrentUser() actor: AuthenticatedUser,
         @Param('id', ParseUUIDPipe) id: string,
         @Body(new ZodValidationPipe(replaceRolesBodySchema)) body: ReplaceRolesBody,
     ): Promise<EmployeeResponse> {
-        return toEmployeeResponse(await this.replaceRoles.execute(id, body.roles));
+        return toEmployeeResponse(await this.replaceRoles.execute(actor.id, id, body.roleIds));
     }
 
     @Post(':id/dismiss')

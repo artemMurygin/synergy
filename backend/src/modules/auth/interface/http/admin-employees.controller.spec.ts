@@ -14,14 +14,20 @@ import {
     EmailTakenError,
     EmployeeDismissedError,
     EmployeeNotFoundError,
+    AdminSelfRemovalForbiddenError,
     LastAdminError,
     LoginTakenError,
     ManagerCycleError,
     ManagerInvalidError,
     OwnPasswordResetForbiddenError,
 } from '../../domain/errors';
+import { RoleNotFoundError } from '../../domain/access/errors';
 import { AdminEmployeesController } from './admin-employees.controller';
-import { type AdminHttpFixture, startAdminHttpFixture } from './testing/admin-http-fixture';
+import {
+    ADMIN_USER_ID,
+    type AdminHttpFixture,
+    startAdminHttpFixture,
+} from './testing/admin-http-fixture';
 
 const useCases = {
     list: { execute: vi.fn() },
@@ -36,6 +42,9 @@ const useCases = {
 
 const ID = randomUUID();
 const DEPARTMENT_ID = randomUUID();
+const ROLE_ID = randomUUID();
+const MANAGER_ID = randomUUID();
+const OTHER_ROLE_ID = randomUUID();
 
 function employee(overrides: Partial<EmployeeView> = {}): EmployeeView {
     return {
@@ -91,7 +100,9 @@ describe('AdminEmployeesController', () => {
         });
         useCases.get.execute.mockResolvedValue(employee());
         useCases.update.execute.mockResolvedValue(employee());
-        useCases.roles.execute.mockResolvedValue(employee({ roles: ['developer'] }));
+        useCases.roles.execute.mockResolvedValue(
+            employee({ roles: [{ id: ROLE_ID, name: 'Продажи' }] }),
+        );
         useCases.dismiss.execute.mockResolvedValue(employee({ isActive: false }));
         useCases.restore.execute.mockResolvedValue(employee());
         useCases.reset.execute.mockResolvedValue({
@@ -124,7 +135,7 @@ describe('AdminEmployeesController', () => {
             ['GET', `/${ID}`],
             ['POST', '', { login: 'a', lastName: 'A', firstName: 'A' }],
             ['PATCH', `/${ID}`, {}],
-            ['PUT', `/${ID}/roles`, { roles: [] }],
+            ['PUT', `/${ID}/roles`, { roleIds: [] }],
             ['POST', `/${ID}/dismiss`],
             ['POST', `/${ID}/restore`],
             ['POST', `/${ID}/reset-password`],
@@ -187,7 +198,9 @@ describe('AdminEmployeesController', () => {
                             position: 'Оператор',
                             email: 'i@example.com',
                             scrmEmployeeId: 'scrm-1',
-                            roles: ['developer'],
+                            roles: [{ id: ROLE_ID, name: 'Продажи' }],
+                            managerId: MANAGER_ID,
+                            manager: { id: MANAGER_ID, fullName: 'Петров Пётр' },
                         }),
                         passwordHash: 'leak',
                     },
@@ -211,10 +224,10 @@ describe('AdminEmployeesController', () => {
                         position: 'Оператор',
                         email: 'i@example.com',
                         scrmEmployeeId: 'scrm-1',
-                        roles: ['developer'],
+                        roles: [{ id: ROLE_ID, name: 'Продажи' }],
                         isActive: true,
-                        managerId: null,
-                        manager: null,
+                        managerId: MANAGER_ID,
+                        manager: { id: MANAGER_ID, fullName: 'Петров Пётр' },
                     },
                 ],
                 total: 41,
@@ -327,7 +340,7 @@ describe('AdminEmployeesController', () => {
                 position: 'Оператор',
                 email: 'i@example.com',
                 scrmEmployeeId: 'scrm-1',
-                roles: ['developer', 'admin'],
+                roleIds: [ROLE_ID, OTHER_ROLE_ID],
             };
             await call('POST', '', { body: full });
             expect(useCases.create.execute).toHaveBeenCalledWith(full);
@@ -393,8 +406,8 @@ describe('AdminEmployeesController', () => {
             ['too long scrm id', { ...body, scrmEmployeeId: 'x'.repeat(65) }],
             ['bad email', { ...body, email: 'not-an-email' }],
             ['too long email', { ...body, email: `${'a'.repeat(250)}@example.com` }],
-            ['unknown role', { ...body, roles: ['superuser'] }],
-            ['roles not an array', { ...body, roles: 'admin' }],
+            ['role ids that are not uuids', { ...body, roleIds: ['developer'] }],
+            ['role ids not an array', { ...body, roleIds: ROLE_ID }],
             ['too long department id', { ...body, departmentId: 'a'.repeat(65) }],
         ])('answers 400 for %s', async (_name, payload) => {
             const res = await call('POST', '', { body: payload });
@@ -509,38 +522,53 @@ describe('AdminEmployeesController', () => {
     });
 
     describe('PUT /admin/employees/:id/roles', () => {
-        it('replaces the role set', async () => {
-            const res = await call('PUT', `/${ID}/roles`, { body: { roles: ['developer'] } });
+        it('replaces the role set by ids, passes the actor, returns roles with names', async () => {
+            const res = await call('PUT', `/${ID}/roles`, { body: { roleIds: [ROLE_ID] } });
             expect(res.status).toBe(200);
-            expect(await res.json()).toMatchObject({ roles: ['developer'] });
-            expect(useCases.roles.execute).toHaveBeenCalledWith(ID, ['developer']);
+            expect(await res.json()).toMatchObject({ roles: [{ id: ROLE_ID, name: 'Продажи' }] });
+            expect(useCases.roles.execute).toHaveBeenCalledWith(ADMIN_USER_ID, ID, [ROLE_ID]);
         });
 
         it('accepts an empty set', async () => {
-            const res = await call('PUT', `/${ID}/roles`, { body: { roles: [] } });
+            const res = await call('PUT', `/${ID}/roles`, { body: { roleIds: [] } });
             expect(res.status).toBe(200);
-            expect(useCases.roles.execute).toHaveBeenCalledWith(ID, []);
+            expect(useCases.roles.execute).toHaveBeenCalledWith(ADMIN_USER_ID, ID, []);
         });
 
         it.each([
-            ['unknown role', { roles: ['superuser'] }],
-            ['no roles field', {}],
-            ['roles not an array', { roles: 'admin' }],
+            ['role names instead of ids', { roleIds: ['developer'] }],
+            ['the old roles field', { roles: [] }],
+            ['no roleIds field', {}],
+            ['roleIds not an array', { roleIds: ROLE_ID }],
         ])('answers 400 for %s', async (_name, payload) => {
             expect((await call('PUT', `/${ID}/roles`, { body: payload })).status).toBe(400);
             expect(useCases.roles.execute).not.toHaveBeenCalled();
         });
 
+        it('answers 404 ROLE_NOT_FOUND for an unknown role id', async () => {
+            useCases.roles.execute.mockRejectedValue(new RoleNotFoundError());
+            const res = await call('PUT', `/${ID}/roles`, { body: { roleIds: [ROLE_ID] } });
+            expect(res.status).toBe(404);
+            expect(await res.json()).toMatchObject({ code: 'ROLE_NOT_FOUND' });
+        });
+
         it('answers 409 LAST_ADMIN', async () => {
             useCases.roles.execute.mockRejectedValue(new LastAdminError());
-            const res = await call('PUT', `/${ID}/roles`, { body: { roles: [] } });
+            const res = await call('PUT', `/${ID}/roles`, { body: { roleIds: [] } });
             expect(res.status).toBe(409);
             expect(await res.json()).toMatchObject({ code: 'LAST_ADMIN' });
         });
 
+        it('answers 409 ADMIN_SELF_REMOVAL_FORBIDDEN', async () => {
+            useCases.roles.execute.mockRejectedValue(new AdminSelfRemovalForbiddenError());
+            const res = await call('PUT', `/${ID}/roles`, { body: { roleIds: [] } });
+            expect(res.status).toBe(409);
+            expect(await res.json()).toMatchObject({ code: 'ADMIN_SELF_REMOVAL_FORBIDDEN' });
+        });
+
         it('answers 404 for an unknown employee', async () => {
             useCases.roles.execute.mockRejectedValue(new EmployeeNotFoundError());
-            expect((await call('PUT', `/${ID}/roles`, { body: { roles: [] } })).status).toBe(404);
+            expect((await call('PUT', `/${ID}/roles`, { body: { roleIds: [] } })).status).toBe(404);
         });
     });
 

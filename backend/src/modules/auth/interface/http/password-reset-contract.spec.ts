@@ -56,7 +56,7 @@ const employee: EmployeeView = {
     email: 'ivanov@example.com',
     scrmEmployeeId: null,
     department: { id: 'dev', name: 'Разработка' },
-    roles: ['developer'],
+    roles: [{ id: 'f1d2d2f9-24e1-4f6a-9a8c-4a52f3a5b7c1', name: 'Разработчик' }],
     managerId: null,
     manager: null,
 };
