@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { Actor } from '../domain/actor';
+import { OwnerScope } from '../domain/owner-scope';
 import { FileName } from '../domain/file-name';
 import { Task } from '../domain/task';
 import { TaskAttachment } from '../domain/task-attachment';
@@ -8,6 +9,7 @@ import { TaskSort } from '../domain/task-sort';
 import { TaskTitle } from '../domain/task-title';
 import { ListTasksUseCase } from './list-tasks.use-case';
 import {
+    FakeAccessPolicy,
     FakeUserDirectory,
     InMemoryAttachmentRepository,
     InMemoryTaskRepository,
@@ -21,6 +23,7 @@ const firstPage = { limit: 20, page: 0 };
 
 let tasks: InMemoryTaskRepository;
 let attachments: InMemoryAttachmentRepository;
+let policy: FakeAccessPolicy;
 let list: ListTasksUseCase;
 
 interface SeedOptions {
@@ -52,6 +55,7 @@ const ids = (result: { items: { id: string }[] }): string[] => result.items.map(
 beforeEach(() => {
     tasks = new InMemoryTaskRepository(fakeClock);
     attachments = new InMemoryAttachmentRepository();
+    policy = new FakeAccessPolicy();
     list = new ListTasksUseCase(
         tasks,
         attachments,
@@ -59,6 +63,7 @@ beforeEach(() => {
             { id: 'anna', login: 'anna' },
             { id: 'boris', login: 'boris' },
         ]),
+        policy,
     );
 });
 
@@ -322,5 +327,77 @@ describe('ListTasksUseCase attachmentCount', () => {
         const result = await list.execute(me, TaskFilter.of({}), TaskSort.default(), firstPage);
 
         expect(result.items[0]?.attachmentCount).toBe(1);
+    });
+});
+
+describe('ListTasksUseCase visibility', () => {
+    it('returns only tasks whose owners fall into the read scope', async () => {
+        await seed('mine', 'Mine', { creatorId: 'me' });
+        await seed('assigned', 'Assigned', { assigneeId: 'me' });
+        await seed('watched', 'Watched', { watcherIds: ['me'] });
+        await seed('foreign', 'Foreign', { creatorId: 'boris', assigneeId: 'boris' });
+        policy.scope = OwnerScope.of(['me']);
+
+        const result = await list.execute(me, TaskFilter.of({}), TaskSort.default(), firstPage);
+
+        expect(ids(result).sort()).toEqual(['assigned', 'mine', 'watched']);
+        expect(policy.readScope).toHaveBeenCalledWith(me);
+    });
+
+    it('returns everything for the all scope', async () => {
+        await seed('a', 'A', { creatorId: 'boris' });
+        await seed('b', 'B', { creatorId: 'anna' });
+
+        const result = await list.execute(me, TaskFilter.of({}), TaskSort.default(), firstPage);
+
+        expect(ids(result).sort()).toEqual(['a', 'b']);
+    });
+
+    it('computes total and pagination over visible tasks only', async () => {
+        for (let i = 1; i <= 3; i += 1) {
+            await seed(`v${String(i)}`, `V${String(i)}`, { creatorId: 'me', createdDay: i });
+        }
+        await seed('x1', 'X1', { creatorId: 'boris', createdDay: 5 });
+        await seed('x2', 'X2', { creatorId: 'boris', createdDay: 6 });
+        policy.scope = OwnerScope.of(['me']);
+
+        const result = await list.execute(me, TaskFilter.of({}), TaskSort.default(), {
+            limit: 2,
+            page: 1,
+        });
+
+        expect(ids(result)).toEqual(['v1']);
+        expect(result.total).toBe(3);
+    });
+
+    it('combines filters with visibility using AND', async () => {
+        await seed('a', 'A', { creatorId: 'me', status: 'done' });
+        await seed('b', 'B', { creatorId: 'me' });
+        await seed('c', 'C', { creatorId: 'boris', status: 'done' });
+        policy.scope = OwnerScope.of(['me']);
+
+        const result = await list.execute(
+            me,
+            TaskFilter.of({ status: 'done' }),
+            TaskSort.default(),
+            firstPage,
+        );
+
+        expect(ids(result)).toEqual(['a']);
+        expect(result.total).toBe(1);
+    });
+
+    it('returns an empty page without querying the repository when the scope is empty', async () => {
+        await seed('a', 'A', { creatorId: 'me' });
+        policy.scope = OwnerScope.none();
+
+        const result = await list.execute(me, TaskFilter.of({}), TaskSort.default(), {
+            limit: 20,
+            page: 2,
+        });
+
+        expect(result).toEqual({ items: [], total: 0, limit: 20, page: 2 });
+        expect(tasks.list).not.toHaveBeenCalled();
+        expect(attachments.countByTasks).not.toHaveBeenCalled();
     });
 });

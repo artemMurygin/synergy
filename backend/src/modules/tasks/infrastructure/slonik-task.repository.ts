@@ -9,6 +9,7 @@ import {
 } from '../domain/ports/task-repository.port';
 import { TaskNotFoundError } from '../domain/errors';
 import { Task } from '../domain/task';
+import type { OwnerScope } from '../domain/owner-scope';
 import type { TaskFilter } from '../domain/task-filter';
 import type { TaskSort, TaskSortField } from '../domain/task-sort';
 import { TaskStatus } from '../domain/task-status';
@@ -72,8 +73,15 @@ function escapeLike(value: string): string {
     return value.replace(/[\\%_]/g, (char) => `\\${char}`);
 }
 
-function buildWhere(filter: TaskFilter): FragmentSqlToken {
+function buildWhere(filter: TaskFilter, scope: OwnerScope): FragmentSqlToken {
     const conditions: FragmentSqlToken[] = [sql.fragment`t.deleted_at IS NULL`];
+    if (!scope.isAll) {
+        const owners = sql.array([...scope.userIds], 'uuid');
+        conditions.push(sql.fragment`(
+            t.creator_id = ANY(${owners}) OR t.initiator_id = ANY(${owners})
+            OR t.assignee_id = ANY(${owners})
+            OR EXISTS (SELECT 1 FROM task_watcher sw WHERE sw.task_id = t.id AND sw.user_id = ANY(${owners})))`);
+    }
     if (filter.status !== undefined) conditions.push(sql.fragment`t.status = ${filter.status}`);
     if (filter.creatorId !== undefined) {
         conditions.push(sql.fragment`t.creator_id = ${filter.creatorId}`);
@@ -158,8 +166,14 @@ export class SlonikTaskRepository extends TaskRepository {
         });
     }
 
-    async list(filter: TaskFilter, sort: TaskSort, page: TaskPageRequest): Promise<TaskPage> {
-        const where = buildWhere(filter);
+    async list(
+        filter: TaskFilter,
+        sort: TaskSort,
+        page: TaskPageRequest,
+        scope: OwnerScope,
+    ): Promise<TaskPage> {
+        if (scope.isEmpty) return { items: [], total: 0 };
+        const where = buildWhere(filter, scope);
         const executor = this.transactions.executor();
         const total = await executor.oneFirst(
             sql.type(z.object({ count: z.number() }))`

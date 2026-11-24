@@ -76,7 +76,7 @@ function build(userId = 'me', threadId = 'thread-1'): TaskTools {
                 { issue: issueReport } as unknown as TasksReportDocument,
                 silentLogger(),
             ),
-            listTasks: new ListTasksUseCase(tasks, attachments, directory),
+            listTasks: new ListTasksUseCase(tasks, attachments, directory, policy),
             updateTask: new UpdateTaskUseCase(tasks, attachments, directory, policy, fakeClock),
             users: directory,
         },

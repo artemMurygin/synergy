@@ -2,7 +2,10 @@ import { tool } from 'langchain';
 import { z } from 'zod';
 import { type AgentRunContext, AttachmentRef } from '../../../../../shared/agent-capability';
 import { FileGoneError } from '../../../../files/domain/errors';
-import { MeetingTranscriptNotFoundError } from '../../application/errors';
+import {
+    MeetingTranscriptAccessDeniedError,
+    MeetingTranscriptNotFoundError,
+} from '../../application/errors';
 import type { ExtractMeetingTasksUseCase } from '../../application/extract-meeting-tasks.use-case';
 import type { GetMeetingTranscriptUseCase } from '../../application/get-meeting-transcript.use-case';
 import type { GetSpeakerSamplesUseCase } from '../../application/get-speaker-samples.use-case';
@@ -34,6 +37,7 @@ export interface MeetingToolsDeps {
 }
 
 const NOT_FOUND = 'Расшифровка не найдена';
+const UNAVAILABLE = 'Действие с этой расшифровкой недоступно: нет прав на изменение. Ничего не изменено';
 const IN_PROGRESS =
     'Расшифровка ещё не готова: она идёт, результат придёт в этот чат отдельным сообщением';
 
@@ -74,6 +78,7 @@ function attach(ctx: AgentRunContext, file: MeetingDocumentFile): void {
 /** Ожидаемые отказы — текст для модели; неизвестные ошибки не глотаются. */
 function explain(error: unknown): string {
     if (error instanceof MeetingTranscriptNotFoundError) return NOT_FOUND;
+    if (error instanceof MeetingTranscriptAccessDeniedError) return UNAVAILABLE;
     if (error instanceof TranscriptNotReadyError) return IN_PROGRESS;
     if (error instanceof UnknownSpeakerError) {
         const missing = error.speakers.map((n) => `Спикер ${String(n)}`).join(', ');
@@ -131,7 +136,8 @@ const fileIdSchema = z
 
 /**
  * Инструменты специалиста по встречам поверх use case'ов `transcription/meeting`.
- * Пользователь берётся только из контекста запуска. Текст расшифровки целиком агенту не
+ * Актор берётся только из контекста запуска, права проверяют use case'ы на каждый вызов (свои
+ * расшифровки и подчинённых — по роли); отказ — нейтральное «не найдена/недоступно». Текст расшифровки целиком агенту не
  * отдаётся: только сводки, примеры реплик и задачи с основаниями.
  */
 // eslint-disable-next-line @typescript-eslint/explicit-function-return-type -- tool() generics are inferred per tool

@@ -1,0 +1,35 @@
+import type { PermissionCatalogItem, Role } from './roles.schema'
+
+export const adminRoleFixture: Role = {
+  id: '00000000-0000-4000-8000-000000000001',
+  name: 'admin',
+  description: 'Полный доступ',
+  system: true,
+  grants: [
+    { permission: 'tasks.read', scope: 'all' },
+    { permission: 'tasks.update', scope: 'all' },
+    { permission: 'tasks.delete', scope: 'all' },
+    { permission: 'tasks.create' },
+    { permission: 'transcripts.read', scope: 'all' },
+    { permission: 'transcripts.update', scope: 'all' }
+  ],
+  employeeCount: 2
+}
+
+export const managerRoleFixture: Role = {
+  id: 'r-manager',
+  name: 'Руководитель отдела',
+  description: 'Видит задачи подчинённых',
+  system: false,
+  grants: [{ permission: 'tasks.read', scope: 'subordinates' }, { permission: 'tasks.create' }],
+  employeeCount: 0
+}
+
+export const permissionsCatalogFixture: PermissionCatalogItem[] = [
+  { permission: 'tasks.read', description: 'Просмотр задач', scoped: true },
+  { permission: 'tasks.update', description: 'Изменение задач', scoped: true },
+  { permission: 'tasks.delete', description: 'Удаление задач', scoped: true },
+  { permission: 'tasks.create', description: 'Создание задач', scoped: false },
+  { permission: 'transcripts.read', description: 'Просмотр расшифровок', scoped: true },
+  { permission: 'transcripts.update', description: 'Изменение расшифровок', scoped: true }
+]

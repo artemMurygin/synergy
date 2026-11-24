@@ -7,6 +7,7 @@ import { DiarizedTranscript } from '../domain/diarized-transcript';
 import type { ExtractedMeetingTask } from '../domain/extracted-meeting-task';
 import { MeetingTranscript } from '../domain/meeting-transcript';
 import { TranscriptSegment } from '../domain/transcript-segment';
+import { FakeTranscriptAccessPolicy } from '../testing/fake-transcript-access-policy';
 import { InMemoryMeetingTranscriptRepository } from '../testing/in-memory-meeting-transcript.repository';
 import { InMemoryTranscriptSegmentRepository } from '../testing/in-memory-transcript-segment.repository';
 import {
@@ -87,6 +88,7 @@ describe('MeetingDocuments', () => {
     let recordings: RecordingFilesFixture;
     let log: RecordingLogger;
     let documents: MeetingDocuments;
+    let policy: FakeTranscriptAccessPolicy;
 
     async function seed(
         status: 'completed' | 'processing',
@@ -127,8 +129,10 @@ describe('MeetingDocuments', () => {
         store = storeGeneratedFileDouble();
         recordings = recordingFiles();
         log = recordingLogger();
+        policy = new FakeTranscriptAccessPolicy();
         documents = new MeetingDocuments(
             transcripts,
+            policy,
             segments,
             renderer,
             new MeetingFiles(recordings.getFile, store.store),
@@ -248,6 +252,15 @@ describe('MeetingDocuments', () => {
             expect(store.calls).toHaveLength(0);
         });
 
+        it('issues the transcript document for a subordinate when the policy reaches it', async () => {
+            await seed('completed');
+            policy.read = [OWNER_ID];
+
+            await documents.issueTranscript({ ownerId: 'boss-1', fileId: FILE_ID });
+
+            expect(store.calls).toHaveLength(1);
+        });
+
         it('rejects a transcript that is not completed with 409', async () => {
             await seed('processing');
 
@@ -365,6 +378,15 @@ describe('MeetingDocuments', () => {
             await documents.issueTasks({ ownerId: OWNER_ID, fileId: FILE_ID, tasks: TASKS });
 
             expect(table(renderer.last()).rows).toHaveLength(2);
+        });
+
+        it('issues the tasks document for a subordinate transcript when the policy reaches it', async () => {
+            await seed('completed');
+            policy.read = [OWNER_ID];
+
+            await documents.issueTasks({ ownerId: 'boss-1', fileId: FILE_ID, tasks: TASKS });
+
+            expect(store.calls).toHaveLength(1);
         });
 
         it('rejects a foreign transcript with 404', async () => {

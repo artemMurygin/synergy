@@ -1,3 +1,4 @@
+import type { OwnerScope } from '../owner-scope';
 import type { Task } from '../task';
 import type { TaskFilter } from '../task-filter';
 import type { TaskSort } from '../task-sort';
@@ -20,6 +21,15 @@ export abstract class TaskRepository {
     abstract findById(id: string): Promise<Task | null>;
     /** Inserts or updates by id, replacing the watcher set. */
     abstract save(task: Task): Promise<void>;
-    /** Page of non-deleted tasks matching the filter (AND), ordered by `sort`. */
-    abstract list(filter: TaskFilter, sort: TaskSort, page: TaskPageRequest): Promise<TaskPage>;
+    /**
+     * Page of non-deleted tasks matching the filter (AND) and visible in `scope`
+     * (creator, initiator, assignee or watcher among the scope owners), ordered by `sort`.
+     * `total` counts visible matches only.
+     */
+    abstract list(
+        filter: TaskFilter,
+        sort: TaskSort,
+        page: TaskPageRequest,
+        scope: OwnerScope,
+    ): Promise<TaskPage>;
 }

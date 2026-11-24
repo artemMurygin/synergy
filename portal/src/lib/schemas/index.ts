@@ -174,6 +174,26 @@ export const archiveSchema = z.object({
 })
 export type Archive = z.infer<typeof archiveSchema>
 
+export const permissionSchema = z.enum([
+  'tasks.read',
+  'tasks.update',
+  'tasks.delete',
+  'tasks.create',
+  'transcripts.read',
+  'transcripts.update'
+])
+export type Permission = z.infer<typeof permissionSchema>
+
+export const permissionScopeSchema = z.enum(['own', 'department', 'subordinates', 'all'])
+export type PermissionScope = z.infer<typeof permissionScopeSchema>
+
+/** A permission with its scope; the scope is absent for permissions without one (tasks.create). */
+export const permissionGrantSchema = z.object({
+  permission: permissionSchema,
+  scope: z.preprocess((v) => v ?? undefined, permissionScopeSchema.optional())
+})
+export type PermissionGrant = z.infer<typeof permissionGrantSchema>
+
 export const profileSchema = z.object({
   id: z.string(),
   login: z.string(),
@@ -184,6 +204,8 @@ export const profileSchema = z.object({
   firstName: z.string().nullable(),
   middleName: z.string().nullable(),
   position: z.string().nullable(),
-  department: z.object({ id: z.string(), name: z.string() }).nullable()
+  department: z.object({ id: z.string(), name: z.string() }).nullable(),
+  /** Effective permissions at the moment of the request; only for hiding actions, the backend decides. */
+  permissions: z.array(permissionGrantSchema).optional()
 })
 export type Profile = z.infer<typeof profileSchema>

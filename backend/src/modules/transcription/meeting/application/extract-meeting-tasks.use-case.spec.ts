@@ -6,6 +6,7 @@ import type { RawExtractedTask } from '../domain/extracted-meeting-task';
 import { MeetingTranscript } from '../domain/meeting-transcript';
 import { TranscriptSegment } from '../domain/transcript-segment';
 import { FakeTaskExtractor } from '../testing/fake-task-extractor';
+import { FakeTranscriptAccessPolicy } from '../testing/fake-transcript-access-policy';
 import { InMemoryMeetingTranscriptRepository } from '../testing/in-memory-meeting-transcript.repository';
 import { InMemoryTranscriptSegmentRepository } from '../testing/in-memory-transcript-segment.repository';
 import { MeetingFiles } from '../infrastructure/files/meeting-files';
@@ -85,10 +86,12 @@ describe('ExtractMeetingTasksUseCase', () => {
     let recordings: RecordingFilesFixture;
     let log: RecordingLogger;
     let settings: ExtractMeetingTasksSettings;
+    let policy: FakeTranscriptAccessPolicy;
 
     function useCase(extractor: FakeTaskExtractor): ExtractMeetingTasksUseCase {
         return new ExtractMeetingTasksUseCase(
             transcripts,
+            policy,
             segments,
             extractor,
             new MeetingFiles(recordings.getFile, storeGeneratedFileDouble().store),
@@ -134,6 +137,7 @@ describe('ExtractMeetingTasksUseCase', () => {
         segments = new InMemoryTranscriptSegmentRepository();
         recordings = recordingFiles();
         log = recordingLogger();
+        policy = new FakeTranscriptAccessPolicy();
         settings = { windowTokens: 60_000, windowSec: 30 * 60, overlapSec: 2 * 60 };
     });
 
@@ -315,6 +319,31 @@ describe('ExtractMeetingTasksUseCase', () => {
 
         await expect(result).rejects.toBeInstanceOf(MeetingTranscriptNotFoundError);
         await expect(result).rejects.toBeInstanceOf(NotFoundError);
+        expect(extractor.extractions).toHaveLength(0);
+    });
+
+    it('extracts from a transcript of a subordinate when the policy reaches it', async () => {
+        await seed('completed');
+        policy.read = [OWNER_ID];
+        const extractor = new FakeTaskExtractor(() => [SMETA]);
+
+        const tasks = await useCase(extractor).execute({ ownerId: 'boss-1', fileId: FILE_ID });
+
+        expect(tasks.map((t) => t.title)).toEqual(['Подготовить смету']);
+    });
+
+    it('answers a transcript outside the reach of the actor like a missing one', async () => {
+        await seed('completed');
+        const extractor = new FakeTaskExtractor(() => [SMETA]);
+
+        const foreign = useCase(extractor).execute({ ownerId: 'boss-1', fileId: FILE_ID });
+        const missing = useCase(extractor).execute({
+            ownerId: 'boss-1',
+            fileId: '11111111-1111-4111-8111-111111111111',
+        });
+
+        await expect(foreign).rejects.toBeInstanceOf(MeetingTranscriptNotFoundError);
+        await expect(missing).rejects.toBeInstanceOf(MeetingTranscriptNotFoundError);
         expect(extractor.extractions).toHaveLength(0);
     });
 

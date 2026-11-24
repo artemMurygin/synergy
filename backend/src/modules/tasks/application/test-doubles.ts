@@ -138,18 +138,32 @@ export class InMemoryTaskRepository implements TaskRepository, TransactionPartic
         return Promise.resolve();
     });
 
-    list = vi.fn((filter: TaskFilter, sort: TaskSort, page: TaskPageRequest): Promise<TaskPage> => {
-        const now = this.clock.now().getTime();
-        const matching = [...this.byId.values()]
-            .filter((task) => !task.isDeleted())
-            .filter((task) => matches(task, filter, now))
-            .sort((a, b) => compare(a, b, sort));
-        const start = page.page * page.limit;
-        return Promise.resolve({
-            items: matching.slice(start, start + page.limit),
-            total: matching.length,
-        });
-    });
+    list = vi.fn(
+        (
+            filter: TaskFilter,
+            sort: TaskSort,
+            page: TaskPageRequest,
+            scope: OwnerScope = OwnerScope.all(),
+        ): Promise<TaskPage> => {
+            const now = this.clock.now().getTime();
+            const matching = [...this.byId.values()]
+                .filter((task) => !task.isDeleted())
+                .filter((task) => scope.includes(readOwners(task)))
+                .filter((task) => matches(task, filter, now))
+                .sort((a, b) => compare(a, b, sort));
+            const start = page.page * page.limit;
+            return Promise.resolve({
+                items: matching.slice(start, start + page.limit),
+                total: matching.length,
+            });
+        },
+    );
+}
+
+function readOwners(task: Task): string[] {
+    const owners = [task.creatorId, task.initiatorId, ...task.watcherIds];
+    if (task.assigneeId !== null) owners.push(task.assigneeId);
+    return owners;
 }
 
 function matches(task: Task, filter: TaskFilter, now: number): boolean {

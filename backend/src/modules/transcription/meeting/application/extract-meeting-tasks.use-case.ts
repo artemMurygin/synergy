@@ -11,7 +11,8 @@ import { TaskExtractorPort } from '../domain/ports/task-extractor.port';
 import { TranscriptSegmentRepositoryPort } from '../domain/ports/transcript-segment-repository.port';
 import type { SpeakerNames } from '../domain/speaker-names';
 import type { TranscriptSegment } from '../domain/transcript-segment';
-import { findOwnedTranscript } from './find-owned-transcript';
+import { TranscriptAccessPolicy } from '../domain/ports/transcript-access-policy.port';
+import { loadAccessibleTranscript } from './load-accessible-transcript';
 import { describeRecording } from './recording-info';
 
 /** Нарезка длинной расшифровки на окна. */
@@ -37,12 +38,14 @@ const MAX_PARALLEL_WINDOWS = 3;
  * Извлекает задачи из готовой расшифровки: реплики `[seq] [чч:мм:сс] Имя: текст` уходят в
  * `TaskExtractorPort` целиком или окнами с перекрытием (результаты окон сливаются вторым
  * вызовом). Задачи без подтверждённого основания отбрасываются, сроки считаются от даты
- * загрузки записи. Ничего не сохраняет. 404 — чужая, 409 — не готова.
+ * загрузки записи. Ничего не сохраняет и задач не создаёт: постановка идёт отдельно через `tasks.create`.
+ * `ownerId` — актор. 404 — вне `transcripts.read`, 409 — не готова.
  */
 @Injectable()
 export class ExtractMeetingTasksUseCase {
     constructor(
         private readonly transcripts: MeetingTranscriptRepositoryPort,
+        private readonly policy: TranscriptAccessPolicy,
         private readonly segments: TranscriptSegmentRepositoryPort,
         private readonly extractor: TaskExtractorPort,
         private readonly files: MeetingFilesPort,
@@ -53,7 +56,13 @@ export class ExtractMeetingTasksUseCase {
     }
 
     async execute({ ownerId, fileId }: ExtractMeetingTasksInput): Promise<ExtractedMeetingTask[]> {
-        const transcript = await findOwnedTranscript(this.transcripts, ownerId, fileId);
+        const transcript = await loadAccessibleTranscript(
+            this.transcripts,
+            this.policy,
+            ownerId,
+            fileId,
+            'read',
+        );
         if (transcript.status === 'no_speech') return [];
         if (transcript.status !== 'completed') {
             throw new TranscriptNotReadyError(
