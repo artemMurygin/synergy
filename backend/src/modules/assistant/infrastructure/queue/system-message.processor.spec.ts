@@ -1,24 +1,16 @@
-import type { ConfigService } from '@nestjs/config';
-import type { Env } from '../../../../shared/config/env.schema';
 import { UnrecoverableError } from 'bullmq';
 import type { PinoLogger } from 'nestjs-pino';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { ASSISTANT_CONFIG } from '../../assistant.config';
 import type { PostSystemMessageUseCase } from '../../application/post-system-message.use-case';
 import type { SystemMessageCommand } from '../../contracts/system-message.command';
 import { RunInProgressError } from '../../domain/run-in-progress.error';
 import { SystemMessageProcessor, type SystemMessageJob } from './system-message.processor';
 import { systemMessageJobOptions } from './system-message-queue.module';
 
-const RETRY_MS = 5_000;
-const DEADLINE_MS = 600_000;
+const RETRY_MS = ASSISTANT_CONFIG.base.systemMessageRetryMs;
+const DEADLINE_MS = ASSISTANT_CONFIG.base.systemMessageDeadlineMs;
 const NOW = 1_800_000_000_000;
-
-const config = {
-    get: (key: string) =>
-        ({ CHAT_SYSTEM_MESSAGE_RETRY_MS: RETRY_MS, CHAT_SYSTEM_MESSAGE_DEADLINE_MS: DEADLINE_MS })[
-            key
-        ],
-} as unknown as ConfigService<Env, true>;
 
 const command: SystemMessageCommand = {
     sessionId: '2cdc8ab1-6d50-49cc-ba14-54e4ac7ec231',
@@ -41,7 +33,6 @@ function setup(execute: PostSystemMessageUseCase['execute']): {
     const logger = { setContext: vi.fn(), warn: vi.fn(), error: vi.fn(), info: vi.fn() };
     const processor = new SystemMessageProcessor(
         { execute } as unknown as PostSystemMessageUseCase,
-        config,
         logger as unknown as PinoLogger,
     );
     return { processor, logger };
@@ -97,7 +88,7 @@ describe('SystemMessageProcessor', () => {
 
 describe('systemMessageJobOptions', () => {
     it('retries with a fixed delay often enough to reach the deadline', () => {
-        const options = systemMessageJobOptions(config);
+        const options = systemMessageJobOptions();
         expect(options.backoff).toEqual({ type: 'fixed', delay: RETRY_MS });
         expect((options.attempts ?? 0) * RETRY_MS).toBeGreaterThanOrEqual(DEADLINE_MS);
     });

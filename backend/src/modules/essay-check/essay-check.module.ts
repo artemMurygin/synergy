@@ -19,7 +19,7 @@ import type { EssayGrader } from './domain/ports/essay-grader.port';
 import type { EssayReportRenderer } from './domain/ports/essay-report-renderer.port';
 import type { EssayTextExtractor } from './domain/ports/essay-text-extractor.port';
 import type { IndependenceChecker } from './domain/ports/independence-checker.port';
-import { essayCheckSettingsFromConfig, type EssayCheckSettings } from './essay-check.config';
+import { essayCheckSettings, type EssayCheckSettings } from './essay-check.config';
 import {
     ESSAY_CHECK_QUEUE,
     ESSAY_CHECK_RATE_LIMITER,
@@ -69,9 +69,7 @@ const now = (): Date => new Date();
     providers: [
         {
             provide: ESSAY_CHECK_SETTINGS,
-            inject: [ConfigService],
-            useFactory: (config: ConfigService<Env, true>): EssayCheckSettings =>
-                essayCheckSettingsFromConfig(config),
+            useFactory: (): EssayCheckSettings => essayCheckSettings(),
         },
         {
             provide: ESSAY_CHECK_REPOSITORY,

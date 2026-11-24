@@ -1,17 +1,16 @@
 import { Module } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
 import { BullModule } from '@nestjs/bullmq';
 import type { DefaultJobOptions } from 'bullmq';
-import type { Env } from '../../../../shared/config/env.schema';
+import { ASSISTANT_CONFIG } from '../../assistant.config';
 import { SYSTEM_MESSAGE_QUEUE_NAME } from './system-message-queue.constants';
 
 const COMPLETED_RETENTION_COUNT = 100;
 const FAILED_RETENTION_COUNT = 500;
 
 /** A fixed delay between attempts, as many attempts as fit into the deadline (plus the first one). */
-export function systemMessageJobOptions(config: ConfigService<Env, true>): DefaultJobOptions {
-    const retryMs = config.get('CHAT_SYSTEM_MESSAGE_RETRY_MS', { infer: true });
-    const deadlineMs = config.get('CHAT_SYSTEM_MESSAGE_DEADLINE_MS', { infer: true });
+export function systemMessageJobOptions(): DefaultJobOptions {
+    const retryMs = ASSISTANT_CONFIG.base.systemMessageRetryMs;
+    const deadlineMs = ASSISTANT_CONFIG.base.systemMessageDeadlineMs;
     return {
         attempts: Math.ceil(deadlineMs / retryMs) + 1,
         backoff: { type: 'fixed', delay: retryMs },
@@ -25,9 +24,8 @@ export function systemMessageJobOptions(config: ConfigService<Env, true>): Defau
     imports: [
         BullModule.registerQueueAsync({
             name: SYSTEM_MESSAGE_QUEUE_NAME,
-            inject: [ConfigService],
-            useFactory: (config: ConfigService<Env, true>) => ({
-                defaultJobOptions: systemMessageJobOptions(config),
+            useFactory: () => ({
+                defaultJobOptions: systemMessageJobOptions(),
             }),
         }),
     ],

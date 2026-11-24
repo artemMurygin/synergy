@@ -134,7 +134,7 @@ export class SearchCatalogUseCase {
                 query,
                 vector,
                 this.options.embeddingModel,
-                this.options.rerankCandidates ?? PRICE_POLICY_RAG_CONFIG.rerankCandidates,
+                this.options.rerankCandidates ?? PRICE_POLICY_RAG_CONFIG.base.rerankCandidates,
             );
             sqlMs = now() - t;
 
@@ -195,7 +195,7 @@ export class SearchCatalogUseCase {
         const t = now();
         try {
             const { vectors } = await withTimeout(
-                this.options.embeddingTimeoutMs ?? PRICE_POLICY_RAG_CONFIG.embeddingTimeoutMs,
+                this.options.embeddingTimeoutMs ?? PRICE_POLICY_RAG_CONFIG.base.embeddingTimeoutMs,
                 (signal) => client.embed([query], signal),
             );
             return vectors[0] ?? null;
@@ -225,7 +225,7 @@ export class SearchCatalogUseCase {
         const t = now();
         try {
             const scores = await withTimeout(
-                this.options.rerankTimeoutMs ?? PRICE_POLICY_RAG_CONFIG.rerankTimeoutMs,
+                this.options.rerankTimeoutMs ?? PRICE_POLICY_RAG_CONFIG.base.rerankTimeoutMs,
                 (signal) =>
                     reranker.rerank(
                         query,
@@ -265,7 +265,7 @@ export class SearchCatalogUseCase {
             const details =
                 item.kind === 'program' && item.details !== undefined
                     ? buildProgramCardDetails(item.details, {
-                          notesMaxChars: PRICE_POLICY_RAG_CONFIG.cardNotesMaxChars,
+                          notesMaxChars: PRICE_POLICY_RAG_CONFIG.base.cardNotesMaxChars,
                       })
                     : undefined;
             cards.push({

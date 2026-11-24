@@ -21,6 +21,7 @@ import { PricePolicyRagModule } from '../price-policy-rag/price-policy-rag.modul
 import { TasksModule } from '../tasks/tasks.module';
 import { TranscriptionModule } from '../transcription/transcription.module';
 import { VocalAiModule } from '../vocal-ai/vocal-ai.module';
+import { configProfile } from '../../shared/config/config-profile';
 import { ASSISTANT_CONFIG } from './assistant.config';
 import { AskInTelegramUseCase } from './application/ask-in-telegram.use-case';
 import { ClientProfileRegistry } from './application/client-profile-registry';
@@ -137,9 +138,9 @@ import { ThreadsController } from './interface/http/threads.controller';
                     meetings,
                     vocalAi,
                     files,
-                    orchestratorModel: createChatModel(config, ASSISTANT_CONFIG.model),
+                    orchestratorModel: createChatModel(config, ASSISTANT_CONFIG.base.model),
                     checkpointer,
-                    specWidgets: config.get('CHAT_SPEC_WIDGETS', { infer: true }),
+                    specWidgets: ASSISTANT_CONFIG.forProfile(configProfile(config)).specWidgets,
                 }),
         },
         { provide: AgentContextWriterPort, useExisting: AgentProfileFactory },
@@ -149,8 +150,8 @@ import { ThreadsController } from './interface/http/threads.controller';
             useFactory: (agents: AgentProfileFactory, logger: PinoLogger): AgentRunnerPort =>
                 new AgentRunner({
                     agents,
-                    maxSteps: ASSISTANT_CONFIG.maxSteps,
-                    timeoutMs: ASSISTANT_CONFIG.timeoutMs,
+                    maxSteps: ASSISTANT_CONFIG.base.maxSteps,
+                    timeoutMs: ASSISTANT_CONFIG.base.timeoutMs,
                     logger,
                 }),
         },

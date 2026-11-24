@@ -1,12 +1,11 @@
 import { Inject } from '@nestjs/common';
 import { Processor } from '@nestjs/bullmq';
-import type { OnApplicationBootstrap } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
 import { UnrecoverableError, type Job } from 'bullmq';
 import { PinoLogger } from 'nestjs-pino';
 import { z } from 'zod';
 import { RequestContext } from '../../../../shared/context/request-context';
 import { GracefulWorkerHost } from '../../../../shared/queue/graceful-worker-host';
+import { ESSAY_CHECK_CONFIG } from '../../essay-check.config';
 import { EssayCheckMaintenance } from './essay-check-maintenance';
 import {
     ESSAY_CHECK_JOB_NAMES,
@@ -15,30 +14,20 @@ import {
     type EssayCheckProcessing,
 } from './essay-check-queue.constants';
 
-export interface EssayCheckWorkerConfig {
-    ESSAY_CHECK_CONCURRENCY: number;
-}
-
 const jobDataSchema = z.object({
     checkId: z.string().min(1),
     requestIds: z.object({ requestId: z.string(), correlationId: z.string() }).optional(),
 });
 
-@Processor(ESSAY_CHECK_QUEUE_NAME)
-export class EssayCheckWorker extends GracefulWorkerHost implements OnApplicationBootstrap {
+@Processor(ESSAY_CHECK_QUEUE_NAME, { concurrency: ESSAY_CHECK_CONFIG.base.concurrency })
+export class EssayCheckWorker extends GracefulWorkerHost {
     constructor(
         @Inject(ESSAY_CHECK_PROCESSING) private readonly processCheck: EssayCheckProcessing,
         private readonly maintenance: EssayCheckMaintenance,
-        private readonly config: ConfigService<EssayCheckWorkerConfig, true>,
         private readonly logger: PinoLogger,
     ) {
         super();
         this.logger.setContext(EssayCheckWorker.name);
-    }
-
-    // `@Processor` takes only static options, so concurrency is set after start.
-    onApplicationBootstrap(): void {
-        this.worker.concurrency = this.config.get('ESSAY_CHECK_CONCURRENCY', { infer: true });
     }
 
     async process(job: Job): Promise<unknown> {

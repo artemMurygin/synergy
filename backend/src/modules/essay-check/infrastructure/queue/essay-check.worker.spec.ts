@@ -1,13 +1,12 @@
-import { ConfigService } from '@nestjs/config';
 import type { Job } from 'bullmq';
 import { describe, expect, it, vi } from 'vitest';
 import { recordingLogger } from '../../../transcription/application/test-doubles';
 import { RequestContext } from '../../../../shared/context/request-context';
 import { GracefulWorkerHost } from '../../../../shared/queue/graceful-worker-host';
-import { EssayCheckWorker, type EssayCheckWorkerConfig } from './essay-check.worker';
-import { EssayCheckMaintenance, type EssayCheckMaintenanceConfig } from './essay-check-maintenance';
+import { ESSAY_CHECK_CONFIG } from '../../essay-check.config';
+import { EssayCheckWorker } from './essay-check.worker';
+import { EssayCheckMaintenance } from './essay-check-maintenance';
 
-type Config = ConfigService<EssayCheckWorkerConfig & EssayCheckMaintenanceConfig, true>;
 const job = (data: unknown, attemptsMade: number, attempts = 2): Job =>
     ({ id: 'j1', name: 'check-essay', data, attemptsMade, opts: { attempts } }) as unknown as Job;
 
@@ -15,12 +14,10 @@ describe('EssayCheckWorker', () => {
     const make = (
         execute = vi.fn().mockResolvedValue(undefined),
     ): { worker: EssayCheckWorker; execute: typeof execute; purge: ReturnType<typeof vi.fn> } => {
-        const config = new ConfigService({ ESSAY_CHECK_CONCURRENCY: 3 }) as unknown as Config;
         const purge = vi.fn().mockResolvedValue({ deleted: 0, markedFailed: 0 });
         const worker = new EssayCheckWorker(
             { execute },
             { purge } as unknown as EssayCheckMaintenance,
-            config,
             recordingLogger().logger,
         );
         return { worker, execute, purge };
@@ -73,12 +70,12 @@ describe('EssayCheckWorker', () => {
         expect(execute).not.toHaveBeenCalled();
     });
 
-    it('sets concurrency from ESSAY_CHECK_CONCURRENCY on bootstrap', () => {
-        const { worker } = make();
-        const fake = { concurrency: 1 };
-        Object.defineProperty(worker, 'worker', { get: () => fake });
-        worker.onApplicationBootstrap();
-        expect(fake.concurrency).toBe(3);
+    it('passes the concurrency of the module config statically to @Processor', () => {
+        const options = Reflect.getMetadata('bullmq:worker_metadata', EssayCheckWorker) as {
+            concurrency?: number;
+        };
+        expect(options.concurrency).toBe(ESSAY_CHECK_CONFIG.base.concurrency);
+        expect(options.concurrency).toBe(4);
     });
 });
 
@@ -87,13 +84,9 @@ describe('EssayCheckMaintenance', () => {
         const upsertJobScheduler = vi
             .fn<(id: string, repeat: unknown, template: { name: string }) => Promise<void>>()
             .mockResolvedValue(undefined);
-        const config = new ConfigService({
-            ESSAY_CHECK_PURGE_CRON: '30 3 * * *',
-        }) as unknown as Config;
         const m = new EssayCheckMaintenance(
             { upsertJobScheduler } as never,
             { execute: vi.fn() },
-            config,
             recordingLogger().logger,
         );
         await m.onApplicationBootstrap();
@@ -110,7 +103,6 @@ describe('EssayCheckMaintenance', () => {
         const m = new EssayCheckMaintenance(
             { upsertJobScheduler: vi.fn() } as never,
             { execute },
-            new ConfigService({}) as unknown as Config,
             recordingLogger().logger,
         );
         const result = await m.purge();

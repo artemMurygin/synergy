@@ -41,13 +41,6 @@ const values: Record<string, unknown> = {
     REDIS_HOST: '127.0.0.1',
     REDIS_PORT: 6399,
     REDIS_DB: 0,
-    ESSAY_CHECK_MODEL: 'anthropic/claude-sonnet-4.5',
-    ESSAY_CHECK_LLM_TIMEOUT_SEC: 90,
-    ESSAY_CHECK_MAX_FILE_MB: 10,
-    ESSAY_CHECK_RATE_LIMIT: 5,
-    ESSAY_CHECK_RATE_WINDOW_MINUTES: 60,
-    ESSAY_CHECK_RETENTION_DAYS: 3,
-    ESSAY_CHECK_STALE_MINUTES: 10,
 };
 
 @Global()

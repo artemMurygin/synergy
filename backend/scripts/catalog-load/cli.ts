@@ -38,11 +38,12 @@ import {
     QUALIFICATION_BOOK_ID,
     SUMMARY_BOOK_ID,
 } from '../../src/modules/price-policy-rag/application/sheet-specs';
+import { PRICE_POLICY_RAG_CONFIG } from '../../src/modules/price-policy-rag/price-policy-rag.config';
 import { SheetCatalogSource } from './sheet-catalog-source';
 
 const BACKEND_DIR = resolve(__dirname, '../..');
 export const REPORTS_DIR = resolve(BACKEND_DIR, 'src/modules/price-policy-rag/data/catalog-load');
-export const DEFAULT_EMBEDDING_MODEL = 'openai/text-embedding-3-small';
+export const DEFAULT_EMBEDDING_MODEL = PRICE_POLICY_RAG_CONFIG.base.embeddingModel;
 
 export interface CliConfig {
     readonly postgresUrl: string;
@@ -306,7 +307,7 @@ function productionDeps(): CliDeps {
                 postgresUrl: env.POSTGRES_URL,
                 openrouterApiKey: env.OPENROUTER_API_KEY,
                 openrouterBaseUrl: env.OPENROUTER_BASE_URL,
-                embeddingModel: env.CATALOG_EMBEDDING_MODEL,
+                embeddingModel: DEFAULT_EMBEDDING_MODEL,
             };
         },
         createSource: () => {

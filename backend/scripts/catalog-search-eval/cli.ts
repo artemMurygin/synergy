@@ -73,7 +73,7 @@ async function loadQuestions(only: number | undefined): Promise<EvalQuestion[]> 
 
 function printHelp(): void {
     console.log(`Замер поиска по каталогу. Платные вызовы OpenRouter.\nФлаги: ${EVAL_FLAGS.join(', ')}`);
-    console.log('  --rerank-model <id>  модель реранкинга (по умолчанию CATALOG_RERANK_MODEL)');
+    console.log('  --rerank-model <id>  модель реранкинга (по умолчанию из price-policy-rag.config.ts)');
     console.log('  --no-rerank          без реранкинга: качество и задержка только по RRF');
     console.log('  --only <n>           первые n вопросов набора');
 }
@@ -90,7 +90,7 @@ export async function runSearchEval(argv: readonly string[]): Promise<number> {
         const env = validateEnv(process.env);
         const apiKey = env.OPENROUTER_API_KEY;
         if (!apiKey) throw new Error('OPENROUTER_API_KEY не задан: замер без ключа бессмысленен');
-        const rerankModel = args.rerank ? (args.rerankModel ?? env.CATALOG_RERANK_MODEL) : null;
+        const rerankModel = args.rerank ? (args.rerankModel ?? PRICE_POLICY_RAG_CONFIG.base.rerankModel) : null;
 
         const pool = await createPool(env.POSTGRES_URL);
         try {
@@ -99,7 +99,7 @@ export async function runSearchEval(argv: readonly string[]): Promise<number> {
                 new EmbeddingClient({
                     baseUrl: env.OPENROUTER_BASE_URL,
                     apiKey,
-                    model: env.CATALOG_EMBEDDING_MODEL,
+                    model: PRICE_POLICY_RAG_CONFIG.base.embeddingModel,
                     fetchImpl: fetch,
                     sleep: (delay) => new Promise((done) => setTimeout(done, delay)),
                     random: Math.random,
@@ -110,11 +110,11 @@ export async function runSearchEval(argv: readonly string[]): Promise<number> {
                           baseUrl: env.OPENROUTER_BASE_URL,
                           apiKey,
                           model: rerankModel,
-                          documentChars: PRICE_POLICY_RAG_CONFIG.rerankDocumentChars,
+                          documentChars: PRICE_POLICY_RAG_CONFIG.base.rerankDocumentChars,
                           fetchImpl: fetch,
                       }),
                 silentLogger,
-                { embeddingModel: env.CATALOG_EMBEDDING_MODEL },
+                { embeddingModel: PRICE_POLICY_RAG_CONFIG.base.embeddingModel },
             );
 
             const startedAt = new Date();
@@ -177,7 +177,7 @@ export async function runSearchEval(argv: readonly string[]): Promise<number> {
                     {
                         startedAt: startedAt.toISOString(),
                         rerankModel,
-                        embeddingModel: env.CATALOG_EMBEDDING_MODEL,
+                        embeddingModel: PRICE_POLICY_RAG_CONFIG.base.embeddingModel,
                         summary,
                         results,
                     },

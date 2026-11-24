@@ -48,7 +48,7 @@ import { CATALOG_AGENT_CONFIG, PRICE_POLICY_RAG_CONFIG } from './price-policy-ra
                 return new EmbeddingClient({
                     baseUrl: config.get('OPENROUTER_BASE_URL', { infer: true }),
                     apiKey,
-                    model: config.get('CATALOG_EMBEDDING_MODEL', { infer: true }),
+                    model: PRICE_POLICY_RAG_CONFIG.base.embeddingModel,
                     fetchImpl: fetch,
                     sleep: (ms) => new Promise((done) => setTimeout(done, ms)),
                     random: Math.random,
@@ -64,33 +64,26 @@ import { CATALOG_AGENT_CONFIG, PRICE_POLICY_RAG_CONFIG } from './price-policy-ra
                 return new Reranker({
                     baseUrl: config.get('OPENROUTER_BASE_URL', { infer: true }),
                     apiKey,
-                    model: config.get('CATALOG_RERANK_MODEL', { infer: true }),
-                    documentChars: PRICE_POLICY_RAG_CONFIG.rerankDocumentChars,
+                    model: PRICE_POLICY_RAG_CONFIG.base.rerankModel,
+                    documentChars: PRICE_POLICY_RAG_CONFIG.base.rerankDocumentChars,
                     fetchImpl: fetch,
                 });
             },
         },
         {
             provide: SearchCatalogUseCase,
-            inject: [
-                CatalogSearchQueryPort,
-                EmbeddingClientPort,
-                RerankerPort,
-                PinoLogger,
-                ConfigService,
-            ],
+            inject: [CatalogSearchQueryPort, EmbeddingClientPort, RerankerPort, PinoLogger],
             useFactory: (
                 search: CatalogSearchQueryPort,
                 embeddings: EmbeddingClientPort | null,
                 reranker: RerankerPort | null,
                 logger: PinoLogger,
-                config: ConfigService<Env, true>,
             ): SearchCatalogUseCase =>
                 new SearchCatalogUseCase(search, embeddings, reranker, logger, {
-                    embeddingModel: config.get('CATALOG_EMBEDDING_MODEL', { infer: true }),
-                    embeddingTimeoutMs: PRICE_POLICY_RAG_CONFIG.embeddingTimeoutMs,
-                    rerankTimeoutMs: PRICE_POLICY_RAG_CONFIG.rerankTimeoutMs,
-                    rerankCandidates: PRICE_POLICY_RAG_CONFIG.rerankCandidates,
+                    embeddingModel: PRICE_POLICY_RAG_CONFIG.base.embeddingModel,
+                    embeddingTimeoutMs: PRICE_POLICY_RAG_CONFIG.base.embeddingTimeoutMs,
+                    rerankTimeoutMs: PRICE_POLICY_RAG_CONFIG.base.rerankTimeoutMs,
+                    rerankCandidates: PRICE_POLICY_RAG_CONFIG.base.rerankCandidates,
                 }),
         },
         {
@@ -111,9 +104,9 @@ import { CATALOG_AGENT_CONFIG, PRICE_POLICY_RAG_CONFIG } from './price-policy-ra
                     {
                         search,
                         details,
-                        responseMaxChars: PRICE_POLICY_RAG_CONFIG.maxToolResponseChars,
+                        responseMaxChars: PRICE_POLICY_RAG_CONFIG.base.maxToolResponseChars,
                         detailsAllResponseMaxChars:
-                            PRICE_POLICY_RAG_CONFIG.maxDetailsAllResponseChars,
+                            PRICE_POLICY_RAG_CONFIG.base.maxDetailsAllResponseChars,
                     },
                     createChatModel(config, CATALOG_AGENT_CONFIG.model),
                 ),

@@ -88,7 +88,7 @@ export class EssayCheckController {
     )
     @apiErrorResponse(
         HttpStatus.PAYLOAD_TOO_LARGE,
-        'ESSAY_FILE_TOO_LARGE: over ESSAY_CHECK_MAX_FILE_MB (the rest of the body is not read)',
+        'ESSAY_FILE_TOO_LARGE: over the max file size of ESSAY_CHECK_CONFIG (the rest of the body is not read)',
     )
     @apiErrorResponse(
         HttpStatus.UNSUPPORTED_MEDIA_TYPE,

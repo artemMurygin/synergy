@@ -46,13 +46,6 @@ async function resolve(env: Record<string, string>): Promise<FilesAgentCapabilit
             ConfigModule.forRoot({
                 isGlobal: true,
                 ignoreEnvFile: true,
-                load: [
-                    () => ({
-                        AGENT_WORKSPACE_MAX_FILES: 20,
-                        AGENT_WORKSPACE_MAX_MB: 100,
-                        VISION_MAX_SIDE_PX: 2000,
-                    }),
-                ],
             }),
             LoggerStub,
             AgentFilesModule,
@@ -70,14 +63,14 @@ afterEach(() => {
 
 describe('AgentFilesModule', () => {
     it('разрешает провайдеры и отдаёт возможность под FILES_AGENT_CAPABILITY', async () => {
-        const capability = await resolve({ VISION_MODEL: 'vision-x' });
+        const capability = await resolve({});
 
         expect(capability).toBeInstanceOf(FilesAgentCapability);
         expect(capability.name).toBe('files');
         expect(capability.mode).toBe('fork');
     });
 
-    it('без VISION_MODEL тоже собирается', async () => {
+    it('без vision-модели (visionModel: null) тоже собирается', async () => {
         const capability = await resolve({});
 
         expect(capability).toBeInstanceOf(FilesAgentCapability);

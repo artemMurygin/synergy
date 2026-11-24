@@ -45,7 +45,7 @@ function visionChatModel(
 }
 
 const SETTINGS = Symbol('AGENT_FILES_SETTINGS');
-/** null, если VISION_MODEL не задан. */
+/** null, если vision-модель не выбрана. */
 const VISION_USE_CASE = Symbol('AGENT_FILES_VISION_USE_CASE');
 
 /** Специалист по файлам: рабочая папка запуска, изображения, xlsx, docx; возможность под FILES_AGENT_CAPABILITY. */

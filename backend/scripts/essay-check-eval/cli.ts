@@ -9,6 +9,7 @@ import JSZip from 'jszip';
 import { EssayEvaluation } from '../../src/modules/essay-check/domain/essay-evaluation';
 import { EssayRules } from '../../src/modules/essay-check/domain/essay-rules';
 import type { RawGrading } from '../../src/modules/essay-check/domain/raw-grading';
+import { ESSAY_CHECK_CONFIG } from '../../src/modules/essay-check/essay-check.config';
 import { EssayText } from '../../src/modules/essay-check/domain/essay-text';
 import { LlmIndependenceChecker } from '../../src/modules/essay-check/infrastructure/independence/llm-independence-checker';
 import {
@@ -72,16 +73,17 @@ async function main(): Promise<void> {
     const path = process.argv[2] ?? DEFAULT_DOCX;
     const apiKey = process.env.OPENROUTER_API_KEY;
     if (!apiKey) throw new Error('OPENROUTER_API_KEY is not set: the reference run is skipped');
-    const modelName = process.env.ESSAY_CHECK_MODEL ?? 'anthropic/claude-sonnet-5.5';
+    const { model: modelName, llmTimeoutSec } = ESSAY_CHECK_CONFIG.base;
+    const timeoutMs = llmTimeoutSec * 1000;
     const grader = new OpenRouterEssayGrader({
         modelName,
-        timeoutMs: 90_000,
+        timeoutMs,
         createModel: () =>
             createEssayGradingModel({
                 apiKey,
                 baseURL: process.env.OPENROUTER_BASE_URL ?? 'https://openrouter.ai/api/v1',
                 modelName,
-                timeoutMs: 90_000,
+                timeoutMs,
             }),
     });
     const paras = await paragraphs(path);

@@ -5,6 +5,7 @@ import type { Env } from '../../shared/config/env.schema';
 import type { ChatModelSetting } from '../../shared/llm';
 import { WorkspaceLimits } from './domain/workspace-limits';
 import { TASKS_AGENT_CONFIG } from '../tasks/tasks.config';
+import { defineModuleConfig } from '../../shared/config/define-module-config';
 
 const BYTES_IN_MB = 1024 * 1024;
 
@@ -16,28 +17,48 @@ export const FILES_AGENT_CONFIG: { readonly model: ChatModelSetting } = {
     model: TASKS_AGENT_CONFIG.model,
 };
 
+/**
+ * Настройки модуля. В env остаётся только `AGENT_WORKSPACE_ROOT` (путь развёртывания).
+ * Профильных различий нет.
+ */
+export const AGENT_FILES_CONFIG = defineModuleConfig({
+    base: {
+        /** null — модель ещё не выбрана, `view_image` не регистрируется. */
+        visionModel: null as ChatModelSetting | null,
+        /** Максимальная сторона изображения для vision, px. */
+        visionMaxSidePx: 2000,
+        /** Лимит размера рабочей папки запуска, МБ. */
+        workspaceMaxMb: 100,
+        /** Лимит числа файлов в рабочей папке запуска. */
+        workspaceMaxFiles: 20,
+    },
+    development: {},
+    production: {},
+});
+
 /** Лимит токенов ответа vision-модели. */
 export const VISION_MAX_TOKENS = 1500;
 
 export interface AgentFilesSettings {
     readonly workspaceRoot: string;
     readonly limits: WorkspaceLimits;
-    /** null — VISION_MODEL не задан, `view_image` не регистрируется. */
+    /** null — модель не выбрана, `view_image` не регистрируется. */
     readonly visionModel: ChatModelSetting | null;
     readonly visionMaxSidePx: number;
 }
 
-/** Настройки модуля из env: корень папок запусков, лимиты и vision-модель. */
+/** Настройки модуля: значения из `AGENT_FILES_CONFIG`, корень папок запусков из env. */
 export function resolveAgentFilesSettings(config: ConfigService<Env, true>): AgentFilesSettings {
-    const visionName = config.get('VISION_MODEL', { infer: true });
+    const { visionModel, visionMaxSidePx, workspaceMaxMb, workspaceMaxFiles } =
+        AGENT_FILES_CONFIG.base;
     const root: string | undefined = config.get('AGENT_WORKSPACE_ROOT', { infer: true });
     return {
         workspaceRoot: root ?? join(tmpdir(), DEFAULT_WORKSPACE_DIR_NAME),
         limits: WorkspaceLimits.of({
-            maxFiles: config.get('AGENT_WORKSPACE_MAX_FILES', { infer: true }),
-            maxBytes: config.get('AGENT_WORKSPACE_MAX_MB', { infer: true }) * BYTES_IN_MB,
+            maxFiles: workspaceMaxFiles,
+            maxBytes: workspaceMaxMb * BYTES_IN_MB,
         }),
-        visionModel: visionName === undefined ? null : { name: visionName, provider: 'omniroute' },
-        visionMaxSidePx: config.get('VISION_MAX_SIDE_PX', { infer: true }),
+        visionModel,
+        visionMaxSidePx,
     };
 }

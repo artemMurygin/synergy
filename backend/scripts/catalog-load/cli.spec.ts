@@ -8,7 +8,15 @@ import {
     InMemoryCatalogStore,
 } from '../../src/modules/price-policy-rag/application/test-doubles';
 import type { SourceGrid } from '../../src/modules/price-policy-rag/domain/catalog-source';
-import { runCatalogLoad, type CliConfig, type CliDeps } from './cli';
+import { PRICE_POLICY_RAG_CONFIG } from '../../src/modules/price-policy-rag/price-policy-rag.config';
+import { DEFAULT_EMBEDDING_MODEL, runCatalogLoad, type CliConfig, type CliDeps } from './cli';
+
+describe('catalog-load model', () => {
+    it('takes the embedding model from PRICE_POLICY_RAG_CONFIG.base', () => {
+        expect(DEFAULT_EMBEDDING_MODEL).toBe(PRICE_POLICY_RAG_CONFIG.base.embeddingModel);
+        expect(DEFAULT_EMBEDDING_MODEL).toBe('openai/text-embedding-3-small');
+    });
+});
 
 const programs: SourceGrid = programsGridJson;
 const courses: SourceGrid = coursesGridJson;
