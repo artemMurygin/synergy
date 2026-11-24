@@ -96,6 +96,21 @@ Change `programs-catalog-search-agent`. Агент `catalog` (`mode='isolated'`)
 - Порядок после деплоя (до работы с чатом, пока у записей нет `source_id`, поиск их не показывает): 1) миграция `052` применяется при старте; 2) `npm run catalog:load -- --dry-run` и проверить счётчик `program_exams` (около 400 строк); 3) `npm run catalog:load -- --replace` (перенос эмбеддингов по `content_hash`, досчёт изменённых ~300 документов); при сбое эмбеддингов — `--embeddings-only`; 4) вручную: замер `catalog:search-eval`, выбор `CATALOG_RERANK_MODEL`.
 - Откат: вернуть подключение `sheetsQa` в `assistant`; при необходимости `DROP TABLE program_exams; ALTER TABLE programs DROP COLUMN source_id; ALTER TABLE courses DROP COLUMN source_id; DELETE FROM schema_migrations WHERE name LIKE '052%';`; перезалить каталог прежней версией загрузчика.
 
+## Проверка итогового сочинения (`src/modules/essay-check`)
+
+Публичное API для сайта synergy.ru (без авторизации), описание для команды сайта — `src/modules/essay-check/README.md`.
+
+| Что | Где |
+|---|---|
+| Маршруты | `POST /essay-checks`, `GET /essay-checks/:id`, `GET /essay-checks/:id/report.pdf` (все `@Public()`) |
+| Таблица | `synergy_essay_checks`, миграция `054_synergy_essay_checks.sql`; хранится только текст, не файл |
+| Очередь | BullMQ `essay-check`: job `check-essay` (2 попытки), cron `purge-essay-checks` |
+| Оценка | один вызов LLM (`OpenRouterEssayGrader`); объём, К5 и итог считает код (`domain/essay-evaluation.ts`); пороги — `domain/essay-rules.ts` |
+| Env | `ESSAY_CHECK_*` в `env.schema.ts` и `.env.example`; нужны `OPENROUTER_API_KEY`, Redis, для сайта — домен в `AUTH_ALLOWED_ORIGINS` |
+
+- Сквозной тест: `npx vitest run src/modules/essay-check/essay-check.e2e.spec.ts` (фейковый грейдер, очередь in-process).
+- Откат: убрать `EssayCheckModule` из `AppModule`; `DROP TABLE synergy_essay_checks; DELETE FROM schema_migrations WHERE name LIKE '054%';`
+
 ## Прочее
 
 - Переменные окружения — только через `src/shared/config/env.schema.ts` и `.env.example`.
