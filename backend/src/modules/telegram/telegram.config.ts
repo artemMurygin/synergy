@@ -1,6 +1,5 @@
 import { defineModuleConfig } from '../../shared/config/define-module-config';
 import type { Env } from '../../shared/config/env.schema';
-import type { TelegramUpdatesMode } from './application/ports/telegram-settings.port';
 
 /**
  * Переменные env, нужные модулю Telegram: секреты и URL развёртывания.
@@ -22,6 +21,6 @@ export const TELEGRAM_CONFIG = defineModuleConfig({
         linkTokenTtlSeconds: 600,
         deliveryReservationMs: 120_000,
     },
-    development: { updatesMode: 'off' as TelegramUpdatesMode },
-    production: { updatesMode: 'webhook' as TelegramUpdatesMode },
+    development: { updatesMode: 'off' },
+    production: { updatesMode: 'webhook' },
 });

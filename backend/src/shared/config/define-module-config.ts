@@ -4,7 +4,7 @@ export type ConfigProfile = 'development' | 'production';
 export type NoOverlap<B, P> = { [K in keyof P]: K extends keyof B ? never : P[K] };
 
 /** Ключи, заданные в другом профиле, но не в этом, — ошибка типов. */
-type Missing<Own, Other> = { [K in Exclude<keyof Other, keyof Own>]: never };
+type Missing<Own, Other> = Record<Exclude<keyof Other, keyof Own>, never>;
 
 export interface ModuleConfig<T extends object, B extends object = T> {
     readonly base: Readonly<B>;
@@ -24,10 +24,10 @@ export function defineModuleConfig<
     development: D & NoOverlap<B, D> & Missing<D, P>;
     production: P & NoOverlap<B, P> & Missing<P, D>;
 }): ModuleConfig<B & (D | P), B> {
-    const base = Object.freeze({ ...spec.base }) as Readonly<B>;
+    const base: Readonly<B> = Object.freeze({ ...spec.base });
     const profiles: Record<ConfigProfile, Readonly<B & (D | P)>> = {
-        development: Object.freeze({ ...spec.base, ...spec.development }) as Readonly<B & (D | P)>,
-        production: Object.freeze({ ...spec.base, ...spec.production }) as Readonly<B & (D | P)>,
+        development: Object.freeze({ ...spec.base, ...spec.development }),
+        production: Object.freeze({ ...spec.base, ...spec.production }),
     };
     return Object.freeze({
         base,

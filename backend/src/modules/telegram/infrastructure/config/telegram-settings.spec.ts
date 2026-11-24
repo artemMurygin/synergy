@@ -115,14 +115,14 @@ describe('TelegramSettings', () => {
     it.each(['TELEGRAM_WEBHOOK_URL', 'TELEGRAM_WEBHOOK_SECRET'])(
         'fails in production without %s and names the variable',
         (missing) => {
-            const raw: Record<string, string> = {
+            const full: Record<string, string> = {
                 NODE_ENV: 'production',
                 S3_ACCESS_KEY: 'key',
                 S3_SECRET_KEY: 'secret',
                 TELEGRAM_WEBHOOK_URL: 'https://api.example.com/telegram/webhook',
                 TELEGRAM_WEBHOOK_SECRET: 's'.repeat(32),
             };
-            delete raw[missing];
+            const raw = Object.fromEntries(Object.entries(full).filter(([k]) => k !== missing));
 
             expect(() => TelegramSettings.fromConfig(configFrom(raw), outboxSettings)).toThrow(
                 missing,
