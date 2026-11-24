@@ -1,5 +1,5 @@
 {
-  "version": "2.22",
+  "version": "2.25",
   "children": [
     {
       "type": "frame",
@@ -5456,9 +5456,9 @@
                               "reusable": true,
                               "width": 300,
                               "height": 52,
-                              "fill": "$surface",
-                              "cornerRadius": "$r-md",
-                              "stroke": "$border-strong",
+                              "fill": "$surface-alt",
+                              "cornerRadius": 24,
+                              "stroke": "#FFFFFF00",
                               "strokeWidth": 1,
                               "gap": 10,
                               "padding": [
@@ -34543,6 +34543,2695 @@
                       ]
                     }
                   ]
+                },
+                {
+                  "type": "frame",
+                  "id": "v2G7q",
+                  "name": "Program Table Row / Master",
+                  "reusable": true,
+                  "width": 692,
+                  "fill": "$surface",
+                  "stroke": "$border",
+                  "strokeWidth": {
+                    "bottom": 1
+                  },
+                  "gap": 12,
+                  "padding": [
+                    10,
+                    14
+                  ],
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "z2JBp",
+                      "name": "Cell · Программа",
+                      "width": "fill_container",
+                      "layout": "vertical",
+                      "gap": 2,
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "ofHsI",
+                          "name": "Program Title",
+                          "fill": "$ink",
+                          "textGrowth": "fixed-width",
+                          "width": "fill_container",
+                          "content": "Менеджмент организации",
+                          "lineHeight": 1.35,
+                          "fontFamily": "Inter",
+                          "fontSize": 13,
+                          "fontWeight": "500"
+                        },
+                        {
+                          "type": "text",
+                          "id": "P2lrZp",
+                          "name": "Program Id",
+                          "fill": "$ink-60",
+                          "content": "КРС-0123",
+                          "fontFamily": "Inter",
+                          "fontSize": 12,
+                          "fontWeight": "normal"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "id": "j7tbS",
+                      "name": "Cell · Форма",
+                      "fill": "$ink-80",
+                      "textGrowth": "fixed-width",
+                      "width": 112,
+                      "content": "Очно-заочная",
+                      "fontFamily": "Inter",
+                      "fontSize": 13,
+                      "fontWeight": "normal"
+                    },
+                    {
+                      "type": "text",
+                      "id": "Y40ID",
+                      "name": "Cell · Срок",
+                      "fill": "$ink-80",
+                      "textGrowth": "fixed-width",
+                      "width": 88,
+                      "content": "4 г. 6 мес.",
+                      "fontFamily": "Inter",
+                      "fontSize": 13,
+                      "fontWeight": "normal"
+                    },
+                    {
+                      "type": "text",
+                      "id": "bJF6e",
+                      "name": "Cell · Стоимость",
+                      "fill": "$ink",
+                      "textGrowth": "fixed-width",
+                      "width": 112,
+                      "content": "189 000 ₽",
+                      "textAlign": "right",
+                      "fontFamily": "Inter",
+                      "fontSize": 13,
+                      "fontWeight": "500"
+                    },
+                    {
+                      "type": "frame",
+                      "id": "kAcvh",
+                      "name": "Cell · Действие",
+                      "width": 116,
+                      "justifyContent": "end",
+                      "children": [
+                        {
+                          "id": "cUmz2",
+                          "type": "ref",
+                          "ref": "GmFvj",
+                          "name": "Details Button",
+                          "height": 28,
+                          "fill": "$surface-alt",
+                          "stroke": "#FFFFFF00",
+                          "padding": [
+                            0,
+                            8,
+                            0,
+                            10
+                          ],
+                          "gap": 4,
+                          "cornerRadius": "$r-sm",
+                          "descendants": {
+                            "tUks2": {
+                              "content": "Подробнее",
+                              "fill": "$ink-80",
+                              "fontSize": 12,
+                              "fontWeight": "500",
+                              "fontFamily": "Inter"
+                            },
+                            "ABfIe": {
+                              "enabled": true,
+                              "icon": "arrow-up-right",
+                              "width": 14,
+                              "height": 14,
+                              "fill": "$ink-40"
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "tJ5FN",
+                  "name": "Program Table Spoiler / Master",
+                  "reusable": true,
+                  "width": 692,
+                  "height": 40,
+                  "fill": "$surface",
+                  "gap": 6,
+                  "padding": [
+                    0,
+                    14
+                  ],
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "icon",
+                      "id": "ZN4xR",
+                      "name": "Chevron",
+                      "width": 16,
+                      "height": 16,
+                      "icon": "chevron-down",
+                      "library": "lucide",
+                      "fill": "$ink-60"
+                    },
+                    {
+                      "type": "text",
+                      "id": "wZUEQ",
+                      "name": "Label",
+                      "fill": "$ink-80",
+                      "content": "Показать ещё 7",
+                      "fontFamily": "Inter",
+                      "fontSize": 13,
+                      "fontWeight": "500"
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "MKVVN",
+                  "name": "Program Table / Master",
+                  "reusable": true,
+                  "clip": true,
+                  "width": 692,
+                  "fill": "$surface",
+                  "cornerRadius": "$r-md",
+                  "stroke": "$border",
+                  "strokeWidth": 1,
+                  "layout": "vertical",
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "dSC5w",
+                      "name": "Table Title",
+                      "width": "fill_container",
+                      "padding": [
+                        10,
+                        14
+                      ],
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "VSWVR",
+                          "name": "Title",
+                          "fill": "$ink",
+                          "textGrowth": "fixed-width",
+                          "width": "fill_container",
+                          "content": "Бакалавриат по менеджменту и экономике, 10 программ",
+                          "fontFamily": "Inter",
+                          "fontSize": 13,
+                          "fontWeight": "600"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "SJeqr",
+                      "name": "Scroll Area",
+                      "clip": true,
+                      "width": "fill_container",
+                      "layout": "vertical",
+                      "children": [
+                        {
+                          "type": "frame",
+                          "id": "SmJQz",
+                          "name": "Grid",
+                          "width": "fill_container",
+                          "layout": "vertical",
+                          "children": [
+                            {
+                              "type": "frame",
+                              "id": "gg9wO",
+                              "name": "Header Row",
+                              "width": "fill_container",
+                              "fill": "$surface-alt",
+                              "stroke": "$border",
+                              "strokeWidth": {
+                                "top": 1,
+                                "bottom": 1
+                              },
+                              "gap": 12,
+                              "padding": [
+                                8,
+                                14
+                              ],
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "id": "VTlov",
+                                  "name": "Head · Программа",
+                                  "fill": "$ink-60",
+                                  "textGrowth": "fixed-width",
+                                  "width": "fill_container",
+                                  "content": "Программа",
+                                  "fontFamily": "Inter",
+                                  "fontSize": 12,
+                                  "fontWeight": "500"
+                                },
+                                {
+                                  "type": "text",
+                                  "id": "t2N9M",
+                                  "name": "Head · Форма",
+                                  "fill": "$ink-60",
+                                  "textGrowth": "fixed-width",
+                                  "width": 112,
+                                  "content": "Форма",
+                                  "fontFamily": "Inter",
+                                  "fontSize": 12,
+                                  "fontWeight": "500"
+                                },
+                                {
+                                  "type": "text",
+                                  "id": "W9BWo9",
+                                  "name": "Head · Срок",
+                                  "fill": "$ink-60",
+                                  "textGrowth": "fixed-width",
+                                  "width": 88,
+                                  "content": "Срок",
+                                  "fontFamily": "Inter",
+                                  "fontSize": 12,
+                                  "fontWeight": "500"
+                                },
+                                {
+                                  "type": "text",
+                                  "id": "rJgqx",
+                                  "name": "Head · Стоимость",
+                                  "fill": "$ink-60",
+                                  "textGrowth": "fixed-width",
+                                  "width": 112,
+                                  "content": "Стоимость в год",
+                                  "textAlign": "right",
+                                  "fontFamily": "Inter",
+                                  "fontSize": 12,
+                                  "fontWeight": "500"
+                                },
+                                {
+                                  "type": "frame",
+                                  "id": "v3kbp",
+                                  "name": "Head · Действие",
+                                  "width": 116,
+                                  "height": 1
+                                }
+                              ]
+                            },
+                            {
+                              "id": "xR6Io",
+                              "type": "ref",
+                              "ref": "v2G7q",
+                              "name": "Row 1",
+                              "width": "fill_container",
+                              "descendants": {
+                                "ofHsI": {
+                                  "content": "Менеджмент организации"
+                                },
+                                "P2lrZp": {
+                                  "content": "КРС-0123"
+                                },
+                                "j7tbS": {
+                                  "content": "Очно-заочная"
+                                },
+                                "Y40ID": {
+                                  "content": "4 г. 6 мес."
+                                },
+                                "bJF6e": {
+                                  "content": "189 000 ₽"
+                                }
+                              }
+                            },
+                            {
+                              "id": "HMgoQ",
+                              "type": "ref",
+                              "ref": "v2G7q",
+                              "name": "Row 2",
+                              "width": "fill_container",
+                              "descendants": {
+                                "ofHsI": {
+                                  "content": "Маркетинг и реклама"
+                                },
+                                "P2lrZp": {
+                                  "content": "КРС-0147"
+                                },
+                                "j7tbS": {
+                                  "content": "Заочная"
+                                },
+                                "Y40ID": {
+                                  "content": "4 г. 6 мес."
+                                },
+                                "bJF6e": {
+                                  "content": "142 000 ₽"
+                                }
+                              }
+                            },
+                            {
+                              "id": "GFWFm",
+                              "type": "ref",
+                              "ref": "v2G7q",
+                              "name": "Row 3",
+                              "width": "fill_container",
+                              "descendants": {
+                                "ofHsI": {
+                                  "content": "Управление персоналом"
+                                },
+                                "P2lrZp": {
+                                  "content": "КРС-0152"
+                                },
+                                "j7tbS": {
+                                  "content": "Онлайн"
+                                },
+                                "Y40ID": {
+                                  "content": "4 г."
+                                },
+                                "bJF6e": {
+                                  "content": "128 500 ₽"
+                                }
+                              }
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "Q8kfs",
+                          "x": 0,
+                          "y": 0,
+                          "name": "Scrollbar",
+                          "enabled": false,
+                          "width": "fill_container(0)",
+                          "padding": [
+                            4,
+                            14,
+                            6,
+                            14
+                          ],
+                          "children": [
+                            {
+                              "type": "frame",
+                              "id": "XFNvL",
+                              "name": "Track",
+                              "width": "fill_container",
+                              "height": 4,
+                              "fill": "$surface-sunken",
+                              "cornerRadius": "$r-pill",
+                              "children": [
+                                {
+                                  "type": "frame",
+                                  "id": "laVks",
+                                  "name": "Thumb",
+                                  "width": 180,
+                                  "height": 4,
+                                  "fill": "$ink-40",
+                                  "cornerRadius": "$r-pill"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "id": "w9pibM",
+                      "type": "ref",
+                      "ref": "tJ5FN",
+                      "name": "Spoiler",
+                      "width": "fill_container"
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "wthfA",
+                  "name": "Chat Program Card / Master",
+                  "reusable": true,
+                  "width": 692,
+                  "fill": "$surface",
+                  "cornerRadius": "$r-md",
+                  "stroke": "$border",
+                  "strokeWidth": 1,
+                  "layout": "vertical",
+                  "gap": 14,
+                  "padding": 16,
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "q3sqn",
+                      "name": "Card Head",
+                      "width": "fill_container",
+                      "layout": "vertical",
+                      "gap": 4,
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "lYvac",
+                          "name": "Title",
+                          "fill": "$ink",
+                          "textGrowth": "fixed-width",
+                          "width": "fill_container",
+                          "content": "Менеджмент организации",
+                          "lineHeight": 1.25,
+                          "fontFamily": "$font-display",
+                          "fontSize": 18,
+                          "fontWeight": "600"
+                        },
+                        {
+                          "type": "text",
+                          "id": "CCw0e",
+                          "name": "Subtitle",
+                          "fill": "$ink-60",
+                          "textGrowth": "fixed-width",
+                          "width": "fill_container",
+                          "content": "КРС-0123, бакалавриат, 38.03.02 Менеджмент",
+                          "fontFamily": "Inter",
+                          "fontSize": 13,
+                          "fontWeight": "normal"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "jL8d8",
+                      "name": "Fields",
+                      "width": "fill_container",
+                      "layout": "vertical",
+                      "gap": 8,
+                      "children": [
+                        {
+                          "type": "frame",
+                          "id": "MEoSg",
+                          "name": "Field 1",
+                          "width": "fill_container",
+                          "gap": 12,
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "Sod3X",
+                              "name": "Label",
+                              "fill": "$ink-60",
+                              "textGrowth": "fixed-width",
+                              "width": 168,
+                              "content": "Организация",
+                              "lineHeight": 1.4,
+                              "fontFamily": "Inter",
+                              "fontSize": 13,
+                              "fontWeight": "normal"
+                            },
+                            {
+                              "type": "text",
+                              "id": "FJMET",
+                              "name": "Value",
+                              "fill": "$ink",
+                              "textGrowth": "fixed-width",
+                              "width": "fill_container",
+                              "content": "Университет «Синергия»",
+                              "lineHeight": 1.4,
+                              "fontFamily": "Inter",
+                              "fontSize": 13,
+                              "fontWeight": "500"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "xqndK",
+                          "name": "Field 2",
+                          "width": "fill_container",
+                          "gap": 12,
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "Z1GEbO",
+                              "name": "Label",
+                              "fill": "$ink-60",
+                              "textGrowth": "fixed-width",
+                              "width": 168,
+                              "content": "Уровень",
+                              "lineHeight": 1.4,
+                              "fontFamily": "Inter",
+                              "fontSize": 13,
+                              "fontWeight": "normal"
+                            },
+                            {
+                              "type": "text",
+                              "id": "C44CK",
+                              "name": "Value",
+                              "fill": "$ink",
+                              "textGrowth": "fixed-width",
+                              "width": "fill_container",
+                              "content": "Бакалавриат",
+                              "lineHeight": 1.4,
+                              "fontFamily": "Inter",
+                              "fontSize": 13,
+                              "fontWeight": "500"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "hjLXR",
+                          "name": "Field 3",
+                          "width": "fill_container",
+                          "gap": 12,
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "BuB3m",
+                              "name": "Label",
+                              "fill": "$ink-60",
+                              "textGrowth": "fixed-width",
+                              "width": 168,
+                              "content": "Форма обучения",
+                              "lineHeight": 1.4,
+                              "fontFamily": "Inter",
+                              "fontSize": 13,
+                              "fontWeight": "normal"
+                            },
+                            {
+                              "type": "text",
+                              "id": "u2kBXN",
+                              "name": "Value",
+                              "fill": "$ink",
+                              "textGrowth": "fixed-width",
+                              "width": "fill_container",
+                              "content": "Очно-заочная",
+                              "lineHeight": 1.4,
+                              "fontFamily": "Inter",
+                              "fontSize": 13,
+                              "fontWeight": "500"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "a1SdjK",
+                          "name": "Field 4",
+                          "width": "fill_container",
+                          "gap": 12,
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "d20Fef",
+                              "name": "Label",
+                              "fill": "$ink-60",
+                              "textGrowth": "fixed-width",
+                              "width": 168,
+                              "content": "Срок обучения",
+                              "lineHeight": 1.4,
+                              "fontFamily": "Inter",
+                              "fontSize": 13,
+                              "fontWeight": "normal"
+                            },
+                            {
+                              "type": "text",
+                              "id": "BEvby",
+                              "name": "Value",
+                              "fill": "$ink",
+                              "textGrowth": "fixed-width",
+                              "width": "fill_container",
+                              "content": "4 года 6 месяцев, 7 920 часов",
+                              "lineHeight": 1.4,
+                              "fontFamily": "Inter",
+                              "fontSize": 13,
+                              "fontWeight": "500"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "W7f2Xw",
+                          "name": "Field 5",
+                          "width": "fill_container",
+                          "gap": 12,
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "kPXeE",
+                              "name": "Label",
+                              "fill": "$ink-60",
+                              "textGrowth": "fixed-width",
+                              "width": 168,
+                              "content": "Старт",
+                              "lineHeight": 1.4,
+                              "fontFamily": "Inter",
+                              "fontSize": 13,
+                              "fontWeight": "normal"
+                            },
+                            {
+                              "type": "text",
+                              "id": "AtWqf",
+                              "name": "Value",
+                              "fill": "$ink",
+                              "textGrowth": "fixed-width",
+                              "width": "fill_container",
+                              "content": "1 сентября 2027",
+                              "lineHeight": 1.4,
+                              "fontFamily": "Inter",
+                              "fontSize": 13,
+                              "fontWeight": "500"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "L7k6Ul",
+                          "name": "Field 6",
+                          "width": "fill_container",
+                          "gap": 12,
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "czB8i",
+                              "name": "Label",
+                              "fill": "$ink-60",
+                              "textGrowth": "fixed-width",
+                              "width": 168,
+                              "content": "Площадка",
+                              "lineHeight": 1.4,
+                              "fontFamily": "Inter",
+                              "fontSize": 13,
+                              "fontWeight": "normal"
+                            },
+                            {
+                              "type": "text",
+                              "id": "Pv5Ti",
+                              "name": "Value",
+                              "fill": "$ink",
+                              "textGrowth": "fixed-width",
+                              "width": "fill_container",
+                              "content": "Москва, Ленинградский проспект, 80",
+                              "lineHeight": 1.4,
+                              "fontFamily": "Inter",
+                              "fontSize": 13,
+                              "fontWeight": "500"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "d7G4C8",
+                      "name": "Section 1",
+                      "width": "fill_container",
+                      "stroke": "$border",
+                      "strokeWidth": {
+                        "top": 1
+                      },
+                      "layout": "vertical",
+                      "gap": 8,
+                      "padding": [
+                        14,
+                        0,
+                        0,
+                        0
+                      ],
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "U9sB2",
+                          "name": "Section Title",
+                          "fill": "$ink",
+                          "content": "Стоимость",
+                          "fontFamily": "Inter",
+                          "fontSize": 13,
+                          "fontWeight": "600"
+                        },
+                        {
+                          "type": "frame",
+                          "id": "tmUkS",
+                          "name": "Field 1",
+                          "width": "fill_container",
+                          "gap": 12,
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "s9ODQj",
+                              "name": "Label",
+                              "fill": "$ink-60",
+                              "textGrowth": "fixed-width",
+                              "width": 168,
+                              "content": "Первый год",
+                              "lineHeight": 1.4,
+                              "fontFamily": "Inter",
+                              "fontSize": 13,
+                              "fontWeight": "normal"
+                            },
+                            {
+                              "type": "text",
+                              "id": "P4m6j3",
+                              "name": "Value",
+                              "fill": "$ink",
+                              "textGrowth": "fixed-width",
+                              "width": "fill_container",
+                              "content": "189 000 ₽",
+                              "lineHeight": 1.4,
+                              "fontFamily": "Inter",
+                              "fontSize": 13,
+                              "fontWeight": "500"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "lIa58",
+                          "name": "Field 2",
+                          "width": "fill_container",
+                          "gap": 12,
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "BW9LU",
+                              "name": "Label",
+                              "fill": "$ink-60",
+                              "textGrowth": "fixed-width",
+                              "width": 168,
+                              "content": "Последующие годы",
+                              "lineHeight": 1.4,
+                              "fontFamily": "Inter",
+                              "fontSize": 13,
+                              "fontWeight": "normal"
+                            },
+                            {
+                              "type": "text",
+                              "id": "FrY07",
+                              "name": "Value",
+                              "fill": "$ink",
+                              "textGrowth": "fixed-width",
+                              "width": "fill_container",
+                              "content": "210 000 ₽ в год",
+                              "lineHeight": 1.4,
+                              "fontFamily": "Inter",
+                              "fontSize": 13,
+                              "fontWeight": "500"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "CCfTh",
+                          "name": "Field 3",
+                          "width": "fill_container",
+                          "gap": 12,
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "B17voC",
+                              "name": "Label",
+                              "fill": "$ink-60",
+                              "textGrowth": "fixed-width",
+                              "width": 168,
+                              "content": "Итого за обучение",
+                              "lineHeight": 1.4,
+                              "fontFamily": "Inter",
+                              "fontSize": 13,
+                              "fontWeight": "normal"
+                            },
+                            {
+                              "type": "text",
+                              "id": "mh4Da",
+                              "name": "Value",
+                              "fill": "$ink",
+                              "textGrowth": "fixed-width",
+                              "width": "fill_container",
+                              "content": "819 000 ₽",
+                              "lineHeight": 1.4,
+                              "fontFamily": "Inter",
+                              "fontSize": 13,
+                              "fontWeight": "500"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "mSmuM",
+                      "name": "Section 2",
+                      "width": "fill_container",
+                      "stroke": "$border",
+                      "strokeWidth": {
+                        "top": 1
+                      },
+                      "layout": "vertical",
+                      "gap": 8,
+                      "padding": [
+                        14,
+                        0,
+                        0,
+                        0
+                      ],
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "I0v35",
+                          "name": "Section Title",
+                          "fill": "$ink",
+                          "content": "Вступительные испытания",
+                          "fontFamily": "Inter",
+                          "fontSize": 13,
+                          "fontWeight": "600"
+                        },
+                        {
+                          "type": "frame",
+                          "id": "JOoPA",
+                          "name": "Field 1",
+                          "width": "fill_container",
+                          "gap": 12,
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "ZFjoM",
+                              "name": "Label",
+                              "fill": "$ink-60",
+                              "textGrowth": "fixed-width",
+                              "width": 168,
+                              "content": "Русский язык",
+                              "lineHeight": 1.4,
+                              "fontFamily": "Inter",
+                              "fontSize": 13,
+                              "fontWeight": "normal"
+                            },
+                            {
+                              "type": "text",
+                              "id": "Dz9Sv",
+                              "name": "Value",
+                              "fill": "$ink",
+                              "textGrowth": "fixed-width",
+                              "width": "fill_container",
+                              "content": "ЕГЭ, от 40 баллов",
+                              "lineHeight": 1.4,
+                              "fontFamily": "Inter",
+                              "fontSize": 13,
+                              "fontWeight": "500"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "ZSQJf",
+                          "name": "Field 2",
+                          "width": "fill_container",
+                          "gap": 12,
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "Hsxbl",
+                              "name": "Label",
+                              "fill": "$ink-60",
+                              "textGrowth": "fixed-width",
+                              "width": 168,
+                              "content": "Математика",
+                              "lineHeight": 1.4,
+                              "fontFamily": "Inter",
+                              "fontSize": 13,
+                              "fontWeight": "normal"
+                            },
+                            {
+                              "type": "text",
+                              "id": "bZhqL",
+                              "name": "Value",
+                              "fill": "$ink",
+                              "textGrowth": "fixed-width",
+                              "width": "fill_container",
+                              "content": "ЕГЭ, от 39 баллов",
+                              "lineHeight": 1.4,
+                              "fontFamily": "Inter",
+                              "fontSize": 13,
+                              "fontWeight": "500"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "G53Ab",
+                          "name": "Field 3",
+                          "width": "fill_container",
+                          "gap": 12,
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "iQpKW",
+                              "name": "Label",
+                              "fill": "$ink-60",
+                              "textGrowth": "fixed-width",
+                              "width": 168,
+                              "content": "Обществознание",
+                              "lineHeight": 1.4,
+                              "fontFamily": "Inter",
+                              "fontSize": 13,
+                              "fontWeight": "normal"
+                            },
+                            {
+                              "type": "text",
+                              "id": "e2bSr",
+                              "name": "Value",
+                              "fill": "$ink",
+                              "textGrowth": "fixed-width",
+                              "width": "fill_container",
+                              "content": "ЕГЭ, от 45 баллов",
+                              "lineHeight": 1.4,
+                              "fontFamily": "Inter",
+                              "fontSize": 13,
+                              "fontWeight": "500"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "w4zuJ",
+                  "name": "Program Mini Card / Master",
+                  "reusable": true,
+                  "width": 260,
+                  "height": 204,
+                  "fill": "$surface",
+                  "cornerRadius": "$r-md",
+                  "stroke": "$border",
+                  "strokeWidth": 1,
+                  "layout": "vertical",
+                  "padding": 14,
+                  "justifyContent": "space_between",
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "N4G0Tp",
+                      "name": "Top",
+                      "width": "fill_container",
+                      "layout": "vertical",
+                      "gap": 10,
+                      "children": [
+                        {
+                          "type": "frame",
+                          "id": "stmLK",
+                          "name": "Head",
+                          "width": "fill_container",
+                          "layout": "vertical",
+                          "gap": 2,
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "G0gW2m",
+                              "name": "Program Id",
+                              "fill": "$ink-60",
+                              "content": "КРС-0123",
+                              "fontFamily": "Inter",
+                              "fontSize": 12,
+                              "fontWeight": "normal"
+                            },
+                            {
+                              "type": "text",
+                              "id": "gwd4J",
+                              "name": "Program Title",
+                              "fill": "$ink",
+                              "textGrowth": "fixed-width-height",
+                              "width": "fill_container",
+                              "height": 38,
+                              "content": "Менеджмент организации",
+                              "lineHeight": 1.35,
+                              "fontFamily": "Inter",
+                              "fontSize": 14,
+                              "fontWeight": "600"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "bsjrD",
+                          "name": "Fields",
+                          "width": "fill_container",
+                          "layout": "vertical",
+                          "gap": 4,
+                          "children": [
+                            {
+                              "type": "frame",
+                              "id": "m8Z3Nz",
+                              "name": "Field 1",
+                              "width": "fill_container",
+                              "gap": 8,
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "id": "uxKuA",
+                                  "name": "Label",
+                                  "fill": "$ink-60",
+                                  "textGrowth": "fixed-width",
+                                  "width": 116,
+                                  "content": "Форма",
+                                  "fontFamily": "Inter",
+                                  "fontSize": 13,
+                                  "fontWeight": "normal"
+                                },
+                                {
+                                  "type": "text",
+                                  "id": "eETYC",
+                                  "name": "Value",
+                                  "fill": "$ink",
+                                  "textGrowth": "fixed-width",
+                                  "width": "fill_container",
+                                  "content": "Очно-заочная",
+                                  "fontFamily": "Inter",
+                                  "fontSize": 13,
+                                  "fontWeight": "500"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "frame",
+                              "id": "Opk27",
+                              "name": "Field 2",
+                              "width": "fill_container",
+                              "gap": 8,
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "id": "pzI1y",
+                                  "name": "Label",
+                                  "fill": "$ink-60",
+                                  "textGrowth": "fixed-width",
+                                  "width": 116,
+                                  "content": "Срок",
+                                  "fontFamily": "Inter",
+                                  "fontSize": 13,
+                                  "fontWeight": "normal"
+                                },
+                                {
+                                  "type": "text",
+                                  "id": "N2a9f",
+                                  "name": "Value",
+                                  "fill": "$ink",
+                                  "textGrowth": "fixed-width",
+                                  "width": "fill_container",
+                                  "content": "4 г. 6 мес.",
+                                  "fontFamily": "Inter",
+                                  "fontSize": 13,
+                                  "fontWeight": "500"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "frame",
+                              "id": "BwmO6",
+                              "name": "Field 3",
+                              "width": "fill_container",
+                              "gap": 8,
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "id": "ltHz3",
+                                  "name": "Label",
+                                  "fill": "$ink-60",
+                                  "textGrowth": "fixed-width",
+                                  "width": 116,
+                                  "content": "Стоимость в год",
+                                  "fontFamily": "Inter",
+                                  "fontSize": 13,
+                                  "fontWeight": "normal"
+                                },
+                                {
+                                  "type": "text",
+                                  "id": "iIXPk",
+                                  "name": "Value",
+                                  "fill": "$ink",
+                                  "textGrowth": "fixed-width",
+                                  "width": "fill_container",
+                                  "content": "189 000 ₽",
+                                  "fontFamily": "Inter",
+                                  "fontSize": 13,
+                                  "fontWeight": "500"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "id": "JAg1W",
+                      "type": "ref",
+                      "ref": "GmFvj",
+                      "name": "Details Button",
+                      "height": 28,
+                      "fill": "$surface-alt",
+                      "stroke": "#FFFFFF00",
+                      "padding": [
+                        0,
+                        8,
+                        0,
+                        10
+                      ],
+                      "gap": 4,
+                      "cornerRadius": "$r-sm",
+                      "descendants": {
+                        "tUks2": {
+                          "content": "Подробнее",
+                          "fill": "$ink-80",
+                          "fontSize": 12,
+                          "fontWeight": "500",
+                          "fontFamily": "Inter"
+                        },
+                        "ABfIe": {
+                          "enabled": true,
+                          "icon": "arrow-up-right",
+                          "width": 14,
+                          "height": 14,
+                          "fill": "$ink-40"
+                        }
+                      }
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "Ot1rC",
+                  "name": "Program Mini Card · состояния",
+                  "gap": 16,
+                  "children": [
+                    {
+                      "id": "xooeR",
+                      "type": "ref",
+                      "ref": "w4zuJ",
+                      "name": "Mini Card · по умолчанию"
+                    },
+                    {
+                      "id": "Qwi8d",
+                      "type": "ref",
+                      "ref": "w4zuJ",
+                      "name": "Mini Card · кнопка неактивна",
+                      "descendants": {
+                        "JAg1W": {
+                          "opacity": 0.5
+                        }
+                      }
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "Zuhp2",
+                  "name": "Program Carousel / Master",
+                  "reusable": true,
+                  "width": 348,
+                  "layout": "vertical",
+                  "gap": 10,
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "H65A9",
+                      "name": "Carousel Head",
+                      "width": "fill_container",
+                      "gap": 8,
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "uLCkl",
+                          "name": "Title",
+                          "fill": "$ink",
+                          "textGrowth": "fixed-width",
+                          "width": "fill_container",
+                          "content": "Бакалавриат по менеджменту и экономике",
+                          "lineHeight": 1.35,
+                          "fontFamily": "Inter",
+                          "fontSize": 13,
+                          "fontWeight": "600"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "TGFqs",
+                      "name": "Viewport",
+                      "clip": true,
+                      "width": "fill_container",
+                      "height": 204,
+                      "layout": "none",
+                      "children": [
+                        {
+                          "type": "frame",
+                          "id": "RZIP9",
+                          "x": 0,
+                          "y": 0,
+                          "name": "Track",
+                          "gap": 8,
+                          "children": [
+                            {
+                              "id": "hG4yB",
+                              "type": "ref",
+                              "ref": "w4zuJ",
+                              "name": "Card 1",
+                              "descendants": {
+                                "G0gW2m": {
+                                  "content": "КРС-0123"
+                                },
+                                "gwd4J": {
+                                  "content": "Менеджмент организации"
+                                },
+                                "eETYC": {
+                                  "content": "Очно-заочная"
+                                },
+                                "N2a9f": {
+                                  "content": "4 г. 6 мес."
+                                },
+                                "iIXPk": {
+                                  "content": "189 000 ₽"
+                                }
+                              }
+                            },
+                            {
+                              "id": "SBFkA",
+                              "type": "ref",
+                              "ref": "w4zuJ",
+                              "name": "Card 2",
+                              "descendants": {
+                                "G0gW2m": {
+                                  "content": "КРС-0147"
+                                },
+                                "gwd4J": {
+                                  "content": "Маркетинг и реклама"
+                                },
+                                "eETYC": {
+                                  "content": "Заочная"
+                                },
+                                "N2a9f": {
+                                  "content": "4 г. 6 мес."
+                                },
+                                "iIXPk": {
+                                  "content": "142 000 ₽"
+                                }
+                              }
+                            },
+                            {
+                              "id": "q6OSTb",
+                              "type": "ref",
+                              "ref": "w4zuJ",
+                              "name": "Card 3",
+                              "descendants": {
+                                "G0gW2m": {
+                                  "content": "КРС-0152"
+                                },
+                                "gwd4J": {
+                                  "content": "Управление персоналом"
+                                },
+                                "eETYC": {
+                                  "content": "Онлайн"
+                                },
+                                "N2a9f": {
+                                  "content": "4 г."
+                                },
+                                "iIXPk": {
+                                  "content": "128 500 ₽"
+                                }
+                              }
+                            },
+                            {
+                              "id": "xZOfm",
+                              "type": "ref",
+                              "ref": "w4zuJ",
+                              "name": "Card 4",
+                              "descendants": {
+                                "G0gW2m": {
+                                  "content": "КРС-0161"
+                                },
+                                "gwd4J": {
+                                  "content": "Финансы и кредит"
+                                },
+                                "eETYC": {
+                                  "content": "Очная"
+                                },
+                                "N2a9f": {
+                                  "content": "4 г."
+                                },
+                                "iIXPk": {
+                                  "content": "296 000 ₽"
+                                }
+                              }
+                            },
+                            {
+                              "id": "wGoXJ",
+                              "type": "ref",
+                              "ref": "w4zuJ",
+                              "name": "Card 5",
+                              "descendants": {
+                                "G0gW2m": {
+                                  "content": "КРС-0178"
+                                },
+                                "gwd4J": {
+                                  "content": "Бизнес-информатика"
+                                },
+                                "eETYC": {
+                                  "content": "Очная"
+                                },
+                                "N2a9f": {
+                                  "content": "4 г."
+                                },
+                                "iIXPk": {
+                                  "content": "318 000 ₽"
+                                }
+                              }
+                            },
+                            {
+                              "id": "Y6wo4",
+                              "type": "ref",
+                              "ref": "w4zuJ",
+                              "name": "Card 6",
+                              "descendants": {
+                                "G0gW2m": {
+                                  "content": "КРС-0184"
+                                },
+                                "gwd4J": {
+                                  "content": "Государственное и муниципальное управление"
+                                },
+                                "eETYC": {
+                                  "content": "Заочная"
+                                },
+                                "N2a9f": {
+                                  "content": "4 г. 6 мес."
+                                },
+                                "iIXPk": {
+                                  "content": "136 000 ₽"
+                                }
+                              }
+                            },
+                            {
+                              "id": "PvbJd",
+                              "type": "ref",
+                              "ref": "w4zuJ",
+                              "name": "Card 7",
+                              "descendants": {
+                                "G0gW2m": {
+                                  "content": "КРС-0190"
+                                },
+                                "gwd4J": {
+                                  "content": "Логистика и управление цепями поставок"
+                                },
+                                "eETYC": {
+                                  "content": "Очно-заочная"
+                                },
+                                "N2a9f": {
+                                  "content": "4 г. 6 мес."
+                                },
+                                "iIXPk": {
+                                  "content": "174 000 ₽"
+                                }
+                              }
+                            },
+                            {
+                              "id": "ne118",
+                              "type": "ref",
+                              "ref": "w4zuJ",
+                              "name": "Card 8",
+                              "descendants": {
+                                "G0gW2m": {
+                                  "content": "КРС-0203"
+                                },
+                                "gwd4J": {
+                                  "content": "Гостиничное дело"
+                                },
+                                "eETYC": {
+                                  "content": "Очная"
+                                },
+                                "N2a9f": {
+                                  "content": "4 г."
+                                },
+                                "iIXPk": {
+                                  "content": "—",
+                                  "fill": "$ink-40"
+                                }
+                              }
+                            },
+                            {
+                              "id": "o2DTVo",
+                              "type": "ref",
+                              "ref": "w4zuJ",
+                              "name": "Card 9",
+                              "descendants": {
+                                "G0gW2m": {
+                                  "content": "КРС-0211"
+                                },
+                                "gwd4J": {
+                                  "content": "Экономика предприятия"
+                                },
+                                "eETYC": {
+                                  "content": "Онлайн"
+                                },
+                                "N2a9f": {
+                                  "content": "4 г."
+                                },
+                                "iIXPk": {
+                                  "content": "118 000 ₽"
+                                }
+                              }
+                            },
+                            {
+                              "id": "q9Se3G",
+                              "type": "ref",
+                              "ref": "w4zuJ",
+                              "name": "Card 10",
+                              "descendants": {
+                                "G0gW2m": {
+                                  "content": "КРС-0226"
+                                },
+                                "gwd4J": {
+                                  "content": "Менеджмент в спорте"
+                                },
+                                "eETYC": {
+                                  "content": "Очно-заочная"
+                                },
+                                "N2a9f": {
+                                  "content": "4 г. 6 мес."
+                                },
+                                "iIXPk": {
+                                  "content": "165 000 ₽"
+                                }
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "wiXec",
+                      "name": "Carousel Footer",
+                      "width": "fill_container",
+                      "justifyContent": "space_between",
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "TPjUm",
+                          "name": "Counter",
+                          "fill": "$ink-60",
+                          "content": "1 из 10",
+                          "fontFamily": "Inter",
+                          "fontSize": 12,
+                          "fontWeight": "500"
+                        },
+                        {
+                          "type": "frame",
+                          "id": "kagnk",
+                          "name": "Buttons",
+                          "gap": 6,
+                          "children": [
+                            {
+                              "id": "lYwAH",
+                              "type": "ref",
+                              "ref": "CnrxI",
+                              "name": "Prev",
+                              "width": 28,
+                              "height": 28,
+                              "padding": 0,
+                              "fill": "$surface",
+                              "stroke": "$border-strong",
+                              "strokeWidth": 1,
+                              "cornerRadius": "$r-sm",
+                              "effect": {
+                                "type": "shadow",
+                                "shadowType": "outer",
+                                "enabled": false,
+                                "color": "#000000"
+                              },
+                              "opacity": 0.4,
+                              "descendants": {
+                                "DvK5Y": {
+                                  "enabled": true,
+                                  "icon": "chevron-left",
+                                  "width": 16,
+                                  "height": 16,
+                                  "fill": "$ink-80"
+                                },
+                                "XcLlW": {
+                                  "enabled": false
+                                }
+                              }
+                            },
+                            {
+                              "id": "NpSc4",
+                              "type": "ref",
+                              "ref": "CnrxI",
+                              "name": "Next",
+                              "width": 28,
+                              "height": 28,
+                              "padding": 0,
+                              "fill": "$surface",
+                              "stroke": "$border-strong",
+                              "strokeWidth": 1,
+                              "cornerRadius": "$r-sm",
+                              "effect": {
+                                "type": "shadow",
+                                "shadowType": "outer",
+                                "enabled": false,
+                                "color": "#000000"
+                              },
+                              "descendants": {
+                                "DvK5Y": {
+                                  "enabled": true,
+                                  "icon": "chevron-right",
+                                  "width": 16,
+                                  "height": 16,
+                                  "fill": "$ink-80"
+                                },
+                                "XcLlW": {
+                                  "enabled": false
+                                }
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "F0VFk",
+                  "name": "Program List Empty / Master",
+                  "reusable": true,
+                  "width": 348,
+                  "fill": "$surface",
+                  "cornerRadius": "$r-md",
+                  "stroke": "$border",
+                  "strokeWidth": 1,
+                  "gap": 8,
+                  "padding": 14,
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "icon",
+                      "id": "UwVlj",
+                      "name": "Icon",
+                      "width": 16,
+                      "height": 16,
+                      "icon": "inbox",
+                      "library": "lucide",
+                      "fill": "$ink-40"
+                    },
+                    {
+                      "type": "text",
+                      "id": "aqV0v",
+                      "name": "Label",
+                      "fill": "$ink-60",
+                      "content": "Нет данных",
+                      "fontFamily": "Inter",
+                      "fontSize": 13,
+                      "fontWeight": "normal"
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "tnn8Q",
+                  "name": "Поля программ и группы уровней · мастера (program-widget-extra-fields)",
+                  "gap": 32,
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "S7Y3m",
+                      "name": "Column · мелкие",
+                      "layout": "vertical",
+                      "gap": 24,
+                      "children": [
+                        {
+                          "type": "frame",
+                          "id": "o7TCb",
+                          "name": "Flag Chip",
+                          "reusable": true,
+                          "height": 22,
+                          "fill": "$success-soft",
+                          "cornerRadius": "$r-pill",
+                          "gap": 4,
+                          "padding": [
+                            0,
+                            8,
+                            0,
+                            6
+                          ],
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "icon",
+                              "id": "P5cDp",
+                              "name": "Icon",
+                              "width": 14,
+                              "height": 14,
+                              "icon": "badge-check",
+                              "library": "lucide",
+                              "fill": "$success"
+                            },
+                            {
+                              "type": "text",
+                              "id": "Vl3cg",
+                              "name": "Label",
+                              "fill": "$ink-80",
+                              "content": "Господдержка",
+                              "fontFamily": "Inter",
+                              "fontSize": 12,
+                              "fontWeight": "500"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "variants",
+                          "id": "zSA9B",
+                          "name": "Clamp Text",
+                          "reusable": {
+                            "state": [
+                              "fits",
+                              "collapsed",
+                              "expanded"
+                            ]
+                          },
+                          "cornerRadius": "$r-sm",
+                          "stroke": "$border",
+                          "strokeWidth": 1,
+                          "strokeDash": [
+                            4,
+                            4
+                          ],
+                          "gap": 24,
+                          "padding": 16,
+                          "children": [
+                            {
+                              "type": "frame",
+                              "id": "eYshu",
+                              "name": "Clamp Text · fits",
+                              "reusable": {
+                                "state": "fits"
+                              },
+                              "width": 180,
+                              "layout": "vertical",
+                              "gap": 2,
+                              "children": [
+                                {
+                                  "type": "frame",
+                                  "id": "Y3AiL6",
+                                  "name": "Clip",
+                                  "clip": true,
+                                  "width": "fill_container",
+                                  "layout": "vertical",
+                                  "children": [
+                                    {
+                                      "type": "text",
+                                      "id": "nXR7E",
+                                      "name": "Text",
+                                      "fill": "$ink",
+                                      "textGrowth": "fixed-width",
+                                      "width": "fill_container",
+                                      "content": "Очно-заочная (дистанционная) — ДО",
+                                      "lineHeight": 1.4,
+                                      "fontFamily": "Inter",
+                                      "fontSize": 13,
+                                      "fontWeight": "normal"
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "text",
+                                  "id": "TFkor",
+                                  "x": 0,
+                                  "y": 0,
+                                  "name": "Toggle",
+                                  "enabled": false,
+                                  "fill": "$accent-blue",
+                                  "content": "ещё",
+                                  "lineHeight": 1.4,
+                                  "fontFamily": "Inter",
+                                  "fontSize": 12,
+                                  "fontWeight": "500"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "frame",
+                              "id": "td678",
+                              "name": "Clamp Text · collapsed",
+                              "reusable": {
+                                "state": "collapsed"
+                              },
+                              "width": 180,
+                              "layout": "vertical",
+                              "gap": 2,
+                              "children": [
+                                {
+                                  "type": "frame",
+                                  "id": "C8k0LR",
+                                  "name": "Clip",
+                                  "clip": true,
+                                  "width": "fill_container",
+                                  "height": 36,
+                                  "layout": "vertical",
+                                  "children": [
+                                    {
+                                      "type": "text",
+                                      "id": "E5rBH",
+                                      "name": "Text",
+                                      "fill": "$ink",
+                                      "textGrowth": "fixed-width",
+                                      "width": "fill_container",
+                                      "content": "Примечание к цене: можно + по 40 т. за гарантийное трудоустройство; срок с ПО: 3 г; срок с ПО: 3 г 6 мес",
+                                      "lineHeight": 1.4,
+                                      "fontFamily": "Inter",
+                                      "fontSize": 13,
+                                      "fontWeight": "normal"
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "text",
+                                  "id": "s87e2u",
+                                  "name": "Toggle",
+                                  "fill": "$accent-blue",
+                                  "content": "ещё",
+                                  "lineHeight": 1.4,
+                                  "fontFamily": "Inter",
+                                  "fontSize": 12,
+                                  "fontWeight": "500"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "frame",
+                              "id": "NI3Xr",
+                              "name": "Clamp Text · expanded",
+                              "reusable": {
+                                "state": "expanded"
+                              },
+                              "width": 180,
+                              "layout": "vertical",
+                              "gap": 2,
+                              "children": [
+                                {
+                                  "type": "frame",
+                                  "id": "jPJjB",
+                                  "name": "Clip",
+                                  "clip": true,
+                                  "width": "fill_container",
+                                  "layout": "vertical",
+                                  "children": [
+                                    {
+                                      "type": "text",
+                                      "id": "fbTmL",
+                                      "name": "Text",
+                                      "fill": "$ink",
+                                      "textGrowth": "fixed-width",
+                                      "width": "fill_container",
+                                      "content": "Примечание к цене: можно + по 40 т. за гарантийное трудоустройство; срок с ПО: 3 г; срок с ПО: 3 г 6 мес",
+                                      "lineHeight": 1.4,
+                                      "fontFamily": "Inter",
+                                      "fontSize": 13,
+                                      "fontWeight": "normal"
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "text",
+                                  "id": "gEVso",
+                                  "name": "Toggle",
+                                  "fill": "$accent-blue",
+                                  "content": "свернуть",
+                                  "lineHeight": 1.4,
+                                  "fontFamily": "Inter",
+                                  "fontSize": 12,
+                                  "fontWeight": "500"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "VQcNd",
+                      "name": "Program Mini Card v2",
+                      "reusable": true,
+                      "width": 280,
+                      "fill": "$surface",
+                      "cornerRadius": "$r-md",
+                      "stroke": "$border",
+                      "strokeWidth": 1,
+                      "layout": "vertical",
+                      "gap": 14,
+                      "padding": [
+                        14,
+                        12,
+                        12,
+                        12
+                      ],
+                      "justifyContent": "space_between",
+                      "children": [
+                        {
+                          "type": "frame",
+                          "id": "N2OUp8",
+                          "name": "Top",
+                          "width": "fill_container",
+                          "layout": "vertical",
+                          "gap": 10,
+                          "children": [
+                            {
+                              "type": "frame",
+                              "id": "N3ET32",
+                              "name": "Head",
+                              "width": "fill_container",
+                              "layout": "vertical",
+                              "gap": 2,
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "id": "m69PBL",
+                                  "name": "Program Id",
+                                  "fill": "$ink-60",
+                                  "content": "ПРГ-0160",
+                                  "fontFamily": "Inter",
+                                  "fontSize": 12,
+                                  "fontWeight": "normal"
+                                },
+                                {
+                                  "type": "text",
+                                  "id": "S3AN4",
+                                  "name": "Program Title",
+                                  "fill": "$ink",
+                                  "textGrowth": "fixed-width-height",
+                                  "width": "fill_container",
+                                  "height": 38,
+                                  "content": "Предпринимательство",
+                                  "lineHeight": 1.35,
+                                  "fontFamily": "Inter",
+                                  "fontSize": 14,
+                                  "fontWeight": "600"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "frame",
+                              "id": "dbd6Q",
+                              "name": "Fields",
+                              "width": "fill_container",
+                              "layout": "vertical",
+                              "gap": 6,
+                              "children": [
+                                {
+                                  "type": "frame",
+                                  "id": "b5ALP",
+                                  "name": "Field · Организация",
+                                  "width": "fill_container",
+                                  "gap": 8,
+                                  "children": [
+                                    {
+                                      "type": "text",
+                                      "id": "xLroc",
+                                      "name": "Label",
+                                      "fill": "$ink-60",
+                                      "textGrowth": "fixed-width",
+                                      "width": 96,
+                                      "content": "Организация",
+                                      "lineHeight": 1.5,
+                                      "fontFamily": "Inter",
+                                      "fontSize": 12,
+                                      "fontWeight": "normal"
+                                    },
+                                    {
+                                      "id": "ux2B3",
+                                      "type": "ref",
+                                      "ref": "zSA9B",
+                                      "variant": {
+                                        "state": "fits"
+                                      },
+                                      "name": "Value",
+                                      "width": "fill_container",
+                                      "descendants": {
+                                        "nXR7E": {
+                                          "content": "Синергия",
+                                          "fontWeight": "500"
+                                        }
+                                      }
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "frame",
+                                  "id": "KmTvJ",
+                                  "name": "Field · Господдержка",
+                                  "width": "fill_container",
+                                  "gap": 8,
+                                  "children": [
+                                    {
+                                      "id": "i4XbJ",
+                                      "type": "ref",
+                                      "ref": "o7TCb",
+                                      "name": "Flag"
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "frame",
+                                  "id": "x6nZhL",
+                                  "name": "Field · Направление",
+                                  "width": "fill_container",
+                                  "gap": 8,
+                                  "children": [
+                                    {
+                                      "type": "text",
+                                      "id": "p7Dzv",
+                                      "name": "Label",
+                                      "fill": "$ink-60",
+                                      "textGrowth": "fixed-width",
+                                      "width": 96,
+                                      "content": "Направление",
+                                      "lineHeight": 1.5,
+                                      "fontFamily": "Inter",
+                                      "fontSize": 12,
+                                      "fontWeight": "normal"
+                                    },
+                                    {
+                                      "id": "FKGkZ",
+                                      "type": "ref",
+                                      "ref": "zSA9B",
+                                      "variant": {
+                                        "state": "fits"
+                                      },
+                                      "name": "Value",
+                                      "width": "fill_container",
+                                      "descendants": {
+                                        "nXR7E": {
+                                          "content": "Менеджмент",
+                                          "fontWeight": "500"
+                                        }
+                                      }
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "frame",
+                                  "id": "kKjb2",
+                                  "name": "Field · Код направления",
+                                  "width": "fill_container",
+                                  "gap": 8,
+                                  "children": [
+                                    {
+                                      "type": "text",
+                                      "id": "H22EN",
+                                      "name": "Label",
+                                      "fill": "$ink-60",
+                                      "textGrowth": "fixed-width",
+                                      "width": 96,
+                                      "content": "Код направления",
+                                      "lineHeight": 1.5,
+                                      "fontFamily": "Inter",
+                                      "fontSize": 12,
+                                      "fontWeight": "normal"
+                                    },
+                                    {
+                                      "id": "fwtaB",
+                                      "type": "ref",
+                                      "ref": "zSA9B",
+                                      "variant": {
+                                        "state": "fits"
+                                      },
+                                      "name": "Value",
+                                      "width": "fill_container",
+                                      "descendants": {
+                                        "nXR7E": {
+                                          "content": "38.03.02",
+                                          "fontWeight": "500"
+                                        }
+                                      }
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "frame",
+                                  "id": "YgAN7",
+                                  "name": "Field · Специализация",
+                                  "width": "fill_container",
+                                  "gap": 8,
+                                  "children": [
+                                    {
+                                      "type": "text",
+                                      "id": "LdjNA",
+                                      "name": "Label",
+                                      "fill": "$ink-60",
+                                      "textGrowth": "fixed-width",
+                                      "width": 96,
+                                      "content": "Специализация",
+                                      "lineHeight": 1.5,
+                                      "fontFamily": "Inter",
+                                      "fontSize": 12,
+                                      "fontWeight": "normal"
+                                    },
+                                    {
+                                      "id": "k37GBl",
+                                      "type": "ref",
+                                      "ref": "zSA9B",
+                                      "variant": {
+                                        "state": "fits"
+                                      },
+                                      "name": "Value",
+                                      "width": "fill_container",
+                                      "descendants": {
+                                        "nXR7E": {
+                                          "content": "Управление проектами",
+                                          "fontWeight": "500"
+                                        }
+                                      }
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "frame",
+                                  "id": "lT0bP",
+                                  "name": "Field · Профиль",
+                                  "width": "fill_container",
+                                  "gap": 8,
+                                  "children": [
+                                    {
+                                      "type": "text",
+                                      "id": "nm5XC",
+                                      "name": "Label",
+                                      "fill": "$ink-60",
+                                      "textGrowth": "fixed-width",
+                                      "width": 96,
+                                      "content": "Профиль",
+                                      "lineHeight": 1.5,
+                                      "fontFamily": "Inter",
+                                      "fontSize": 12,
+                                      "fontWeight": "normal"
+                                    },
+                                    {
+                                      "id": "IHB9t",
+                                      "type": "ref",
+                                      "ref": "zSA9B",
+                                      "variant": {
+                                        "state": "fits"
+                                      },
+                                      "name": "Value",
+                                      "width": "fill_container",
+                                      "descendants": {
+                                        "nXR7E": {
+                                          "content": "Предпринимательство",
+                                          "fontWeight": "500"
+                                        }
+                                      }
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "frame",
+                                  "id": "uzVMJ",
+                                  "name": "Field · Квалификация",
+                                  "width": "fill_container",
+                                  "gap": 8,
+                                  "children": [
+                                    {
+                                      "type": "text",
+                                      "id": "Mu5Q8",
+                                      "name": "Label",
+                                      "fill": "$ink-60",
+                                      "textGrowth": "fixed-width",
+                                      "width": 96,
+                                      "content": "Квалификация",
+                                      "lineHeight": 1.5,
+                                      "fontFamily": "Inter",
+                                      "fontSize": 12,
+                                      "fontWeight": "normal"
+                                    },
+                                    {
+                                      "id": "h1rk9c",
+                                      "type": "ref",
+                                      "ref": "zSA9B",
+                                      "variant": {
+                                        "state": "fits"
+                                      },
+                                      "name": "Value",
+                                      "width": "fill_container",
+                                      "descendants": {
+                                        "nXR7E": {
+                                          "content": "Менеджер",
+                                          "fontWeight": "500"
+                                        }
+                                      }
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "frame",
+                                  "id": "cR3rj",
+                                  "name": "Field · Примечания",
+                                  "width": "fill_container",
+                                  "gap": 8,
+                                  "children": [
+                                    {
+                                      "type": "text",
+                                      "id": "OouMV",
+                                      "name": "Label",
+                                      "fill": "$ink-60",
+                                      "textGrowth": "fixed-width",
+                                      "width": 96,
+                                      "content": "Примечания",
+                                      "lineHeight": 1.5,
+                                      "fontFamily": "Inter",
+                                      "fontSize": 12,
+                                      "fontWeight": "normal"
+                                    },
+                                    {
+                                      "id": "unIYp",
+                                      "type": "ref",
+                                      "ref": "zSA9B",
+                                      "variant": {
+                                        "state": "fits"
+                                      },
+                                      "name": "Value",
+                                      "width": "fill_container",
+                                      "descendants": {
+                                        "nXR7E": {
+                                          "content": "ПО (доп. профессия): агент по закупкам",
+                                          "fontWeight": "500"
+                                        }
+                                      }
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "frame",
+                                  "id": "YKEz3",
+                                  "name": "Field · Срок",
+                                  "width": "fill_container",
+                                  "gap": 8,
+                                  "children": [
+                                    {
+                                      "type": "text",
+                                      "id": "f5zRk",
+                                      "name": "Label",
+                                      "fill": "$ink-60",
+                                      "textGrowth": "fixed-width",
+                                      "width": 96,
+                                      "content": "Срок",
+                                      "lineHeight": 1.5,
+                                      "fontFamily": "Inter",
+                                      "fontSize": 12,
+                                      "fontWeight": "normal"
+                                    },
+                                    {
+                                      "id": "HMZxQ",
+                                      "type": "ref",
+                                      "ref": "zSA9B",
+                                      "variant": {
+                                        "state": "fits"
+                                      },
+                                      "name": "Value",
+                                      "width": "fill_container",
+                                      "descendants": {
+                                        "nXR7E": {
+                                          "content": "3 г 6 мес, 4 г, 4 г 6 мес",
+                                          "fontWeight": "500"
+                                        }
+                                      }
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "frame",
+                                  "id": "GbBcB",
+                                  "name": "Field · Форма",
+                                  "width": "fill_container",
+                                  "gap": 8,
+                                  "children": [
+                                    {
+                                      "type": "text",
+                                      "id": "fnfIX",
+                                      "name": "Label",
+                                      "fill": "$ink-60",
+                                      "textGrowth": "fixed-width",
+                                      "width": 96,
+                                      "content": "Форма",
+                                      "lineHeight": 1.5,
+                                      "fontFamily": "Inter",
+                                      "fontSize": 12,
+                                      "fontWeight": "normal"
+                                    },
+                                    {
+                                      "id": "Jvmcz",
+                                      "type": "ref",
+                                      "ref": "zSA9B",
+                                      "variant": {
+                                        "state": "fits"
+                                      },
+                                      "name": "Value",
+                                      "width": "fill_container",
+                                      "descendants": {
+                                        "nXR7E": {
+                                          "content": "Очно-заочная (дистанционная) — ДО",
+                                          "fontWeight": "500"
+                                        }
+                                      }
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "frame",
+                                  "id": "kcS0N",
+                                  "name": "Field · База поступления",
+                                  "width": "fill_container",
+                                  "gap": 8,
+                                  "children": [
+                                    {
+                                      "type": "text",
+                                      "id": "p1SU2",
+                                      "name": "Label",
+                                      "fill": "$ink-60",
+                                      "textGrowth": "fixed-width",
+                                      "width": 96,
+                                      "content": "База поступления",
+                                      "lineHeight": 1.5,
+                                      "fontFamily": "Inter",
+                                      "fontSize": 12,
+                                      "fontWeight": "normal"
+                                    },
+                                    {
+                                      "id": "FMvTM",
+                                      "type": "ref",
+                                      "ref": "zSA9B",
+                                      "variant": {
+                                        "state": "fits"
+                                      },
+                                      "name": "Value",
+                                      "width": "fill_container",
+                                      "descendants": {
+                                        "nXR7E": {
+                                          "content": "11 кл., ВО, СПО",
+                                          "fontWeight": "500"
+                                        }
+                                      }
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "frame",
+                                  "id": "KXbtB",
+                                  "name": "Field · Примечания варианта",
+                                  "width": "fill_container",
+                                  "gap": 8,
+                                  "children": [
+                                    {
+                                      "type": "text",
+                                      "id": "xHGbX",
+                                      "name": "Label",
+                                      "fill": "$ink-60",
+                                      "textGrowth": "fixed-width",
+                                      "width": 96,
+                                      "content": "Примечания варианта",
+                                      "lineHeight": 1.5,
+                                      "fontFamily": "Inter",
+                                      "fontSize": 12,
+                                      "fontWeight": "normal"
+                                    },
+                                    {
+                                      "id": "IgD0T",
+                                      "type": "ref",
+                                      "ref": "zSA9B",
+                                      "variant": {
+                                        "state": "collapsed"
+                                      },
+                                      "name": "Value",
+                                      "width": "fill_container",
+                                      "descendants": {
+                                        "E5rBH": {
+                                          "content": "Примечание к цене: можно + по 40 т. за гарантийное трудоустройство; срок с ПО: 3 г",
+                                          "fontWeight": "500"
+                                        }
+                                      }
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "frame",
+                                  "id": "W1TxfU",
+                                  "name": "Field · Вид и часы",
+                                  "width": "fill_container",
+                                  "gap": 8,
+                                  "children": [
+                                    {
+                                      "type": "text",
+                                      "id": "voiE1",
+                                      "name": "Label",
+                                      "fill": "$ink-60",
+                                      "textGrowth": "fixed-width",
+                                      "width": 96,
+                                      "content": "Вид и часы",
+                                      "lineHeight": 1.5,
+                                      "fontFamily": "Inter",
+                                      "fontSize": 12,
+                                      "fontWeight": "normal"
+                                    },
+                                    {
+                                      "id": "fCXV2",
+                                      "type": "ref",
+                                      "ref": "zSA9B",
+                                      "variant": {
+                                        "state": "fits"
+                                      },
+                                      "name": "Value",
+                                      "width": "fill_container",
+                                      "descendants": {
+                                        "nXR7E": {
+                                          "content": "Профессиональная переподготовка · 254–268 ч",
+                                          "fontWeight": "500"
+                                        }
+                                      }
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "frame",
+                                  "id": "NHJjy",
+                                  "name": "Field · Стоимость",
+                                  "width": "fill_container",
+                                  "gap": 8,
+                                  "children": [
+                                    {
+                                      "type": "text",
+                                      "id": "Gq61G",
+                                      "name": "Label",
+                                      "fill": "$ink-60",
+                                      "textGrowth": "fixed-width",
+                                      "width": 96,
+                                      "content": "Стоимость",
+                                      "lineHeight": 1.5,
+                                      "fontFamily": "Inter",
+                                      "fontSize": 12,
+                                      "fontWeight": "normal"
+                                    },
+                                    {
+                                      "id": "c7TXS",
+                                      "type": "ref",
+                                      "ref": "zSA9B",
+                                      "variant": {
+                                        "state": "fits"
+                                      },
+                                      "name": "Value",
+                                      "width": "fill_container",
+                                      "descendants": {
+                                        "nXR7E": {
+                                          "content": "180 000–460 000 ₽ в год, первый год",
+                                          "fontWeight": "500"
+                                        }
+                                      }
+                                    }
+                                  ]
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "id": "gIECB",
+                          "type": "ref",
+                          "ref": "GmFvj",
+                          "name": "Details Button",
+                          "height": 28,
+                          "fill": "$surface-alt",
+                          "stroke": "#FFFFFF00",
+                          "padding": [
+                            0,
+                            8,
+                            0,
+                            10
+                          ],
+                          "gap": 4,
+                          "cornerRadius": "$r-sm",
+                          "descendants": {
+                            "tUks2": {
+                              "content": "Подробнее",
+                              "fill": "$ink-80",
+                              "fontSize": 12,
+                              "fontWeight": "500",
+                              "fontFamily": "Inter"
+                            },
+                            "ABfIe": {
+                              "enabled": true,
+                              "icon": "arrow-up-right",
+                              "width": 14,
+                              "height": 14,
+                              "fill": "$ink-40"
+                            }
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "XJ8z9",
+                      "name": "Column · группа и секция",
+                      "width": 692,
+                      "layout": "vertical",
+                      "gap": 24,
+                      "children": [
+                        {
+                          "type": "frame",
+                          "id": "aJPch",
+                          "name": "Program Group",
+                          "reusable": true,
+                          "width": 348,
+                          "layout": "vertical",
+                          "gap": 8,
+                          "children": [
+                            {
+                              "type": "frame",
+                              "id": "cR9oj",
+                              "name": "Group Head",
+                              "width": "fill_container",
+                              "gap": 6,
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "id": "bIs08",
+                                  "name": "Group Label",
+                                  "fill": "$ink",
+                                  "content": "Бакалавриат",
+                                  "fontFamily": "Inter",
+                                  "fontSize": 14,
+                                  "fontWeight": "600"
+                                },
+                                {
+                                  "type": "text",
+                                  "id": "G4bsm1",
+                                  "name": "Group Count",
+                                  "fill": "$ink-60",
+                                  "content": "· 3",
+                                  "fontFamily": "Inter",
+                                  "fontSize": 14,
+                                  "fontWeight": "500"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "frame",
+                              "id": "NjnFW",
+                              "name": "Content",
+                              "slot": [
+                                "Zuhp2",
+                                "MKVVN"
+                              ],
+                              "width": "fill_container",
+                              "height": 64,
+                              "cornerRadius": "$r-sm",
+                              "stroke": "$border-strong",
+                              "strokeWidth": 1,
+                              "strokeDash": [
+                                4,
+                                4
+                              ],
+                              "layout": "vertical",
+                              "padding": [
+                                0,
+                                12
+                              ],
+                              "justifyContent": "center",
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "id": "ZxNfq",
+                                  "name": "Slot Hint",
+                                  "fill": "$ink-60",
+                                  "textGrowth": "fixed-width",
+                                  "width": "fill_container",
+                                  "content": "Program Carousel (tablet, mobile) или Program Table (desktop)",
+                                  "textAlign": "center",
+                                  "fontFamily": "Inter",
+                                  "fontSize": 12,
+                                  "fontWeight": "normal"
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "O9jnuT",
+                          "name": "Program Card Section",
+                          "reusable": true,
+                          "width": "fill_container",
+                          "stroke": "$border",
+                          "strokeWidth": {
+                            "top": 1
+                          },
+                          "layout": "vertical",
+                          "gap": 8,
+                          "padding": [
+                            14,
+                            0,
+                            0,
+                            0
+                          ],
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "QrbV8",
+                              "name": "Section Title",
+                              "fill": "$ink",
+                              "content": "Стоимость",
+                              "fontFamily": "Inter",
+                              "fontSize": 13,
+                              "fontWeight": "600"
+                            },
+                            {
+                              "type": "frame",
+                              "id": "wcfcZ",
+                              "name": "Field 1",
+                              "width": "fill_container",
+                              "gap": 12,
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "id": "Cfj6H",
+                                  "name": "Label",
+                                  "fill": "$ink-60",
+                                  "textGrowth": "fixed-width",
+                                  "width": 168,
+                                  "content": "Первый год",
+                                  "lineHeight": 1.4,
+                                  "fontFamily": "Inter",
+                                  "fontSize": 13,
+                                  "fontWeight": "normal"
+                                },
+                                {
+                                  "type": "text",
+                                  "id": "wtvcn",
+                                  "name": "Value",
+                                  "fill": "$ink",
+                                  "textGrowth": "fixed-width",
+                                  "width": "fill_container",
+                                  "content": "189 000 ₽",
+                                  "lineHeight": 1.4,
+                                  "fontFamily": "Inter",
+                                  "fontSize": 13,
+                                  "fontWeight": "500"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "frame",
+                              "id": "F0uCsX",
+                              "name": "Field 2",
+                              "width": "fill_container",
+                              "gap": 12,
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "id": "d7dEf",
+                                  "name": "Label",
+                                  "fill": "$ink-60",
+                                  "textGrowth": "fixed-width",
+                                  "width": 168,
+                                  "content": "Последующие годы",
+                                  "lineHeight": 1.4,
+                                  "fontFamily": "Inter",
+                                  "fontSize": 13,
+                                  "fontWeight": "normal"
+                                },
+                                {
+                                  "type": "text",
+                                  "id": "iHsbj",
+                                  "name": "Value",
+                                  "fill": "$ink",
+                                  "textGrowth": "fixed-width",
+                                  "width": "fill_container",
+                                  "content": "210 000 ₽ в год",
+                                  "lineHeight": 1.4,
+                                  "fontFamily": "Inter",
+                                  "fontSize": 13,
+                                  "fontWeight": "500"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "frame",
+                              "id": "b2kQx",
+                              "name": "Field 3",
+                              "width": "fill_container",
+                              "gap": 12,
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "id": "g4dRll",
+                                  "name": "Label",
+                                  "fill": "$ink-60",
+                                  "textGrowth": "fixed-width",
+                                  "width": 168,
+                                  "content": "Итого за обучение",
+                                  "lineHeight": 1.4,
+                                  "fontFamily": "Inter",
+                                  "fontSize": 13,
+                                  "fontWeight": "normal"
+                                },
+                                {
+                                  "type": "text",
+                                  "id": "EK0wb",
+                                  "name": "Value",
+                                  "fill": "$ink",
+                                  "textGrowth": "fixed-width",
+                                  "width": "fill_container",
+                                  "content": "819 000 ₽",
+                                  "lineHeight": 1.4,
+                                  "fontFamily": "Inter",
+                                  "fontSize": 13,
+                                  "fontWeight": "500"
+                                }
+                              ]
+                            },
+                            {
+                              "id": "zdvuC",
+                              "type": "ref",
+                              "ref": "zSA9B",
+                              "variant": {
+                                "state": "collapsed"
+                              },
+                              "name": "Section Text",
+                              "width": "fill_container",
+                              "descendants": {
+                                "C8k0LR": {
+                                  "height": 72
+                                },
+                                "E5rBH": {
+                                  "fill": "$ink-80",
+                                  "content": "Первая в России программа высшего образования по подготовке предпринимателей. Диплом — это готовый бизнес-план, который вы представите потенциальным инвесторам как дипломную работу. 52% студентов развивают собственный бизнес-проект, 18% инвестируют в стартапы, 30% к выпуску занимают позицию среднего менеджмента."
+                                }
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
                 }
               ]
             }
@@ -35285,7 +37974,7 @@
                   "width": 400,
                   "height": 660,
                   "fill": "$surface",
-                  "cornerRadius": 20,
+                  "cornerRadius": "$r-menu",
                   "effect": {
                     "type": "shadow",
                     "shadowType": "outer",
@@ -35737,7 +38426,7 @@
                   "reusable": true,
                   "width": 288,
                   "fill": "$surface",
-                  "cornerRadius": 20,
+                  "cornerRadius": "$r-menu",
                   "effect": {
                     "type": "shadow",
                     "shadowType": "outer",
@@ -39176,6 +41865,10 @@
     "success-soft": {
       "type": "color",
       "value": "#E6F4EC"
+    },
+    "r-menu": {
+      "type": "number",
+      "value": 20
     }
   },
   "fileToken": "3e56a627-6aa0-4181-a180-141d42c9f40b"
