@@ -43,6 +43,24 @@ describe('JwtAccessTokenService', () => {
         expect(svc.verify(legacy).rol).toEqual([]);
     });
 
+    it('carries only system role keys and no permissions in the token', () => {
+        const svc = service();
+        const { token } = svc.sign({ ...claims, rol: ['admin', 'developer'] });
+        const payload = new JwtService({ secret: SECRET }).decode<Record<string, unknown>>(token);
+        expect(Object.keys(payload).sort()).toEqual(
+            ['exp', 'iat', 'jti', 'mcp', 'rol', 'sid', 'sub'].sort(),
+        );
+        expect(payload.rol).toEqual(['admin', 'developer']);
+    });
+
+    it('rejects a token that names the implicit employee role', () => {
+        const bad = new JwtService({ secret: SECRET }).sign(
+            { ...claims, rol: ['employee'], jti: 'j', exp: Math.floor(Date.now() / 1000) + 600 },
+            { algorithm: 'HS256' },
+        );
+        expect(() => service().verify(bad)).toThrow(AccessTokenInvalidError);
+    });
+
     it('rejects a token with an unknown role', () => {
         const bad = new JwtService({ secret: SECRET }).sign(
             { ...claims, rol: ['root'], jti: 'j', exp: Math.floor(Date.now() / 1000) + 600 },

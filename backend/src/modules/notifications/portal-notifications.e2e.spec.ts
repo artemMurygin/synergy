@@ -449,7 +449,7 @@ describe.skipIf(adminUrl === undefined)('portal notifications (modules wired end
         async function addDeveloper(login: string, active = true): Promise<string> {
             const id = await addUser(login);
             await client.query(
-                "INSERT INTO auth_user_roles (user_id, role) VALUES ($1, 'developer')",
+                "INSERT INTO auth_user_roles (user_id, role_id) SELECT $1, id FROM auth_roles WHERE system_key = 'developer'",
                 [id],
             );
             if (!active) {

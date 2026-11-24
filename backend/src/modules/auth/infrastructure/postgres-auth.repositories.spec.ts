@@ -23,6 +23,9 @@ function withDatabase(url: string, database: string): string {
     return parsed.toString();
 }
 
+const ADMIN_ID = '00000000-0000-4000-8000-000000000001';
+const DEVELOPER_ID = '00000000-0000-4000-8000-000000000002';
+
 const T0 = new Date('2026-01-01T00:00:00.000Z');
 const HOUR = 3_600_000;
 const GRACE = 10_000;
@@ -112,6 +115,54 @@ describe.skipIf(adminUrl === undefined)('Slonik auth repositories', () => {
             await users.assignRoles(user.id, ['developer']);
             await users.assignRoles(user.id, ['developer']);
             expect(await users.findRoles(user.id)).toEqual(['developer']);
+        });
+
+        it('loads roleIds with the user and saves them', async () => {
+            const user = newUser();
+            user.replaceRoleIds([DEVELOPER_ID, ADMIN_ID]);
+            await users.save(user);
+            const found = await users.findById(user.id);
+            expect([...(found?.roleIds ?? [])].sort()).toEqual([ADMIN_ID, DEVELOPER_ID].sort());
+            expect([...((await users.findByLogin(user.login))?.roleIds ?? [])]).toHaveLength(2);
+
+            found?.replaceRoleIds([ADMIN_ID]);
+            if (found) await users.save(found);
+            expect((await users.findById(user.id))?.roleIds).toEqual([ADMIN_ID]);
+        });
+
+        it('a new user has no roleIds', async () => {
+            const user = newUser();
+            await users.save(user);
+            expect((await users.findById(user.id))?.roleIds).toEqual([]);
+        });
+
+        it('replaceRoleIds writes by role_id and leaves other users alone', async () => {
+            const user = newUser();
+            const other = newUser('petrov');
+            await users.save(user);
+            await users.save(other);
+            await users.replaceRoleIds(other.id, [DEVELOPER_ID]);
+            await users.replaceRoleIds(user.id, [ADMIN_ID, ADMIN_ID, DEVELOPER_ID]);
+            expect([...((await users.findById(user.id))?.roleIds ?? [])].sort()).toEqual(
+                [ADMIN_ID, DEVELOPER_ID].sort(),
+            );
+            await users.replaceRoleIds(user.id, []);
+            expect((await users.findById(user.id))?.roleIds).toEqual([]);
+            expect((await users.findById(other.id))?.roleIds).toEqual([DEVELOPER_ID]);
+        });
+
+        it('findRoles returns only system keys admin/developer, custom roles stay out of the token', async () => {
+            const user = newUser();
+            await users.save(user);
+            const customId = randomUUID();
+            await client.query(
+                `INSERT INTO auth_roles (id, name, name_key) VALUES ($1, 'Своя', 'своя')`,
+                [customId],
+            );
+            await users.replaceRoleIds(user.id, [customId, DEVELOPER_ID, ADMIN_ID]);
+            expect(await users.findRoles(user.id)).toEqual(['admin', 'developer']);
+            await client.query('DELETE FROM auth_users WHERE id = $1', [user.id]);
+            await client.query('DELETE FROM auth_roles WHERE id = $1', [customId]);
         });
 
         it('returns null for unknown user', async () => {

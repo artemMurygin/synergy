@@ -7,7 +7,11 @@ export interface AccessClaims {
     sid: string;
     /** mustChangePassword. */
     mcp: boolean;
-    /** Roles at issue time. Always an array after verify(); absent in legacy tokens. */
+    /**
+     * System role keys (`system_key` of `admin`/`developer`) at issue time, used by guards.
+     * Permissions never go into the token: they are computed per request.
+     * Always an array after verify(); absent in legacy tokens.
+     */
     rol: Role[];
     jti: string;
     /** Expiry, seconds since epoch. */

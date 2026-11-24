@@ -1,7 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { Client } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { migrate } from './migrator';
 import { migrateBefore } from './testing/migrate-before';
 
 // Интеграционный тест: нужна PostgreSQL. Без PROGRAMS_ETL_TEST_ADMIN_URL тест пропускается.
@@ -37,7 +36,8 @@ describe.skipIf(adminUrl === undefined)('027_auth_user_roles migration', () => {
         );
         userId = String(rows[0]?.id);
 
-        await migrate(dbUrl);
+        // схема на момент этой миграции: 053 заменяет колонку role на role_id
+        await migrateBefore(dbUrl, '053');
     }, 60_000);
 
     afterAll(async () => {

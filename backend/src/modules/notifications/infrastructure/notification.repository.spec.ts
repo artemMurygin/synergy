@@ -429,10 +429,10 @@ describe.skipIf(adminUrl === undefined)('UserDirectory', () => {
             [twoRoles, 'developer'],
             [twoRoles, 'admin'],
         ]) {
-            await client.query('INSERT INTO auth_user_roles (user_id, role) VALUES ($1, $2)', [
-                userId,
-                role,
-            ]);
+            await client.query(
+                'INSERT INTO auth_user_roles (user_id, role_id) SELECT $1, id FROM auth_roles WHERE system_key = $2',
+                [userId, role],
+            );
         }
 
         const ids = await directory.listActiveDeveloperIds();

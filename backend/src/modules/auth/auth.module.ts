@@ -59,6 +59,8 @@ import { RefreshTokenFactory } from './domain/ports/refresh-token-factory.port';
 import { DepartmentRepository } from './domain/ports/department-repository.port';
 import { EmployeeQuery } from './domain/ports/employee-query.port';
 import { UserProfileRepository } from './domain/ports/user-profile-repository.port';
+import { RoleQuery } from './domain/ports/role-query.port';
+import { RoleRepository } from './domain/ports/role-repository.port';
 import { UserRepository } from './domain/ports/user-repository.port';
 import { Argon2PasswordHasher } from './infrastructure/argon2-password-hasher';
 import { CryptoRefreshTokenFactory } from './infrastructure/crypto-refresh-token.factory';
@@ -76,6 +78,8 @@ import { SlonikAuthSessionRepository } from './infrastructure/slonik-auth-sessio
 import { SlonikDepartmentRepository } from './infrastructure/slonik-department.repository';
 import { SlonikEmployeeQuery } from './infrastructure/slonik-employee.query';
 import { SlonikUserProfileRepository } from './infrastructure/slonik-user-profile.repository';
+import { SlonikRoleQuery } from './infrastructure/slonik-role.query';
+import { SlonikRoleRepository } from './infrastructure/slonik-role.repository';
 import { SlonikUserRepository } from './infrastructure/slonik-user.repository';
 import { SystemClock } from './infrastructure/system-clock';
 import { registerAuthErrorStatuses } from './interface/auth-error-status';
@@ -143,6 +147,8 @@ class RedisLifecycle implements OnApplicationShutdown {
         RolesGuard,
         RefreshCookieService,
         { provide: UserRepository, useClass: SlonikUserRepository },
+        { provide: RoleRepository, useClass: SlonikRoleRepository },
+        { provide: RoleQuery, useClass: SlonikRoleQuery },
         { provide: EmployeeQuery, useClass: SlonikEmployeeQuery },
         { provide: DepartmentRepository, useClass: SlonikDepartmentRepository },
         { provide: AdminLock, useClass: PgAdminLock },

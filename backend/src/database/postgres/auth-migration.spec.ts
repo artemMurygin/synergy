@@ -71,6 +71,8 @@ describe.skipIf(adminUrl === undefined)('013_auth migration', () => {
             'auth_departments',
             'auth_password_reset_requests',
             'auth_refresh_tokens',
+            'auth_role_permissions',
+            'auth_roles',
             'auth_sessions',
             'auth_user_profiles',
             'auth_user_roles',

@@ -67,6 +67,34 @@ describe('User', () => {
         expect(u.isActive).toBe(false);
     });
 
+    it('is created without roles', () => {
+        expect(fresh().roleIds).toEqual([]);
+    });
+
+    it('replaceRoleIds sets the role set without duplicates', () => {
+        const u = fresh();
+        u.replaceRoleIds(['r1', 'r2', 'r1']);
+        expect(u.roleIds).toEqual(['r1', 'r2']);
+        u.replaceRoleIds([]);
+        expect(u.roleIds).toEqual([]);
+    });
+
+    it('restore keeps role ids and does not share the input array', () => {
+        const ids = ['r1'];
+        const u = User.restore({
+            id: 'u3',
+            login: Login.of('olga'),
+            passwordHash: PasswordHash.of('h'),
+            mustChangePassword: false,
+            isActive: true,
+            createdAt: t0,
+            passwordChangedAt: t0,
+            roleIds: ids,
+        });
+        ids.push('r2');
+        expect(u.roleIds).toEqual(['r1']);
+    });
+
     it('restore keeps persisted state', () => {
         const u = User.restore({
             id: 'u2',
@@ -76,6 +104,7 @@ describe('User', () => {
             isActive: false,
             createdAt: t0,
             passwordChangedAt: t1,
+            roleIds: [],
         });
         expect(u.mustChangePassword).toBe(false);
         expect(u.canSignIn()).toBe(false);

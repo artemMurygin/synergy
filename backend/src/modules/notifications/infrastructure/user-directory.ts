@@ -55,7 +55,8 @@ export class UserDirectory extends UserDirectoryPort {
                 WHERE u.is_active
                   AND EXISTS (
                       SELECT 1 FROM auth_user_roles r
-                      WHERE r.user_id = u.id AND r.role = 'developer')
+                      JOIN auth_roles ar ON ar.id = r.role_id
+                      WHERE r.user_id = u.id AND ar.system_key = 'developer')
                 ORDER BY u.id`,
         );
         return rows.map((row) => row.id);
@@ -69,7 +70,8 @@ export class UserDirectory extends UserDirectoryPort {
                 WHERE u.is_active
                   AND EXISTS (
                       SELECT 1 FROM auth_user_roles r
-                      WHERE r.user_id = u.id AND r.role = 'admin')
+                      JOIN auth_roles ar ON ar.id = r.role_id
+                      WHERE r.user_id = u.id AND ar.system_key = 'admin')
                 ORDER BY u.id`,
         );
         return rows.map((row) => row.id);

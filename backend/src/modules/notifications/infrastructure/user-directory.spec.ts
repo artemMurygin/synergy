@@ -27,10 +27,10 @@ describe.skipIf(adminUrl === undefined)('UserDirectory', () => {
             'INSERT INTO auth_users (id, login, password_hash, is_active) VALUES ($1, $2, $3, $4)',
             [id, login, '$argon2id$fake', isActive],
         );
-        await client.query('INSERT INTO auth_user_roles (user_id, role) VALUES ($1, $2)', [
-            id,
-            role,
-        ]);
+        await client.query(
+            'INSERT INTO auth_user_roles (user_id, role_id) SELECT $1, id FROM auth_roles WHERE system_key = $2',
+            [id, role],
+        );
         return id;
     }
 

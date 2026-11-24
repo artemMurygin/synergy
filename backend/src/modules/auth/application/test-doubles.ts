@@ -41,6 +41,10 @@ export class FakeUsers implements UserRepository {
         this.roles.set(userId, [...new Set(roles)]);
         return Promise.resolve();
     });
+    replaceRoleIds = vi.fn((userId: string, roleIds: readonly string[]) => {
+        this.byId.get(userId)?.replaceRoleIds(roleIds);
+        return Promise.resolve();
+    });
     setActive = vi.fn((userId: string, active: boolean) => {
         const user = this.byId.get(userId);
         if (user) {

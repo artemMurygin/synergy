@@ -42,8 +42,10 @@ const EMPLOYEE_SELECT = sql.fragment`
            p.last_name, p.first_name, p.middle_name, p.position, p.email, p.scrm_employee_id,
            p.department_id, d.name AS department_name,
            COALESCE(
-               (SELECT array_agg(r.role ORDER BY r.role)
-                FROM auth_user_roles r WHERE r.user_id = u.id),
+               (SELECT array_agg(ar.system_key ORDER BY ar.system_key)
+                FROM auth_user_roles r
+                JOIN auth_roles ar ON ar.id = r.role_id
+                WHERE r.user_id = u.id AND ar.system_key IN ('admin', 'developer')),
                ARRAY[]::text[]
            ) AS roles
     FROM auth_users u

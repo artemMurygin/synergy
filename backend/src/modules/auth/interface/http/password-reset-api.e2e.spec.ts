@@ -201,9 +201,10 @@ describe.skipIf(adminUrl === undefined)('password reset (end to end, PostgreSQL)
                 now: new Date(),
             }),
         );
-        await client.query("INSERT INTO auth_user_roles (user_id, role) VALUES ($1, 'admin')", [
-            adminId,
-        ]);
+        await client.query(
+            "INSERT INTO auth_user_roles (user_id, role_id) SELECT $1, id FROM auth_roles WHERE system_key = 'admin'",
+            [adminId],
+        );
     }, 60_000);
 
     afterAll(async () => {

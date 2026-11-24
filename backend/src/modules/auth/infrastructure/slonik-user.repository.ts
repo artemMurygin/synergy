@@ -22,6 +22,7 @@ const userRow = z.object({
     is_active: z.boolean(),
     created_at: z.number(),
     password_changed_at: z.number().nullable(),
+    role_ids: z.array(z.string()),
 });
 
 const summaryRow = z.object({ id: z.string(), login: z.string() });
@@ -29,7 +30,11 @@ const summaryRow = z.object({ id: z.string(), login: z.string() });
 const COLUMNS = sql.fragment`
     id, login, password_hash, must_change_password, is_active,
     (extract(epoch FROM created_at) * 1000)::float8 AS created_at,
-    (extract(epoch FROM password_changed_at) * 1000)::float8 AS password_changed_at`;
+    (extract(epoch FROM password_changed_at) * 1000)::float8 AS password_changed_at,
+    COALESCE(
+        (SELECT array_agg(ur.role_id::text ORDER BY ur.role_id)
+         FROM auth_user_roles ur WHERE ur.user_id = auth_users.id),
+        ARRAY[]::text[]) AS role_ids`;
 
 function toUser(raw: unknown): User {
     const row = userRow.parse(raw);
@@ -43,6 +48,7 @@ function toUser(raw: unknown): User {
         createdAt,
         passwordChangedAt:
             row.password_changed_at === null ? createdAt : new Date(row.password_changed_at),
+        roleIds: row.role_ids,
     });
 }
 
@@ -87,6 +93,7 @@ export class SlonikUserRepository extends UserRepository {
                     must_change_password = EXCLUDED.must_change_password,
                     is_active = EXCLUDED.is_active,
                     password_changed_at = EXCLUDED.password_changed_at`);
+            await this.replaceRoleIds(user.id, user.roleIds);
         } catch (error) {
             if (
                 error instanceof UniqueIntegrityConstraintViolationError &&
@@ -98,27 +105,37 @@ export class SlonikUserRepository extends UserRepository {
         }
     }
 
+    async replaceRoleIds(userId: string, roleIds: readonly string[]): Promise<void> {
+        const executor = this.tx.executor();
+        await executor.query(sql.unsafe`DELETE FROM auth_user_roles WHERE user_id = ${userId}`);
+        const unique = [...new Set(roleIds)];
+        if (unique.length === 0) return;
+        await executor.query(sql.unsafe`
+            INSERT INTO auth_user_roles (user_id, role_id)
+            SELECT ${userId}, unnest(${sql.array(unique, 'uuid')})`);
+    }
+
     async findRoles(userId: string): Promise<Role[]> {
         const rows = await this.tx.executor().anyFirst(sql.unsafe`
-            SELECT role FROM auth_user_roles WHERE user_id = ${userId} ORDER BY role`);
+            SELECT ar.system_key FROM auth_user_roles ur
+            JOIN auth_roles ar ON ar.id = ur.role_id
+            WHERE ur.user_id = ${userId} AND ar.system_key IN ('admin', 'developer')
+            ORDER BY ar.system_key`);
         return rows.map((role) => Role.of(role));
     }
 
     async assignRoles(userId: string, roles: Role[]): Promise<void> {
-        for (const role of roles) {
-            await this.tx.executor().query(sql.unsafe`
-                INSERT INTO auth_user_roles (user_id, role) VALUES (${userId}, ${role})
-                ON CONFLICT DO NOTHING`);
-        }
+        if (roles.length === 0) return;
+        await this.tx.executor().query(sql.unsafe`
+            INSERT INTO auth_user_roles (user_id, role_id)
+            SELECT ${userId}, id FROM auth_roles WHERE system_key = ANY(${sql.array(roles, 'text')})
+            ON CONFLICT DO NOTHING`);
     }
 
     async replaceRoles(userId: string, roles: Role[]): Promise<void> {
         const executor = this.tx.executor();
         await executor.query(sql.unsafe`DELETE FROM auth_user_roles WHERE user_id = ${userId}`);
-        for (const role of new Set(roles)) {
-            await executor.query(sql.unsafe`
-                INSERT INTO auth_user_roles (user_id, role) VALUES (${userId}, ${role})`);
-        }
+        await this.assignRoles(userId, roles);
     }
 
     async setActive(userId: string, active: boolean): Promise<void> {
@@ -130,7 +147,10 @@ export class SlonikUserRepository extends UserRepository {
         const count = await this.tx.executor().oneFirst(sql.unsafe`
             SELECT count(*)::int FROM auth_users u
             WHERE u.is_active
-              AND EXISTS (SELECT 1 FROM auth_user_roles r WHERE r.user_id = u.id AND r.role = 'admin')`);
+              AND EXISTS (
+                  SELECT 1 FROM auth_user_roles r
+                  JOIN auth_roles ar ON ar.id = r.role_id
+                  WHERE r.user_id = u.id AND ar.system_key = 'admin')`);
         return z.number().parse(count);
     }
 

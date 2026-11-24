@@ -1,7 +1,7 @@
 import type { Login } from './login';
 import type { PasswordHash } from './password-hash';
 
-export interface UserProps {
+export interface UserState {
     id: string;
     login: Login;
     passwordHash: PasswordHash;
@@ -9,10 +9,15 @@ export interface UserProps {
     isActive: boolean;
     createdAt: Date;
     passwordChangedAt: Date;
+    /** Ids of the explicitly assigned roles; the implicit `employee` role is not stored. */
+    roleIds: readonly string[];
 }
 
+/** Persisted state; `roleIds` may be omitted for a user without roles. */
+export type UserProps = Omit<UserState, 'roleIds'> & { roleIds?: readonly string[] };
+
 export class User {
-    private constructor(private props: UserProps) {}
+    private constructor(private props: UserState) {}
 
     static createWithTemporaryPassword(input: {
         id: string;
@@ -28,11 +33,12 @@ export class User {
             isActive: true,
             createdAt: input.now,
             passwordChangedAt: input.now,
+            roleIds: [],
         });
     }
 
     static restore(props: UserProps): User {
-        return new User({ ...props });
+        return new User({ ...props, roleIds: [...new Set(props.roleIds ?? [])] });
     }
 
     get id(): string {
@@ -57,12 +63,21 @@ export class User {
         return this.props.passwordChangedAt;
     }
 
+    get roleIds(): readonly string[] {
+        return this.props.roleIds;
+    }
+
     canSignIn(): boolean {
         return this.props.isActive;
     }
 
     deactivate(): void {
         this.props.isActive = false;
+    }
+
+    /** Replaces the whole set of assigned roles; duplicates are dropped. */
+    replaceRoleIds(roleIds: readonly string[]): void {
+        this.props.roleIds = [...new Set(roleIds)];
     }
 
     activate(): void {

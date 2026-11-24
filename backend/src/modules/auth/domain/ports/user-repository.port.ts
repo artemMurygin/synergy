@@ -9,9 +9,11 @@ export abstract class UserRepository {
     abstract findById(id: string): Promise<User | null>;
     /** Like findById, but locks the row (FOR UPDATE) until the transaction ends. */
     abstract findByIdForUpdate(id: string): Promise<User | null>;
-    /** Inserts or updates by id. */
+    /** Inserts or updates by id, together with the assigned role ids. */
     abstract save(user: User): Promise<void>;
-    /** Roles currently assigned to the user, from the database. */
+    /** Replaces the assigned role set by role ids in one transaction; an empty set removes every role. */
+    abstract replaceRoleIds(userId: string, roleIds: readonly string[]): Promise<void>;
+    /** System role keys (admin, developer) assigned to the user: the roles that go into the token. */
     abstract findRoles(userId: string): Promise<Role[]>;
     /** Idempotent: an already assigned role is left as is. */
     abstract assignRoles(userId: string, roles: Role[]): Promise<void>;
