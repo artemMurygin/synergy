@@ -420,10 +420,11 @@ describe.skipIf(adminUrl === undefined)('SlonikEmployeeQuery and PgAdminLock', (
                 {
                     id: sales.id,
                     name: 'Продажи',
+                    parentId: null,
                     head: { id: head.id, login: 'head', fullName: 'Руков Олег', isActive: true },
                     employeeCount: 0,
                 },
-                { id: dev.id, name: 'Разработка', head: null, employeeCount: 2 },
+                { id: dev.id, name: 'Разработка', parentId: null, head: null, employeeCount: 2 },
             ]);
         });
 
@@ -432,6 +433,7 @@ describe.skipIf(adminUrl === undefined)('SlonikEmployeeQuery and PgAdminLock', (
             expect(await query.findDepartmentById(dev.id)).toEqual({
                 id: dev.id,
                 name: 'Разработка',
+                parentId: null,
                 head: null,
                 employeeCount: 0,
             });
