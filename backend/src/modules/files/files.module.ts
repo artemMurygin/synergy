@@ -111,6 +111,8 @@ import { FilesController } from './interface/http/files.controller';
         PinFilesUseCase,
         DeletePinnedFileUseCase,
         CreateDownloadLinkForProcessingUseCase,
+        // Общий клиент S3 и бакет: вложения задач лежат под префиксом `task-attachments/`.
+        ObjectStoragePort,
     ],
 })
 export class FilesModule implements OnModuleInit {

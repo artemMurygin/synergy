@@ -5,6 +5,7 @@ import { PostgresModule } from '../../database/postgres/postgres.module';
 import { TASKS_AGENT_CAPABILITY } from '../../shared/agent-capability';
 import { DocumentsModule } from '../../shared/documents';
 import { AuthModule } from '../auth/auth.module';
+import { ObjectStoragePort } from '../files/domain/ports/object-storage.port';
 import { FilesModule } from '../files/files.module';
 import type { Env } from '../../shared/config/env.schema';
 import { createChatModel } from '../../shared/llm';
@@ -40,7 +41,7 @@ import { AuthTaskAccessScopes } from './infrastructure/auth-task-access-scopes';
 import { EnvTasksSettings } from './infrastructure/env-tasks-settings';
 import { GeneratedDocumentStore } from './infrastructure/generated-document-store';
 import { createAttachmentDownloadToken } from './infrastructure/jwt/attachment-download-token.service';
-import { LocalDiskFileStorage } from './infrastructure/local-disk-file-storage';
+import { ObjectStorageFileStorage } from './infrastructure/object-storage-file-storage';
 import { MeetingRecordings } from './infrastructure/meeting-recordings';
 import { RoleBasedTaskAccessPolicy } from './infrastructure/role-based-task-access-policy';
 import { SlonikTaskAttachmentRepository } from './infrastructure/slonik-task-attachment.repository';
@@ -111,9 +112,9 @@ import { registerTaskErrorStatuses } from './interface/tasks-error-status';
         },
         {
             provide: FileStorage,
-            inject: [EnvTasksSettings],
-            useFactory: (settings: EnvTasksSettings): FileStorage =>
-                new LocalDiskFileStorage(settings.storageDir),
+            inject: [ObjectStoragePort],
+            useFactory: (objects: ObjectStoragePort): FileStorage =>
+                new ObjectStorageFileStorage(objects),
         },
         {
             provide: TASKS_AGENT_CAPABILITY,

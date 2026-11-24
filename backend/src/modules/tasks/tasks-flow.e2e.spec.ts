@@ -3,11 +3,10 @@ import { ConfigModule } from '@nestjs/config';
 import { APP_FILTER, APP_GUARD } from '@nestjs/core';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { Test } from '@nestjs/testing';
-import { mkdtemp, rm } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 import { PinoLogger } from 'nestjs-pino';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { InMemoryObjectStorage } from '../files/application/test-doubles';
+import { ObjectStoragePort } from '../files/domain/ports/object-storage.port';
 import { PostgresModule } from '../../database/postgres/postgres.module';
 import { InMemoryTransactionRunner } from '../../database/postgres/testing/in-memory-transaction-runner';
 import { TransactionRunnerPort } from '../../database/postgres/transaction-runner.port';
@@ -40,7 +39,7 @@ import {
 import { TaskAttachmentRepository } from './domain/ports/task-attachment-repository.port';
 import { TaskRepository } from './domain/ports/task-repository.port';
 import { UserDirectory } from './domain/ports/user-directory.port';
-import { LocalDiskFileStorage } from './infrastructure/local-disk-file-storage';
+import { ObjectStorageFileStorage } from './infrastructure/object-storage-file-storage';
 import { FileStorage } from './domain/ports/file-storage.port';
 import { TASK_CREATED_EVENT_TYPE } from './contracts/task-created.event';
 import { TasksModule } from './tasks.module';
@@ -94,6 +93,8 @@ class LoggerStubModule {}
 /** Stands in for FilesModule (object storage, queues): the flow does not issue documents. */
 @Module({
     providers: [
+        // Task attachments go to object storage; in memory here.
+        { provide: ObjectStoragePort, useValue: new InMemoryObjectStorage() },
         {
             provide: StoreGeneratedFileUseCase,
             useValue: { execute: () => Promise.reject(new Error('not used in this flow')) },
@@ -103,7 +104,7 @@ class LoggerStubModule {}
             useValue: { execute: () => Promise.reject(new Error('not used in this flow')) },
         },
     ],
-    exports: [StoreGeneratedFileUseCase, GetFileUseCase],
+    exports: [ObjectStoragePort, StoreGeneratedFileUseCase, GetFileUseCase],
 })
 class NoFilesModule {}
 
@@ -134,7 +135,6 @@ class AuthStubModule {}
 describe('tasks flow (TasksModule wired end to end)', () => {
     let app: INestApplication;
     let base: string;
-    let storageDir: string;
     let tokens: JwtAccessTokenService;
     const attachments = new InMemoryAttachmentRepository();
 
@@ -145,7 +145,6 @@ describe('tasks flow (TasksModule wired end to end)', () => {
 
     beforeAll(async () => {
         registerAuthErrorStatuses();
-        storageDir = await mkdtemp(join(tmpdir(), 'tasks-e2e-'));
         tokens = new JwtAccessTokenService({
             secret: SECRET,
             ttlSeconds: 900,
@@ -159,7 +158,6 @@ describe('tasks flow (TasksModule wired end to end)', () => {
                     ignoreEnvVars: true,
                     load: [
                         () => ({
-                            TASKS_STORAGE_DIR: storageDir,
                             TASKS_MAX_FILE_SIZE_MB: 1,
                             TASKS_MAX_FILES_PER_TASK: 2,
                             // The tasks agent model is built at wiring time; no request is sent.
@@ -202,7 +200,6 @@ describe('tasks flow (TasksModule wired end to end)', () => {
 
     afterAll(async () => {
         await app.close();
-        await rm(storageDir, { recursive: true, force: true });
     });
 
     interface Ref {
@@ -389,7 +386,7 @@ describe('tasks flow (TasksModule wired end to end)', () => {
         );
     });
 
-    it('keeps FileStorage on the configured directory', () => {
-        expect(app.get(FileStorage)).toBeInstanceOf(LocalDiskFileStorage);
+    it('keeps attachments in object storage', () => {
+        expect(app.get(FileStorage)).toBeInstanceOf(ObjectStorageFileStorage);
     });
 });

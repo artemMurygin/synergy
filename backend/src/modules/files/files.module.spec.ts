@@ -15,7 +15,7 @@ import { ReleaseFileHoldUseCase } from './application/release-file-hold.use-case
 import { FindOwnedFilesUseCase } from './application/find-owned-files.use-case';
 import { StoreGeneratedFileUseCase } from './application/store-generated-file.use-case';
 import { FILE_UPLOADED_EVENT_TYPE } from './domain/events/file-uploaded.event';
-import type { ObjectStoragePort } from './domain/ports/object-storage.port';
+import { ObjectStoragePort } from './domain/ports/object-storage.port';
 import { FilesModule } from './files.module';
 import { DownloadLinksUnavailableError } from './application/errors';
 import { FILE_DELETED_EVENT_TYPE } from './domain/events/file-deleted.event';
@@ -35,10 +35,10 @@ function fakeStorage(ensureBucket = vi.fn().mockResolvedValue(undefined)): Objec
 const silentLogger = (): PinoLogger => new PinoLogger({ pinoHttp: { level: 'silent' } });
 
 describe('FilesModule', () => {
-    it('exports only the use cases meant for other modules', () => {
+    it('exports only the use cases and object storage meant for other modules', () => {
         const exported: unknown = Reflect.getMetadata(MODULE_METADATA.EXPORTS, FilesModule);
 
-        expect(exported).toHaveLength(9);
+        expect(exported).toHaveLength(10);
         expect(exported).toEqual(
             expect.arrayContaining([
                 OpenFileForProcessingUseCase,
@@ -50,6 +50,7 @@ describe('FilesModule', () => {
                 PinFilesUseCase,
                 DeletePinnedFileUseCase,
                 CreateDownloadLinkForProcessingUseCase,
+                ObjectStoragePort,
             ]),
         );
     });

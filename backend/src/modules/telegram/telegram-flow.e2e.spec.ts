@@ -1,7 +1,4 @@
 import { randomInt, randomUUID } from 'node:crypto';
-import { mkdtemp, rm } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 import { Module, type INestApplication } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { APP_FILTER, APP_GUARD } from '@nestjs/core';
@@ -13,6 +10,8 @@ import { Client } from 'pg';
 import { io, type Socket as ClientSocket } from 'socket.io-client';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { z } from 'zod';
+import { InMemoryObjectStorage } from '../files/application/test-doubles';
+import { ObjectStoragePort } from '../files/domain/ports/object-storage.port';
 import { RequestContextMiddleware } from '../../shared/context/request-context.middleware';
 import { HttpExceptionFilter } from '../../shared/http/http-exception.filter';
 import { OutboxSettings } from '../../shared/outbox/infrastructure/outbox-settings';
@@ -121,6 +120,8 @@ class AuthStubModule {}
 /** Stands in for FilesModule (object storage, queues): the flow does not issue or transcribe files. */
 @Module({
     providers: [
+        // Task attachments go to object storage; in memory here.
+        { provide: ObjectStoragePort, useValue: new InMemoryObjectStorage() },
         {
             provide: GetFileUseCase,
             useValue: { execute: () => Promise.reject(new Error('not used in this flow')) },
@@ -147,6 +148,7 @@ class AuthStubModule {}
         },
     ],
     exports: [
+        ObjectStoragePort,
         GetFileUseCase,
         StoreGeneratedFileUseCase,
         OpenFileForProcessingUseCase,
@@ -221,7 +223,6 @@ describe.skipIf(adminUrl === undefined)('telegram flow (modules wired end to end
     let redis: Redis | null = null;
     let stub: BotApiStub;
     let base: string;
-    let storageDir: string;
     let anna: TelegramUser;
     let sends: StubSend[] = [];
     let sendMessageReply: () => BotApiStubReply = sentOk;
@@ -372,7 +373,6 @@ describe.skipIf(adminUrl === undefined)('telegram flow (modules wired end to end
         await admin.query(`CREATE DATABASE ${databaseName}`);
         await admin.end();
         const databaseUrl = withDatabase(adminUrl, databaseName);
-        storageDir = await mkdtemp(join(tmpdir(), 'telegram-flow-'));
         const redisOptions = testRedisOptions();
         const moduleRef = await Test.createTestingModule({
             imports: [
@@ -388,7 +388,6 @@ describe.skipIf(adminUrl === undefined)('telegram flow (modules wired end to end
                             REDIS_PORT: redisOptions.port,
                             REDIS_PASSWORD: redisOptions.password,
                             REDIS_DB: 0,
-                            TASKS_STORAGE_DIR: storageDir,
                             TASKS_MAX_FILE_SIZE_MB: 1,
                             TASKS_MAX_FILES_PER_TASK: 2,
                             OUTBOX_POLL_INTERVAL_MS: 100,
@@ -475,7 +474,6 @@ describe.skipIf(adminUrl === undefined)('telegram flow (modules wired end to end
         await app.close();
         await client.end();
         await stub.stop();
-        await rm(storageDir, { recursive: true, force: true });
         await disconnectTestRedis(
             redis,
             updateIds.map((updateId) => `telegram:update:${String(updateId)}`),

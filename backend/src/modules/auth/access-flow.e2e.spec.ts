@@ -3,11 +3,10 @@ import { Global, Module, type INestApplication } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { APP_FILTER, APP_GUARD } from '@nestjs/core';
 import { Test } from '@nestjs/testing';
-import { mkdtemp, rm } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 import { PinoLogger } from 'nestjs-pino';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { InMemoryObjectStorage } from '../files/application/test-doubles';
+import { ObjectStoragePort } from '../files/domain/ports/object-storage.port';
 import { PostgresModule } from '../../database/postgres/postgres.module';
 import { InMemoryTransactionRunner } from '../../database/postgres/testing/in-memory-transaction-runner';
 import { TransactionRunnerPort } from '../../database/postgres/transaction-runner.port';
@@ -125,10 +124,12 @@ class LoggerStubModule {}
 
 @Module({
     providers: [
+        // Task attachments go to object storage; in memory here.
+        { provide: ObjectStoragePort, useValue: new InMemoryObjectStorage() },
         { provide: StoreGeneratedFileUseCase, useValue: {} },
         { provide: GetFileUseCase, useValue: {} },
     ],
-    exports: [StoreGeneratedFileUseCase, GetFileUseCase],
+    exports: [ObjectStoragePort, StoreGeneratedFileUseCase, GetFileUseCase],
 })
 class NoFilesModule {}
 
@@ -206,7 +207,6 @@ class AuthStubModule {}
 describe('access flow: role of a department head, tasks over HTTP and through the agent', () => {
     let app: INestApplication;
     let base: string;
-    let storageDir: string;
     let tokens: JwtAccessTokenService;
     const taskRepository = new InMemoryTaskRepository();
     const directory = new FakeUserDirectory(
@@ -277,7 +277,6 @@ describe('access flow: role of a department head, tasks over HTTP and through th
         addUser(ADMIN, [ADMIN_ROLE]);
         for (const id of [HEAD, ANNA, BORIS, VERA]) addUser(id);
 
-        storageDir = await mkdtemp(join(tmpdir(), 'access-e2e-'));
         tokens = new JwtAccessTokenService({
             secret: SECRET,
             ttlSeconds: 900,
@@ -291,7 +290,6 @@ describe('access flow: role of a department head, tasks over HTTP and through th
                     ignoreEnvVars: true,
                     load: [
                         () => ({
-                            TASKS_STORAGE_DIR: storageDir,
                             TASKS_MAX_FILE_SIZE_MB: 1,
                             TASKS_MAX_FILES_PER_TASK: 2,
                             OPENROUTER_API_KEY: 'test-key',
@@ -340,7 +338,6 @@ describe('access flow: role of a department head, tasks over HTTP and through th
 
     afterAll(async () => {
         await app.close();
-        await rm(storageDir, { recursive: true, force: true });
     });
 
     it('shows a plain employee only their own tasks', async () => {

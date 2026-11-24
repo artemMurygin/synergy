@@ -1,6 +1,6 @@
 # Модуль tasks
 
-Задачи и вложения к ним. Слои: `domain` (сущности, порты), `application` (use cases), `infrastructure` (Slonik, диск, JWT), `interface` (HTTP, агент).
+Задачи и вложения к ним. Слои: `domain` (сущности, порты), `application` (use cases), `infrastructure` (Slonik, S3, JWT), `interface` (HTTP, агент).
 
 ## Вложения задач
 
@@ -11,6 +11,19 @@
 | `POST /tasks/:id/attachments/:attachmentId/download-link` | Bearer | подписанная ссылка `{ url, expiresAt }` |
 | `GET /tasks/:id/attachments/:attachmentId/content?token=` | публичный | скачивание по ссылке |
 | `DELETE /tasks/:id/attachments/:attachmentId` | Bearer | удаление вложения и файла |
+
+### Хранение файлов
+
+Содержимое вложений лежит в S3 (локально MinIO из `docker-compose.yml`) — в том же бакете `S3_BUCKET`, что и файлы модуля `files`, под ключом `task-attachments/<storage_key>`; в `task_attachment.storage_key` хранится только UUID. Адаптер `ObjectStorageFileStorage` (порт `FileStorage`) работает через `ObjectStoragePort`, который экспортирует `FilesModule`: клиент S3, создание бакета при старте и потоковая загрузка с лимитом общие. Превышение `TASKS_MAX_FILE_SIZE_MB` даёт `AttachmentTooLargeError`, объекта не остаётся.
+
+Перенос файлов, сохранённых раньше на локальный диск (`./storage/tasks/<xx>/<uuid>`):
+
+```bash
+npm run tasks:attachments-to-s3 -- --dry-run            # что будет перенесено
+npm run tasks:attachments-to-s3 -- [--dir=./storage/tasks]
+```
+
+Скрипт берёт `POSTGRES_URL` и `S3_*` из `.env`, тип содержимого — из `task_attachment`, файлы без строки в базе пропускает, уже лежащие в бакете объекты не перезаписывает (перезапуск безопасен). Локальные файлы не удаляет: каталог удаляют вручную после проверки. Запускать до или сразу после деплоя: пока файл не перенесён, его скачивание отвечает 404.
 
 ### Подписанная ссылка
 

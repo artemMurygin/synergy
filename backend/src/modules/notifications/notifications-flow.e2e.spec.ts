@@ -1,7 +1,4 @@
 import { randomUUID } from 'node:crypto';
-import { mkdtemp, rm } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 import { Module, type INestApplication } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { APP_FILTER, APP_GUARD } from '@nestjs/core';
@@ -12,6 +9,8 @@ import { Client } from 'pg';
 import { io, type Socket as ClientSocket } from 'socket.io-client';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
+import { InMemoryObjectStorage } from '../files/application/test-doubles';
+import { ObjectStoragePort } from '../files/domain/ports/object-storage.port';
 import { RequestContextMiddleware } from '../../shared/context/request-context.middleware';
 import { RealtimeBrokerStatus } from '../../shared/realtime/realtime-broker-status';
 import { HttpExceptionFilter } from '../../shared/http/http-exception.filter';
@@ -86,6 +85,8 @@ class AuthStubModule {}
 /** Stands in for FilesModule (object storage, queues): the flow does not issue documents. */
 @Module({
     providers: [
+        // Task attachments go to object storage; in memory here.
+        { provide: ObjectStoragePort, useValue: new InMemoryObjectStorage() },
         {
             provide: GetFileUseCase,
             useValue: { execute: () => Promise.reject(new Error('not used in this flow')) },
@@ -95,7 +96,7 @@ class AuthStubModule {}
             useValue: { execute: () => Promise.reject(new Error('not used in this flow')) },
         },
     ],
-    exports: [StoreGeneratedFileUseCase, GetFileUseCase],
+    exports: [ObjectStoragePort, StoreGeneratedFileUseCase, GetFileUseCase],
 })
 class NoFilesModule {}
 
@@ -132,7 +133,6 @@ describe.skipIf(adminUrl === undefined)('notifications flow (modules wired end t
     let app: INestApplication;
     let client: Client;
     let base: string;
-    let storageDir: string;
     let anna: string;
     let boris: string;
     const sockets: ClientSocket[] = [];
@@ -200,7 +200,6 @@ describe.skipIf(adminUrl === undefined)('notifications flow (modules wired end t
         await admin.query(`CREATE DATABASE ${databaseName}`);
         await admin.end();
         const databaseUrl = withDatabase(adminUrl, databaseName);
-        storageDir = await mkdtemp(join(tmpdir(), 'notifications-flow-'));
         const moduleRef = await Test.createTestingModule({
             imports: [
                 ConfigModule.forRoot({
@@ -211,7 +210,6 @@ describe.skipIf(adminUrl === undefined)('notifications flow (modules wired end t
                         () => ({
                             NODE_ENV: 'test',
                             POSTGRES_URL: databaseUrl,
-                            TASKS_STORAGE_DIR: storageDir,
                             TASKS_MAX_FILE_SIZE_MB: 1,
                             TASKS_MAX_FILES_PER_TASK: 2,
                             OUTBOX_POLL_INTERVAL_MS: 100,
@@ -253,7 +251,6 @@ describe.skipIf(adminUrl === undefined)('notifications flow (modules wired end t
         for (const socket of sockets) socket.disconnect();
         await app.close();
         await client.end();
-        await rm(storageDir, { recursive: true, force: true });
         const admin = new Client({ connectionString: adminUrl });
         await admin.connect();
         await admin.query(`DROP DATABASE IF EXISTS ${databaseName} WITH (FORCE)`);

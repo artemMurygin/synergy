@@ -46,6 +46,7 @@ export class UploadAttachmentUseCase {
 
         const saved = await this.storage.save(file.stream, {
             maxBytes: this.settings.maxFileSizeBytes,
+            contentType: file.contentType,
         });
         const attachment = TaskAttachment.create({
             id: randomUUID(),

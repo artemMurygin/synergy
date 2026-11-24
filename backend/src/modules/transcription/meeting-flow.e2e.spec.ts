@@ -1,6 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { mkdtemp, readFile, rm } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
+import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import {
     DeleteBucketCommand,
@@ -227,7 +226,6 @@ describe.skipIf(adminUrl === undefined || s3Endpoint === undefined)(
         let client: Client | undefined;
         let redis: Redis | null = null;
         let base: string;
-        let storageDir: string | undefined;
         let model: FakeBuiltModel;
         let releaseTranscription: () => void = () => undefined;
         const transcriptionGate = new Promise<void>((resolve) => {
@@ -382,7 +380,6 @@ describe.skipIf(adminUrl === undefined || s3Endpoint === undefined)(
             await admin.query(`CREATE DATABASE ${databaseName}`);
             await admin.end();
             const databaseUrl = withDatabase(adminUrl, databaseName);
-            storageDir = await mkdtemp(join(tmpdir(), 'meeting-flow-'));
             const redisOptions = testRedisOptions();
             const env = validateEnv({
                 NODE_ENV: 'test',
@@ -393,7 +390,6 @@ describe.skipIf(adminUrl === undefined || s3Endpoint === undefined)(
                 REDIS_PASSWORD: redisOptions.password,
                 REDIS_DB: REDIS_DB,
                 OPENROUTER_API_KEY: 'test-key',
-                TASKS_STORAGE_DIR: storageDir,
                 S3_ENDPOINT: s3Endpoint,
                 S3_ACCESS_KEY: process.env.FILES_TEST_S3_ACCESS_KEY ?? 'minioadmin',
                 S3_SECRET_KEY: process.env.FILES_TEST_S3_SECRET_KEY ?? 'minioadmin',
@@ -453,7 +449,6 @@ describe.skipIf(adminUrl === undefined || s3Endpoint === undefined)(
             releaseTranscription();
             await app?.close();
             await client?.end();
-            if (storageDir !== undefined) await rm(storageDir, { recursive: true, force: true });
             if (redis !== null) {
                 await redis.quit();
                 const queues = new Redis({ ...testRedisOptions(), db: REDIS_DB });

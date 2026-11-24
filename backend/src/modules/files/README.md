@@ -47,6 +47,7 @@
 - `PinFilesUseCase` — закрепить файлы владельца (`{ ownerId, fileIds }`) под `SELECT … FOR UPDATE` в текущей транзакции вызывающего (строки блокируются в порядке id); только документы и изображения;
 - `DeletePinnedFileUseCase` — удалить закреплённый файл владельца по запросу сущности (`{ ownerId, fileId }`): строка `deleted`, событие `file.deleted`; объект из S3 удаляется после коммита транзакции (при откате остаётся);
 - `CreateDownloadLinkForProcessingUseCase` — ссылка на скачивание закреплённого файла по `{ fileId }` без проверки владельца (для сущности, которая сама проверила доступ); 410 для удалённого, 503 без секрета;
+- `ObjectStoragePort` — общий клиент S3 и бакет. Им пользуется модуль `tasks` для вложений задач (ключи `task-attachments/<uuid>`, не пересекаются с `<ownerId>/<id>` этого модуля; очистка `purge-expired-files` их не трогает, она идёт только по строкам `stored_file`);
 - `FindOwnedFilesUseCase` — проверка вложений по списку `fileIds`: все свои и `active`, порядок как во входе; иначе `FileNotFoundError(id)` (чужой или несуществующий) или `FileGoneError(id)` (удалённый).
 
 События пишутся в outbox в одной транзакции со строкой `stored_file`, их регистрирует `contracts/register-file-events.ts`:

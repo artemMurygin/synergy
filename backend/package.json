@@ -16,6 +16,7 @@
     "essay-check:eval": "node --use-env-proxy --import tsx scripts/essay-check-eval/cli.ts",
     "catalog:search-eval": "node --use-env-proxy --import tsx scripts/catalog-search-eval/cli.ts",
     "programs:unified": "node --use-env-proxy --import tsx scripts/programs-unified/cli.ts",
+    "tasks:attachments-to-s3": "node --use-env-proxy --import tsx scripts/task-attachments-to-s3/cli.ts",
     "test": "vitest run",
     "dev:docker": "docker compose up --build --watch",
     "infra:up": "docker compose up -d",

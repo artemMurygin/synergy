@@ -174,7 +174,10 @@ describe('UploadAttachmentUseCase', () => {
 
         expect(storage.files.size).toBe(filesBefore);
         expect(attachments.insertWithinLimit).not.toHaveBeenCalled();
-        expect(storage.save).toHaveBeenCalledWith(expect.anything(), { maxBytes: 1024 });
+        expect(storage.save).toHaveBeenCalledWith(expect.anything(), {
+            maxBytes: 1024,
+            contentType: 'text/plain',
+        });
     });
 
     it('inserts through the atomic limit check with the configured limit', async () => {
