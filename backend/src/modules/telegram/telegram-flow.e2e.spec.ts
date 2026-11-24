@@ -28,6 +28,8 @@ import { FindActiveUserUseCase } from '../auth/application/find-active-user.use-
 import { ListDepartmentsUseCase } from '../auth/application/list-departments.use-case';
 import { ListEmployeesUseCase } from '../auth/application/list-employees.use-case';
 import { AuthModule } from '../auth/auth.module';
+import { ACCESS_SCOPE_RESOLVER } from '../auth/auth.tokens';
+import { OwnerScope } from '../auth/domain/access/owner-scope';
 import { UserRepository } from '../auth/domain/ports/user-repository.port';
 import { AccessTokenService } from '../auth/domain/ports/access-token-service.port';
 import { JwtAccessTokenService } from '../auth/infrastructure/jwt-access-token.service';
@@ -100,12 +102,18 @@ const tokens = new JwtAccessTokenService({
         { provide: ListDepartmentsUseCase, useValue: { execute: () => Promise.resolve([]) } },
         { provide: APP_GUARD, useClass: JwtAuthGuard },
         { provide: APP_GUARD, useClass: PasswordChangeGuard },
+        // Starting employee rights: only own objects.
+        {
+            provide: ACCESS_SCOPE_RESOLVER,
+            useValue: { resolve: (userId: string) => Promise.resolve(OwnerScope.of([userId])) },
+        },
     ],
     exports: [
         AccessTokenService,
         FindActiveUserUseCase,
         ListEmployeesUseCase,
         ListDepartmentsUseCase,
+        ACCESS_SCOPE_RESOLVER,
     ],
 })
 class AuthStubModule {}
@@ -419,6 +427,10 @@ describe.skipIf(adminUrl === undefined)('telegram flow (modules wired end to end
                             VOCAL_AI_REFERENCE_SYNC_CRON: '0 3 * * *',
                             VOCAL_AI_ANALYTICS_STATEMENT_TIMEOUT_MS: 5000,
                             VOCAL_AI_TOOL_RESPONSE_MAX_CHARS: 12000,
+                            // AgentFilesModule reads these at wiring time (no env.schema defaults here).
+                            AGENT_WORKSPACE_MAX_MB: 100,
+                            AGENT_WORKSPACE_MAX_FILES: 20,
+                            VISION_MAX_SIDE_PX: 2000,
                         }),
                     ],
                 }),
@@ -525,7 +537,7 @@ describe.skipIf(adminUrl === undefined)('telegram flow (modules wired end to end
         expect(await waitForTelegramDelivery(taskId)).toBe('done');
         await pause(QUIET_PERIOD_MS);
         expect(sendsTo(boris).map(({ text }) => text)).toEqual([
-            `<b>${delivered.notification.title}</b>\n${delivered.notification.body}`,
+            `📌 <b>${delivered.notification.title}</b>\n\n${delivered.notification.body}`,
         ]);
         expect(delivered.notification.body).toBe(`От ${anna.login}: Подготовить КП`);
     });
