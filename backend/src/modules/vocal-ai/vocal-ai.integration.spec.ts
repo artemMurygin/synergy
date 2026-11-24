@@ -1,4 +1,4 @@
-import { createVocalAiSettings } from './infrastructure/config/vocal-ai-settings.test-support';
+import { VOCAL_AI_CONFIG } from './vocal-ai.config';
 import { randomUUID } from 'node:crypto';
 import { PinoLogger } from 'nestjs-pino';
 import { Client } from 'pg';
@@ -360,7 +360,7 @@ describe.skipIf(adminUrl === undefined)('vocal-ai module integration', () => {
             referenceRepository,
             syncReferenceData,
             queue,
-            createVocalAiSettings(),
+            VOCAL_AI_CONFIG.base.detailSweepBatch,
             logger,
         );
         const fetchCallDetail = new FetchCallDetailUseCase(gateway, callRepository, logger);

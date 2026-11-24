@@ -18,7 +18,10 @@ import { GetCallSectionsUseCase } from './application/analytics/get-call-section
 import { LookupReferenceUseCase } from './application/analytics/lookup-reference.use-case';
 import { SearchCallsUseCase } from './application/analytics/search-calls.use-case';
 import { FetchCallDetailUseCase } from './application/use-cases/fetch-call-detail.use-case';
-import { SyncProjectCallsUseCase } from './application/use-cases/sync-project-calls.use-case';
+import {
+    SyncProjectCallsUseCase,
+    VOCAL_AI_DETAIL_SWEEP_BATCH,
+} from './application/use-cases/sync-project-calls.use-case';
 import { SyncReferenceDataUseCase } from './application/use-cases/sync-reference-data.use-case';
 import {
     CALL_ANALYTICS_QUERY_PORT,
@@ -129,6 +132,11 @@ function createVocalAiHttpClient(baseUrl: string): VocalAiHttpClient {
                     maxAttempts: settings.syncAttempts,
                     backoffMs: settings.syncBackoffMs,
                 }),
+        },
+        {
+            provide: VOCAL_AI_DETAIL_SWEEP_BATCH,
+            inject: [VocalAiSettings],
+            useFactory: ({ detailSweepBatch }: VocalAiSettings): number => detailSweepBatch,
         },
         {
             provide: BACKFILL_PAGE_WINDOW_MS,

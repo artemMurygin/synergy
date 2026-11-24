@@ -1,6 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
-import { VocalAiSettings } from '../../infrastructure/config/vocal-ai-settings';
 import { Call } from '../../domain/entities/call.entity';
 import {
     type CallDetailQueueItem,
@@ -15,6 +14,8 @@ import { toCall } from '../mappers/call-summary-dto.mapper';
 import { collectDetailItems } from '../services/collect-detail-items';
 import { BackfillProjectCallsUseCase } from './backfill-project-calls.use-case';
 import { SyncReferenceDataUseCase } from './sync-reference-data.use-case';
+
+export const VOCAL_AI_DETAIL_SWEEP_BATCH = Symbol('VOCAL_AI_DETAIL_SWEEP_BATCH');
 
 export interface SyncResult {
     syncedCallsCount: number;
@@ -36,7 +37,7 @@ export class SyncProjectCallsUseCase {
         @Inject(SyncReferenceDataUseCase)
         private readonly syncReferenceData: ReferenceDataSyncer,
         private readonly detailQueue: CallDetailQueuePort,
-        private readonly settings: VocalAiSettings,
+        @Inject(VOCAL_AI_DETAIL_SWEEP_BATCH) private readonly sweepBatch: number,
         private readonly logger: PinoLogger,
     ) {
         this.logger.setContext(SyncProjectCallsUseCase.name);
@@ -106,7 +107,7 @@ export class SyncProjectCallsUseCase {
         }
         const pending = await this.callRepository.findPendingDetail(
             projectId,
-            this.settings.detailSweepBatch,
+            this.sweepBatch,
         );
         for (const { callId, version } of pending) {
             if (!items.has(callId)) {

@@ -1,4 +1,4 @@
-import { createVocalAiSettings } from '../../infrastructure/config/vocal-ai-settings.test-support';
+import { VOCAL_AI_CONFIG } from '../../vocal-ai.config';
 import { describe, expect, it, vi } from 'vitest';
 import type { MockInstance } from 'vitest';
 import type { Job } from 'bullmq';
@@ -31,7 +31,7 @@ function createFixture(): Fixture {
         {} as ReferenceRepositoryPort,
         { execute: vi.fn() },
         {} as CallDetailQueuePort,
-        createVocalAiSettings(),
+        VOCAL_AI_CONFIG.base.detailSweepBatch,
         logger,
     );
     const execute = vi.spyOn(syncProjectCalls, 'execute');
