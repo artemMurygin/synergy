@@ -105,10 +105,7 @@ export class SyncProjectCallsUseCase {
         for (const item of await collectDetailItems(this.callRepository, savedCalls)) {
             items.set(item.callId, item);
         }
-        const pending = await this.callRepository.findPendingDetail(
-            projectId,
-            this.sweepBatch,
-        );
+        const pending = await this.callRepository.findPendingDetail(projectId, this.sweepBatch);
         for (const { callId, version } of pending) {
             if (!items.has(callId)) {
                 items.set(callId, { callId, projectId, version });
