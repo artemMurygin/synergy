@@ -182,6 +182,14 @@ export const envSchema = z
         FILES_DOWNLOAD_TOKEN_SECRET: z.string().min(32).optional(),
         FILES_DOWNLOAD_LINK_TTL_SEC: positiveInt(300),
 
+        // Специалист по файлам: vision-модель (нет -> view_image не регистрируется), рабочая папка запуска
+        VISION_MODEL: z.string().min(1).optional(),
+        VISION_MAX_SIDE_PX: positiveInt(2000),
+        // Корень рабочих папок запусков; по умолчанию os.tmpdir() (решается в agent-files.config)
+        AGENT_WORKSPACE_ROOT: z.string().min(1).optional(),
+        AGENT_WORKSPACE_MAX_MB: positiveInt(100),
+        AGENT_WORKSPACE_MAX_FILES: positiveInt(20),
+
         // Расшифровка встреч целым файлом: OpenRouter STT (ключ OPENROUTER_API_KEY)
         MEETING_TRANSCRIPTION_MODEL: z.string().min(1).default('elevenlabs/scribe-v2'),
         // Таймаут одного HTTP-запроса на всю запись (240 с, не больше 290 с); не больше дедлайна job'а

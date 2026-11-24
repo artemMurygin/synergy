@@ -68,6 +68,7 @@ HTTP-клиент определяется только заголовком `X-
 
 - `assistant` импортирует `SheetsQaModule`, `TasksModule` и `TranscriptionModule` и собирает их возможности в профили; эти модули про `assistant` не знают и зависят только от `shared/agent-capability`.
 - `assistant → files`: проверка вложений (`FindOwnedFilesUseCase`).
+- `assistant → agent-files`: подагент «специалист по файлам» (`FILES_AGENT_CAPABILITY`, режим `fork`) подключается в профиль «приложение» через `AgentProfileFactory`; в Telegram-профиль не входит. Оркестратор направляет к нему сообщения с изображениями и xlsx/docx, сборку таблиц и документов. Без `VISION_MODEL` специалист работает без `view_image`. `AgentRunner` вызывает `ctx.finish()` в `finally` (очистка рабочей папки). Подробности и переменные `VISION_MODEL`, `VISION_MAX_SIDE_PX`, `AGENT_WORKSPACE_*` — `agent-files/README.md`.
 - Сообщение в чат о расшифровке идёт через отдельный `MeetingChatModule` (`transcription/meeting`), который импортирует и `TranscriptionModule`, и `AssistantModule`: так нет цикла `assistant ↔ transcription`.
 - `telegram` зависит от `assistant` через адаптер; обратной зависимости нет.
 

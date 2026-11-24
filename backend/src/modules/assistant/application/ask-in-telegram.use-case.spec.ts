@@ -13,6 +13,7 @@ import {
     TELEGRAM_CANCELLED_MESSAGE,
     TELEGRAM_FAILED_MESSAGE,
     TELEGRAM_TOO_LONG_MESSAGE,
+    stripRolePrefix,
 } from './ask-in-telegram.use-case';
 
 const OWNER = 'user-1';
@@ -270,5 +271,15 @@ describe('AskInTelegramUseCase', () => {
         expect(s.findOwned).not.toHaveBeenCalled();
         const [, , scope] = s.stream.mock.calls[0];
         expect(scope.client).toBe('telegram');
+    });
+});
+
+describe('stripRolePrefix', () => {
+    it.each([
+        ['model: Вот карточка', 'Вот карточка'],
+        ['Assistant:  Готово', 'Готово'],
+        ['Готово, model: x', 'Готово, model: x'],
+    ])('turns %j into %j', (answer, expected) => {
+        expect(stripRolePrefix(answer)).toBe(expected);
     });
 });

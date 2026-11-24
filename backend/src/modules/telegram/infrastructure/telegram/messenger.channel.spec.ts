@@ -95,7 +95,7 @@ describe('notificationMessage', () => {
         expect(
             notificationMessage(requestNotification('req-1'), 'https://portal.example.com'),
         ).toBe(
-            '<b>Новый комментарий</b>\nanna: Привет\n<a href="https://portal.example.com/requests/req-1">Открыть заявку</a>',
+            '📌 <b>Новый комментарий</b>\n\nanna: Привет\n\n🔗 <a href="https://portal.example.com/requests/req-1">Открыть заявку</a>',
         );
     });
 
@@ -107,7 +107,7 @@ describe('notificationMessage', () => {
 
     it('keeps the message unchanged without a portal url', () => {
         expect(notificationMessage(requestNotification('req-1'), null)).toBe(
-            '<b>Новый комментарий</b>\nanna: Привет',
+            '📌 <b>Новый комментарий</b>\n\nanna: Привет',
         );
     });
 
@@ -118,7 +118,7 @@ describe('notificationMessage', () => {
             { type: 'bug', id: 'bug-1' },
         );
         expect(notificationMessage(notification, 'https://portal.example.com')).toBe(
-            '<b>Статус изменён</b>\nВ работе\n<a href="https://portal.example.com/bugs/bug-1">Открыть обращение</a>',
+            '📌 <b>Статус изменён</b>\n\nВ работе\n\n🔗 <a href="https://portal.example.com/bugs/bug-1">Открыть обращение</a>',
         );
     });
 
@@ -139,7 +139,7 @@ describe('notificationMessage', () => {
             { title: 'T', body: 'B' },
             { type: 'bug', id: 'bug-1' },
         );
-        expect(notificationMessage(notification, null)).toBe('<b>T</b>\nB');
+        expect(notificationMessage(notification, null)).toBe('📌 <b>T</b>\n\nB');
     });
 
     it('has no link and no comment for an employee target', () => {
@@ -153,7 +153,7 @@ describe('notificationMessage', () => {
         );
         const message = notificationMessage(notification, 'https://portal.example.com');
         expect(message).toBe(
-            '<b>Запрос на сброс пароля</b>\nАнна Иванова (anna) просит сбросить пароль. Откройте карточку сотрудника в портале',
+            '📌 <b>Запрос на сброс пароля</b>\n\nАнна Иванова (anna) просит сбросить пароль. Откройте карточку сотрудника в портале',
         );
         expect(message).not.toContain('Открыть');
         expect(message).not.toContain('<a ');
@@ -167,7 +167,7 @@ describe('notificationMessage', () => {
                 { type, id: 'x-1' },
             );
             expect(notificationMessage(notification, 'https://portal.example.com')).toBe(
-                '<b>T</b>\nB',
+                '📌 <b>T</b>\n\nB',
             );
         }
     });
@@ -260,7 +260,7 @@ describe('MessengerChannel', () => {
             expect(stub.requestsOf('sendMessage').map(({ body }) => body)).toEqual([
                 {
                     chat_id: '777',
-                    text: '<b>Вам назначена задача</b>\nanna назначила вас ответственным: Подготовить КП',
+                    text: '📌 <b>Вам назначена задача</b>\n\nanna назначила вас ответственным: Подготовить КП',
                     parse_mode: 'HTML',
                 },
             ]);
@@ -295,7 +295,7 @@ describe('MessengerChannel', () => {
             expect(stub.requestsOf('sendMessage').map(({ body }) => body)).toEqual([
                 {
                     chat_id: '777',
-                    text: '<b>T</b>\nB\n<a href="https://portal.example.com/requests/r-1">Открыть заявку</a>',
+                    text: '📌 <b>T</b>\n\nB\n\n🔗 <a href="https://portal.example.com/requests/r-1">Открыть заявку</a>',
                     parse_mode: 'HTML',
                 },
             ]);
@@ -310,7 +310,7 @@ describe('MessengerChannel', () => {
             );
 
             expect(stub.requestsOf('sendMessage')[0]?.body).toMatchObject({
-                text: '<b>Задача &lt;b&gt; &amp; Co</b>\nТело &lt;i&gt;',
+                text: '📌 <b>Задача &lt;b&gt; &amp; Co</b>\n\nТело &lt;i&gt;',
             });
         });
 

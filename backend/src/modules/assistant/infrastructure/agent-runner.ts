@@ -66,6 +66,33 @@ export class AgentRunner extends AgentRunnerPort {
         signal: AbortSignal,
         scope: AgentRunScope,
     ): AsyncGenerator<AgentEvent> {
+        const attachments = RunAttachments.create();
+        const ctx = AgentRunContext.create({
+            userId: scope.userId,
+            threadId: input.threadId,
+            attachments,
+            onFinishError: (err) => {
+                this.options.logger.error(
+                    { err, threadId: input.threadId, userId: scope.userId },
+                    'Agent run cleanup failed',
+                );
+            },
+        });
+        try {
+            yield* this.run(input, signal, scope, ctx, attachments);
+        } finally {
+            // Success, failure, cancellation or a consumer that stopped reading: always clean up.
+            await ctx.finish();
+        }
+    }
+
+    private async *run(
+        input: RunInput,
+        signal: AbortSignal,
+        scope: AgentRunScope,
+        ctx: AgentRunContext,
+        attachments: RunAttachments,
+    ): AsyncGenerator<AgentEvent> {
         const { options } = this;
         const timeoutSignal = AbortSignal.timeout(options.timeoutMs);
         const mapper = new StreamEventMapper();
@@ -74,7 +101,6 @@ export class AgentRunner extends AgentRunnerPort {
 
         // Files issued by tools are streamed right after the event that produced them; the list
         // reaches run-finished only on success, so a failed or cancelled run attaches nothing.
-        const attachments = RunAttachments.create();
         const pending: AttachmentRef[] = [];
         const unsubscribe = attachments.subscribe((file) => pending.push(file));
         const drain = function* (): Generator<AgentEvent> {
@@ -85,11 +111,6 @@ export class AgentRunner extends AgentRunnerPort {
         };
 
         try {
-            const ctx = AgentRunContext.create({
-                userId: scope.userId,
-                threadId: input.threadId,
-                attachments,
-            });
             // Built per run: capabilities capture the run context, so no state is shared between runs.
             const agent = asStreamingAgent(options.agents.build(scope.client, ctx));
             const events = agent.streamEvents(

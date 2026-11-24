@@ -60,6 +60,7 @@ describe.skipIf(adminUrl === undefined)('AgentProfileFactory.appendAssistantMess
             tasks: capability('tasks'),
             meetings: capability('meetings'),
             vocalAi: capability('vocal-ai'),
+            files: capability('files'),
             orchestratorModel: model,
             checkpointer: saver,
         });

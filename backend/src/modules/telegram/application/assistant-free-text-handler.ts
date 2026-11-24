@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { AskInTelegramUseCase } from '../../assistant/application/ask-in-telegram.use-case';
 import type { LinkedBotSender } from '../domain/bot-sender';
-import { escapeHtml } from './bot-replies';
+import { markdownToTelegramHtml } from './markdown-to-telegram-html';
 import { FreeTextHandlerPort } from './ports/free-text-handler.port';
 import { splitTelegramMessage } from './split-telegram-message';
 
@@ -14,6 +14,6 @@ export class AssistantFreeTextHandler extends FreeTextHandlerPort {
 
     async handle(sender: LinkedBotSender, text: string, cancel?: AbortSignal): Promise<string[]> {
         const answer = await this.ask.execute(sender.userId, text, cancel);
-        return splitTelegramMessage(escapeHtml(answer));
+        return splitTelegramMessage(markdownToTelegramHtml(answer));
     }
 }

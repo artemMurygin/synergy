@@ -17,11 +17,15 @@ describe('AttachmentRef', () => {
         expect(Object.isFrozen(ref)).toBe(true);
     });
 
+    it('accepts the image kind', () => {
+        expect(AttachmentRef.of({ ...props, kind: 'image' }).kind).toBe('image');
+    });
+
     it.each([
         ['an empty file id', { fileId: ' ' }],
         ['an empty name', { name: '' }],
         ['an empty media type', { mediaType: '' }],
-        ['an unknown kind', { kind: 'image' }],
+        ['an unknown kind', { kind: 'video' }],
         ['a negative size', { sizeBytes: -1 }],
         ['a fractional size', { sizeBytes: 1.5 }],
     ])('rejects %s', (_name, override) => {
