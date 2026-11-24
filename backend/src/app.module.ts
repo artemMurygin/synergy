@@ -5,7 +5,6 @@ import { HttpExceptionFilter } from './shared/http/http-exception.filter';
 import { AppConfigModule } from './shared/config/app-config.module';
 import { AppLoggerModule } from './shared/logger/app-logger.module';
 import { MetricsModule } from './shared/metrics/metrics.module';
-import { MssqlModule } from './database/mssql/mssql.module';
 import { HealthModule } from './shared/health/health.module';
 import { OutboxModule } from './shared/outbox/outbox.module';
 import { QueueRootModule } from './shared/queue/queue-root.module';
@@ -26,7 +25,6 @@ import { EssayCheckModule } from './modules/essay-check/essay-check.module';
     imports: [
         AppConfigModule,
         AppLoggerModule,
-        MssqlModule,
         MetricsModule,
         HealthModule,
         OutboxModule,

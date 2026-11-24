@@ -30,7 +30,6 @@ export const envSchema = z
         LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace']).default('info'),
 
         POSTGRES_URL: z.string().min(1),
-        MSSQL_URL: z.string().min(1),
 
         REDIS_HOST: z.string().default('localhost'),
         REDIS_PORT: z.coerce.number().int().default(6379),

@@ -3,7 +3,6 @@ import { validateEnv } from './env.schema';
 
 const REQUIRED_ENV = {
     POSTGRES_URL: 'postgresql://audit:audit@localhost:5432/audit_agent',
-    MSSQL_URL: 'sqlserver://localhost:1433;database=master',
     JWT_SECRET: 'test-secret-test-secret-test-secret-123',
 };
 

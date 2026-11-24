@@ -387,7 +387,6 @@ describe.skipIf(adminUrl === undefined || s3Endpoint === undefined)(
             const env = validateEnv({
                 NODE_ENV: 'test',
                 POSTGRES_URL: databaseUrl,
-                MSSQL_URL: 'mssql://unused',
                 JWT_SECRET: SECRET,
                 REDIS_HOST: redisOptions.host,
                 REDIS_PORT: redisOptions.port,

@@ -6,7 +6,7 @@
 
 | Папка | Что это | Стек | Подробности |
 |---|---|---|---|
-| `backend/` | NestJS API (пакет `audit-agent`): модули агентов, auth, portal, tasks, files, notifications | NestJS, Slonik (PostgreSQL), Prisma (MSSQL), BullMQ, Redis, LangChain | `backend/CLAUDE.md` |
+| `backend/` | NestJS API (пакет `audit-agent`): модули агентов, auth, portal, tasks, files, notifications | NestJS, Slonik (PostgreSQL), BullMQ, Redis, LangChain | `backend/CLAUDE.md` |
 | `portal/` | Веб-портал (Vite SPA) | React, React Router, TanStack Query, Zustand, Zod, Tailwind 4 | `portal/CLAUDE.md` |
 | `ui-kit/` | Общий UI Kit `@synergy/ui-kit` (поставка исходниками) для CC и MH | React, Tailwind 4, radix-ui, assistant-ui | `ui-kit/CLAUDE.md` |
 | `control-center/` | Десктоп-клиент | Electron (electron-vite), React, assistant-ui | `control-center/CLAUDE.md` |

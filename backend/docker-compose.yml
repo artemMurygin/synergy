@@ -19,7 +19,6 @@ services:
     develop:
       watch:
         - { action: sync, path: ./src, target: /app/src }
-        - { action: sync, path: ./prisma, target: /app/prisma }
         - { action: sync+restart, path: ./nest-cli.json, target: /app/nest-cli.json }
         - { action: rebuild, path: ./package.json }
 
@@ -35,17 +34,6 @@ services:
       test: ["CMD-SHELL", "pg_isready -U audit -d audit_agent"]
       interval: 3s
       retries: 20
-
-  # Внешняя БД пока недоступна: запускается только с `--profile mssql`
-  mssql:
-    profiles: [mssql]
-    image: mcr.microsoft.com/mssql/server:2022-latest
-    platform: linux/amd64
-    environment:
-      ACCEPT_EULA: "Y"
-      MSSQL_SA_PASSWORD: Audit_Agent1
-    ports: ["1433:1433"]
-    volumes: [mssqldata:/var/opt/mssql]
 
   redis:
     image: redis:7-alpine
@@ -107,7 +95,6 @@ services:
 
 volumes:
   pgdata_paradedb:
-  mssqldata:
   redisdata:
   miniodata:
   grafanadata:

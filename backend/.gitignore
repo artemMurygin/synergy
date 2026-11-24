@@ -28,9 +28,6 @@ npm-debug.log*
 #AI
 .cludeignore
 
-# Prisma generated
-backend/prisma/generated/
-
 # Playwright MCP debug artifacts
 .playwright-mcp/
 

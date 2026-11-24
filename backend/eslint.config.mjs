@@ -9,7 +9,6 @@ export default tseslint.config(
         ignores: [
             'dist/**',
             'node_modules/**',
-            'src/database/mssql/generated/**',
             'src/modules/transcription/bench/transcribe-bench.mjs',
             'eslint.config.mjs',
         ],

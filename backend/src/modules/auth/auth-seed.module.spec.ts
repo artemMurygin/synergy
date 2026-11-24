@@ -7,7 +7,6 @@ import { AUTH_REDIS } from './auth.tokens';
 
 const env: Record<string, string> = {
     POSTGRES_URL: 'postgresql://user:pass@127.0.0.1:1/none',
-    MSSQL_URL: 'sqlserver://127.0.0.1:1;database=none',
     JWT_SECRET: 's'.repeat(40),
     LOKI_URL: '',
     NODE_ENV: 'test',

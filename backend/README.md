@@ -1,13 +1,11 @@
 # audit-agent
 
-NestJS + BullMQ/Redis + Zod + LangChain. Основная БД — PostgreSQL через Slonik, внешняя БД — MSSQL через Prisma. Наблюдаемость: Prometheus, Loki, Grafana.
+NestJS + BullMQ/Redis + Zod + LangChain. БД — PostgreSQL через Slonik. Наблюдаемость: Prometheus, Loki, Grafana.
 
 ## Быстрый старт
 ```bash
 cp .env.example .env
-npm run infra:up          # postgres, mssql, redis, prometheus, loki, promtail, grafana
-npm run prisma:pull       # интроспекция MSSQL в prisma/schema.prisma
-npm run prisma:generate
+npm run infra:up          # postgres, redis, prometheus, loki, promtail, grafana
 npm run start:dev
 ```
 
@@ -163,6 +161,6 @@ npm run seed:portal
 - Задачи аудита не хранятся после завершения (`removeOnComplete`/`removeOnFail`), версии дедуплицируются по `deal_audit(deal_id, deal_updated_at)`.
 
 ## Структура
-- `src/database` — подключения к БД: `postgres` (Slonik-пул и мигратор `db/migrations/*.sql`, применяются при старте), `mssql` (Prisma-клиент, adapter `mssql`, `generated/`)
+- `src/database` — подключение к БД: `postgres` (Slonik-пул и мигратор `db/migrations/*.sql`, применяются при старте)
 - `src/shared` — сквозное: `config` (валидация env через Zod), `logger` (pino → stdout, + Loki при `LOKI_URL`), `metrics` (`/metrics`), `health` (`/health`), `http` (Zod-пайп и OpenAPI-хелпер)
 - `src/modules/audit-agent` — модуль аудита сделок: `domain` (сущности, value objects, порты `*Port`), `application` (use case'ы), `infrastructure` (CRM, Postgres, BullMQ, Redis, Telegram, агент на `createAgent` из `langchain`), `interface/queue` (BullMQ-процессоры)

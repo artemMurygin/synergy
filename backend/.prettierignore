@@ -1,5 +1,4 @@
 node_modules
 dist
-src/database/mssql/generated
 package-lock.json
 tsconfig.build.tsbuildinfo
