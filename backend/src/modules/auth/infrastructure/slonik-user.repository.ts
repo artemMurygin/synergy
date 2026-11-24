@@ -81,7 +81,7 @@ export class SlonikUserRepository extends UserRepository {
 
     async save(user: User): Promise<void> {
         try {
-            await this.tx.executor().query(sql.unsafe`
+            const isInserted = await this.tx.executor().oneFirst(sql.unsafe`
                 INSERT INTO auth_users
                     (id, login, password_hash, must_change_password, is_active, created_at, password_changed_at)
                 VALUES (${user.id}, ${user.login.value}, ${user.passwordHash.value},
@@ -92,8 +92,9 @@ export class SlonikUserRepository extends UserRepository {
                     password_hash = EXCLUDED.password_hash,
                     must_change_password = EXCLUDED.must_change_password,
                     is_active = EXCLUDED.is_active,
-                    password_changed_at = EXCLUDED.password_changed_at`);
-            await this.replaceRoleIds(user.id, user.roleIds);
+                    password_changed_at = EXCLUDED.password_changed_at
+                RETURNING (xmax = 0) AS is_inserted`);
+            if (isInserted === true) await this.replaceRoleIds(user.id, user.roleIds);
         } catch (error) {
             if (
                 error instanceof UniqueIntegrityConstraintViolationError &&

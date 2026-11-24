@@ -194,6 +194,14 @@ export const permissionGrantSchema = z.object({
 })
 export type PermissionGrant = z.infer<typeof permissionGrantSchema>
 
+/** The catalog grows on the backend: grants this build does not know are dropped instead of breaking /auth/me. */
+const knownGrantsSchema = z.array(z.unknown()).transform((items) =>
+  items.flatMap((item) => {
+    const parsed = permissionGrantSchema.safeParse(item)
+    return parsed.success ? [parsed.data] : []
+  })
+)
+
 export const profileSchema = z.object({
   id: z.string(),
   login: z.string(),
@@ -206,6 +214,6 @@ export const profileSchema = z.object({
   position: z.string().nullable(),
   department: z.object({ id: z.string(), name: z.string() }).nullable(),
   /** Effective permissions at the moment of the request; only for hiding actions, the backend decides. */
-  permissions: z.array(permissionGrantSchema).optional()
+  permissions: knownGrantsSchema.optional()
 })
 export type Profile = z.infer<typeof profileSchema>

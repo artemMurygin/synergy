@@ -1,6 +1,8 @@
+import { useQuery } from '@tanstack/react-query'
 import { useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { EmployeeForm, TemporaryPasswordDialog, employeeFormErrors, useCreateEmployee, type CreatedEmployee } from '@/features/employees'
+import { rolesListQuery } from '@/features/roles'
 import { BackIcon, PageHeading } from './admin-ui'
 import { useDepartments } from './use-departments'
 
@@ -8,6 +10,7 @@ export function EmployeeCreatePage() {
   const navigate = useNavigate()
   const departments = useDepartments()
   const create = useCreateEmployee()
+  const rolesList = useQuery(rolesListQuery())
   // the one-time answer lives only here, until the administrator closes the window
   const [created, setCreated] = useState<CreatedEmployee | null>(null)
 
@@ -26,6 +29,7 @@ export function EmployeeCreatePage() {
       <EmployeeForm
         mode="create"
         departments={departments.data ?? []}
+        roles={rolesList.data ?? []}
         fieldErrors={fieldErrors}
         pending={create.isPending}
         onCancel={() => void navigate('/admin/employees')}

@@ -9,7 +9,7 @@ export const employeeFixture = {
   position: 'Бухгалтер',
   email: 'ivanov@example.com',
   scrmEmployeeId: 'scrm-1',
-  roles: ['developer' as const],
+  roles: [{ id: 'role-dev', name: 'Разработчик' }],
   isActive: true
 }
 
@@ -23,7 +23,10 @@ export const adminEmployeeFixture = {
   fullName: 'Котова Анна Сергеевна',
   department: { id: 'd2', name: 'Администрация' },
   position: 'Руководитель портала',
-  roles: ['admin' as const, 'developer' as const]
+  roles: [
+    { id: '00000000-0000-4000-8000-000000000001', name: 'Администратор' },
+    { id: 'role-dev', name: 'Разработчик' }
+  ]
 }
 
 export const plainEmployeeFixture = {

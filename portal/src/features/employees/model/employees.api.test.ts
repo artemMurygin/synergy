@@ -27,7 +27,7 @@ describe('employeeSchema', () => {
     expect(employeeSchema.parse(bare).department).toBeNull()
   })
 
-  it('rejects an unknown role', () => {
+  it('rejects a role without id and name', () => {
     expect(employeeSchema.safeParse({ ...employeeFixture, roles: ['boss'] }).success).toBe(false)
   })
 })
@@ -69,7 +69,7 @@ describe('employees.api', () => {
 
   it('createEmployee posts the profile and returns the employee with the temporary password', async () => {
     const { calls } = stubFetch(() => json({ employee: employeeFixture, temporaryPassword: 'Tmp-pass-1' }, 201))
-    const input = { login: 'ivanov', lastName: 'Иванов', firstName: 'Иван', roles: ['developer' as const] }
+    const input = { login: 'ivanov', lastName: 'Иванов', firstName: 'Иван', roleIds: ['role-dev'] }
     const result = await createEmployee(input)
     expect(calls[0]).toMatchObject({ method: 'POST', path: '/admin/employees', body: input })
     expect(result.temporaryPassword).toBe('Tmp-pass-1')
@@ -88,10 +88,10 @@ describe('employees.api', () => {
   })
 
   it('replaceEmployeeRoles puts the full set', async () => {
-    const { calls } = stubFetch(() => json({ ...employeeFixture, roles: ['admin'] }))
-    const result = await replaceEmployeeRoles('e1', ['admin'])
-    expect(calls[0]).toMatchObject({ method: 'PUT', path: '/admin/employees/e1/roles', body: { roles: ['admin'] } })
-    expect(result.roles).toEqual(['admin'])
+    const { calls } = stubFetch(() => json({ ...employeeFixture, roles: [{ id: 'r-admin', name: 'Администратор' }] }))
+    const result = await replaceEmployeeRoles('e1', ['r-admin'])
+    expect(calls[0]).toMatchObject({ method: 'PUT', path: '/admin/employees/e1/roles', body: { roleIds: ['r-admin'] } })
+    expect(result.roles).toEqual([{ id: 'r-admin', name: 'Администратор' }])
   })
 
   it('dismissEmployee and restoreEmployee post to their endpoints', async () => {

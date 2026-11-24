@@ -238,8 +238,8 @@ describe('auth api', () => {
     expect(useSessionStore.getState().profile?.permissions).toEqual([{ permission: 'tasks.read', scope: 'own' }])
   })
 
-  it('rejects an unknown permission in /auth/me', async () => {
-    stubFetch(() => json({ ...profile, permissions: [{ permission: 'tasks.fly', scope: 'all' }] }))
-    await expect(fetchProfile()).rejects.toMatchObject({ kind: 'unexpected' })
+  it('drops a permission unknown to this build instead of failing /auth/me', async () => {
+    stubFetch(() => json({ ...profile, permissions: [{ permission: 'tasks.fly', scope: 'all' }, { permission: 'tasks.create' }] }))
+    expect((await fetchProfile()).permissions).toEqual([{ permission: 'tasks.create' }])
   })
 })

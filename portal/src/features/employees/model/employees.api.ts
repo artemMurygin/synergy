@@ -1,5 +1,4 @@
 import { authorizedRequest } from '@/features/auth'
-import type { Role } from '@/lib/schemas'
 import {
   createdEmployeeSchema,
   employeeSchema,
@@ -47,8 +46,8 @@ export function updateEmployee(id: string, input: UpdateEmployeeInput): Promise<
   return authorizedRequest(path(id), { method: 'PATCH', body: input, schema: employeeSchema })
 }
 
-export function replaceEmployeeRoles(id: string, roles: Role[]): Promise<Employee> {
-  return authorizedRequest(`${path(id)}/roles`, { method: 'PUT', body: { roles }, schema: employeeSchema })
+export function replaceEmployeeRoles(id: string, roleIds: string[]): Promise<Employee> {
+  return authorizedRequest(`${path(id)}/roles`, { method: 'PUT', body: { roleIds }, schema: employeeSchema })
 }
 
 export function dismissEmployee(id: string): Promise<Employee> {

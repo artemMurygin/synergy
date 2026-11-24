@@ -20,6 +20,11 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
+const rolesDictionary = {
+  admin: { id: '00000000-0000-4000-8000-000000000001', name: 'Администратор' },
+  developer: { id: 'role-dev', name: 'Разработчик' }
+}
+
 function renderPage(id = 'e1', state?: unknown) {
   const Wrapper = queryWrapper(createTestClient())
   render(
@@ -39,6 +44,7 @@ function server(initial: Employee, write: (c: FetchCall, state: { current: Emplo
   const state = { current: initial }
   return stubFetch((c) => {
     if (c.path === '/admin/departments') return json([departmentFixture])
+    if (c.path === '/admin/roles') return json([rolesDictionary.admin, rolesDictionary.developer].map((r) => ({ ...r, description: '', system: false, grants: [], employeeCount: 0 })))
     const custom = write(c, state)
     if (custom) return custom
     if (c.path === `/admin/employees/${state.current.id}` && c.method === 'GET') return json(state.current)
@@ -131,8 +137,8 @@ describe('EmployeePage', () => {
     expect(login.value).toBe('ivanov')
     expect(login.readOnly).toBe(true)
     expect((screen.getByLabelText(/^Фамилия/) as HTMLInputElement).value).toBe('Иванов')
+    expect(((await screen.findByRole('checkbox', { name: /Администратор/ })) as HTMLInputElement).checked).toBe(false)
     expect((screen.getByRole('checkbox', { name: /Разработчик/ }) as HTMLInputElement).checked).toBe(true)
-    expect((screen.getByRole('checkbox', { name: /Администратор/ }) as HTMLInputElement).checked).toBe(false)
     expect(screen.queryByRole('button', { name: /удалить/i })).toBeNull()
   })
 
@@ -206,7 +212,7 @@ describe('EmployeePage', () => {
   it('saves the whole set of roles and says the change is not immediate', async () => {
     const { calls } = server(employeeFixture, (c, state) => {
       if (c.method === 'PUT') {
-        state.current = { ...state.current, roles: ['developer', 'admin'] }
+        state.current = { ...state.current, roles: [rolesDictionary.developer, rolesDictionary.admin] }
         return json(state.current)
       }
       return undefined
@@ -214,10 +220,10 @@ describe('EmployeePage', () => {
     renderPage()
     await screen.findByRole('heading', { level: 1, name: 'Иванов Иван Петрович' })
     expect(screen.getByText(/Изменение вступит в силу не сразу/)).toBeTruthy()
-    await userEvent.click(screen.getByRole('checkbox', { name: /Администратор/ }))
+    await userEvent.click(await screen.findByRole('checkbox', { name: /Администратор/ }))
     await userEvent.click(screen.getByRole('button', { name: 'Сохранить роли' }))
     expect(await screen.findByText('Роли сохранены')).toBeTruthy()
-    expect(calls.find((c) => c.method === 'PUT')?.body).toEqual({ roles: ['developer', 'admin'] })
+    expect(calls.find((c) => c.method === 'PUT')?.body).toEqual({ roleIds: ['00000000-0000-4000-8000-000000000001', 'role-dev'] })
   })
 
   it('explains LAST_ADMIN for roles and returns the boxes to the server set', async () => {

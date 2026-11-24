@@ -125,9 +125,23 @@ describe.skipIf(adminUrl === undefined)('Slonik auth repositories', () => {
             expect([...(found?.roleIds ?? [])].sort()).toEqual([ADMIN_ID, DEVELOPER_ID].sort());
             expect([...((await users.findByLogin(user.login))?.roleIds ?? [])]).toHaveLength(2);
 
-            found?.replaceRoleIds([ADMIN_ID]);
-            if (found) await users.save(found);
+            await users.replaceRoleIds(user.id, [ADMIN_ID]);
             expect((await users.findById(user.id))?.roleIds).toEqual([ADMIN_ID]);
+        });
+
+        it('save of an existing user does not overwrite role assignments (no lost update)', async () => {
+            const user = newUser();
+            user.replaceRoleIds([ADMIN_ID]);
+            await users.save(user);
+            const stale = await users.findById(user.id);
+            if (stale === null) throw new Error('user missing');
+            // Параллельная смена ролей админом, закоммиченная после чтения снимка.
+            await users.replaceRoleIds(user.id, []);
+            stale.changePassword(PasswordHash.of('$argon2id$new'), new Date(T0.getTime() + HOUR));
+            await users.save(stale);
+            const found = await users.findById(user.id);
+            expect(found?.roleIds).toEqual([]);
+            expect(found?.passwordHash.value).toBe('$argon2id$new');
         });
 
         it('a new user has no roleIds', async () => {

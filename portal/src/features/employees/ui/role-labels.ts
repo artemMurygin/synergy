@@ -1,7 +1,9 @@
-import type { Role } from '@/lib/schemas'
+/** Fixed id of the system role «Администратор» (seeded by the backend migration). */
+export const ADMIN_ROLE_ID = '00000000-0000-4000-8000-000000000001'
 
-/** Roles are never shown by their code: the portal speaks Russian. */
-export const ROLE_LABEL: Record<Role, string> = { admin: 'Администратор', developer: 'Разработчик' }
-
-/** Canonical order of roles: developer first, as in the forms. */
-export const ROLE_ORDER: readonly Role[] = ['developer', 'admin']
+/** A role from the dictionary that can be assigned to an employee. */
+export interface RoleOption {
+  id: string
+  name: string
+  description?: string
+}

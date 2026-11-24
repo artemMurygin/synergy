@@ -13,11 +13,16 @@ const departments: Department[] = [
   { id: 'd1', name: 'Бухгалтерия', head: null, employeeCount: 2 }
 ]
 
+const roleOptions = [
+  { id: 'role-dev', name: 'Разработчик' },
+  { id: 'role-admin', name: 'Администратор' }
+]
+
 function setupCreate(extra: { fieldErrors?: EmployeeFormErrors; pending?: boolean } = {}) {
   const onSubmit = vi.fn<(input: CreateEmployeeInput) => void>()
   const onCancel = vi.fn()
   const element = (more: { fieldErrors?: EmployeeFormErrors; pending?: boolean } = {}) => (
-    <EmployeeForm mode="create" departments={departments} onSubmit={onSubmit} onCancel={onCancel} {...extra} {...more} />
+    <EmployeeForm mode="create" departments={departments} roles={roleOptions} onSubmit={onSubmit} onCancel={onCancel} {...extra} {...more} />
   )
   const view = render(element())
   return { onSubmit, onCancel, rerender: (more: { fieldErrors?: EmployeeFormErrors; pending?: boolean }) => view.rerender(element(more)) }
@@ -199,7 +204,7 @@ describe('EmployeeForm · create', () => {
     await userEvent.type(field('Фамилия'), ' Иванов ')
     await userEvent.type(field('Имя'), 'Иван')
     await userEvent.click(screen.getByRole('button', { name: 'Создать сотрудника' }))
-    expect(onSubmit).toHaveBeenCalledWith({ login: 'ivanov', lastName: 'Иванов', firstName: 'Иван', roles: [] })
+    expect(onSubmit).toHaveBeenCalledWith({ login: 'ivanov', lastName: 'Иванов', firstName: 'Иван', roleIds: [] })
   })
 
   it('submits every filled field and the chosen roles', async () => {
@@ -222,7 +227,7 @@ describe('EmployeeForm · create', () => {
       position: 'Бухгалтер',
       email: 'ivanov@synergy.ru',
       scrmEmployeeId: 'scrm-7',
-      roles: ['developer', 'admin']
+      roleIds: ['role-dev', 'role-admin']
     })
   })
 

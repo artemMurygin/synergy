@@ -2,7 +2,9 @@ import { useMemo, useState } from 'react'
 import { Link, useLocation, useParams } from 'react-router'
 import { Alert } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
+import { useQuery } from '@tanstack/react-query'
 import { useSession } from '@/features/auth'
+import { rolesListQuery } from '@/features/roles'
 import { PersonAvatar } from '@/components/ui/person-avatar'
 import {
   DismissAction,
@@ -49,6 +51,7 @@ function Card({ employee, created }: { employee: Employee; created: boolean }) {
   const departments = useDepartments()
   const update = useUpdateEmployee(employee.id)
   const roles = useReplaceRoles(employee.id)
+  const rolesList = useQuery(rolesListQuery())
   const dismiss = useDismissEmployee(employee.id)
   const restore = useRestoreEmployee(employee.id)
   // the one-time temporary password lives only here and is dropped when the window closes
@@ -89,7 +92,8 @@ function Card({ employee, created }: { employee: Employee; created: boolean }) {
         />
         <div className="flex flex-col gap-4">
           <RolesEditor
-            roles={employee.roles}
+            value={employee.roles.map((role) => role.id)}
+            roles={rolesList.data ?? employee.roles}
             pending={roles.isPending}
             saved={roles.isSuccess}
             lastAdminError={lastAdmin(roles.error)}
