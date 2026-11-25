@@ -16,6 +16,8 @@ import type { Role } from '../domain/role';
 import { User } from '../domain/user';
 
 export interface ProvisionEmployeeInput {
+    /** Id of the new user (seed); generated when omitted. */
+    userId?: string;
     login: Login;
     name: PersonName;
     departmentId?: string;
@@ -76,7 +78,7 @@ export class ProvisionEmployee {
             passwordHash = input.credentials.passwordHash;
         }
         const user = User.createWithTemporaryPassword({
-            id: randomUUID(),
+            id: input.userId ?? randomUUID(),
             login: input.login,
             passwordHash,
             now: this.clock.now(),

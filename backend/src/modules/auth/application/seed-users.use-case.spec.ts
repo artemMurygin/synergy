@@ -1,4 +1,5 @@
 /* eslint-disable @typescript-eslint/explicit-function-return-type */
+import { createHash } from 'node:crypto';
 import { describe, expect, it, vi } from 'vitest';
 import { Department } from '../domain/department';
 import { DepartmentName } from '../domain/department-name';
@@ -49,7 +50,13 @@ function setup() {
 
 type Setup = ReturnType<typeof setup>;
 
+const uid = (login: string): string => {
+    const hex = createHash('md5').update(login.toLowerCase()).digest('hex');
+    return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-4${hex.slice(13, 16)}-8${hex.slice(17, 20)}-${hex.slice(20, 32)}`;
+};
+
 const person = (login: string, extra: Record<string, unknown> = {}) => ({
+    id: uid(login),
     login,
     lastName: 'Иванов',
     firstName: 'Иван',
@@ -58,8 +65,8 @@ const person = (login: string, extra: Record<string, unknown> = {}) => ({
 
 const fullFile = (): SeedInput => ({
     departments: [
-        { id: 'dev', name: 'Разработка', head: 'ivan' },
-        { id: 'qa', name: 'Тестирование', head: 'anna' },
+        { id: 'dev', name: 'Разработка', head: uid('ivan') },
+        { id: 'qa', name: 'Тестирование', head: uid('anna') },
     ],
     users: [
         person('ivan', {
@@ -77,6 +84,7 @@ function snapshot({ users, profiles, departments }: Setup) {
         users: users.byId.size,
         profiles: profiles.byUserId.size,
         departments: departments.byId.size,
+        managers: profiles.managers.size,
         roles: [...users.roles.values()].flat().length,
         hashes: fakeHasher.hash.mock.calls.length,
     };
@@ -117,7 +125,7 @@ describe('SeedDirectoryUseCase', () => {
             const s = setup();
 
             await s.useCase.execute({
-                departments: [{ id: 'd', name: 'D', head: 'chief' }],
+                departments: [{ id: 'd', name: 'D', head: uid('chief') }],
                 users: [person('chief', { departmentId: 'd' })],
             });
 
@@ -174,16 +182,16 @@ describe('SeedDirectoryUseCase', () => {
     describe('only-new mode', () => {
         async function existing(s: Setup) {
             const user = User.createWithTemporaryPassword({
-                id: 'u-ivan',
+                id: uid('ivan'),
                 login: Login.of('ivan'),
                 passwordHash: PasswordHash.of('hash:admin-set'),
                 now: fakeClock.now(),
             });
             await s.users.save(user);
-            await s.users.replaceRoles('u-ivan', []);
+            await s.users.replaceRoles(uid('ivan'), []);
             await s.profiles.save(
                 EmployeeProfile.create({
-                    userId: 'u-ivan',
+                    userId: uid('ivan'),
                     name: PersonName.of({ lastName: 'Сидоров', firstName: 'Сидор' }),
                     departmentId: 'dev',
                 }),
@@ -220,7 +228,7 @@ describe('SeedDirectoryUseCase', () => {
             await existing(s);
 
             const result = await s.useCase.execute({
-                departments: [{ id: 'dev', name: 'Другое название', head: 'ivan' }],
+                departments: [{ id: 'dev', name: 'Другое название', head: uid('ivan') }],
                 users: [
                     person('ivan', {
                         lastName: 'Новая',
@@ -234,10 +242,10 @@ describe('SeedDirectoryUseCase', () => {
 
             expect(result.users.skipped).toEqual(['ivan']);
             expect(result.users.created.map((u) => u.login)).toEqual(['new-one']);
-            expect(s.users.byId.get('u-ivan')?.passwordHash.value).toBe('hash:admin-set');
-            expect(s.users.roles.get('u-ivan')).toEqual([]);
-            expect(s.profiles.byUserId.get('u-ivan')?.name.lastName).toBe('Сидоров');
-            expect(s.profiles.byUserId.get('u-ivan')?.departmentId).toBe('dev');
+            expect(s.users.byId.get(uid('ivan'))?.passwordHash.value).toBe('hash:admin-set');
+            expect(s.users.roles.get(uid('ivan'))).toEqual([]);
+            expect(s.profiles.byUserId.get(uid('ivan'))?.name.lastName).toBe('Сидоров');
+            expect(s.profiles.byUserId.get(uid('ivan'))?.departmentId).toBe('dev');
             expect(s.departments.byId.get('dev')?.name.value).toBe('Разработка (правка)');
             expect(s.departments.byId.get('dev')?.headUserId).toBeUndefined();
         });
@@ -259,11 +267,11 @@ describe('SeedDirectoryUseCase', () => {
             await existing(s);
 
             await s.useCase.execute({
-                departments: [{ id: 'new', name: 'Новый', head: 'ivan' }],
+                departments: [{ id: 'new', name: 'Новый', head: uid('ivan') }],
                 users: [],
             });
 
-            expect(s.departments.byId.get('new')?.headUserId).toBe('u-ivan');
+            expect(s.departments.byId.get('new')?.headUserId).toBe(uid('ivan'));
         });
 
         it('assigns a new employee to an existing department', async () => {
@@ -294,8 +302,11 @@ describe('SeedDirectoryUseCase', () => {
             const s = setup();
             await expectRejectedWithoutWrites(
                 s,
-                { departments: [{ id: 'd', name: 'D', head: 'nobody' }], users: [person('a')] },
-                /nobody/,
+                {
+                    departments: [{ id: 'd', name: 'D', head: uid('nobody') }],
+                    users: [person('a')],
+                },
+                /unknown head/,
             );
         });
 
@@ -423,7 +434,7 @@ describe('SeedDirectoryUseCase', () => {
             const s = setup();
             const error = await s.useCase
                 .execute({
-                    departments: [{ id: 'd', name: 'D', head: 'nobody' }],
+                    departments: [{ id: 'd', name: 'D', head: uid('nobody') }],
                     users: [person('a', { departmentId: 'ghost' })],
                 })
                 .catch((e: unknown) => e);
@@ -484,6 +495,260 @@ describe('SeedDirectoryUseCase', () => {
             await expect(s.useCase.execute(fullFile())).rejects.toThrow('db down');
             // The error leaves the transaction callback, which is what makes the real runner roll back.
             expect(fakeTx.isInTransaction()).toBe(false);
+        });
+    });
+
+    describe('managers', () => {
+        const id = async (s: Setup, login: string) =>
+            (await s.users.findByLogin(Login.of(login)))?.id;
+
+        it('links new employees to managers from the same file, in any order', async () => {
+            const s = setup();
+
+            await s.useCase.execute({
+                departments: [],
+                users: [
+                    person('worker', { manager: uid('boss') }),
+                    person('boss', { manager: uid('chief') }),
+                    person('chief'),
+                ],
+            });
+
+            expect(s.profiles.managers.get((await id(s, 'worker')) ?? '')).toBe(
+                await id(s, 'boss'),
+            );
+            expect(s.profiles.managers.get((await id(s, 'boss')) ?? '')).toBe(await id(s, 'chief'));
+            expect(s.profiles.managers.has((await id(s, 'chief')) ?? '')).toBe(false);
+        });
+
+        it('links a new employee to an existing active manager', async () => {
+            const s = setup();
+            await s.useCase.execute({ departments: [], users: [person('chief')] });
+
+            await s.useCase.execute({
+                departments: [],
+                users: [person('worker', { manager: uid('chief') })],
+            });
+
+            expect(s.profiles.managers.get((await id(s, 'worker')) ?? '')).toBe(
+                await id(s, 'chief'),
+            );
+        });
+
+        it('leaves the manager of an existing employee untouched', async () => {
+            const s = setup();
+            await s.useCase.execute({
+                departments: [],
+                users: [person('worker'), person('chief')],
+            });
+            s.profiles.setManager.mockClear();
+
+            await s.useCase.execute({
+                departments: [],
+                users: [person('worker', { manager: uid('chief') }), person('chief')],
+            });
+
+            expect(s.profiles.setManager).not.toHaveBeenCalled();
+        });
+
+        it('rejects an unknown manager without writes', async () => {
+            await expectRejectedWithoutWrites(
+                setup(),
+                { departments: [], users: [person('worker', { manager: uid('ghost') })] },
+                /unknown manager/,
+            );
+        });
+
+        it('rejects a dismissed manager without writes', async () => {
+            const s = setup();
+            await s.useCase.execute({ departments: [], users: [person('chief')] });
+            const chief = await s.users.findByLogin(Login.of('chief'));
+            chief?.deactivate();
+            if (chief !== null) await s.users.save(chief);
+
+            await expectRejectedWithoutWrites(
+                s,
+                { departments: [], users: [person('worker', { manager: uid('chief') })] },
+                /is dismissed/,
+            );
+        });
+
+        it('rejects an employee who is his own manager', async () => {
+            await expectRejectedWithoutWrites(
+                setup(),
+                { departments: [], users: [person('self', { manager: uid('self') })] },
+                /own manager/,
+            );
+        });
+
+        it('rejects a manager cycle inside the file', async () => {
+            await expectRejectedWithoutWrites(
+                setup(),
+                {
+                    departments: [],
+                    users: [person('a', { manager: uid('b') }), person('b', { manager: uid('a') })],
+                },
+                /cycle/,
+            );
+        });
+    });
+
+    describe('department tree', () => {
+        it('creates children listed before their parent and stores the parent', async () => {
+            const s = setup();
+
+            const result = await s.useCase.execute({
+                departments: [
+                    { id: 'cc1-op1', name: 'Отдел продаж 1', parent: 'cc1' },
+                    { id: 'cc2-op1', name: 'Отдел продаж 1', parent: 'cc2' },
+                    { id: 'cc1', name: 'Колл-центр 1', parent: 'kd' },
+                    { id: 'cc2', name: 'Колл-центр 2', parent: 'kd' },
+                    { id: 'kd', name: 'Коммерческий департамент' },
+                ],
+                users: [],
+            });
+
+            expect(result.departments.created).toEqual(['cc1-op1', 'cc2-op1', 'cc1', 'cc2', 'kd']);
+            const order = s.departments.save.mock.calls.map(([d]) => d.id);
+            expect(order.indexOf('kd')).toBeLessThan(order.indexOf('cc1'));
+            expect(order.indexOf('cc1')).toBeLessThan(order.indexOf('cc1-op1'));
+            expect(s.departments.byId.get('cc1-op1')?.parentId).toBe('cc1');
+            expect(s.departments.byId.get('kd')?.parentId).toBeUndefined();
+        });
+
+        it('accepts an existing department as the parent', async () => {
+            const s = setup();
+            await s.useCase.execute({ departments: [{ id: 'kd', name: 'КД' }], users: [] });
+
+            await s.useCase.execute({
+                departments: [{ id: 'cc1', name: 'Колл-центр 1', parent: 'kd' }],
+                users: [],
+            });
+
+            expect(s.departments.byId.get('cc1')?.parentId).toBe('kd');
+        });
+
+        it('rejects the same name twice under one parent without writes', async () => {
+            await expectRejectedWithoutWrites(
+                setup(),
+                {
+                    departments: [
+                        { id: 'p', name: 'P' },
+                        { id: 'a', name: 'Отдел 1', parent: 'p' },
+                        { id: 'b', name: 'отдел 1', parent: 'p' },
+                    ],
+                    users: [],
+                },
+                /duplicate name/,
+            );
+        });
+
+        it('rejects a name taken by an existing department of the same parent', async () => {
+            const s = setup();
+            await s.useCase.execute({
+                departments: [
+                    { id: 'p', name: 'P' },
+                    { id: 'a', name: 'Отдел 1', parent: 'p' },
+                ],
+                users: [],
+            });
+
+            await expectRejectedWithoutWrites(
+                s,
+                { departments: [{ id: 'b', name: 'Отдел 1', parent: 'p' }], users: [] },
+                /already taken/,
+            );
+        });
+
+        it('rejects an unknown parent without writes', async () => {
+            await expectRejectedWithoutWrites(
+                setup(),
+                { departments: [{ id: 'a', name: 'A', parent: 'ghost' }], users: [] },
+                /unknown parent "ghost"/,
+            );
+        });
+
+        it('rejects a parent cycle and a self parent without writes', async () => {
+            await expectRejectedWithoutWrites(
+                setup(),
+                {
+                    departments: [
+                        { id: 'a', name: 'A', parent: 'b' },
+                        { id: 'b', name: 'B', parent: 'a' },
+                    ],
+                    users: [],
+                },
+                /cycle/,
+            );
+            await expectRejectedWithoutWrites(
+                setup(),
+                { departments: [{ id: 'a', name: 'A', parent: 'a' }], users: [] },
+                /own parent/,
+            );
+        });
+    });
+
+    describe('user ids', () => {
+        it('creates employees with the ids from the file and links heads by id', async () => {
+            const s = setup();
+
+            await s.useCase.execute(fullFile());
+
+            expect(s.users.byId.has(uid('ivan'))).toBe(true);
+            expect(s.departments.byId.get('dev')?.headUserId).toBe(uid('ivan'));
+        });
+
+        it('generates an id when the file has none', async () => {
+            const s = setup();
+
+            await s.useCase.execute({
+                departments: [],
+                users: [{ login: 'plain', lastName: 'Иванов', firstName: 'Иван' }],
+            });
+
+            const plain = await s.users.findByLogin(Login.of('plain'));
+            expect(plain?.id).toMatch(/^[0-9a-f-]{36}$/);
+        });
+
+        it('rejects references that are not UUIDs, e.g. logins', async () => {
+            await expectRejectedWithoutWrites(
+                setup(),
+                {
+                    departments: [{ id: 'd', name: 'D', head: 'ivan' }],
+                    users: [person('ivan'), person('anna', { manager: 'ivan' })],
+                },
+                /must be a user id \(UUID\)/,
+            );
+        });
+
+        it('rejects a duplicate id in the file', async () => {
+            await expectRejectedWithoutWrites(
+                setup(),
+                { departments: [], users: [person('a'), person('b', { id: uid('a') })] },
+                /duplicate id/,
+            );
+        });
+
+        it('rejects an existing login that has another id', async () => {
+            const s = setup();
+            await s.useCase.execute({ departments: [], users: [person('ivan')] });
+
+            await expectRejectedWithoutWrites(
+                s,
+                { departments: [], users: [person('ivan', { id: uid('other') })] },
+                /login already exists with another id/,
+            );
+        });
+
+        it('rejects an id that belongs to another existing user', async () => {
+            const s = setup();
+            await s.useCase.execute({ departments: [], users: [person('ivan')] });
+
+            await expectRejectedWithoutWrites(
+                s,
+                { departments: [], users: [person('petr', { id: uid('ivan') })] },
+                /already belongs to another user/,
+            );
         });
     });
 });

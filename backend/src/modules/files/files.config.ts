@@ -9,7 +9,7 @@ export const FILES_CONFIG = defineModuleConfig({
         maxRecordingMb: 1024,
         maxDocumentMb: 50,
         maxImageMb: 20,
-        documentRetentionDays: 30,
+        documentRetentionDays: 3,
         recordingRetentionDays: 1,
         maxHoldDays: 7,
         purgeCron: '0 3 * * *',

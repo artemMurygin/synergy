@@ -8,12 +8,14 @@ const departmentSchema = z
     .object({
         id: z.string().min(1),
         name: z.string().min(1),
+        parent: z.string().min(1).optional(),
         head: z.string().min(1).optional(),
     })
     .strict();
 
 const employeeSchema = z
     .object({
+        id: z.string().min(1).optional(),
         login: z.string().min(1),
         lastName: z.string().min(1),
         firstName: z.string().min(1),
@@ -22,6 +24,7 @@ const employeeSchema = z
         position: z.string().optional(),
         email: z.string().optional(),
         scrmEmployeeId: z.string().optional(),
+        manager: z.string().optional(),
         password: z.string().min(1).optional(),
         roles: z.array(roleName).optional(),
     })

@@ -158,6 +158,7 @@ export type EmployeeResponse = Omit<EmployeeView, 'mustChangePassword'>;
 export interface DepartmentResponse {
     id: string;
     name: string;
+    parentId: string | null;
     head: { id: string; fullName: string; isActive: boolean } | null;
     employeeCount: number;
 }
@@ -185,6 +186,7 @@ export function toDepartmentResponse(department: DepartmentView): DepartmentResp
     return {
         id: department.id,
         name: department.name,
+        parentId: department.parentId,
         head:
             department.head === null
                 ? null

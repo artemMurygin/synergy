@@ -13,7 +13,7 @@ export const AUTH_CONFIG = defineModuleConfig({
         /** Окно повторного использования отработанного refresh-токена, секунды. */
         refreshGraceSeconds: 10,
         /** Попыток входа за окно. */
-        loginMaxAttempts: 5,
+        loginMaxAttempts: 15,
         /** Окно подсчёта попыток входа, минуты. */
         loginWindowMinutes: 15,
     },

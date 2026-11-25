@@ -11,26 +11,32 @@ import { DepartmentName } from '../domain/department-name';
 import {
     DepartmentNameTakenError,
     DepartmentNotEmptyError,
+    DepartmentNotFoundError,
     EmployeeNotFoundError,
 } from '../domain/errors';
 import { DepartmentRepository } from '../domain/ports/department-repository.port';
 
-const NAME_INDEX = 'auth_departments_name_lower_idx';
+const NAME_INDEX = 'auth_departments_parent_name_lower_idx';
 const PROFILE_DEPARTMENT_FK = 'auth_user_profiles_department_id_fkey';
 const HEAD_FK = 'auth_departments_head_user_id_fkey';
+const PARENT_FK = 'auth_departments_parent_id_fkey';
 
-function isProfileDepartmentRestrict(error: unknown): boolean {
+/** The department still has employees or child departments. */
+function isDepartmentInUseRestrict(error: unknown): boolean {
+    const blocking = (constraint: unknown): boolean =>
+        constraint === PROFILE_DEPARTMENT_FK || constraint === PARENT_FK;
     if (error instanceof ForeignKeyIntegrityConstraintViolationError) {
-        return error.constraint === PROFILE_DEPARTMENT_FK;
+        return blocking(error.constraint);
     }
     const cause: unknown = error instanceof Error && 'cause' in error ? error.cause : error;
     const pg = (cause ?? error) as { code?: unknown; constraint?: unknown };
-    return pg.code === '23001' && pg.constraint === PROFILE_DEPARTMENT_FK;
+    return pg.code === '23001' && blocking(pg.constraint);
 }
 
 const departmentRow = z.object({
     id: z.string(),
     name: z.string(),
+    parent_id: z.string().nullable(),
     head_user_id: z.string().nullable(),
 });
 
@@ -42,12 +48,13 @@ export class SlonikDepartmentRepository extends DepartmentRepository {
 
     async findById(id: string): Promise<Department | null> {
         const raw = await this.tx.executor().maybeOne(sql.unsafe`
-            SELECT id, name, head_user_id FROM auth_departments WHERE id = ${id}`);
+            SELECT id, name, parent_id, head_user_id FROM auth_departments WHERE id = ${id}`);
         if (raw === null) return null;
         const row = departmentRow.parse(raw);
         return Department.restore({
             id: row.id,
             name: DepartmentName.of(row.name),
+            parentId: row.parent_id ?? undefined,
             headUserId: row.head_user_id ?? undefined,
         });
     }
@@ -55,10 +62,12 @@ export class SlonikDepartmentRepository extends DepartmentRepository {
     async save(department: Department): Promise<void> {
         try {
             await this.tx.executor().query(sql.unsafe`
-                INSERT INTO auth_departments (id, name, head_user_id)
-                VALUES (${department.id}, ${department.name.value}, ${department.headUserId ?? null})
+                INSERT INTO auth_departments (id, name, parent_id, head_user_id)
+                VALUES (${department.id}, ${department.name.value},
+                        ${department.parentId ?? null}, ${department.headUserId ?? null})
                 ON CONFLICT (id) DO UPDATE SET
                     name = EXCLUDED.name,
+                    parent_id = EXCLUDED.parent_id,
                     head_user_id = EXCLUDED.head_user_id`);
         } catch (error) {
             if (
@@ -73,16 +82,28 @@ export class SlonikDepartmentRepository extends DepartmentRepository {
             ) {
                 throw new EmployeeNotFoundError();
             }
+            if (
+                error instanceof ForeignKeyIntegrityConstraintViolationError &&
+                error.constraint === PARENT_FK
+            ) {
+                throw new DepartmentNotFoundError();
+            }
             throw error;
         }
     }
 
-    async isNameTaken(name: DepartmentName, exceptId?: string): Promise<boolean> {
+    async isNameTaken(
+        name: DepartmentName,
+        options: { parentId?: string; exceptId?: string } = {},
+    ): Promise<boolean> {
+        const { parentId, exceptId } = options;
         const except =
             exceptId === undefined ? sql.fragment`TRUE` : sql.fragment`id <> ${exceptId}`;
         return this.tx.executor().exists(sql.unsafe`
             SELECT 1 FROM auth_departments
-            WHERE lower(name) = lower(${name.value}) AND ${except}`);
+            WHERE lower(name) = lower(${name.value})
+              AND COALESCE(parent_id, '') = ${parentId ?? ''}
+              AND ${except}`);
     }
 
     async countEmployees(departmentId: string): Promise<number> {
@@ -97,7 +118,7 @@ export class SlonikDepartmentRepository extends DepartmentRepository {
                 DELETE FROM auth_departments WHERE id = ${id}`);
         } catch (error) {
             // ON DELETE RESTRICT raises 23001 (restrict_violation), which Slonik leaves unwrapped.
-            if (isProfileDepartmentRestrict(error)) {
+            if (isDepartmentInUseRestrict(error)) {
                 throw new DepartmentNotEmptyError();
             }
             throw error;

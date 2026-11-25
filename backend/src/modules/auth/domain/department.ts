@@ -3,10 +3,12 @@ import type { DepartmentName } from './department-name';
 export interface DepartmentProps {
     id: string;
     name: DepartmentName;
+    /** Parent department id; a top-level department has none. */
+    parentId?: string;
     headUserId?: string;
 }
 
-/** Department of the flat directory with an optional head. */
+/** Department of the directory tree with an optional parent and head. */
 export class Department {
     private constructor(private props: DepartmentProps) {}
 
@@ -23,6 +25,9 @@ export class Department {
     }
     get name(): DepartmentName {
         return this.props.name;
+    }
+    get parentId(): string | undefined {
+        return this.props.parentId;
     }
     get headUserId(): string | undefined {
         return this.props.headUserId;

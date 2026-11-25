@@ -12,6 +12,7 @@ import { EmployeeProfile } from '../domain/employee-profile';
 import {
     DepartmentNameTakenError,
     DepartmentNotEmptyError,
+    DepartmentNotFoundError,
     EmailTakenError,
 } from '../domain/errors';
 import { Login } from '../domain/login';
@@ -225,9 +226,11 @@ describe.skipIf(adminUrl === undefined)('Slonik employee repositories', () => {
             const dep = department('Разработка');
             await departments.save(dep);
             expect(await departments.isNameTaken(DepartmentName.of('разработка'))).toBe(true);
-            expect(await departments.isNameTaken(DepartmentName.of('Разработка'), dep.id)).toBe(
-                false,
-            );
+            expect(
+                await departments.isNameTaken(DepartmentName.of('Разработка'), {
+                    exceptId: dep.id,
+                }),
+            ).toBe(false);
             expect(await departments.isNameTaken(DepartmentName.of('Другой'))).toBe(false);
         });
 
@@ -265,6 +268,48 @@ describe.skipIf(adminUrl === undefined)('Slonik employee repositories', () => {
                 DepartmentNotEmptyError,
             );
             expect(await departments.findById(dep.id)).not.toBeNull();
+        });
+
+        it('stores the parent; the same name is allowed under different parents only', async () => {
+            const cc1 = department('Колл-центр 1');
+            const cc2 = department('Колл-центр 2');
+            await departments.save(cc1);
+            await departments.save(cc2);
+            const child = (parentId: string, name = 'Отдел продаж 1'): Department =>
+                Department.create({ id: randomUUID(), name: DepartmentName.of(name), parentId });
+            const op1 = child(cc1.id);
+            await departments.save(op1);
+            await departments.save(child(cc2.id));
+
+            expect((await departments.findById(op1.id))?.parentId).toBe(cc1.id);
+            expect((await departments.findById(cc1.id))?.parentId).toBeUndefined();
+            const name = DepartmentName.of('отдел продаж 1');
+            expect(await departments.isNameTaken(name, { parentId: cc1.id })).toBe(true);
+            expect(await departments.isNameTaken(name)).toBe(false);
+            expect(
+                await departments.isNameTaken(name, { parentId: cc1.id, exceptId: op1.id }),
+            ).toBe(false);
+            await expect(departments.save(child(cc1.id, 'ОТДЕЛ ПРОДАЖ 1'))).rejects.toBeInstanceOf(
+                DepartmentNameTakenError,
+            );
+            await expect(departments.save(child(randomUUID()))).rejects.toBeInstanceOf(
+                DepartmentNotFoundError,
+            );
+        });
+
+        it('refuses to delete a department with child departments', async () => {
+            const parent = department('Колл-центр 1');
+            await departments.save(parent);
+            await departments.save(
+                Department.create({
+                    id: randomUUID(),
+                    name: DepartmentName.of('Отдел продаж 1'),
+                    parentId: parent.id,
+                }),
+            );
+            await expect(departments.delete(parent.id)).rejects.toBeInstanceOf(
+                DepartmentNotEmptyError,
+            );
         });
 
         it('the head is cleared when the head user is deleted', async () => {

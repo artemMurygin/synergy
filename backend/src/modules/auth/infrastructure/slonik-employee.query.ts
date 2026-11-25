@@ -32,6 +32,7 @@ const employeeRow = z.object({
 const departmentRow = z.object({
     id: z.string(),
     name: z.string(),
+    parent_id: z.string().nullable(),
     head_id: z.string().nullable(),
     head_login: z.string().nullable(),
     head_is_active: z.boolean().nullable(),
@@ -107,6 +108,7 @@ function toDepartment(raw: unknown): DepartmentView {
     return {
         id: row.id,
         name: row.name,
+        parentId: row.parent_id,
         head:
             row.head_id === null
                 ? null
@@ -128,7 +130,7 @@ function toDepartment(raw: unknown): DepartmentView {
 }
 
 const DEPARTMENT_SELECT = sql.fragment`
-    SELECT d.id, d.name,
+    SELECT d.id, d.name, d.parent_id,
            h.id AS head_id, h.login AS head_login, h.is_active AS head_is_active,
            hp.last_name AS head_last_name, hp.first_name AS head_first_name,
            hp.middle_name AS head_middle_name,

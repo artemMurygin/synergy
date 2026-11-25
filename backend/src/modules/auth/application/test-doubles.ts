@@ -211,12 +211,16 @@ export class FakeDepartments extends DepartmentRepository {
         this.byId.set(department.id, department);
         return Promise.resolve();
     });
-    isNameTaken = vi.fn((name: DepartmentName, exceptId?: string) =>
-        Promise.resolve(
-            [...this.byId.values()].some(
-                (d) => d.id !== exceptId && d.name.value.toLowerCase() === name.value.toLowerCase(),
+    isNameTaken = vi.fn(
+        (name: DepartmentName, options: { parentId?: string; exceptId?: string } = {}) =>
+            Promise.resolve(
+                [...this.byId.values()].some(
+                    (d) =>
+                        d.id !== options.exceptId &&
+                        d.parentId === options.parentId &&
+                        d.name.value.toLowerCase() === name.value.toLowerCase(),
+                ),
             ),
-        ),
     );
     constructor(private readonly profiles?: FakeProfiles) {
         super();
@@ -348,6 +352,7 @@ export class FakeEmployeeQuery extends EmployeeQuery {
         return {
             id: department.id,
             name: department.name.value,
+            parentId: department.parentId ?? null,
             head:
                 head === null
                     ? null

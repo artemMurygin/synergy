@@ -1,10 +1,19 @@
 {
   "departments": [
-    { "id": "dev", "name": "Разработка", "head": "ivan" },
-    { "id": "qa", "name": "Тестирование", "head": "anna" }
+    {
+      "id": "dev",
+      "name": "Разработка",
+      "head": "8b4fdfb0-c250-5850-9d87-d133522e91c9"
+    },
+    {
+      "id": "qa",
+      "name": "Тестирование",
+      "head": "491d6b6e-821c-555f-ba84-da019a875bcc"
+    }
   ],
   "users": [
     {
+      "id": "8b4fdfb0-c250-5850-9d87-d133522e91c9",
       "login": "ivan",
       "lastName": "Иванов",
       "firstName": "Иван",
@@ -14,9 +23,12 @@
       "email": "ivan@example.com",
       "scrmEmployeeId": "scrm-1",
       "password": "Temp-pass-1",
-      "roles": ["admin"]
+      "roles": [
+        "admin"
+      ]
     },
     {
+      "id": "491d6b6e-821c-555f-ba84-da019a875bcc",
       "login": "anna",
       "lastName": "Петрова",
       "firstName": "Анна",
@@ -26,13 +38,17 @@
       "scrmEmployeeId": "scrm-2"
     },
     {
+      "id": "63e60914-671b-5e20-81bb-5e75bea24acd",
       "login": "boris",
       "lastName": "Сидоров",
       "firstName": "Борис",
       "departmentId": "dev",
       "position": "Разработчик",
       "email": "boris@example.com",
-      "roles": ["developer"]
+      "roles": [
+        "developer"
+      ],
+      "manager": "8b4fdfb0-c250-5850-9d87-d133522e91c9"
     }
   ]
 }

@@ -702,6 +702,7 @@ describe('administration API (end to end)', () => {
                 {
                     id: department.id,
                     name: 'Колл-центр 1',
+                    parentId: null,
                     head: { id: head.id, fullName: 'Петров Пётр', isActive: true },
                     employeeCount: 0,
                 },

@@ -28,6 +28,7 @@ function department(overrides: Partial<DepartmentView> = {}): DepartmentView {
     return {
         id: ID,
         name: 'Колл-центр 1',
+        parentId: null,
         head: { id: HEAD_ID, login: 'boss', fullName: 'Петров Пётр', isActive: false },
         employeeCount: 3,
         ...overrides,
@@ -121,6 +122,7 @@ describe('AdminDepartmentsController', () => {
                 {
                     id: ID,
                     name: 'Колл-центр 1',
+                    parentId: null,
                     head: { id: HEAD_ID, fullName: 'Петров Пётр', isActive: false },
                     employeeCount: 3,
                 },

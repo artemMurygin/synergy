@@ -10,6 +10,8 @@
     "start:prod": "node dist/main.js",
     "typecheck": "tsc --noEmit",
     "seed:users": "nest build && node scripts/seed-users.mjs",
+    "seed:employees": "nest build && node scripts/seed-users.mjs --file db/seeds/employees.json",
+    "seed:employees:build": "node scripts/build-employees-seed.mjs",
     "seed:portal": "nest build && node scripts/seed-portal.mjs",
     "seed:portal-demo": "node scripts/seed-portal-demo.mjs",
     "catalog:load": "node --use-env-proxy --import tsx scripts/catalog-load/cli.ts",

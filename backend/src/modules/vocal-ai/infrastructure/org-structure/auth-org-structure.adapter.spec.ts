@@ -7,6 +7,7 @@ import { AuthOrgStructureAdapter } from './auth-org-structure.adapter';
 const dep = (id: string, name: string): DepartmentView => ({
     id,
     name,
+    parentId: null,
     head: null,
     employeeCount: 0,
 });

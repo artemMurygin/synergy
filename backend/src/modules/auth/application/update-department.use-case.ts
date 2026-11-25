@@ -34,7 +34,12 @@ export class UpdateDepartmentUseCase {
             if (department === null) throw new DepartmentNotFoundError();
 
             if (name !== undefined) {
-                if (await this.departments.isNameTaken(name, departmentId)) {
+                if (
+                    await this.departments.isNameTaken(name, {
+                        parentId: department.parentId,
+                        exceptId: departmentId,
+                    })
+                ) {
                     throw new DepartmentNameTakenError();
                 }
                 department.rename(name);
