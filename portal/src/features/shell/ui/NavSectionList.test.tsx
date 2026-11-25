@@ -56,7 +56,7 @@ describe("NavSectionList", () => {
     for (const variant of ["expanded", "collapsed", "drawer"] as const) {
       const { container, unmount } = setup({ variant, queueCount: 3 });
       const svgs = container.querySelectorAll("svg");
-      expect(svgs.length).toBe(11);
+      expect(svgs.length).toBe(12);
       svgs.forEach((s) => expect(s.getAttribute("aria-hidden")).toBe("true"));
       unmount();
     }

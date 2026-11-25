@@ -101,4 +101,13 @@ describe("SidebarNav", () => {
     const { container } = setup();
     expect(container.querySelector("#sidebar")).toBeTruthy();
   });
+
+  it("admin sees the item Роли after Отделы, others do not", () => {
+    setup({});
+    const labels = screen.getAllByRole("link").map((l) => l.textContent);
+    expect(labels.indexOf("Роли")).toBe(labels.indexOf("Отделы") + 1);
+    cleanup();
+    setup({ roles: ["developer"] });
+    expect(screen.queryByRole("link", { name: /Роли/ })).toBeNull();
+  });
 });

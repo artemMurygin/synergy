@@ -134,4 +134,10 @@ describe("NavDrawer", () => {
     await userEvent.keyboard("{Escape}");
     expect(document.body.style.overflow).not.toBe("hidden");
   });
+
+  it("lists Роли for an admin in the drawer", () => {
+    render(<Harness initialOpen />);
+    const link = within(screen.getByRole("dialog")).getByRole("link", { name: /Роли/ });
+    expect(link.getAttribute("href")).toBe("/admin/roles");
+  });
 });

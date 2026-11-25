@@ -84,7 +84,7 @@ describe("NavMenu", () => {
     const { calls } = stubFetch(() => json(queuePage));
     renderMenu(admin);
     expect(linkNames()).toEqual([
-      "Новая идея", "Мои заявки", "Каталог", "Роадмап", "Поддержка", "Сотрудники", "Отделы",
+      "Новая идея", "Мои заявки", "Каталог", "Роадмап", "Поддержка", "Сотрудники", "Отделы", "Роли",
     ]);
     expect(calls).toHaveLength(0);
   });
@@ -92,7 +92,7 @@ describe("NavMenu", () => {
   it("shows both groups to a user with both roles", () => {
     stubFetch(() => json(queuePage));
     renderMenu(both);
-    expect(linkNames()).toHaveLength(11);
+    expect(linkNames()).toHaveLength(12);
     expect(screen.getByRole("list", { name: "Разработка" })).toBeTruthy();
     expect(screen.getByRole("list", { name: "Администрирование" })).toBeTruthy();
   });

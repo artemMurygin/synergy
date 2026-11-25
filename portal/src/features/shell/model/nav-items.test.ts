@@ -36,7 +36,9 @@ describe("visibleGroups", () => {
     expect(admin.items.map((i) => [i.to, i.label])).toEqual([
       ["/admin/employees", "Сотрудники"],
       ["/admin/departments", "Отделы"],
+      ["/admin/roles", "Роли"],
     ]);
+    expect(admin.items[2].icon).toBe("shield-check");
   });
   it("у каждого пункта есть строковый ключ иконки", () => {
     for (const g of visibleGroups(["developer", "admin"]))

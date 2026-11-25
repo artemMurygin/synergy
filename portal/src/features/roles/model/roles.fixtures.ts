@@ -33,3 +33,30 @@ export const permissionsCatalogFixture: PermissionCatalogItem[] = [
   { permission: 'transcripts.read', description: 'Просмотр расшифровок', scoped: true },
   { permission: 'transcripts.update', description: 'Изменение расшифровок', scoped: true }
 ]
+
+export const developerRoleFixture: Role = {
+  id: '00000000-0000-4000-8000-000000000002',
+  name: 'developer',
+  description: 'Очередь заявок, навыки и баги; задачи — свои',
+  system: true,
+  grants: [
+    { permission: 'tasks.read', scope: 'own' },
+    { permission: 'tasks.create' }
+  ],
+  employeeCount: 5
+}
+
+export const employeeRoleFixture: Role = {
+  id: '00000000-0000-4000-8000-000000000003',
+  name: 'employee',
+  description: 'Базовые права: свои задачи и свои расшифровки встреч',
+  system: true,
+  grants: [
+    { permission: 'tasks.read', scope: 'own' },
+    { permission: 'tasks.update', scope: 'own' },
+    { permission: 'tasks.delete', scope: 'own' },
+    { permission: 'tasks.create' },
+    { permission: 'transcripts.read', scope: 'own' }
+  ],
+  employeeCount: 40
+}

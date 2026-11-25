@@ -9,6 +9,8 @@ import { CatalogPage } from '@/pages/CatalogPage'
 import { BugPage } from '@/pages/BugPage'
 import { BugQueuePage } from '@/pages/BugQueuePage'
 import { ChangePasswordPage } from '@/pages/ChangePasswordPage'
+import { RolesPage } from '@/pages/RolesPage'
+import { RolePage } from '@/pages/RolePage'
 import { DepartmentsPage } from '@/pages/DepartmentsPage'
 import { EmployeeCreatePage } from '@/pages/EmployeeCreatePage'
 import { EmployeePage } from '@/pages/EmployeePage'
@@ -69,6 +71,9 @@ export function AppRoutes() {
             <Route path="/admin/employees/new" element={<EmployeeCreatePage />} />
             <Route path="/admin/employees/:id" element={<EmployeePage />} />
             <Route path="/admin/departments" element={<DepartmentsPage />} />
+            <Route path="/admin/roles/new" element={<RolePage />} />
+            <Route path="/admin/roles/:id" element={<RolePage />} />
+            <Route path="/admin/roles" element={<RolesPage />} />
           </Route>
           <Route path="*" element={<NotFoundPage />} />
         </Route>

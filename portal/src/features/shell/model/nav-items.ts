@@ -10,7 +10,8 @@ export type NavIconName =
   | "bug"
   | "archive"
   | "users"
-  | "building-2";
+  | "building-2"
+  | "shield-check";
 
 export interface NavItem {
   to: string;
@@ -60,6 +61,7 @@ const ADMIN: NavGroup = {
   items: [
     { to: "/admin/employees", label: "Сотрудники", icon: "users" },
     { to: "/admin/departments", label: "Отделы", icon: "building-2" },
+    { to: "/admin/roles", label: "Роли", icon: "shield-check" },
   ],
 };
 

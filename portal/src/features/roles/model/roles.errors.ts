@@ -44,3 +44,10 @@ export function roleDeleteErrorMessage(error: unknown, roleName: string, knownCo
   }
   return 'Не удалось удалить роль'
 }
+
+/** Title of the ROLE_IN_USE block: "Роль назначена 8 сотрудникам — снимите её у них". */
+export function roleInUseTitle(error: ApiError, knownCount?: number): string {
+  const count = assignmentCount(error) ?? knownCount
+  const who = count === undefined || count === null ? 'сотрудникам' : `${String(count)} ${pluralEmployees(count)}`
+  return `Роль назначена ${who} — снимите её у них`
+}
