@@ -1,0 +1,960 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Прототип проверки сочинения</title>
+  <style>
+    :root{
+      --red:#ff3347;
+      --red-dark:#ea2338;
+      --text:#1c1e21;
+      --muted:#70757c;
+      --line:#e6e8eb;
+      --bg:#f3f4f6;
+      --card:#ffffff;
+      --soft:#f8f9fa;
+      --green:#bfe9cf;
+      --green-text:#146c43;
+    }
+    *{box-sizing:border-box}
+    body{margin:0;font-family:Inter,Arial,Helvetica,sans-serif;color:var(--text);background:var(--bg)}
+    button,input,textarea{font:inherit}
+    .wrap{width:min(1180px,calc(100% - 32px));margin:0 auto}
+    a{color:inherit;text-decoration:none}
+    header{height:72px;background:#fff;border-bottom:1px solid var(--line);display:flex;align-items:center}
+    .header-inner{display:flex;align-items:center;justify-content:space-between}
+    .logo{font-size:24px;font-weight:900;letter-spacing:-1px;display:flex;align-items:center;gap:9px}
+    .logo-mark{width:24px;height:24px;border:4px solid var(--red);display:inline-block;position:relative}
+    .logo-mark:after{content:"";position:absolute;inset:4px;border-left:5px solid var(--red)}
+    .back{font-size:14px;color:#5a6168}
+    .hero{margin-top:32px;background:linear-gradient(110deg,#fff 0%,#fff 58%,#ffe8eb 100%);border-radius:28px;padding:40px;border:1px solid #f0f0f0;display:grid;grid-template-columns:1.35fr .7fr;gap:28px}
+    .eyebrow{display:inline-block;padding:7px 12px;border-radius:999px;background:#121212;color:#fff;font-size:13px;margin-bottom:16px}
+    h1{font-size:46px;line-height:1.05;margin:0 0 16px;letter-spacing:-1.6px}
+    .hero p{margin:0 0 26px;font-size:18px;line-height:1.45;color:#4d545c}
+    .hero-actions{display:flex;gap:12px;flex-wrap:wrap}
+    .hero-card{
+      min-height:250px;
+      border:2px dashed #cfd3d8;
+      border-radius:24px;
+      background:rgba(255,255,255,.5);
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      color:#90969d;
+    }
+    .hero-visual-placeholder{
+      display:flex;
+      flex-direction:column;
+      align-items:center;
+      justify-content:center;
+      gap:12px;
+      text-align:center;
+      padding:24px;
+    }
+    .hero-visual-placeholder svg{
+      width:58px;
+      height:58px;
+      stroke:#a5abb2;
+    }
+    .hero-visual-placeholder span{
+      font-size:14px;
+      color:#8a9097;
+    }
+    .section{margin:30px 0 54px}
+    .section-title{font-size:34px;margin:0 0 18px;letter-spacing:-1px}
+    .form-card{background:#fff;border-radius:24px;padding:30px;border:1px solid #eceef0}
+    .field{margin-bottom:24px}
+    label{display:block;font-weight:800;margin-bottom:8px;font-size:16px}
+    .hint{font-size:14px;color:var(--muted);margin:0 0 10px}
+    textarea,input[type=text],input[type=tel],input[type=number]{width:100%;border:1px solid #dcdfe3;background:#fafbfc;border-radius:12px;padding:15px 16px;outline:none;transition:.2s border,.2s box-shadow}
+    textarea{resize:vertical;min-height:150px;line-height:1.45}
+    textarea:focus,input:focus{border-color:#bbb;box-shadow:0 0 0 3px rgba(0,0,0,.04)}
+    .upload{display:inline-flex;align-items:center;gap:8px;border:1px dashed #bfc3c7;border-radius:10px;padding:11px 14px;background:#fff;cursor:pointer;font-size:14px;font-weight:700}
+    .upload input{display:none}
+    .micro{font-size:13px;color:#85898f;line-height:1.45}
+
+    .topic-actions{margin-top:10px}
+    .topic-random-btn{
+      border:1px solid #b8c3cc;
+      background:#fff;
+      color:#1b6f9d;
+      border-radius:8px;
+      padding:9px 14px;
+      font-size:14px;
+      font-weight:500;
+      cursor:pointer;
+    }
+    .topic-random-btn:hover{background:#f7fafc}
+
+    .form-footer{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
+    .btn{border:0;border-radius:12px;padding:15px 22px;font-weight:800;cursor:pointer;transition:.15s transform,.15s opacity}
+    .btn:active{transform:translateY(1px)}
+    .btn-primary{background:var(--red);color:#fff}
+    .btn-primary:hover{background:var(--red-dark)}
+    .btn-secondary{background:#fff;border:1px solid #dfe3e7;color:#111}
+    .btn-ghost{background:#fff;border:1px solid #dfe3e7;color:#111}
+    .btn-wide{width:100%}
+    .btn-big{padding:17px 28px;font-size:16px}
+    .footer{padding:28px 0 44px;color:#8a8f95;font-size:12px}
+    .overlay{position:fixed;inset:0;background:rgba(11,14,18,.52);display:none;align-items:center;justify-content:center;z-index:50;padding:20px}
+    .overlay.open{display:flex}
+    .modal{width:min(620px,100%);background:#fff;border-radius:24px;padding:28px;box-shadow:0 24px 80px rgba(0,0,0,.24);position:relative;max-height:92vh;overflow:auto}
+    .modal h2{font-size:30px;line-height:1.08;margin:0 44px 10px 0;letter-spacing:-.8px}
+    .modal p{margin:0;color:#666;line-height:1.45}
+    .close{position:absolute;top:16px;right:16px;width:38px;height:38px;border-radius:50%;border:0;background:#f2f3f5;font-size:22px;cursor:pointer}
+    .modal-lg{width:min(920px,100%);height:min(92vh,960px);overflow:hidden;display:flex;flex-direction:column}
+    .modal-scroll{overflow-y:auto;padding-right:8px;margin-right:-8px}
+    .sample-score{display:flex;align-items:center;gap:12px;margin:18px 0 16px}
+    .sample-score strong{font-size:58px;line-height:1;font-weight:900;letter-spacing:-2px}
+    .sample-note{margin:0 0 14px;padding:12px 14px;border:1px solid #dce1e6;border-radius:10px;color:#66707a;background:#fbfcfd;font-size:14px}
+    .table{border:1px solid var(--line);border-radius:14px;overflow:hidden;background:#fff}
+    .trow{display:grid;grid-template-columns:160px 1fr 110px}
+    .thead{background:#f9fafb;font-weight:800}
+    .tcell{padding:12px 14px;border-top:1px solid var(--line)}
+    .thead .tcell{border-top:0}
+    .crit-main{font-weight:900}
+    .crit-sub{display:block;font-size:14px;color:#4a5057;font-weight:500;margin-top:4px;line-height:1.2}
+    .comment{font-size:14px;line-height:1.45;color:#2f3438}
+    .comment p{margin:0 0 8px;color:#2f3438}
+    .comment .subtle{font-size:13px;color:#69717a}
+    .comment .indent{margin-left:18px}
+    .pts{font-weight:900;text-align:right}
+    .recbox{margin-top:18px}
+    .recbox h3{margin:0 0 10px;font-size:20px}
+    .recs{margin:0;padding-left:20px;color:#333;display:grid;gap:8px;line-height:1.45}
+    .loading-box{text-align:center;padding:8px 12px 10px}
+    .spinner{width:66px;height:66px;border:6px solid #f1f2f4;border-top-color:var(--red);border-radius:50%;margin:8px auto 22px;animation:spin 1s linear infinite}
+    @keyframes spin{to{transform:rotate(360deg)}}
+    .steps{display:grid;gap:10px;margin-top:24px;text-align:left}
+    .step{border-radius:12px;padding:14px 16px;background:#f6f7f8;color:#69707a}
+    .step.active{background:#fff1f3;border:1px solid #ffd2d8;color:#111;font-weight:700}
+    .check{display:flex;gap:9px;align-items:flex-start;margin:14px 0 18px;color:#70757a;font-size:12px;line-height:1.45}
+    .check label{margin:0;font-weight:400;font-size:12px}
+    .center-note{margin-top:14px;text-align:center;font-size:14px;color:#666}
+    .linklike{font-weight:800;color:#656d75;text-decoration:underline;cursor:pointer}
+    .modal-actions{display:grid;gap:12px;margin-top:16px}
+    .code-inputs{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:14px 0}
+    .code-inputs input{text-align:center;font-size:28px;font-weight:800;padding:14px 0}
+    .result-page{display:none}
+    .result-head{margin-top:24px;background:#fff;border-radius:24px;padding:20px 24px;border:1px solid #eceef0;display:flex;align-items:center;justify-content:space-between;gap:20px}
+    .result-head h1{font-size:32px;margin:0 0 8px}
+    .result-sub{color:#777;margin:0}
+    .result-score{flex:0 0 138px;min-height:88px;padding:14px 16px;border:1px solid #e3e6ea;border-radius:18px;background:#fcfcfd}
+    .result-score strong{display:block;font-size:28px;line-height:1;font-weight:900;letter-spacing:-1px}
+    .result-score span{display:block;font-size:12px;color:#81858b;line-height:1.15;margin-top:8px}
+    .result-score-loading{
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      min-height:58px;
+    }
+    .score-spinner{
+      width:30px;
+      height:30px;
+      border:4px solid #eceef1;
+      border-top-color:var(--red);
+      border-radius:50%;
+      animation:spin 1s linear infinite;
+    }
+    .result-score-value{display:none}
+    .result-loading{text-align:center;padding:90px 0}
+    .result-content{display:none}
+    .result-card{margin-top:16px;background:#fff;border:1px solid #eceef0;border-radius:20px;padding:18px 18px 16px}
+    .result-card h3{margin:0 0 12px;font-size:18px}
+    .result-card p{margin:0;color:#555;line-height:1.45}
+    .actions-right{display:flex;justify-content:flex-end}
+    .another{margin-top:14px}
+    .error{border-color:#ef9aa3!important;box-shadow:0 0 0 3px rgba(242,31,47,.08)!important}
+    .error-text{display:none;color:#d61c2c;font-size:12px;margin-top:7px}
+
+    /* INFO: блок об итоговом сочинении */
+    .info-section{margin:0 0 54px}
+    .info-head{display:flex;align-items:end;justify-content:space-between;gap:20px;margin-bottom:18px}
+    .info-head h2{font-size:34px;line-height:1.08;letter-spacing:-1px;margin:0}
+    .info-head p{margin:0;color:var(--muted);font-size:14px}
+    .info-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+    .info-card{
+      background:#fff;
+      border:1px solid #eceef0;
+      border-radius:20px;
+      padding:22px;
+      min-height:190px;
+    }
+    .info-icon{
+      width:42px;height:42px;border-radius:12px;
+      background:#fff0f2;color:var(--red);
+      display:flex;align-items:center;justify-content:center;
+      font-size:20px;font-weight:900;
+      margin-bottom:18px;
+    }
+    .info-card h3{font-size:20px;line-height:1.15;margin:0 0 9px;letter-spacing:-.3px}
+    .info-card p{font-size:14px;line-height:1.5;color:#575e66;margin:0}
+    .info-card strong{color:inherit;font-weight:400}
+
+    .structure-card{
+      margin-top:16px;
+      background:#fff;
+      border:1px solid #eceef0;
+      border-radius:20px;
+      padding:22px 24px;
+      display:grid;
+      grid-template-columns:220px 1fr;
+      gap:28px;
+      align-items:start;
+    }
+    .structure-card h3{font-size:22px;line-height:1.15;margin:0 0 8px}
+    .structure-card p{margin:0;color:#747a81;font-size:13px;line-height:1.45}
+    .structure-list{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+    .structure-item{
+      border:1px solid #e6e8eb;
+      border-radius:14px;
+      padding:14px;
+      background:#fafbfc;
+      min-height:96px;
+    }
+    .structure-item b{display:block;font-size:14px;margin-bottom:6px}
+    .structure-item span{display:block;color:#626971;font-size:13px;line-height:1.4}
+
+    .criteria-card{
+      margin-top:16px;
+      background:#111;
+      color:#fff;
+      border-radius:20px;
+      padding:24px;
+      display:grid;
+      grid-template-columns:260px 1fr;
+      gap:28px;
+      align-items:start;
+    }
+    .criteria-card h3{font-size:22px;line-height:1.15;margin:0 0 8px}
+    .criteria-card .criteria-note{margin:0;color:#bfc3c8;font-size:13px;line-height:1.45}
+    .criteria-list{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
+    .criteria-item{
+      min-height:92px;
+      border:1px solid #323438;
+      border-radius:14px;
+      padding:13px;
+      background:#17181a;
+    }
+    .criteria-item b{display:block;color:#fff;font-size:14px;margin-bottom:5px}
+    .criteria-item span{display:block;color:#aeb3b8;font-size:12px;line-height:1.35}
+
+    @media (max-width: 860px){
+      .hero{grid-template-columns:1fr;padding:26px}
+
+      .info-grid{grid-template-columns:1fr}
+      .structure-card{grid-template-columns:1fr}
+      .structure-list{grid-template-columns:1fr}
+      .criteria-card{grid-template-columns:1fr}
+      .criteria-list{grid-template-columns:1fr 1fr}
+
+      h1{font-size:38px}
+      .result-head{align-items:flex-start}
+      .result-head h1{font-size:28px}
+      .result-score{flex-basis:124px}
+      .trow{grid-template-columns:118px 1fr 72px}
+      .tcell{padding:10px}
+      .modal h2{font-size:28px}
+    }
+    @media (max-width: 640px){
+      .wrap{width:min(100% - 20px,1180px)}
+
+      .info-head{display:block}
+      .info-head p{margin-top:8px}
+      .criteria-list{grid-template-columns:1fr}
+
+      .back{display:none}
+      .result-head{flex-direction:column;align-items:flex-start}
+      .code-inputs{grid-template-columns:repeat(4,58px)}
+      .code-inputs input{font-size:24px}
+      .trow{grid-template-columns:100px 1fr 70px}
+      .result-card{padding:14px}
+    }
+  </style>
+</head>
+<body>
+<div id="mainPage">
+  <main class="wrap">
+    <section class="hero">
+      <div>
+        <!-- TEXT: hero -->
+        <h1>Итоговое сочинение с ИИ</h1>
+        <p>Получите предварительную оценку по критериям и рекомендации ИИ,<br>чтобы улучшить сочинение</p>
+
+        <div class="hero-actions">
+          <!-- TEXT: hero buttons -->
+          <button class="btn btn-primary" onclick="document.querySelector('#form').scrollIntoView({behavior:'smooth'})">Проверить сочинение</button>
+          <button class="btn btn-secondary" onclick="openModal('sampleModal')">Посмотреть пример проверки</button>
+        </div>
+      </div>
+
+      <div class="hero-card">
+        <!-- VISUAL PLACEHOLDER: место под иллюстрацию / изображение -->
+        <div class="hero-visual-placeholder" aria-label="Место под визуал">
+          <svg viewBox="0 0 64 64" fill="none" stroke-width="2" aria-hidden="true">
+            <rect x="9" y="12" width="46" height="40" rx="5"></rect>
+            <circle cx="23" cy="25" r="5"></circle>
+            <path d="M14 45l12-12 8 8 6-6 10 10"></path>
+          </svg>
+          <span>Место под визуал</span>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="form">
+      <!-- TEXT: form heading -->
+
+
+      <div class="form-card">
+        <!-- TEXT: field 1 -->
+        <div class="field">
+          <label for="problemText">Тема</label>
+          <p class="hint">Введите тему самостоятельно или выберите случайную из списка</p>
+          <textarea id="problemText" style="min-height:92px" placeholder="Введите тему..."></textarea>
+          <div class="error-text" id="e2">Укажите тему или проблему</div>
+
+          <div class="topic-actions">
+            <button type="button" class="topic-random-btn" onclick="setRandomTopic()">Случайная тема</button>
+          </div>
+        </div>
+<!-- TEXT: field 2 -->
+        <div class="field">
+          <label for="essayText">Сочинение</label>
+          <p class="hint">Ваше сочинение. Минимум 100 слов</p>
+          <textarea id="essayText" style="min-height:230px" placeholder="Вставьте сочинение..."></textarea>
+          <div class="error-text" id="e3">Добавьте текст сочинения.</div>
+
+        </div>
+
+        <div class="form-footer">
+          <!-- TEXT: footer note -->
+          <div class="micro">Результат носит информационный характер и не заменяет проверку преподавателем.</div>
+          <!-- TEXT: main CTA -->
+          <button class="btn btn-primary btn-big" onclick="startFakeCheck()">Проверить сочинение</button>
+        </div>
+      </div>
+    </section>
+
+
+    <!-- ========================= -->
+    <!-- INFO: итоговое сочинение -->
+    <!-- ========================= -->
+    <section class="info-section">
+      <div class="info-head">
+        <h2>Что важно знать об итоговом сочинении</h2>
+        <p>Коротко о формате и проверке работы</p>
+      </div>
+
+      <div class="info-grid">
+        <article class="info-card">
+          <div class="info-icon">01</div>
+          <h3>Допуск к итоговой аттестации</h3>
+          <p>Зачёт за итоговое сочинение — одно из условий допуска выпускников 11-х классов к государственной итоговой аттестации</p>
+        </article>
+
+        <article class="info-card">
+          <div class="info-icon">02</div>
+          <h3>Как проходит</h3>
+          <p>На экзамене предлагают шесть тем — по две из каждого раздела банка ФИПИ. Нужно выбрать одну и написать по ней сочинение</p>
+        </article>
+
+        <article class="info-card">
+          <div class="info-icon">03</div>
+          <h3>Время и объём</h3>
+          <p>На работу даётся <strong>3 часа 55 минут</strong>. Рекомендуемый объём — от 350 слов, минимум — 250</p>
+        </article>
+      </div>
+
+
+      <div class="structure-card">
+        <div>
+          <h3>Как строится сочинение</h3>
+          <p>Базовая структура для написания сочинения</p>
+        </div>
+
+        <div class="structure-list">
+          <div class="structure-item">
+            <b>1. Вступление и тезис</b>
+            <span>Сформулируйте свою позицию по выбранной теме</span>
+          </div>
+          <div class="structure-item">
+            <b>2. Аргументация</b>
+            <span>Докажите свою позицию, опираясь минимум на одно опубликованное литературное произведение</span>
+          </div>
+          <div class="structure-item">
+            <b>3. Заключение</b>
+            <span>Подведите итог рассуждения и свяжите вывод с основной мыслью</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="criteria-card">
+        <div>
+          <h3>Как проверяют сочинение</h3>
+          <p class="criteria-note">Для зачёта обязательны К1 и К2, а также хотя бы один из критериев К3–К5</p>
+        </div>
+
+        <div class="criteria-list">
+          <div class="criteria-item">
+            <b>К1</b>
+            <span>Соответствие теме</span>
+          </div>
+          <div class="criteria-item">
+            <b>К2</b>
+            <span>Аргументация. Привлечение литературного материала</span>
+          </div>
+          <div class="criteria-item">
+            <b>К3</b>
+            <span>Композиция и логика рассуждения</span>
+          </div>
+          <div class="criteria-item">
+            <b>К4</b>
+            <span>Качество письменной речи</span>
+          </div>
+          <div class="criteria-item">
+            <b>К5</b>
+            <span>Грамотность</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+</div>
+
+<div class="result-page" id="resultPage">
+
+  <main class="wrap">
+    <div class="result-head">
+      <div>
+        <!-- TEXT: result header -->
+        <h1>Результат проверки</h1>
+        <p class="result-sub">Итоговое сочинение</p>
+      </div>
+      <div class="result-score">
+        <!-- Во время загрузки оценки здесь показывается спиннер -->
+        <div class="result-score-loading" id="resultScoreLoading">
+          <div class="score-spinner" aria-label="Загрузка оценки"></div>
+        </div>
+        <!-- После загрузки спиннер сменяется оценкой -->
+        <div class="result-score-value" id="resultScoreValue">
+          <!-- TEXT: result score in header -->
+          <strong>18 / 22</strong>
+          <span>Ориентировочная оценка</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="result-loading" id="resultLoading">
+      <div class="spinner"></div>
+      <!-- TEXT: result loading -->
+      <h2 style="margin:0 0 10px;font-size:34px;letter-spacing:-.8px">Проверяем сочинение</h2>
+      <p style="color:#666">Анализируем работу по критериям итогового сочинения и формируем рекомендации.</p>
+    </div>
+
+    <div class="result-content" id="resultContent">
+      <section class="result-card">
+        <!-- TEXT: summary block -->
+        <h3>Краткий итог</h3>
+        <p>Структура сочинения выдержана. Основная потеря баллов — в комментарии к позиции автора: один из примеров раскрыт недостаточно подробно.</p>
+      </section>
+
+      <section class="result-card">
+        <!-- TEXT: result table heading -->
+        <h3>Разбор по критериям</h3>
+
+        <div class="table">
+          <div class="trow thead">
+            <!-- TEXT: result table head -->
+            <div class="tcell">Крит.</div>
+            <div class="tcell">Комментарий</div>
+            <div class="tcell" style="text-align:right">Баллы</div>
+          </div>
+
+          <!-- TEXT: result rows -->
+          <div class="trow">
+            <div class="tcell"><span class="crit-main">К1</span><span class="crit-sub">Позиция автора</span></div>
+            <div class="tcell comment"><p>Позиция автора сформулирована верно.</p></div>
+            <div class="tcell pts">1 / 1</div>
+          </div>
+
+          <div class="trow">
+            <div class="tcell"><span class="crit-main">К2</span><span class="crit-sub">Комментарий</span></div>
+            <div class="tcell comment">
+              <p>Приведены два примера, к каждому дано пояснение. Смысловая связь указана (противопоставление), но пояснение связи отсутствует.</p>
+              <p class="subtle"><b>Примеры-иллюстрации (2):</b></p>
+              <p class="subtle indent">«...рассказчица называет укротительницу зверей героем. Но отец не соглашается с ней...» — показано различие между храбростью и героизмом.</p>
+              <p class="subtle indent">«...её дедушка был выдающимся хирургом: он помогал раненым...» — показан пример самопожертвования ради спасения других.</p>
+              <p class="subtle"><b>Смысловая связь:</b> указана, но не пояснена.</p>
+            </div>
+            <div class="tcell pts">2 / 3</div>
+          </div>
+
+          <div class="trow">
+            <div class="tcell"><span class="crit-main">К3</span><span class="crit-sub">Своё отношение</span></div>
+            <div class="tcell comment">
+              <p>Отношение сформулировано, аргумент из литературы приведён.</p>
+              <p class="subtle">Аргумент: Василий Тёркин (А.Т. Твардовский).</p>
+            </div>
+            <div class="tcell pts">2 / 2</div>
+          </div>
+
+          <div class="trow">
+            <div class="tcell"><span class="crit-main">К4</span><span class="crit-sub">Фактическая точность</span></div>
+            <div class="tcell comment"><p>Фактических ошибок нет.</p></div>
+            <div class="tcell pts">1 / 1</div>
+          </div>
+
+          <div class="trow">
+            <div class="tcell"><span class="crit-main">К5</span><span class="crit-sub">Логичность</span></div>
+            <div class="tcell comment"><p>Логических ошибок нет.</p></div>
+            <div class="tcell pts">2 / 2</div>
+          </div>
+
+          <div class="trow">
+            <div class="tcell"><span class="crit-main">К6</span><span class="crit-sub">Этические нормы</span></div>
+            <div class="tcell comment"><p>Нарушений нет.</p></div>
+            <div class="tcell pts">1 / 1</div>
+          </div>
+
+          <div class="trow">
+            <div class="tcell"><span class="crit-main">К7</span><span class="crit-sub">Орфография</span></div>
+            <div class="tcell comment">
+              <p>Допущены орфографические ошибки в словах.</p>
+              <p class="subtle">«преносит» → «приносит» (правописание приставок пре-/при-)</p>
+            </div>
+            <div class="tcell pts">2 / 3</div>
+          </div>
+
+          <div class="trow">
+            <div class="tcell"><span class="crit-main">К8</span><span class="crit-sub">Пунктуация</span></div>
+            <div class="tcell comment">
+              <p>Пропущена запятая при обособлении причастного оборота.</p>
+              <p class="subtle">«Приведу примеры из текста иллюстрирующие...» → требуется обособление оборота.</p>
+            </div>
+            <div class="tcell pts">2 / 3</div>
+          </div>
+
+          <div class="trow">
+            <div class="tcell"><span class="crit-main">К9</span><span class="crit-sub">Грамматика</span></div>
+            <div class="tcell comment">
+              <p>Допущена грамматическая ошибка в падежной форме.</p>
+              <p class="subtle">«По мнению писательницей» → «По мнению писательницы»</p>
+            </div>
+            <div class="tcell pts">2 / 3</div>
+          </div>
+
+          <div class="trow">
+            <div class="tcell"><span class="crit-main">К10</span><span class="crit-sub">Речевые нормы</span></div>
+            <div class="tcell comment"><p>Ошибок нет.</p></div>
+            <div class="tcell pts">3 / 3</div>
+          </div>
+        </div>
+      </section>
+
+      <section class="result-card">
+        <!-- TEXT: recommendations -->
+        <h3>Рекомендации</h3>
+        <ul class="recs">
+          <li>Для получения максимального балла по К2 необходимо не просто называть вид связи, а раскрывать её суть.</li>
+          <li>Будьте внимательны при согласовании падежей: «По мнению писательницы», а не «по писательницей».</li>
+          <li>Проверяйте написание слов, чтобы избежать опечаток и орфографических ошибок.</li>
+        </ul>
+      </section>
+
+      <div class="actions-right">
+        <!-- TEXT: bottom CTA -->
+        <button class="btn btn-primary btn-big another" onclick="restart()">Проверить другое сочинение</button>
+      </div>
+    </div>
+  </main>
+</div>
+
+<div class="overlay" id="sampleModal">
+  <div class="modal modal-lg">
+    <button class="close" onclick="closeModal('sampleModal')">×</button>
+    <div class="modal-scroll">
+      <!-- TEXT: sample modal -->
+      <h2>Пример проверки сочинения</h2>
+      <p>Так будет выглядеть результат после проверки.</p>
+
+      <div class="sample-score">
+        <strong>18 / 22</strong>
+        <span style="font-size:14px;color:#777">221 слово</span>
+      </div>
+
+      <div class="sample-note">Ориентировочная оценка ИИ. Не заменяет проверку экспертом.</div>
+
+      <div class="table">
+        <div class="trow thead">
+          <div class="tcell">Крит.</div>
+          <div class="tcell">Комментарий</div>
+          <div class="tcell" style="text-align:right">Баллы</div>
+        </div>
+
+        <div class="trow">
+          <div class="tcell"><span class="crit-main">К1</span><span class="crit-sub">Позиция автора</span></div>
+          <div class="tcell comment"><p>Позиция автора сформулирована верно.</p></div>
+          <div class="tcell pts">1 / 1</div>
+        </div>
+
+        <div class="trow">
+          <div class="tcell"><span class="crit-main">К2</span><span class="crit-sub">Комментарий</span></div>
+          <div class="tcell comment">
+            <p>Приведены два примера, к каждому дано пояснение. Смысловая связь указана, но пояснение связи отсутствует.</p>
+            <p class="subtle"><b>Примеры-иллюстрации (2):</b></p>
+            <p class="subtle indent">«...рассказчица называет укротительницу зверей героем...» — показано различие между храбростью и героизмом.</p>
+            <p class="subtle indent">«...её дедушка был выдающимся хирургом...» — показан пример самопожертвования ради спасения других.</p>
+            <p class="subtle"><b>Смысловая связь:</b> указана, но не пояснена.</p>
+          </div>
+          <div class="tcell pts">2 / 3</div>
+        </div>
+
+        <div class="trow">
+          <div class="tcell"><span class="crit-main">К3</span><span class="crit-sub">Своё отношение</span></div>
+          <div class="tcell comment">
+            <p>Отношение сформулировано, аргумент из литературы приведён.</p>
+            <p class="subtle">Аргумент: Василий Тёркин (А.Т. Твардовский).</p>
+          </div>
+          <div class="tcell pts">2 / 2</div>
+        </div>
+
+        <div class="trow">
+          <div class="tcell"><span class="crit-main">К4</span><span class="crit-sub">Фактическая точность</span></div>
+          <div class="tcell comment"><p>Фактических ошибок нет.</p></div>
+          <div class="tcell pts">1 / 1</div>
+        </div>
+
+        <div class="trow">
+          <div class="tcell"><span class="crit-main">К5</span><span class="crit-sub">Логичность</span></div>
+          <div class="tcell comment"><p>Логических ошибок нет.</p></div>
+          <div class="tcell pts">2 / 2</div>
+        </div>
+
+        <div class="trow">
+          <div class="tcell"><span class="crit-main">К6</span><span class="crit-sub">Этические нормы</span></div>
+          <div class="tcell comment"><p>Нарушений нет.</p></div>
+          <div class="tcell pts">1 / 1</div>
+        </div>
+
+        <div class="trow">
+          <div class="tcell"><span class="crit-main">К7</span><span class="crit-sub">Орфография</span></div>
+          <div class="tcell comment">
+            <p>Допущены орфографические ошибки в словах.</p>
+            <p class="subtle">«преносит» → «приносит»</p>
+          </div>
+          <div class="tcell pts">2 / 3</div>
+        </div>
+
+        <div class="trow">
+          <div class="tcell"><span class="crit-main">К8</span><span class="crit-sub">Пунктуация</span></div>
+          <div class="tcell comment">
+            <p>Пропущена запятая при обособлении причастного оборота.</p>
+            <p class="subtle">«Приведу примеры из текста иллюстрирующие...»</p>
+          </div>
+          <div class="tcell pts">2 / 3</div>
+        </div>
+
+        <div class="trow">
+          <div class="tcell"><span class="crit-main">К9</span><span class="crit-sub">Грамматика</span></div>
+          <div class="tcell comment">
+            <p>Допущена грамматическая ошибка в падежной форме.</p>
+            <p class="subtle">«По мнению писательницей» → «По мнению писательницы»</p>
+          </div>
+          <div class="tcell pts">2 / 3</div>
+        </div>
+
+        <div class="trow">
+          <div class="tcell"><span class="crit-main">К10</span><span class="crit-sub">Речевые нормы</span></div>
+          <div class="tcell comment"><p>Ошибок нет.</p></div>
+          <div class="tcell pts">3 / 3</div>
+        </div>
+      </div>
+
+      <div class="recbox">
+        <h3>Рекомендации</h3>
+        <ul class="recs">
+          <li>Для получения максимального балла по К2 необходимо не просто называть вид связи, а раскрывать её суть.</li>
+          <li>Будьте внимательны при согласовании падежей.</li>
+          <li>Проверяйте написание слов, чтобы избежать опечаток.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="overlay" id="fakeModal">
+  <div class="modal">
+    <div class="loading-box">
+      <div class="spinner"></div>
+      <!-- TEXT: fake loading -->
+      <h2 style="margin-right:0">Подготавливаем сочинение <br>к проверке</h2>
+      <p>Проверяем заполненные данные и подготавливаем работу</p>
+      <div class="steps">
+        <div class="step active" id="st1">Проверяем заполнение полей</div>
+        <div class="step" id="st2">Подготавливаем текст</div>
+        <div class="step" id="st3">Формируем проверку</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="overlay" id="regModal">
+  <div class="modal">
+    <button class="close" onclick="closeModal('regModal')">×</button>
+    <!-- TEXT: registration modal -->
+    <h2>Чтобы посмотреть результат, зарегистрируйтесь</h2>
+    <p><b style="color:#111">Это бесплатно.</b> После регистрации откроем результат проверки</p>
+    <div style="margin-top:18px">
+      <input type="tel" id="phone" placeholder="+7 999 999-99-99">
+    </div>
+    <div class="check">
+      <input type="checkbox" id="agree" checked>
+      <label for="agree">Даю согласие на обработку персональных данных и соглашаюсь с политикой конфиденциальности</label>
+    </div>
+    <div class="modal-actions">
+      <!-- TEXT: registration CTA -->
+      <button class="btn btn-primary btn-big btn-wide" onclick="goToRegCode()">Посмотреть результат</button>
+    </div>
+    <div class="center-note">
+      <!-- TEXT: login link -->
+      Уже есть аккаунт? <span class="linklike" onclick="openLoginFromReg()">Войти</span>
+    </div>
+  </div>
+</div>
+
+<div class="overlay" id="regCodeModal">
+  <div class="modal">
+    <button class="close" onclick="closeModal('regCodeModal')">×</button>
+    <!-- TEXT: code confirmation -->
+    <h2>Введите код из СМС</h2>
+    <p>Мы отправили код на номер <b id="regPhonePreview">+7 999 999-99-99</b></p>
+    <div class="code-inputs">
+      <input maxlength="1" inputmode="numeric">
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-primary btn-big btn-wide" onclick="confirmRegCode()">Подтвердить</button>
+      <button class="btn btn-ghost btn-big btn-wide" onclick="backToRegPhone()">Изменить номер телефона</button>
+    </div>
+    <div class="center-note">
+      <!-- TEXT: resend -->
+      Не пришёл код? <span id="regResendText">Отправить новый можно через 60 секунд</span>
+    </div>
+  </div>
+</div>
+
+<div class="overlay" id="loginModal">
+  <div class="modal">
+    <button class="close" onclick="closeModal('loginModal')">×</button>
+    <!-- TEXT: login modal -->
+    <h2>Введите номер телефона</h2>
+    <div style="margin-top:18px">
+      <input type="tel" id="loginPhone" placeholder="+7 999 999-99-99">
+    </div>
+    <div class="modal-actions">
+      <!-- TEXT: login CTA -->
+      <button class="btn btn-primary btn-big btn-wide" onclick="goToLoginCode()">Войти</button>
+    </div>
+    <div class="center-note">
+      Ещё нет аккаунта? <span class="linklike" onclick="backToRegFromLogin()">Зарегистрироваться</span>
+    </div>
+  </div>
+</div>
+
+<div class="overlay" id="loginCodeModal">
+  <div class="modal">
+    <button class="close" onclick="closeModal('loginCodeModal')">×</button>
+    <!-- TEXT: login code -->
+    <h2>Подтвердите вход</h2>
+    <p>Введите код, отправленный на номер <b id="loginPhonePreview">+7 999 999-99-99</b></p>
+    <div class="code-inputs">
+      <input maxlength="1" inputmode="numeric">
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-primary btn-big btn-wide" onclick="confirmLoginCode()">Подтвердить</button>
+      <button class="btn btn-ghost btn-big btn-wide" onclick="backToLoginPhone()">Изменить номер телефона</button>
+    </div>
+    <div class="center-note">
+      Не пришёл код? <span id="loginResendText">Отправить новый можно через 60 секунд</span>
+    </div>
+  </div>
+</div>
+
+<script>
+  /* Все тексты помечены HTML-комментариями "TEXT:" выше */
+
+
+  // DEMO: три темы для прототипа. В рабочей версии массив заменяется полным списком тем.
+  const demoTopics = [
+    'Что значит быть верным своим жизненным принципам?',
+    'Почему человеку важно сохранять связь с семьёй и домом?',
+    'Может ли искусство изменить взгляды человека на жизнь?'
+  ];
+  let lastTopicIndex = -1;
+
+  function setRandomTopic(){
+    let nextIndex;
+    do {
+      nextIndex = Math.floor(Math.random() * demoTopics.length);
+    } while (demoTopics.length > 1 && nextIndex === lastTopicIndex);
+
+    lastTopicIndex = nextIndex;
+    const field = document.getElementById('problemText');
+    field.value = demoTopics[nextIndex];
+    field.classList.remove('error');
+
+    const error = document.getElementById('e2');
+    if(error) error.style.display = 'none';
+  }
+
+  function openModal(id){ document.getElementById(id).classList.add('open'); }
+  function closeModal(id){ document.getElementById(id).classList.remove('open'); }
+
+  function fileChosen(el){
+    document.getElementById('fileName').textContent = el.files[0] ? el.files[0].name : '';
+  }
+
+  function validate(){
+    let ok = true;
+    [['problemText','e2'],['essayText','e3']].forEach(([id,eid])=>{
+      const el = document.getElementById(id);
+      const err = document.getElementById(eid);
+      if(!el.value.trim()){
+        el.classList.add('error');
+        err.style.display = 'block';
+        ok = false;
+      } else {
+        el.classList.remove('error');
+        err.style.display = 'none';
+      }
+    });
+    return ok;
+  }
+
+  function startFakeCheck(){
+    if(!validate()) return;
+    ['st1','st2','st3'].forEach(id => document.getElementById(id).classList.remove('active'));
+    document.getElementById('st1').classList.add('active');
+    openModal('fakeModal');
+    setTimeout(()=>document.getElementById('st2').classList.add('active'), 1900);
+    setTimeout(()=>document.getElementById('st3').classList.add('active'), 3800);
+    setTimeout(()=>{
+      closeModal('fakeModal');
+      openModal('regModal');
+    }, 5600);
+  }
+
+  let regCountdown = null;
+  let loginCountdown = null;
+
+  function goToRegCode(){
+    const phone = document.getElementById('phone');
+    if(phone.value.trim().length < 7){
+      phone.classList.add('error');
+      phone.placeholder = 'Введите номер телефона';
+      return;
+    }
+    if(!document.getElementById('agree').checked) return;
+    document.getElementById('regPhonePreview').textContent = phone.value.trim();
+    closeModal('regModal');
+    openModal('regCodeModal');
+    startResendTimer('regResendText', 'reg');
+  }
+
+  function backToRegPhone(){
+    closeModal('regCodeModal');
+    openModal('regModal');
+  }
+
+  function confirmRegCode(){
+    closeModal('regCodeModal');
+    showResultPage();
+  }
+
+  function openLoginFromReg(){
+    closeModal('regModal');
+    openModal('loginModal');
+  }
+
+  function backToRegFromLogin(){
+    closeModal('loginModal');
+    openModal('regModal');
+  }
+
+  function goToLoginCode(){
+    const phone = document.getElementById('loginPhone');
+    if(phone.value.trim().length < 7){
+      phone.classList.add('error');
+      phone.placeholder = 'Введите номер телефона';
+      return;
+    }
+    document.getElementById('loginPhonePreview').textContent = phone.value.trim();
+    closeModal('loginModal');
+    openModal('loginCodeModal');
+    startResendTimer('loginResendText', 'login');
+  }
+
+  function backToLoginPhone(){
+    closeModal('loginCodeModal');
+    openModal('loginModal');
+  }
+
+  function confirmLoginCode(){
+    closeModal('loginCodeModal');
+    showResultPage();
+  }
+
+  function startResendTimer(targetId, type){
+    let seconds = 60;
+    const target = document.getElementById(targetId);
+    target.textContent = 'Отправить новый можно через 60 секунд';
+    const intervalName = type === 'reg' ? 'regCountdown' : 'loginCountdown';
+    if(window[intervalName]) clearInterval(window[intervalName]);
+    window[intervalName] = setInterval(()=>{
+      seconds--;
+      if(seconds > 0){
+        target.textContent = `Отправить новый можно через ${seconds} секунд`;
+      } else {
+        clearInterval(window[intervalName]);
+        target.innerHTML = '<span class="linklike" onclick="restartTimer(\''+targetId+'\', \''+type+'\')">Отправить новый</span>';
+      }
+    },1000);
+  }
+
+  function restartTimer(targetId, type){
+    startResendTimer(targetId, type);
+  }
+
+  function showResultPage(){
+    document.getElementById('mainPage').style.display = 'none';
+    document.getElementById('resultPage').style.display = 'block';
+    document.getElementById('resultLoading').style.display = 'block';
+    document.getElementById('resultContent').style.display = 'none';
+
+    // Пока ответ ИИ не готов, в блоке оценки показываем спиннер
+    document.getElementById('resultScoreLoading').style.display = 'flex';
+    document.getElementById('resultScoreValue').style.display = 'none';
+
+    window.scrollTo(0,0);
+
+    setTimeout(()=>{
+      document.getElementById('resultLoading').style.display = 'none';
+      document.getElementById('resultContent').style.display = 'block';
+
+      // После загрузки результата заменяем спиннер на оценку
+      document.getElementById('resultScoreLoading').style.display = 'none';
+      document.getElementById('resultScoreValue').style.display = 'block';
+    }, 4200);
+  }
+
+  function restart(){
+    document.getElementById('resultPage').style.display = 'none';
+    document.getElementById('mainPage').style.display = 'block';
+    window.scrollTo(0,0);
+  }
+</script>
+
+</body>
+</html>
