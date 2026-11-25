@@ -131,6 +131,20 @@ describe.skipIf(adminUrl === undefined)('Slonik employee repositories', () => {
             expect(found?.scrmEmployeeId).toBe('scrm-1');
         });
 
+        it('the profile has no manager column after migration 056, and save + read still work', async () => {
+            const columns = await client.query(
+                `SELECT 1 FROM information_schema.columns
+                 WHERE table_name = 'auth_user_profiles' AND column_name = 'manager_id'`,
+            );
+            expect(columns.rowCount).toBe(0);
+            const user = newUser('ivanov');
+            await users.save(user);
+            await profiles.save(profile(user.id));
+            const found = await profiles.findByUserId(user.id);
+            expect(found?.name.lastName).toBe('Иванов');
+            expect('managerId' in (found ?? {})).toBe(false);
+        });
+
         it('save updates an existing profile and clears optional fields', async () => {
             const user = newUser('ivanov');
             await users.save(user);
@@ -213,6 +227,24 @@ describe.skipIf(adminUrl === undefined)('Slonik employee repositories', () => {
             await departments.save(dep);
             found = await departments.findById(dep.id);
             expect(found?.headUserId).toBeUndefined();
+        });
+
+        it('clearHeadOf nulls the head of every department of the user and no other', async () => {
+            const boss = newUser('boss');
+            const other = newUser('other');
+            await users.save(boss);
+            await users.save(other);
+            const d1 = department('Отдел 1', boss.id);
+            const d2 = department('Отдел 2', boss.id);
+            const d3 = department('Отдел 3', other.id);
+            for (const d of [d1, d2, d3]) await departments.save(d);
+
+            await departments.clearHeadOf(boss.id);
+
+            expect((await departments.findById(d1.id))?.headUserId).toBeUndefined();
+            expect((await departments.findById(d2.id))?.headUserId).toBeUndefined();
+            expect((await departments.findById(d3.id))?.headUserId).toBe(other.id);
+            await expect(departments.clearHeadOf(boss.id)).resolves.toBeUndefined();
         });
 
         it('save maps a duplicate name to DepartmentNameTakenError', async () => {

@@ -5,8 +5,6 @@ import { TransactionRunnerPort } from '../../../database/postgres/transaction-ru
 import { HierarchyQuery } from '../domain/ports/hierarchy-query.port';
 
 export const MAX_SUBORDINATES = 5000;
-/** Upper bound of the upward walk: deeper chains are cut, a real org chart is far shallower. */
-const MAX_CHAIN_DEPTH = 100;
 
 const idRow = z.object({ id: z.string() });
 
@@ -17,19 +15,23 @@ export class SlonikHierarchyQuery extends HierarchyQuery {
     }
 
     async subordinatesOf(userId: string, maxDepth: number): Promise<string[]> {
-        // The path array stops the walk on a cycle in the data; the depth cap bounds the rest.
+        // Subordinates = profiles of the subtree of every department headed by the user. The path
+        // array stops the walk on a cycle in the data; the depth cap bounds the rest.
         const rows = await this.tx.executor().any(sql.unsafe`
             WITH RECURSIVE tree (id, depth, path) AS (
-                SELECT p.user_id, 1, ARRAY[${userId}::uuid, p.user_id]
-                FROM auth_user_profiles p
-                WHERE p.manager_id = ${userId}::uuid AND p.user_id <> ${userId}::uuid
+                SELECT d.id, 1, ARRAY[d.id]
+                FROM auth_departments d
+                WHERE d.head_user_id = ${userId}::uuid
                 UNION ALL
-                SELECT p.user_id, t.depth + 1, t.path || p.user_id
-                FROM auth_user_profiles p
-                JOIN tree t ON p.manager_id = t.id
-                WHERE t.depth < ${maxDepth} AND NOT p.user_id = ANY (t.path)
+                SELECT c.id, t.depth + 1, t.path || c.id
+                FROM auth_departments c
+                JOIN tree t ON c.parent_id = t.id
+                WHERE t.depth < ${maxDepth} AND NOT c.id = ANY (t.path)
             )
-            SELECT DISTINCT id::text AS id FROM tree
+            SELECT DISTINCT p.user_id::text AS id
+            FROM auth_user_profiles p
+            JOIN tree t ON p.department_id = t.id
+            WHERE p.user_id <> ${userId}::uuid
             LIMIT ${MAX_SUBORDINATES}`);
         return rows.map((row) => idRow.parse(row).id);
     }
@@ -43,24 +45,6 @@ export class SlonikHierarchyQuery extends HierarchyQuery {
             WHERE me.user_id = ${userId}::uuid AND me.department_id IS NOT NULL
               AND m.user_id <> me.user_id
             ORDER BY m.user_id`);
-        return rows.map((row) => idRow.parse(row).id);
-    }
-
-    async managerChain(userId: string): Promise<string[]> {
-        const rows = await this.tx.executor().any(sql.unsafe`
-            WITH RECURSIVE chain (id, depth, path) AS (
-                SELECT p.manager_id, 1, ARRAY[${userId}::uuid, p.manager_id]
-                FROM auth_user_profiles p
-                WHERE p.user_id = ${userId}::uuid AND p.manager_id IS NOT NULL
-                  AND p.manager_id <> ${userId}::uuid
-                UNION ALL
-                SELECT p.manager_id, c.depth + 1, c.path || p.manager_id
-                FROM auth_user_profiles p
-                JOIN chain c ON p.user_id = c.id
-                WHERE c.depth < ${MAX_CHAIN_DEPTH} AND p.manager_id IS NOT NULL
-                  AND NOT p.manager_id = ANY (c.path)
-            )
-            SELECT id::text AS id FROM chain ORDER BY depth`);
         return rows.map((row) => idRow.parse(row).id);
     }
 }

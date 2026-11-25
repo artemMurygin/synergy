@@ -72,7 +72,7 @@ function setup(): {
             updatedAt: NOW,
         }),
     );
-    const access = new AccessScopeResolver(users, roles, new FakeHierarchy(profiles));
+    const access = new AccessScopeResolver(users, roles, new FakeHierarchy());
     return {
         useCase: new GetCurrentUserUseCase(users, query, access),
         users,

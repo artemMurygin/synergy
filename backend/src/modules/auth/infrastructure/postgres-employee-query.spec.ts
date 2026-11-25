@@ -12,11 +12,14 @@ import { EmployeeProfile } from '../domain/employee-profile';
 import { Login } from '../domain/login';
 import { PasswordHash } from '../domain/password-hash';
 import { PersonName } from '../domain/person-name';
+import type { EmployeeView } from '../domain/employee-view';
+import { MAX_HIERARCHY_DEPTH } from '../domain/ports/hierarchy-query.port';
 import type { Role } from '../domain/role';
 import { User } from '../domain/user';
 import { PgAdminLock } from './pg-admin-lock';
 import { SlonikDepartmentRepository } from './slonik-department.repository';
 import { SlonikEmployeeQuery } from './slonik-employee.query';
+import { SlonikHierarchyQuery } from './slonik-hierarchy.query';
 import { SlonikUserProfileRepository } from './slonik-user-profile.repository';
 import { SlonikUserRepository } from './slonik-user.repository';
 
@@ -83,11 +86,16 @@ describe.skipIf(adminUrl === undefined)('SlonikEmployeeQuery and PgAdminLock', (
         return user;
     }
 
-    async function addDepartment(name: string, headUserId?: string): Promise<Department> {
+    async function addDepartment(
+        name: string,
+        headUserId?: string,
+        parentId?: string,
+    ): Promise<Department> {
         const dep = Department.create({
             id: randomUUID(),
             name: DepartmentName.of(name),
             headUserId,
+            parentId,
         });
         await departments.save(dep);
         return dep;
@@ -126,6 +134,7 @@ describe.skipIf(adminUrl === undefined)('SlonikEmployeeQuery and PgAdminLock', (
 
     beforeEach(async () => {
         await client.query('DELETE FROM auth_user_profiles');
+        await client.query('UPDATE auth_departments SET parent_id = NULL');
         await client.query('DELETE FROM auth_departments');
         await client.query('DELETE FROM auth_users');
     });
@@ -171,82 +180,142 @@ describe.skipIf(adminUrl === undefined)('SlonikEmployeeQuery and PgAdminLock', (
             ]);
         });
 
-        it('returns the manager as id and full name in the card and the list', async () => {
-            const boss = await seed({
-                login: 'petrov',
-                name: { lastName: 'Петров', firstName: 'Пётр' },
+        describe('manager from the department hierarchy', () => {
+            async function worker(
+                login: string,
+                departmentId?: string,
+                lastName = 'Сотрудник',
+            ): Promise<User> {
+                return seed({ login, name: { lastName, firstName: 'С' }, departmentId });
+            }
+
+            async function managerOf(userId: string): Promise<EmployeeView['manager']> {
+                const card = await query.findById(userId);
+                const listed = (await page()).items.find((item) => item.id === userId);
+                expect(listed?.manager).toEqual(card?.manager);
+                expect(listed?.managerId).toBe(card?.managerId);
+                expect(card?.managerId ?? null).toBe(card?.manager?.id ?? null);
+                return card?.manager ?? null;
+            }
+
+            it('is the head of the own department for an ordinary employee', async () => {
+                const boss = await seed({
+                    login: 'petrov',
+                    name: { lastName: 'Петров', firstName: 'Пётр' },
+                });
+                const dep = await addDepartment('Продажи', boss.id);
+                const sub = await worker('sub', dep.id);
+                expect(await managerOf(sub.id)).toEqual({ id: boss.id, fullName: 'Петров Пётр' });
             });
-            const bare = await seed({ login: 'bare-boss' });
-            const sub = await seed({ login: 'sub', name: { lastName: 'Сидоров', firstName: 'С' } });
-            const sub2 = await seed({
-                login: 'sub2',
-                name: { lastName: 'Яковлев', firstName: 'Я' },
+
+            it('shows the login for a head without a profile', async () => {
+                const bare = await seed({ login: 'bare-boss' });
+                const dep = await addDepartment('Продажи', bare.id);
+                const sub = await worker('sub', dep.id);
+                expect(await managerOf(sub.id)).toEqual({ id: bare.id, fullName: 'bare-boss' });
             });
-            await profiles.setManager(sub.id, boss.id);
-            await profiles.setManager(sub2.id, bare.id);
 
-            const card = await query.findById(sub.id);
-            expect(card?.managerId).toBe(boss.id);
-            expect(card?.manager).toEqual({ id: boss.id, fullName: 'Петров Пётр' });
-            const { items } = await page();
-            expect(items.find((item) => item.id === sub.id)?.manager?.fullName).toBe('Петров Пётр');
-            // A manager without a profile shows the login, like any other full name.
-            expect((await query.findById(sub2.id))?.manager).toEqual({
-                id: bare.id,
-                fullName: 'bare-boss',
+            it('is the head of the parent department for the head of the own one', async () => {
+                const top = await worker('top');
+                const lead = await worker('lead');
+                const parent = await addDepartment('Колл-центр', top.id);
+                const own = await addDepartment('Отдел 1', lead.id, parent.id);
+                await client.query(
+                    'UPDATE auth_user_profiles SET department_id = $2 WHERE user_id = $1',
+                    [lead.id, own.id],
+                );
+                expect((await managerOf(lead.id))?.id).toBe(top.id);
             });
-            expect((await query.findById(boss.id))?.manager).toBeNull();
-        });
 
-        async function managerOf(userId: string): Promise<string | null> {
-            const result = await client.query<{ manager_id: string | null }>(
-                'SELECT manager_id FROM auth_user_profiles WHERE user_id = $1',
-                [userId],
-            );
-            return result.rows[0]?.manager_id ?? null;
-        }
+            it('ignores a headship in another branch', async () => {
+                const top = await worker('top');
+                const lead = await worker('lead');
+                const branchBoss = await worker('branch');
+                const parent = await addDepartment('Колл-центр', top.id);
+                const own = await addDepartment('Отдел 1', lead.id, parent.id);
+                await addDepartment('Отдел 2', branchBoss.id, parent.id);
+                await client.query(
+                    'UPDATE auth_user_profiles SET department_id = $2 WHERE user_id = $1',
+                    [lead.id, own.id],
+                );
+                expect((await managerOf(lead.id))?.id).toBe(top.id);
+            });
 
-        it('setManager creates a missing profile row, clears with null and leaves save alone', async () => {
-            const boss = await seed({ login: 'boss' });
-            const worker = await seed({ login: 'worker' });
-            await profiles.setManager(worker.id, boss.id);
-            expect(await managerOf(worker.id)).toBe(boss.id);
-            // A nameless row is still an empty profile for the domain.
-            expect(await profiles.findByUserId(worker.id)).toBeNull();
+            it('goes higher when the own department has no head', async () => {
+                const top = await worker('top');
+                const parent = await addDepartment('Колл-центр', top.id);
+                const own = await addDepartment('Отдел 1', undefined, parent.id);
+                const sub = await worker('sub', own.id);
+                expect((await managerOf(sub.id))?.id).toBe(top.id);
+            });
 
-            // save with a stale copy does not overwrite the manager
-            await profiles.save(
-                EmployeeProfile.restore({
-                    userId: worker.id,
-                    name: PersonName.of({ lastName: 'Рабочий', firstName: 'Р' }),
-                }),
-            );
-            expect(await managerOf(worker.id)).toBe(boss.id);
-            expect((await profiles.findByUserId(worker.id))?.managerId).toBe(boss.id);
+            it('is absent at the root of the tree, without a department and without any head', async () => {
+                const top = await worker('top');
+                const root = await addDepartment('Корень', top.id);
+                await client.query(
+                    'UPDATE auth_user_profiles SET department_id = $2 WHERE user_id = $1',
+                    [top.id, root.id],
+                );
+                const noHead = await addDepartment('Пустой');
+                const orphan = await worker('orphan', noHead.id);
+                const homeless = await worker('homeless');
+                const bare = await seed({ login: 'no-profile' });
+                expect(await managerOf(top.id)).toBeNull();
+                expect(await managerOf(orphan.id)).toBeNull();
+                expect(await managerOf(homeless.id)).toBeNull();
+                expect(await managerOf(bare.id)).toBeNull();
+            });
 
-            await profiles.setManager(worker.id, null);
-            expect(await managerOf(worker.id)).toBeNull();
-        });
+            it('agrees with subordinatesOf: the manager sees the employee as a subordinate', async () => {
+                const top = await worker('top');
+                const lead = await worker('lead');
+                const parent = await addDepartment('Колл-центр', top.id);
+                const mid = await addDepartment('Отдел 1', lead.id, parent.id);
+                const empty = await addDepartment('Группа', undefined, mid.id);
+                const a = await worker('a', mid.id);
+                const b = await worker('b', empty.id);
+                const c = await worker('c', parent.id);
+                await client.query(
+                    'UPDATE auth_user_profiles SET department_id = $2 WHERE user_id = $1',
+                    [lead.id, mid.id],
+                );
+                const hierarchy = new SlonikHierarchyQuery(tx);
+                for (const employee of [lead, a, b, c]) {
+                    const manager = await managerOf(employee.id);
+                    expect(manager).not.toBeNull();
+                    expect(await hierarchy.subordinatesOf(manager?.id ?? '', 20)).toContain(
+                        employee.id,
+                    );
+                }
+                expect((await managerOf(a.id))?.id).toBe(lead.id);
+                expect((await managerOf(b.id))?.id).toBe(lead.id);
+                expect((await managerOf(c.id))?.id).toBe(top.id);
+            });
 
-        it('clearManagerOfSubordinates clears direct subordinates only', async () => {
-            const top = await seed({ login: 'top' });
-            const mid = await seed({ login: 'mid' });
-            const low = await seed({ login: 'low' });
-            await profiles.setManager(mid.id, top.id);
-            await profiles.setManager(low.id, mid.id);
+            it('stops the walk up at the depth cap of subordinatesOf, keeping them in agreement', async () => {
+                const top = await worker('top');
+                let deepest = await addDepartment('Уровень 1', top.id);
+                let atCapDepartment = deepest;
+                for (let level = 2; level <= MAX_HIERARCHY_DEPTH + 1; level += 1) {
+                    atCapDepartment = deepest;
+                    deepest = await addDepartment(
+                        `Уровень ${String(level)}`,
+                        undefined,
+                        deepest.id,
+                    );
+                }
+                const atCap = await worker('at-cap', atCapDepartment.id);
+                const beyondCap = await worker('beyond-cap', deepest.id);
+                const subordinates = await new SlonikHierarchyQuery(tx).subordinatesOf(
+                    top.id,
+                    MAX_HIERARCHY_DEPTH,
+                );
 
-            await profiles.clearManagerOfSubordinates(mid.id);
-
-            expect(await managerOf(low.id)).toBeNull();
-            expect(await managerOf(mid.id)).toBe(top.id);
-        });
-
-        it('deleting a manager user sets the manager of his subordinates to null (FK)', async () => {
-            const boss = await seed({ login: 'boss2' });
-            const worker = await seed({ login: 'worker2' });
-            await profiles.setManager(worker.id, boss.id);
-            await client.query('DELETE FROM auth_users WHERE id = $1', [boss.id]);
-            expect(await managerOf(worker.id)).toBeNull();
+                expect((await managerOf(atCap.id))?.id).toBe(top.id);
+                expect(subordinates).toContain(atCap.id);
+                expect(await managerOf(beyondCap.id)).toBeNull();
+                expect(subordinates).not.toContain(beyondCap.id);
+            });
         });
 
         it('returns a user without a profile row: login as full name, nulls, no roles', async () => {

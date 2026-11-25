@@ -378,25 +378,65 @@ describe.skipIf(adminUrl === undefined)('053_access_roles migration', () => {
         ).rejects.toThrow(/duplicate key/);
     });
 
-    it('adds manager_id to the profile, set to null when the manager is deleted', async () => {
-        const manager = await createUser();
-        const subordinate = await createUser();
-        await client.query('INSERT INTO auth_user_profiles (user_id, manager_id) VALUES ($1, $2)', [
-            subordinate,
-            manager,
-        ]);
-        await client.query('DELETE FROM auth_users WHERE id = $1', [manager]);
-        const profile = await rows('SELECT manager_id FROM auth_user_profiles WHERE user_id = $1', [
-            subordinate,
-        ]);
-        expect(profile).toEqual([{ manager_id: null }]);
-    });
-
-    it('indexes manager_id', async () => {
+    it('056 drops manager_id and its index from the profile', async () => {
+        const columns = await rows(
+            `SELECT column_name FROM information_schema.columns
+             WHERE table_name = 'auth_user_profiles' AND column_name = 'manager_id'`,
+        );
+        expect(columns).toEqual([]);
         const indexes = await rows(
             `SELECT indexname FROM pg_indexes
-             WHERE tablename = 'auth_user_profiles' AND indexdef LIKE '%(manager_id)%'`,
+             WHERE tablename = 'auth_user_profiles' AND indexname = 'auth_user_profiles_manager_idx'`,
         );
-        expect(indexes.length).toBeGreaterThanOrEqual(1);
+        expect(indexes).toEqual([]);
+    });
+});
+
+describe.skipIf(adminUrl === undefined)('056_drop_profile_manager migration', () => {
+    let dbName: string;
+    let client: Client;
+
+    const createUser = async (isActive: boolean): Promise<string> => {
+        const created = await client.query<{ id: string }>(
+            `INSERT INTO auth_users (login, password_hash, is_active)
+             VALUES ($1, 'hash', $2) RETURNING id`,
+            [`u-${randomUUID()}`, isActive],
+        );
+        const id = created.rows.at(0)?.id;
+        if (id === undefined) throw new Error('User was not created');
+        return id;
+    };
+
+    beforeAll(async () => {
+        const created = await createDatabase('auth_head_mig');
+        dbName = created.dbName;
+        await migrateBefore(created.dbUrl, '056');
+        client = new Client({ connectionString: created.dbUrl });
+        await client.connect();
+        const dismissedHead = await createUser(false);
+        const activeHead = await createUser(true);
+        await client.query(
+            `INSERT INTO auth_departments (id, name, head_user_id)
+             VALUES ('gone', 'С уволенным', $1), ('kept', 'С активным', $2)`,
+            [dismissedHead, activeHead],
+        );
+        await migrate(created.dbUrl);
+    }, 60_000);
+
+    afterAll(async () => {
+        await client.end();
+        await dropDatabase(dbName);
+    });
+
+    it('clears the head of a department headed by a dismissed employee and keeps an active one', async () => {
+        const heads = await client.query<{ id: string; is_active: boolean | null }>(
+            `SELECT d.id, u.is_active FROM auth_departments d
+             LEFT JOIN auth_users u ON u.id = d.head_user_id
+             ORDER BY d.id`,
+        );
+        expect(heads.rows).toEqual([
+            { id: 'gone', is_active: null },
+            { id: 'kept', is_active: true },
+        ]);
     });
 });

@@ -9,7 +9,6 @@ import { PersonName } from '../domain/person-name';
 import { EmployeeQuery } from '../domain/ports/employee-query.port';
 import { RoleRepository } from '../domain/ports/role-repository.port';
 import { ProvisionEmployee } from './provision-employee';
-import { SetEmployeeManagerUseCase } from './set-employee-manager.use-case';
 
 export interface CreateEmployeeInput {
     login: string;
@@ -20,8 +19,6 @@ export interface CreateEmployeeInput {
     position?: string;
     email?: string;
     scrmEmployeeId?: string;
-    /** Direct manager: an existing active employee. */
-    managerId?: string;
     /** Ids of the roles to assign; an unknown one rejects the whole request (ROLE_NOT_FOUND). */
     roleIds?: string[];
 }
@@ -38,7 +35,6 @@ export class CreateEmployeeUseCase {
         private readonly provision: ProvisionEmployee,
         private readonly employees: EmployeeQuery,
         private readonly tx: TransactionRunnerPort,
-        private readonly setManager: SetEmployeeManagerUseCase,
         private readonly roles: RoleRepository,
     ) {}
 
@@ -68,9 +64,6 @@ export class CreateEmployeeUseCase {
                 roles: [],
                 roleIds,
             });
-            if (input.managerId !== undefined) {
-                await this.setManager.assign(created.userId, input.managerId);
-            }
             const employee = await this.employees.findById(created.userId);
             if (employee === null || created.generatedPassword === undefined) {
                 throw new EmployeeNotFoundError();

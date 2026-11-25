@@ -18,6 +18,7 @@ import { LoginAttemptStore } from './domain/ports/login-attempt-store.port';
 import { AuthSessionRepository } from './domain/ports/auth-session-repository.port';
 import { UserRepository } from './domain/ports/user-repository.port';
 import { SeedDirectoryUseCase } from './application/seed-users.use-case';
+import { AUTH_CONFIG } from './auth.config';
 import { AuthModule } from './auth.module';
 import { ListDepartmentsUseCase } from './application/list-departments.use-case';
 import { ListEmployeesUseCase } from './application/list-employees.use-case';
@@ -36,6 +37,10 @@ import { PasswordResetRequestQueryPort } from './domain/ports/password-reset-req
 import { PasswordResetRequestRepositoryPort } from './domain/ports/password-reset-request-repository.port';
 import { AdminPasswordResetRequestsController } from './interface/http/admin-password-reset-requests.controller';
 import { PasswordResetThrottlerGuard } from './interface/http/password-reset-throttler.guard';
+import { ClaimSeedPasswordsUseCase } from './application/claim-seed-passwords.use-case';
+import { SeedPasswordVaultPort } from './domain/ports/seed-password-vault.port';
+import { SeedPasswordsNotFoundError } from './domain/errors';
+import { AdminSeedPasswordsController } from './interface/http/admin-seed-passwords.controller';
 
 const ORIGIN = 'chrome-extension://abc';
 const values: Record<string, unknown> = {
@@ -173,6 +178,14 @@ describe('AuthModule', () => {
         }
     });
 
+    it('wires the seed passwords claim; without AUTH_SEED_PASSWORDS_FILE there is nothing to claim', async () => {
+        expect(moduleRef.get(ClaimSeedPasswordsUseCase)).toBeDefined();
+        expect(moduleRef.get(AdminSeedPasswordsController)).toBeDefined();
+        await expect(moduleRef.get(SeedPasswordVaultPort).claim()).rejects.toBeInstanceOf(
+            SeedPasswordsNotFoundError,
+        );
+    });
+
     it('registers auth.password_reset_requested in the event registry', () => {
         const restored = registry.restore({
             id: randomUUID(),
@@ -229,7 +242,7 @@ describe('AuthModule', () => {
 
     it('maps credential failures and the rate limit to the contract statuses', async () => {
         const body = { login: 'anna', password: 'wrong-password-1' };
-        for (let attempt = 0; attempt < 4; attempt += 1) {
+        for (let attempt = 1; attempt < AUTH_CONFIG.base.loginMaxAttempts; attempt += 1) {
             const response = await post('/auth/login', body, { 'x-client-type': 'desktop' });
             expect(response.status).toBe(401);
         }

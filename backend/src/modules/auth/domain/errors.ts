@@ -18,6 +18,7 @@ export const AuthErrorCode = {
     LoginTaken: 'LOGIN_TAKEN',
     DepartmentNameTaken: 'DEPARTMENT_NAME_TAKEN',
     DepartmentNotEmpty: 'DEPARTMENT_NOT_EMPTY',
+    DepartmentHeadInactive: 'DEPARTMENT_HEAD_INACTIVE',
     EmployeeNotFound: 'EMPLOYEE_NOT_FOUND',
     DepartmentNotFound: 'DEPARTMENT_NOT_FOUND',
     ProfileIncomplete: 'PROFILE_INCOMPLETE',
@@ -25,9 +26,10 @@ export const AuthErrorCode = {
     PasswordResetRequestClosed: 'PASSWORD_RESET_REQUEST_CLOSED',
     EmployeeDismissed: 'EMPLOYEE_DISMISSED',
     OwnPasswordResetForbidden: 'OWN_PASSWORD_RESET_FORBIDDEN',
-    ManagerCycle: 'MANAGER_CYCLE',
-    ManagerInvalid: 'MANAGER_INVALID',
     AdminSelfRemovalForbidden: 'ADMIN_SELF_REMOVAL_FORBIDDEN',
+    SeedPasswordsNotFound: 'SEED_PASSWORDS_NOT_FOUND',
+    SeedPasswordsCorrupted: 'SEED_PASSWORDS_CORRUPTED',
+    SeedPasswordsCleanupFailed: 'SEED_PASSWORDS_CLEANUP_FAILED',
 } as const;
 
 export class InvalidCredentialsError extends BaseError {
@@ -166,6 +168,14 @@ export class DepartmentNotEmptyError extends BaseError {
     }
 }
 
+export class DepartmentHeadInactiveError extends BaseError {
+    readonly code = AuthErrorCode.DepartmentHeadInactive;
+
+    constructor() {
+        super('A dismissed employee cannot head a department');
+    }
+}
+
 export class EmployeeNotFoundError extends BaseError {
     readonly code = AuthErrorCode.EmployeeNotFound;
 
@@ -231,28 +241,35 @@ export class PasswordResetRequestAlreadyOpenError extends BaseError {
     }
 }
 
-export class ManagerCycleError extends BaseError {
-    readonly code = AuthErrorCode.ManagerCycle;
-
-    constructor() {
-        super('The manager assignment would create a cycle in the hierarchy');
-    }
-}
-
-/** The manager is the employee himself, does not exist or is dismissed. */
-export class ManagerInvalidError extends BaseError {
-    readonly code = AuthErrorCode.ManagerInvalid;
-
-    constructor(reason: string) {
-        super(`Invalid manager: ${reason}`);
-    }
-}
-
 /** An admin may not take the admin role away from himself, even while other admins exist. */
 export class AdminSelfRemovalForbiddenError extends BaseError {
     readonly code = AuthErrorCode.AdminSelfRemovalForbidden;
 
     constructor() {
         super('An admin cannot remove the admin role from himself');
+    }
+}
+
+export class SeedPasswordsNotFoundError extends BaseError {
+    readonly code = AuthErrorCode.SeedPasswordsNotFound;
+
+    constructor() {
+        super('There are no seed passwords to claim');
+    }
+}
+
+export class SeedPasswordsCorruptedError extends BaseError {
+    readonly code = AuthErrorCode.SeedPasswordsCorrupted;
+
+    constructor(cause?: Error, metadata?: { file: string }) {
+        super('The seed passwords file is corrupted', cause, metadata);
+    }
+}
+
+export class SeedPasswordsCleanupFailedError extends BaseError {
+    readonly code = AuthErrorCode.SeedPasswordsCleanupFailed;
+
+    constructor(cause?: Error, metadata?: { file: string }) {
+        super('The seed passwords file could not be deleted after reading', cause, metadata);
     }
 }

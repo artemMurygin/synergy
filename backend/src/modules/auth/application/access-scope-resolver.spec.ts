@@ -8,7 +8,7 @@ import { Login } from '../domain/login';
 import { PasswordHash } from '../domain/password-hash';
 import { User } from '../domain/user';
 import { AccessScopeResolver } from './access-scope-resolver';
-import { FakeProfiles, FakeHierarchy, FakeRoles, FakeUsers, NOW } from './test-doubles';
+import { FakeHierarchy, FakeRoles, FakeUsers, NOW } from './test-doubles';
 
 const ME = 'u-me';
 const BOSS = 'u-boss';
@@ -51,7 +51,7 @@ function setup(): {
 } {
     const users = new FakeUsers();
     const roles = new FakeRoles();
-    const hierarchy = new FakeHierarchy(new FakeProfiles());
+    const hierarchy = new FakeHierarchy();
     roles.byId.set(
         EMPLOYEE_ROLE_ID,
         role(

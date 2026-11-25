@@ -6,6 +6,7 @@ import { ListDepartmentsUseCase } from '../../application/list-departments.use-c
 import { UpdateDepartmentUseCase } from '../../application/update-department.use-case';
 import type { DepartmentView } from '../../domain/department-view';
 import {
+    DepartmentHeadInactiveError,
     DepartmentNameTakenError,
     DepartmentNotEmptyError,
     DepartmentNotFoundError,
@@ -174,6 +175,13 @@ describe('AdminDepartmentsController', () => {
             expect(res.status).toBe(404);
             expect(await res.json()).toMatchObject({ code: 'EMPLOYEE_NOT_FOUND' });
         });
+
+        it('answers 409 DEPARTMENT_HEAD_INACTIVE for a dismissed head', async () => {
+            useCases.create.execute.mockRejectedValue(new DepartmentHeadInactiveError());
+            const res = await call('POST', '', { body: { name: 'Отдел', headUserId: HEAD_ID } });
+            expect(res.status).toBe(409);
+            expect(await res.json()).toMatchObject({ code: 'DEPARTMENT_HEAD_INACTIVE' });
+        });
     });
 
     describe('PATCH /admin/departments/:id', () => {
@@ -212,6 +220,13 @@ describe('AdminDepartmentsController', () => {
             expect((await call('PATCH', `/${ID}`, { body: { headUserId: HEAD_ID } })).status).toBe(
                 404,
             );
+        });
+
+        it('answers 409 DEPARTMENT_HEAD_INACTIVE for a dismissed head', async () => {
+            useCases.update.execute.mockRejectedValue(new DepartmentHeadInactiveError());
+            const res = await call('PATCH', `/${ID}`, { body: { headUserId: HEAD_ID } });
+            expect(res.status).toBe(409);
+            expect(await res.json()).toMatchObject({ code: 'DEPARTMENT_HEAD_INACTIVE' });
         });
     });
 

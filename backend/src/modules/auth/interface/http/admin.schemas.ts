@@ -66,7 +66,8 @@ export const createEmployeeBodySchema = z.object({
     position: position.optional(),
     email: email.optional(),
     scrmEmployeeId: scrmEmployeeId.optional(),
-    managerId: id.optional(),
+    /** The manager is derived from the department tree; sending the field is a 400. */
+    managerId: z.never().optional(),
     roleIds: z.array(id).max(MAX_ROLES_PER_EMPLOYEE).optional(),
 });
 export type CreateEmployeeBody = z.infer<typeof createEmployeeBodySchema>;
@@ -83,7 +84,7 @@ export const updateEmployeeBodySchema = z.object({
     position: position.nullable().optional(),
     email: email.nullable().optional(),
     scrmEmployeeId: scrmEmployeeId.nullable().optional(),
-    managerId: id.nullable().optional(),
+    managerId: z.never().optional(),
 });
 export type UpdateEmployeeBody = z.infer<typeof updateEmployeeBodySchema>;
 

@@ -6,6 +6,7 @@ import { formatFullName } from '../../../shared/people/full-name';
 import type { DepartmentView } from '../domain/department-view';
 import type { EmployeeListFilter, EmployeeView } from '../domain/employee-view';
 import { EmployeeQuery } from '../domain/ports/employee-query.port';
+import { MAX_HIERARCHY_DEPTH } from '../domain/ports/hierarchy-query.port';
 import { UserSearch } from '../domain/user-search';
 
 const employeeRow = z.object({
@@ -54,14 +55,34 @@ const EMPLOYEE_SELECT = sql.fragment`
                 WHERE r.user_id = u.id),
                '[]'::jsonb
            ) AS roles,
-           p.manager_id, mu.login AS manager_login,
+           m.id AS manager_id, mu.login AS manager_login,
            mp.last_name AS manager_last_name, mp.first_name AS manager_first_name,
            mp.middle_name AS manager_middle_name
     FROM auth_users u
     LEFT JOIN auth_user_profiles p ON p.user_id = u.id
     LEFT JOIN auth_departments d ON d.id = p.department_id
-    LEFT JOIN auth_users mu ON mu.id = p.manager_id
-    LEFT JOIN auth_user_profiles mp ON mp.user_id = p.manager_id`;
+    LEFT JOIN LATERAL (
+        -- Manager: the nearest head up the department tree who is not the employee himself.
+        -- The path array stops the walk on a cycle in the data; the depth cap is the one of
+        -- subordinatesOf, so the manager found here always sees the employee as a subordinate.
+        WITH RECURSIVE up (head_user_id, parent_id, depth, path) AS (
+            SELECT hd.head_user_id, hd.parent_id, 1, ARRAY[hd.id]
+            FROM auth_departments hd
+            WHERE hd.id = p.department_id
+            UNION ALL
+            SELECT hd.head_user_id, hd.parent_id, up.depth + 1, up.path || hd.id
+            FROM auth_departments hd
+            JOIN up ON hd.id = up.parent_id
+            WHERE up.depth < ${MAX_HIERARCHY_DEPTH} AND NOT hd.id = ANY (up.path)
+        )
+        SELECT up.head_user_id AS id
+        FROM up
+        WHERE up.head_user_id IS NOT NULL AND up.head_user_id <> u.id
+        ORDER BY up.depth
+        LIMIT 1
+    ) m ON TRUE
+    LEFT JOIN auth_users mu ON mu.id = m.id
+    LEFT JOIN auth_user_profiles mp ON mp.user_id = m.id`;
 
 function toEmployee(raw: unknown): EmployeeView {
     const row = employeeRow.parse(raw);

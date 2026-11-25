@@ -7,7 +7,7 @@ describe('AUTH_CONFIG', () => {
             accessTtl: '15m',
             refreshTtl: '14d',
             refreshGraceSeconds: 10,
-            loginMaxAttempts: 5,
+            loginMaxAttempts: 15,
             loginWindowMinutes: 15,
         });
     });

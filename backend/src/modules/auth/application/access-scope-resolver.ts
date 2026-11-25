@@ -6,12 +6,9 @@ import { EffectivePermissions } from '../domain/access/effective-permissions';
 import { OwnerScope } from '../domain/access/owner-scope';
 import type { Permission } from '../domain/access/permission';
 import { EMPLOYEE_ROLE_ID } from '../domain/access/system-roles';
-import { HierarchyQuery } from '../domain/ports/hierarchy-query.port';
+import { HierarchyQuery, MAX_HIERARCHY_DEPTH } from '../domain/ports/hierarchy-query.port';
 import { RoleRepository } from '../domain/ports/role-repository.port';
 import { UserRepository } from '../domain/ports/user-repository.port';
-
-/** Depth limit of the subordinate subtree. */
-const MAX_HIERARCHY_DEPTH = 20;
 
 export interface EffectiveAccess {
     permissions: EffectivePermissions;

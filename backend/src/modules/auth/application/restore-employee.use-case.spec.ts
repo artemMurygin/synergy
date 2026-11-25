@@ -45,7 +45,12 @@ function setup(active: boolean) {
             position: 'Тестировщик',
         }),
     );
-    return { users, profiles, useCase: new RestoreEmployeeUseCase(users, query, fakeTx) };
+    return {
+        users,
+        profiles,
+        departments,
+        useCase: new RestoreEmployeeUseCase(users, query, fakeTx),
+    };
 }
 
 describe('RestoreEmployeeUseCase', () => {
@@ -62,6 +67,17 @@ describe('RestoreEmployeeUseCase', () => {
         });
         expect(users.setActive).toHaveBeenCalledWith('ivan', true);
         expect(users.byId.get('ivan')?.passwordHash.value).toBe('kept-hash');
+    });
+
+    it('does not return the headship of a dismissed head', async () => {
+        const { departments, useCase } = setup(false);
+        // The dismissal already cleared the head of the department.
+        expect(departments.byId.get('d1')?.headUserId).toBeUndefined();
+
+        await useCase.execute('ivan');
+
+        expect(departments.byId.get('d1')?.headUserId).toBeUndefined();
+        expect(departments.save).not.toHaveBeenCalled();
     });
 
     it('is idempotent: restoring an active employee succeeds without changes', async () => {

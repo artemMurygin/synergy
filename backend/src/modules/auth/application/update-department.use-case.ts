@@ -2,14 +2,11 @@ import { Injectable } from '@nestjs/common';
 import { TransactionRunnerPort } from '../../../database/postgres/transaction-runner.port';
 import { DepartmentName } from '../domain/department-name';
 import type { DepartmentView } from '../domain/department-view';
-import {
-    DepartmentNameTakenError,
-    DepartmentNotFoundError,
-    EmployeeNotFoundError,
-} from '../domain/errors';
+import { DepartmentNameTakenError, DepartmentNotFoundError } from '../domain/errors';
 import { DepartmentRepository } from '../domain/ports/department-repository.port';
 import { EmployeeQuery } from '../domain/ports/employee-query.port';
 import { UserRepository } from '../domain/ports/user-repository.port';
+import { lockActiveDepartmentHead } from './lock-active-department-head';
 
 /** An omitted field stays as is; `headUserId: null` clears the head. */
 export interface UpdateDepartmentPatch {
@@ -47,9 +44,7 @@ export class UpdateDepartmentUseCase {
             if (patch.headUserId === null) {
                 department.clearHead();
             } else if (patch.headUserId !== undefined) {
-                if ((await this.users.findById(patch.headUserId)) === null) {
-                    throw new EmployeeNotFoundError();
-                }
+                await lockActiveDepartmentHead(this.users, patch.headUserId);
                 department.assignHead(patch.headUserId);
             }
 

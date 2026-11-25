@@ -8,7 +8,6 @@ import {
     DepartmentNotFoundError,
     EmailTakenError,
     EmployeeNotFoundError,
-    ManagerCycleError,
     ProfileIncompleteError,
 } from '../domain/errors';
 import { Login } from '../domain/login';
@@ -17,15 +16,12 @@ import { InvalidPersonNameError, PersonName } from '../domain/person-name';
 import { User } from '../domain/user';
 import {
     FakeDepartments,
-    FakeAdminLock,
     FakeEmployeeQuery,
-    FakeHierarchy,
     FakeProfiles,
     FakeUsers,
     NOW,
     fakeTx,
 } from './test-doubles';
-import { SetEmployeeManagerUseCase } from './set-employee-manager.use-case';
 import { UpdateEmployeeProfileUseCase } from './update-employee-profile.use-case';
 
 function setup() {
@@ -33,22 +29,7 @@ function setup() {
     const profiles = new FakeProfiles();
     const departments = new FakeDepartments(profiles);
     const query = new FakeEmployeeQuery(users, profiles, departments);
-    const setManager = new SetEmployeeManagerUseCase(
-        users,
-        profiles,
-        new FakeHierarchy(profiles),
-        new FakeAdminLock(),
-        query,
-        fakeTx,
-    );
-    const useCase = new UpdateEmployeeProfileUseCase(
-        users,
-        profiles,
-        departments,
-        query,
-        fakeTx,
-        setManager,
-    );
+    const useCase = new UpdateEmployeeProfileUseCase(users, profiles, departments, query, fakeTx);
     departments.byId.set('d1', Department.create({ id: 'd1', name: DepartmentName.of('QA') }));
     departments.byId.set('d2', Department.create({ id: 'd2', name: DepartmentName.of('Dev') }));
     return { users, profiles, departments, useCase };
@@ -86,35 +67,21 @@ function addEmployee(
 }
 
 describe('UpdateEmployeeProfileUseCase', () => {
-    it('sets, keeps and clears the manager', async () => {
-        const { users, profiles, useCase } = setup();
+    it('the manager follows the department head after a department change', async () => {
+        const { users, profiles, departments, useCase } = setup();
         addEmployee(users, profiles, 'boss');
         addEmployee(users, profiles, 'ivan');
+        departments.byId.set(
+            'd2',
+            Department.restore({ id: 'd2', name: DepartmentName.of('Dev'), headUserId: 'boss' }),
+        );
 
-        const set = await useCase.execute('ivan', { managerId: 'boss' });
-        expect(set.managerId).toBe('boss');
-        expect(set.manager?.id).toBe('boss');
+        const moved = await useCase.execute('ivan', { departmentId: 'd2' });
+        expect(moved.managerId).toBe('boss');
+        expect(moved.manager?.id).toBe('boss');
 
-        const kept = await useCase.execute('ivan', { position: 'X' });
-        expect(kept.managerId).toBe('boss');
-
-        const cleared = await useCase.execute('ivan', { managerId: null });
-        expect(cleared.managerId).toBeNull();
-    });
-
-    it('rejects a cycle before saving the rest of the patch', async () => {
-        const { users, profiles, useCase } = setup();
-        addEmployee(users, profiles, 'a');
-        addEmployee(users, profiles, 'b');
-        await useCase.execute('b', { managerId: 'a' });
-        profiles.save.mockClear();
-
-        await expect(
-            useCase.execute('a', { managerId: 'b', position: 'X' }),
-        ).rejects.toBeInstanceOf(ManagerCycleError);
-
-        expect(profiles.save).not.toHaveBeenCalled();
-        expect(profiles.managers.has('a')).toBe(false);
+        const back = await useCase.execute('ivan', { departmentId: 'd1' });
+        expect(back.managerId).toBeNull();
     });
 
     it('changes the given fields and keeps the omitted ones', async () => {

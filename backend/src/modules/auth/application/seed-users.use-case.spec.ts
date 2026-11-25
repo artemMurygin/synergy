@@ -84,7 +84,6 @@ function snapshot({ users, profiles, departments }: Setup) {
         users: users.byId.size,
         profiles: profiles.byUserId.size,
         departments: departments.byId.size,
-        managers: profiles.managers.size,
         roles: [...users.roles.values()].flat().length,
         hashes: fakeHasher.hash.mock.calls.length,
     };
@@ -156,6 +155,25 @@ describe('SeedDirectoryUseCase', () => {
             const user = await s.users.findByLogin(Login.of('anna'));
             expect(user?.passwordHash.value).toBe('hash:generated-1');
             expect(user?.mustChangePassword).toBe(true);
+        });
+
+        it('reports the user id, full name and email of every created employee', async () => {
+            const s = setup();
+
+            const result = await s.useCase.execute(fullFile());
+
+            expect(result.users.created[0]).toEqual({
+                userId: uid('ivan'),
+                login: 'ivan',
+                fullName: 'Иванов Иван',
+                email: 'ivan@example.com',
+            });
+            expect(result.users.created[1]).toEqual({
+                userId: uid('anna'),
+                login: 'anna',
+                fullName: 'Петрова Анна',
+                generatedPassword: 'generated-1',
+            });
         });
     });
 
@@ -272,6 +290,23 @@ describe('SeedDirectoryUseCase', () => {
             });
 
             expect(s.departments.byId.get('new')?.headUserId).toBe(uid('ivan'));
+            expect(s.users.findByIdForUpdate).toHaveBeenCalledWith(uid('ivan'));
+        });
+
+        it('rejects a dismissed existing employee as a head, writing nothing', async () => {
+            const s = setup();
+            await existing(s);
+            await s.users.setActive(uid('ivan'), false);
+
+            await expectRejectedWithoutWrites(
+                s,
+                {
+                    departments: [{ id: 'new', name: 'Новый', head: uid('ivan') }],
+                    users: [person('fresh')],
+                },
+                /head .* is dismissed/,
+            );
+            expect(s.departments.byId.has('new')).toBe(false);
         });
 
         it('assigns a new employee to an existing department', async () => {
@@ -498,98 +533,25 @@ describe('SeedDirectoryUseCase', () => {
         });
     });
 
-    describe('managers', () => {
-        const id = async (s: Setup, login: string) =>
-            (await s.users.findByLogin(Login.of(login)))?.id;
-
-        it('links new employees to managers from the same file, in any order', async () => {
+    describe('manager field', () => {
+        it('has no manager step: employees of nested departments are created without setManager', async () => {
             const s = setup();
 
-            await s.useCase.execute({
-                departments: [],
+            const result = await s.useCase.execute({
+                departments: [
+                    { id: 'kd', name: 'Коммерческий департамент', head: uid('chief') },
+                    { id: 'cc1', name: 'Колл-центр 1', parent: 'kd' },
+                ],
                 users: [
-                    person('worker', { manager: uid('boss') }),
-                    person('boss', { manager: uid('chief') }),
-                    person('chief'),
+                    person('chief', { departmentId: 'kd' }),
+                    person('worker', { departmentId: 'cc1' }),
                 ],
             });
 
-            expect(s.profiles.managers.get((await id(s, 'worker')) ?? '')).toBe(
-                await id(s, 'boss'),
-            );
-            expect(s.profiles.managers.get((await id(s, 'boss')) ?? '')).toBe(await id(s, 'chief'));
-            expect(s.profiles.managers.has((await id(s, 'chief')) ?? '')).toBe(false);
-        });
-
-        it('links a new employee to an existing active manager', async () => {
-            const s = setup();
-            await s.useCase.execute({ departments: [], users: [person('chief')] });
-
-            await s.useCase.execute({
-                departments: [],
-                users: [person('worker', { manager: uid('chief') })],
-            });
-
-            expect(s.profiles.managers.get((await id(s, 'worker')) ?? '')).toBe(
-                await id(s, 'chief'),
-            );
-        });
-
-        it('leaves the manager of an existing employee untouched', async () => {
-            const s = setup();
-            await s.useCase.execute({
-                departments: [],
-                users: [person('worker'), person('chief')],
-            });
-            s.profiles.setManager.mockClear();
-
-            await s.useCase.execute({
-                departments: [],
-                users: [person('worker', { manager: uid('chief') }), person('chief')],
-            });
-
-            expect(s.profiles.setManager).not.toHaveBeenCalled();
-        });
-
-        it('rejects an unknown manager without writes', async () => {
-            await expectRejectedWithoutWrites(
-                setup(),
-                { departments: [], users: [person('worker', { manager: uid('ghost') })] },
-                /unknown manager/,
-            );
-        });
-
-        it('rejects a dismissed manager without writes', async () => {
-            const s = setup();
-            await s.useCase.execute({ departments: [], users: [person('chief')] });
-            const chief = await s.users.findByLogin(Login.of('chief'));
-            chief?.deactivate();
-            if (chief !== null) await s.users.save(chief);
-
-            await expectRejectedWithoutWrites(
-                s,
-                { departments: [], users: [person('worker', { manager: uid('chief') })] },
-                /is dismissed/,
-            );
-        });
-
-        it('rejects an employee who is his own manager', async () => {
-            await expectRejectedWithoutWrites(
-                setup(),
-                { departments: [], users: [person('self', { manager: uid('self') })] },
-                /own manager/,
-            );
-        });
-
-        it('rejects a manager cycle inside the file', async () => {
-            await expectRejectedWithoutWrites(
-                setup(),
-                {
-                    departments: [],
-                    users: [person('a', { manager: uid('b') }), person('b', { manager: uid('a') })],
-                },
-                /cycle/,
-            );
+            expect(result.users.created.map((u) => u.login)).toEqual(['chief', 'worker']);
+            expect((await s.departments.findById('kd'))?.headUserId).toBe(uid('chief'));
+            expect((await s.departments.findById('cc1'))?.parentId).toBe('kd');
+            expect((await s.profiles.findByUserId(uid('worker')))?.departmentId).toBe('cc1');
         });
     });
 
@@ -715,7 +677,7 @@ describe('SeedDirectoryUseCase', () => {
                 setup(),
                 {
                     departments: [{ id: 'd', name: 'D', head: 'ivan' }],
-                    users: [person('ivan'), person('anna', { manager: 'ivan' })],
+                    users: [person('ivan'), person('anna')],
                 },
                 /must be a user id \(UUID\)/,
             );

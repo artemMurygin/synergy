@@ -10,9 +10,9 @@ describe('EnvAuthHttpSettings', () => {
 });
 
 describe('EnvLoginThrottlerLimits', () => {
-    it('uses 5 attempts per 15 minutes from AUTH_CONFIG', () => {
+    it('uses 15 attempts per 15 minutes from AUTH_CONFIG', () => {
         const limits = new EnvLoginThrottlerLimits();
-        expect(limits.maxAttempts).toBe(5);
+        expect(limits.maxAttempts).toBe(15);
         expect(limits.windowMs).toBe(15 * 60_000);
     });
 });

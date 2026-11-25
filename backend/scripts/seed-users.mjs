@@ -1,16 +1,20 @@
 // Initial load of departments and employees. Source: `--file <path>` or AUTH_SEED_FILE (JSON
 // {"departments":[...],"users":[...]}, see db/seeds/users.example.json); the legacy AUTH_SEED_USERS
-// (JSON array of {"login","password?","roles?"}) still works. Only new records are created, existing
+// (JSON array of {"login","password?","roles?"}) still works. `--file` wins over both variables;
+// without it, setting both AUTH_SEED_FILE and AUTH_SEED_USERS is an error. Only new records are created, existing
 // ones are skipped. Run after `npm run build`. Generated passwords go to stdout once and are never
-// written to the application log.
+// written to the application log. With `--passwords-out <path>` (or AUTH_SEED_PASSWORDS_FILE) they are
+// merged into that file (0600) instead, to be claimed once via POST /admin/seed-passwords/claim.
 import 'reflect-metadata';
 import { readFileSync } from 'node:fs';
 import { NestFactory } from '@nestjs/core';
 import { AuthSeedModule } from '../dist/modules/auth/auth-seed.module.js';
 import {
-    formatSeedReport,
     loadSeedInput,
+    publishSeedReport,
+    resolvePasswordsOut,
 } from '../dist/modules/auth/application/seed-users.cli.js';
+import { SeedPasswordVault } from '../dist/modules/auth/infrastructure/seed-password-vault.js';
 import { SeedDirectoryUseCase } from '../dist/modules/auth/application/seed-users.use-case.js';
 
 try {
@@ -27,9 +31,15 @@ function fileArgument(args) {
 }
 
 let input;
+let passwordsOut;
 try {
+    passwordsOut = resolvePasswordsOut(
+        process.argv.slice(2),
+        process.env.AUTH_SEED_PASSWORDS_FILE,
+    );
     input = loadSeedInput({
-        filePath: fileArgument(process.argv.slice(2)) ?? process.env.AUTH_SEED_FILE,
+        cliFilePath: fileArgument(process.argv.slice(2)),
+        filePath: process.env.AUTH_SEED_FILE,
         legacyUsers: process.env.AUTH_SEED_USERS,
         readFile: (path) => readFileSync(path, 'utf8'),
     });
@@ -41,7 +51,16 @@ try {
 const app = await NestFactory.createApplicationContext(AuthSeedModule, { logger: false });
 try {
     const result = await app.get(SeedDirectoryUseCase).execute(input);
-    process.stdout.write(`${formatSeedReport(result)}\n`);
+    const output = await publishSeedReport({
+        result,
+        passwordsFile:
+            passwordsOut === undefined
+                ? undefined
+                : { path: passwordsOut, vault: new SeedPasswordVault(passwordsOut) },
+        now: new Date(),
+    });
+    if (output.warning !== undefined) process.stderr.write(`${output.warning}\n`);
+    process.stdout.write(`${output.report}\n`);
 } catch (error) {
     process.stderr.write(`${error.message}\n`);
     process.exitCode = 1;

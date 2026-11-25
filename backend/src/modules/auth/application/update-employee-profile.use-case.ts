@@ -13,10 +13,9 @@ import { DepartmentRepository } from '../domain/ports/department-repository.port
 import { EmployeeQuery } from '../domain/ports/employee-query.port';
 import { UserProfileRepository } from '../domain/ports/user-profile-repository.port';
 import { UserRepository } from '../domain/ports/user-repository.port';
-import { SetEmployeeManagerUseCase } from './set-employee-manager.use-case';
 
-/** The profile patch plus the manager: an omitted one stays, null clears. */
-export type UpdateEmployeeInput = ProfilePatch & { managerId?: string | null };
+/** The profile patch; the manager is derived from the department tree, not edited. */
+export type UpdateEmployeeInput = ProfilePatch;
 
 /** Edits the profile of an employee, dismissed ones included. The login is not editable. */
 @Injectable()
@@ -27,11 +26,10 @@ export class UpdateEmployeeProfileUseCase {
         private readonly departments: DepartmentRepository,
         private readonly employees: EmployeeQuery,
         private readonly tx: TransactionRunnerPort,
-        private readonly setManager: SetEmployeeManagerUseCase,
     ) {}
 
     async execute(userId: string, input: UpdateEmployeeInput): Promise<EmployeeView> {
-        const { managerId, ...patch } = input;
+        const patch = input;
         return this.tx.run(async () => {
             if ((await this.users.findById(userId)) === null) throw new EmployeeNotFoundError();
 
@@ -47,7 +45,6 @@ export class UpdateEmployeeProfileUseCase {
                           position: loaded.position,
                           email: loaded.email,
                           scrmEmployeeId: loaded.scrmEmployeeId,
-                          managerId: loaded.managerId,
                       });
             // A user without a profile row gets one; the name stays required.
             if (
@@ -84,8 +81,6 @@ export class UpdateEmployeeProfileUseCase {
                 throw new EmailTakenError();
             }
 
-            // Before the save: a refused manager (cycle, dismissed) leaves the rest of the patch unwritten.
-            if (managerId !== undefined) await this.setManager.assign(userId, managerId);
             await this.profiles.save(profile);
             return this.view(userId);
         });

@@ -41,8 +41,6 @@ export interface SeedUserEntry {
     position?: string;
     email?: string;
     scrmEmployeeId?: string;
-    /** User id (UUID) of the direct manager: an employee of the same file or an existing active one. */
-    manager?: string;
     password?: string;
     /** Raw role names; an unknown one aborts the run before anything is written. */
     roles?: string[];
@@ -53,9 +51,17 @@ export interface SeedInput {
     users: SeedUserEntry[];
 }
 
+export interface SeededUser {
+    userId: string;
+    login: string;
+    fullName?: string;
+    email?: string;
+    generatedPassword?: string;
+}
+
 export interface SeedResult {
     departments: { created: string[]; skipped: string[] };
-    users: { created: { login: string; generatedPassword?: string }[]; skipped: string[] };
+    users: { created: SeededUser[]; skipped: string[] };
 }
 
 /** The file is checked as a whole; nothing was written. */
@@ -89,7 +95,6 @@ interface PlannedUser {
     position?: string;
     email?: Email;
     scrmEmployeeId?: string;
-    manager?: string;
     roles: Role[];
     password?: string;
 }
@@ -123,10 +128,10 @@ function blankToUndefined(raw: string | undefined): string | undefined {
 
 /**
  * Initial load of departments and employees from a file. "Only new" mode: an existing
- * department (by id) or employee (by login) is skipped entirely. Heads and managers are referenced
+ * department (by id) or employee (by login) is skipped entirely. Heads are referenced
  * by user id (UUID): an employee of the file (its `id`) or an existing one. The file is validated as a
  * whole and passwords are hashed before the transaction; the writes then happen in one
- * transaction: departments, employees, managers of the new employees, then heads.
+ * transaction: departments, employees, then heads (managers follow from the department tree).
  */
 @Injectable()
 export class SeedDirectoryUseCase {
@@ -283,16 +288,11 @@ export class SeedDirectoryUseCase {
                     `${label}: scrmEmployeeId is longer than ${String(MAX_SCRM_EMPLOYEE_ID_LENGTH)} characters`,
                 );
             }
-            const manager = normalizeUserId(entry.manager, label, 'manager', problems);
-            if (manager !== undefined && manager === givenId) {
-                problems.push(`${label}: an employee cannot be his own manager`);
-            }
             const profileFieldGiven =
                 departmentId !== undefined ||
                 position !== undefined ||
                 email !== undefined ||
                 scrmEmployeeId !== undefined ||
-                manager !== undefined ||
                 blankToUndefined(entry.middleName) !== undefined;
             if (!hasName && profileFieldGiven) {
                 problems.push(`${label}: last name and first name are required for a profile`);
@@ -307,7 +307,6 @@ export class SeedDirectoryUseCase {
                 ...(position === undefined ? {} : { position }),
                 ...(email === undefined ? {} : { email }),
                 ...(scrmEmployeeId === undefined ? {} : { scrmEmployeeId }),
-                ...(manager === undefined || manager === givenId ? {} : { manager }),
                 ...(entry.password === undefined ? {} : { password: entry.password }),
             });
         }
@@ -341,11 +340,17 @@ export class SeedDirectoryUseCase {
             }
         }
         this.checkParentCycles(ctx.plannedDepartments, problems);
+        const newUserIds = new Set(ctx.newUsers.filter((u) => u.hasGivenId).map((u) => u.id));
         for (const department of ctx.plannedDepartments) {
             const head = department.head;
-            if (head === undefined || fileUserIds.has(head)) continue;
-            if ((await this.users.findById(head)) === null) {
-                problems.push(`department "${department.id}": unknown head "${head}"`);
+            if (head === undefined || newUserIds.has(head)) continue;
+            const user = await this.users.findById(head);
+            if (user === null) {
+                if (!fileUserIds.has(head)) {
+                    problems.push(`department "${department.id}": unknown head "${head}"`);
+                }
+            } else if (!user.isActive) {
+                problems.push(`department "${department.id}": head "${head}" is dismissed`);
             }
         }
         for (const user of ctx.newUsers) {
@@ -360,16 +365,7 @@ export class SeedDirectoryUseCase {
             if (user.email !== undefined && (await this.profiles.isEmailTaken(user.email))) {
                 problems.push(`${label}: email ${user.email.value} already belongs to an employee`);
             }
-            const manager = user.manager;
-            if (manager !== undefined && !fileUserIds.has(manager)) {
-                const existing = await this.users.findById(manager);
-                if (existing === null) problems.push(`${label}: unknown manager "${manager}"`);
-                else if (!existing.isActive) {
-                    problems.push(`${label}: manager "${manager}" is dismissed`);
-                }
-            }
         }
-        this.checkManagerCycles(ctx.plannedUsers, problems);
     }
 
     /** Parents inside the file must form a tree: a chain that comes back is rejected. */
@@ -406,30 +402,6 @@ export class SeedDirectoryUseCase {
         };
         for (const department of departments) place(department);
         return ordered;
-    }
-
-    /** Managers inside the file must form a forest: a chain that comes back is rejected. */
-    private checkManagerCycles(plannedUsers: PlannedUser[], problems: string[]): void {
-        const managerOf = new Map<string, string>();
-        for (const user of plannedUsers) {
-            if (user.manager !== undefined) managerOf.set(user.id, user.manager);
-        }
-        const loginById = new Map(plannedUsers.map((u) => [u.id, u.login.value]));
-        const reported = new Set<string>();
-        for (const start of managerOf.keys()) {
-            const seen = new Set<string>([start]);
-            let current = managerOf.get(start);
-            while (current !== undefined && !seen.has(current)) {
-                seen.add(current);
-                current = managerOf.get(current);
-            }
-            if (current === start && !reported.has(start)) {
-                for (const id of seen) reported.add(id);
-                problems.push(
-                    `user "${loginById.get(start) ?? start}": manager chain forms a cycle`,
-                );
-            }
-        }
     }
 
     private async prepareCredentials(newUsers: PlannedUser[]): Promise<Map<string, Credentials>> {
@@ -486,28 +458,44 @@ export class SeedDirectoryUseCase {
             const credentials = ctx.credentials.get(planned.login.value);
             if (credentials === undefined) throw new Error('Credentials were not prepared');
             await this.createUser(planned, credentials);
-            result.users.created.push(
-                credentials.generatedPassword === undefined
-                    ? { login: planned.login.value }
-                    : {
-                          login: planned.login.value,
-                          generatedPassword: credentials.generatedPassword,
-                      },
-            );
-        }
-
-        for (const planned of ctx.plannedUsers) {
-            if (planned.manager === undefined || !newLogins.has(planned.login.value)) continue;
-            await this.profiles.setManager(planned.id, planned.manager);
+            result.users.created.push(this.toSeededUser(planned, credentials));
         }
 
         for (const planned of ctx.plannedDepartments) {
             const department = createdDepartments.get(planned.id);
             if (department === undefined || planned.head === undefined) continue;
+            await this.lockActiveHead(planned.id, planned.head);
             department.assignHead(planned.head);
             await this.departments.save(department);
         }
         return result;
+    }
+
+    private async lockActiveHead(departmentId: string, headUserId: string): Promise<void> {
+        const head = await this.users.findByIdForUpdate(headUserId);
+        if (head?.isActive !== true) {
+            throw new SeedValidationError([
+                `department "${departmentId}": head "${headUserId}" is dismissed or missing`,
+            ]);
+        }
+    }
+
+    private toSeededUser(planned: PlannedUser, credentials: Credentials): SeededUser {
+        const fullName =
+            planned.name === undefined
+                ? undefined
+                : [planned.name.lastName, planned.name.firstName, planned.name.middleName]
+                      .filter((part) => part !== undefined)
+                      .join(' ');
+        return {
+            userId: planned.id,
+            login: planned.login.value,
+            ...(fullName === undefined ? {} : { fullName }),
+            ...(planned.email === undefined ? {} : { email: planned.email.value }),
+            ...(credentials.generatedPassword === undefined
+                ? {}
+                : { generatedPassword: credentials.generatedPassword }),
+        };
     }
 
     private async createUser(planned: PlannedUser, credentials: Credentials): Promise<void> {

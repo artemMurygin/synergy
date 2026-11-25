@@ -47,8 +47,7 @@
       "email": "boris@example.com",
       "roles": [
         "developer"
-      ],
-      "manager": "8b4fdfb0-c250-5850-9d87-d133522e91c9"
+      ]
     }
   ]
 }

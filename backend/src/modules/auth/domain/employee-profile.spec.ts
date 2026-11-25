@@ -34,6 +34,10 @@ describe('EmployeeProfile', () => {
         expect(bare.name.middleName).toBeUndefined();
     });
 
+    it('has no manager: the manager is derived from the department hierarchy', () => {
+        expect('managerId' in fresh()).toBe(false);
+    });
+
     it('applyPatch keeps fields that are not passed', () => {
         const p = fresh();
         p.applyPatch({ position: 'Тимлид' });

@@ -31,7 +31,7 @@ describe.skipIf(adminUrl === undefined)('SlonikHierarchyQuery', () => {
 
     async function addUser(
         login: string,
-        options: { managerId?: string; departmentId?: string; active?: boolean } = {},
+        options: { departmentId?: string; active?: boolean } = {},
     ): Promise<string> {
         const user = User.createWithTemporaryPassword({
             id: randomUUID(),
@@ -42,18 +42,22 @@ describe.skipIf(adminUrl === undefined)('SlonikHierarchyQuery', () => {
         await users.save(user);
         if (options.active === false) await users.setActive(user.id, false);
         await client.query(
-            `INSERT INTO auth_user_profiles (user_id, department_id, manager_id)
-             VALUES ($1, $2, $3)`,
-            [user.id, options.departmentId ?? null, options.managerId ?? null],
+            `INSERT INTO auth_user_profiles (user_id, department_id) VALUES ($1, $2)`,
+            [user.id, options.departmentId ?? null],
         );
         return user.id;
     }
 
-    async function setManager(userId: string, managerId: string): Promise<void> {
-        await client.query('UPDATE auth_user_profiles SET manager_id = $2 WHERE user_id = $1', [
-            userId,
-            managerId,
-        ]);
+    async function addDepartment(
+        id: string,
+        parentId?: string,
+        headUserId?: string,
+    ): Promise<void> {
+        await client.query(
+            `INSERT INTO auth_departments (id, name, parent_id, head_user_id)
+             VALUES ($1, $1, $2, $3)`,
+            [id, parentId ?? null, headUserId ?? null],
+        );
     }
 
     beforeAll(async () => {
@@ -69,9 +73,6 @@ describe.skipIf(adminUrl === undefined)('SlonikHierarchyQuery', () => {
         const tx = new TransactionRunner(pool, new PinoLogger({ pinoHttp: { level: 'silent' } }));
         users = new SlonikUserRepository(pool, tx);
         query = new SlonikHierarchyQuery(tx);
-        await client.query(
-            `INSERT INTO auth_departments (id, name) VALUES ('d1', 'Отдел 1'), ('d2', 'Отдел 2')`,
-        );
     }, 60_000);
 
     afterAll(async () => {
@@ -85,58 +86,108 @@ describe.skipIf(adminUrl === undefined)('SlonikHierarchyQuery', () => {
 
     beforeEach(async () => {
         await client.query('DELETE FROM auth_user_profiles');
+        await client.query('UPDATE auth_departments SET parent_id = NULL');
+        await client.query('DELETE FROM auth_departments');
         await client.query('DELETE FROM auth_users');
+        await addDepartment('d1');
+        await addDepartment('d2');
     });
 
     describe('subordinatesOf', () => {
-        it('returns direct and transitive subordinates without the user himself', async () => {
-            const boss = await addUser('boss');
-            const mid = await addUser('mid', { managerId: boss });
-            const low = await addUser('low', { managerId: mid });
-            const other = await addUser('other');
+        it('returns the whole subtree of the headed department, without the head', async () => {
+            const boss = await addUser('boss', { departmentId: 'd1' });
+            const mate = await addUser('mate', { departmentId: 'd1' });
+            await addDepartment('d1a', 'd1');
+            const child = await addUser('child', { departmentId: 'd1a' });
+            const other = await addUser('other', { departmentId: 'd2' });
+            await client.query(`UPDATE auth_departments SET head_user_id = $1 WHERE id = 'd1'`, [
+                boss,
+            ]);
             const result = await query.subordinatesOf(boss, 20);
-            expect(new Set(result)).toEqual(new Set([mid, low]));
+            expect(new Set(result)).toEqual(new Set([mate, child]));
             expect(result).not.toContain(other);
             expect(result).not.toContain(boss);
         });
 
-        it('is empty for a user without subordinates', async () => {
-            const lonely = await addUser('lonely');
+        it('unites subtrees of two departments in different branches', async () => {
+            const boss = await addUser('boss', { departmentId: 'd1' });
+            const a = await addUser('a', { departmentId: 'd1' });
+            const b = await addUser('b', { departmentId: 'd2' });
+            await addUser('stranger');
+            await client.query(
+                `UPDATE auth_departments SET head_user_id = $1 WHERE id IN ('d1', 'd2')`,
+                [boss],
+            );
+            expect(new Set(await query.subordinatesOf(boss, 20))).toEqual(new Set([a, b]));
+        });
+
+        it('walks three levels and includes the head of a nested department', async () => {
+            const top = await addUser('top', { departmentId: 'd1' });
+            await addDepartment('l2', 'd1');
+            await addDepartment('l3', 'l2');
+            const lead = await addUser('lead', { departmentId: 'l2' });
+            const worker = await addUser('worker', { departmentId: 'l3' });
+            await client.query(`UPDATE auth_departments SET head_user_id = $1 WHERE id = 'd1'`, [
+                top,
+            ]);
+            await client.query(`UPDATE auth_departments SET head_user_id = $1 WHERE id = 'l2'`, [
+                lead,
+            ]);
+            expect(new Set(await query.subordinatesOf(top, 20))).toEqual(new Set([lead, worker]));
+            expect(await query.subordinatesOf(lead, 20)).toEqual([worker]);
+        });
+
+        it('is empty for a user who heads no department', async () => {
+            const lonely = await addUser('lonely', { departmentId: 'd1' });
+            await addUser('mate', { departmentId: 'd1' });
             expect(await query.subordinatesOf(lonely, 20)).toEqual([]);
         });
 
         it('stops at maxDepth', async () => {
-            const a = await addUser('a');
-            const b = await addUser('b', { managerId: a });
-            const c = await addUser('c', { managerId: b });
-            await addUser('d', { managerId: c });
+            const a = await addUser('a', { departmentId: 'd1' });
+            await addDepartment('l2', 'd1');
+            await addDepartment('l3', 'l2');
+            const b = await addUser('b', { departmentId: 'd1' });
+            const c = await addUser('c', { departmentId: 'l2' });
+            await addUser('d', { departmentId: 'l3' });
+            await client.query(`UPDATE auth_departments SET head_user_id = $1 WHERE id = 'd1'`, [
+                a,
+            ]);
             expect(new Set(await query.subordinatesOf(a, 2))).toEqual(new Set([b, c]));
         });
 
         it('includes dismissed subordinates', async () => {
-            const boss = await addUser('boss');
-            const gone = await addUser('gone', { managerId: boss, active: false });
+            const boss = await addUser('boss', { departmentId: 'd1' });
+            const gone = await addUser('gone', { departmentId: 'd1', active: false });
+            await client.query(`UPDATE auth_departments SET head_user_id = $1 WHERE id = 'd1'`, [
+                boss,
+            ]);
             expect(await query.subordinatesOf(boss, 20)).toEqual([gone]);
         });
 
-        it('terminates on a cycle in the data and returns each user once', async () => {
-            const a = await addUser('a');
-            const b = await addUser('b', { managerId: a });
-            await setManager(a, b);
-            const result = await query.subordinatesOf(a, 20);
-            expect(result).toEqual([b]);
+        it('terminates on a cycle in the department tree and returns each user once', async () => {
+            const a = await addUser('a', { departmentId: 'd1' });
+            const b = await addUser('b', { departmentId: 'd2' });
+            await client.query(`UPDATE auth_departments SET parent_id = 'd2' WHERE id = 'd1'`);
+            await client.query(`UPDATE auth_departments SET parent_id = 'd1' WHERE id = 'd2'`);
+            await client.query(`UPDATE auth_departments SET head_user_id = $1 WHERE id = 'd1'`, [
+                a,
+            ]);
+            expect(await query.subordinatesOf(a, 20)).toEqual([b]);
         });
 
         it('caps the result at 5000 ids', async () => {
-            const boss = await addUser('boss');
+            const boss = await addUser('boss', { departmentId: 'd1' });
+            await client.query(`UPDATE auth_departments SET head_user_id = $1 WHERE id = 'd1'`, [
+                boss,
+            ]);
             await client.query(
                 `INSERT INTO auth_users (login, password_hash)
                  SELECT 'bulk' || g, 'x' FROM generate_series(1, 5100) g`,
             );
             await client.query(
-                `INSERT INTO auth_user_profiles (user_id, manager_id)
-                 SELECT id, $1 FROM auth_users WHERE login LIKE 'bulk%'`,
-                [boss],
+                `INSERT INTO auth_user_profiles (user_id, department_id)
+                 SELECT id, 'd1' FROM auth_users WHERE login LIKE 'bulk%'`,
             );
             expect(await query.subordinatesOf(boss, 20)).toHaveLength(5000);
         }, 30_000);
@@ -156,23 +207,6 @@ describe.skipIf(adminUrl === undefined)('SlonikHierarchyQuery', () => {
             await addUser('x', { departmentId: 'd1' });
             expect(await query.departmentMembers(nobody)).toEqual([]);
             expect(await query.departmentMembers(randomUUID())).toEqual([]);
-        });
-    });
-
-    describe('managerChain', () => {
-        it('returns managers from the nearest to the top, without the user', async () => {
-            const top = await addUser('top');
-            const mid = await addUser('mid', { managerId: top });
-            const low = await addUser('low', { managerId: mid });
-            expect(await query.managerChain(low)).toEqual([mid, top]);
-            expect(await query.managerChain(top)).toEqual([]);
-        });
-
-        it('terminates on a cycle in the data', async () => {
-            const a = await addUser('a');
-            const b = await addUser('b', { managerId: a });
-            await setManager(a, b);
-            expect(await query.managerChain(a)).toEqual([b]);
         });
     });
 });

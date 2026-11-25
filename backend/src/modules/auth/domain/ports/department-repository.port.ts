@@ -15,5 +15,7 @@ export abstract class DepartmentRepository {
     ): Promise<boolean>;
     /** Number of employees whose profile points at the department. */
     abstract countEmployees(departmentId: string): Promise<number>;
+    /** Sets head_user_id to NULL in every department headed by the user; one statement. */
+    abstract clearHeadOf(userId: string): Promise<void>;
     abstract delete(id: string): Promise<void>;
 }

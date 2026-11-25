@@ -1821,8 +1821,7 @@
       "departmentId": "kommercheskiy-departament-upravlenie-po-rabote-s-personalom",
       "position": "Руководитель",
       "email": "VIlekhmenev@synergy.ru",
-      "scrmEmployeeId": "74844",
-      "manager": "c84ee245-c214-5b67-a76c-80e8fa8133f6"
+      "scrmEmployeeId": "74844"
     },
     {
       "id": "2cc72437-7b64-5918-8699-3ba1b60a393b",
@@ -1833,8 +1832,7 @@
       "departmentId": "kommercheskiy-departament-koll-tsentr-1",
       "position": "Руководитель",
       "email": "SKoblov@synergy.ru",
-      "scrmEmployeeId": "130823",
-      "manager": "c84ee245-c214-5b67-a76c-80e8fa8133f6"
+      "scrmEmployeeId": "130823"
     },
     {
       "id": "faa86f70-d841-5508-821a-b8015a17512f",
@@ -3252,8 +3250,7 @@
       "departmentId": "kommercheskiy-departament-regionalnye-koll-tsentry-koll-tsentr-voronezh-otdel-prodazh-1",
       "position": "РОП",
       "email": "RKazymov@synergy.ru",
-      "scrmEmployeeId": "87924",
-      "manager": "e365ac14-3a04-5a77-b62f-0ce522bc083f"
+      "scrmEmployeeId": "87924"
     },
     {
       "id": "537f053b-31c7-527c-ac56-d91531f35e50",
@@ -3264,8 +3261,7 @@
       "departmentId": "kommercheskiy-departament-regionalnye-koll-tsentry-koll-tsentr-voronezh-otdel-prodazh-2",
       "position": "РОП",
       "email": "KAntipenko@synergy.ru",
-      "scrmEmployeeId": "88286",
-      "manager": "e365ac14-3a04-5a77-b62f-0ce522bc083f"
+      "scrmEmployeeId": "88286"
     },
     {
       "id": "180cf35f-dffa-5c95-bcee-9930b6a3f654",
@@ -3276,8 +3272,7 @@
       "departmentId": "kommercheskiy-departament-regionalnye-koll-tsentry-koll-tsentr-voronezh-otdel-prodazh-3",
       "position": "РОП",
       "email": "NVbIvanov@synergy.ru",
-      "scrmEmployeeId": "85740",
-      "manager": "e365ac14-3a04-5a77-b62f-0ce522bc083f"
+      "scrmEmployeeId": "85740"
     },
     {
       "id": "3f9cea6c-5566-5bb2-9ec8-63bb6d7c8236",
@@ -3288,8 +3283,7 @@
       "departmentId": "kommercheskiy-departament-koll-tsentr-1-otdel-prodazh-4",
       "position": "РОП",
       "email": "TKhabel@synergy.ru",
-      "scrmEmployeeId": "84300",
-      "manager": "15e411d6-19ec-5fbf-b894-907c447ba8ad"
+      "scrmEmployeeId": "84300"
     },
     {
       "id": "d1de742d-3596-5ca8-b04f-ea3732dfba15",
@@ -3300,8 +3294,7 @@
       "departmentId": "kommercheskiy-departament-koll-tsentr-3-otdel-prodazh-11",
       "position": "РОП",
       "email": "DVPetrova@synergy.ru",
-      "scrmEmployeeId": "86615",
-      "manager": "911fd9dd-92e7-50ea-ae66-f514e0a82786"
+      "scrmEmployeeId": "86615"
     },
     {
       "id": "d17c0f27-b156-5b35-8fc5-268ede8d22e4",
@@ -3323,8 +3316,7 @@
       "departmentId": "kommercheskiy-departament-dispetcherskaya-sluzhba",
       "position": "Руководитель",
       "email": "AIUKuzmina@synergy.ru",
-      "scrmEmployeeId": "88127",
-      "manager": "c84ee245-c214-5b67-a76c-80e8fa8133f6"
+      "scrmEmployeeId": "88127"
     },
     {
       "id": "e365ac14-3a04-5a77-b62f-0ce522bc083f",
@@ -3335,8 +3327,7 @@
       "departmentId": "kommercheskiy-departament-regionalnye-koll-tsentry-koll-tsentr-voronezh",
       "position": "Руководитель",
       "email": "AChechulina@synergy.ru",
-      "scrmEmployeeId": "68500",
-      "manager": "d50e7836-cff4-5588-99f7-4d9050804099"
+      "scrmEmployeeId": "68500"
     },
     {
       "id": "38653514-3dd9-55ed-8fb9-fe6b8b710bec",
@@ -3347,8 +3338,7 @@
       "departmentId": "kommercheskiy-departament-koll-tsentr-2",
       "position": "Руководитель",
       "email": "DGorshkov@synergy.ru",
-      "scrmEmployeeId": "77495",
-      "manager": "c84ee245-c214-5b67-a76c-80e8fa8133f6"
+      "scrmEmployeeId": "77495"
     },
     {
       "id": "911fd9dd-92e7-50ea-ae66-f514e0a82786",
@@ -3359,8 +3349,7 @@
       "departmentId": "kommercheskiy-departament-koll-tsentr-3",
       "position": "Руководитель",
       "email": "MKorobeynikova@synergy.ru",
-      "scrmEmployeeId": "78134",
-      "manager": "c84ee245-c214-5b67-a76c-80e8fa8133f6"
+      "scrmEmployeeId": "78134"
     },
     {
       "id": "9b2480fa-b2a7-5097-83c9-30ad92ff6532",
@@ -3370,8 +3359,7 @@
       "middleName": "Сергеевич",
       "departmentId": "kommercheskiy-departament-koll-tsentr-4",
       "position": "Руководитель",
-      "scrmEmployeeId": "133916",
-      "manager": "c84ee245-c214-5b67-a76c-80e8fa8133f6"
+      "scrmEmployeeId": "133916"
     },
     {
       "id": "5f9b4cba-3e78-5d79-ae8f-8b5098da3f61",
@@ -3382,8 +3370,7 @@
       "departmentId": "kommercheskiy-departament-gruppa-analitiki-i-avtomatizatsii",
       "position": "Руководитель",
       "email": "TKHaritonova@synergy.ru",
-      "scrmEmployeeId": "77512",
-      "manager": "c84ee245-c214-5b67-a76c-80e8fa8133f6"
+      "scrmEmployeeId": "77512"
     },
     {
       "id": "964a7efc-9a0e-56d7-bd76-8fffeadc4d3f",
@@ -3394,8 +3381,7 @@
       "departmentId": "kommercheskiy-departament-otdel-kontrolya-kachestva",
       "position": "Руководитель",
       "email": "ISPetrov@synergy.ru",
-      "scrmEmployeeId": "69505",
-      "manager": "c84ee245-c214-5b67-a76c-80e8fa8133f6"
+      "scrmEmployeeId": "69505"
     },
     {
       "id": "c8ab735c-1f36-588a-b91e-1d388b54d649",
@@ -3406,8 +3392,7 @@
       "departmentId": "kommercheskiy-departament-gosudarstvennye-proekty-otdel-prodazh-14-1",
       "position": "РОП",
       "email": "AVavreniuk@synergy.ru",
-      "scrmEmployeeId": "87021",
-      "manager": "25856f4f-a552-563a-839d-4e94475ff3d1"
+      "scrmEmployeeId": "87021"
     },
     {
       "id": "816965d0-7346-5f49-87b3-e957f2632dc6",
@@ -3429,8 +3414,7 @@
       "departmentId": "kommercheskiy-departament-koll-tsentr-1-otdel-prodazh-14",
       "position": "РОП",
       "email": "VKobets@synergy.ru",
-      "scrmEmployeeId": "82356",
-      "manager": "2cc72437-7b64-5918-8699-3ba1b60a393b"
+      "scrmEmployeeId": "82356"
     },
     {
       "id": "aaa3328f-3a98-5fb2-bf8a-c6934172995b",
@@ -3439,8 +3423,7 @@
       "firstName": "Александр",
       "middleName": "Александрович",
       "departmentId": "kommercheskiy-departament-koll-tsentr-1-otdel-prodazh-3",
-      "position": "РОП",
-      "manager": "2cc72437-7b64-5918-8699-3ba1b60a393b"
+      "position": "РОП"
     },
     {
       "id": "ba1c4730-5000-54b5-8cc6-e750fad36853",
@@ -3451,8 +3434,7 @@
       "departmentId": "kommercheskiy-departament-koll-tsentr-1-otdel-prodazh-8",
       "position": "РОП",
       "email": "SStovpovenko@synergy.ru",
-      "scrmEmployeeId": "128884",
-      "manager": "2cc72437-7b64-5918-8699-3ba1b60a393b"
+      "scrmEmployeeId": "128884"
     },
     {
       "id": "f0abea29-938d-5e5d-9510-30f32acd966a",
@@ -3463,8 +3445,7 @@
       "departmentId": "kommercheskiy-departament-koll-tsentr-2-otdel-prodazh-1",
       "position": "РОП",
       "email": "INekaev@synergy.ru",
-      "scrmEmployeeId": "82308",
-      "manager": "38653514-3dd9-55ed-8fb9-fe6b8b710bec"
+      "scrmEmployeeId": "82308"
     },
     {
       "id": "92a7bb9b-b424-50a9-98ea-16649a5750ec",
@@ -3475,8 +3456,7 @@
       "departmentId": "kommercheskiy-departament-koll-tsentr-2-otdel-prodazh-15",
       "position": "РОП",
       "email": "AObukhov@synergy.ru",
-      "scrmEmployeeId": "94682",
-      "manager": "38653514-3dd9-55ed-8fb9-fe6b8b710bec"
+      "scrmEmployeeId": "94682"
     },
     {
       "id": "342846bf-0fce-57f2-b826-890f4d3a7b8a",
@@ -3487,8 +3467,7 @@
       "departmentId": "kommercheskiy-departament-koll-tsentr-2-otdel-prodazh-5",
       "position": "РОП",
       "email": "NLaptev@synergy.ru",
-      "scrmEmployeeId": "75586",
-      "manager": "38653514-3dd9-55ed-8fb9-fe6b8b710bec"
+      "scrmEmployeeId": "75586"
     },
     {
       "id": "5150842a-dcbc-519a-855b-afcd6765ac31",
@@ -3499,8 +3478,7 @@
       "departmentId": "kommercheskiy-departament-koll-tsentr-2-otdel-prodazh-6",
       "position": "РОП",
       "email": "IBogachenko@synergy.ru",
-      "scrmEmployeeId": "75633",
-      "manager": "38653514-3dd9-55ed-8fb9-fe6b8b710bec"
+      "scrmEmployeeId": "75633"
     },
     {
       "id": "219efde2-0ac4-5826-9d51-6a22b74eeb33",
@@ -3511,8 +3489,7 @@
       "departmentId": "kommercheskiy-departament-koll-tsentr-2-otdel-prodazh-7",
       "position": "РОП",
       "email": "OEliseeva@synergy.ru",
-      "scrmEmployeeId": "83948",
-      "manager": "38653514-3dd9-55ed-8fb9-fe6b8b710bec"
+      "scrmEmployeeId": "83948"
     },
     {
       "id": "124ca593-32ac-5776-becd-a5eb9b3d420f",
@@ -3523,8 +3500,7 @@
       "departmentId": "kommercheskiy-departament-koll-tsentr-3-otdel-prodazh-10",
       "position": "РОП",
       "email": "KTsvetkov@synergy.ru",
-      "scrmEmployeeId": "71061",
-      "manager": "911fd9dd-92e7-50ea-ae66-f514e0a82786"
+      "scrmEmployeeId": "71061"
     },
     {
       "id": "3837eb7d-3cfd-5b68-a848-8341af7a6228",
@@ -3535,8 +3511,7 @@
       "departmentId": "kommercheskiy-departament-koll-tsentr-3-otdel-prodazh-20",
       "position": "РОП",
       "email": "SKarimova@synergy.ru",
-      "scrmEmployeeId": "74448",
-      "manager": "911fd9dd-92e7-50ea-ae66-f514e0a82786"
+      "scrmEmployeeId": "74448"
     },
     {
       "id": "79bcb456-54c3-531d-bfdf-6cf067873a78",
@@ -3547,8 +3522,7 @@
       "departmentId": "kommercheskiy-departament-koll-tsentr-4-otdel-prodazh-12",
       "position": "РОП",
       "email": "AAbPopov@synergy.ru",
-      "scrmEmployeeId": "133698",
-      "manager": "9b2480fa-b2a7-5097-83c9-30ad92ff6532"
+      "scrmEmployeeId": "133698"
     },
     {
       "id": "03d89fcf-d667-521c-9389-95ad09572c46",
@@ -3559,8 +3533,7 @@
       "departmentId": "kommercheskiy-departament-koll-tsentr-4-otdel-prodazh-13",
       "position": "РОП",
       "email": "IKhifulin@synergy.ru",
-      "scrmEmployeeId": "79944",
-      "manager": "9b2480fa-b2a7-5097-83c9-30ad92ff6532"
+      "scrmEmployeeId": "79944"
     },
     {
       "id": "54173ce0-3d7f-5972-9876-39e76b8c65f2",
@@ -3571,8 +3544,7 @@
       "departmentId": "kommercheskiy-departament-koll-tsentr-4-otdel-prodazh-9",
       "position": "РОП",
       "email": "ADanilov@synergy.ru",
-      "scrmEmployeeId": "78258",
-      "manager": "9b2480fa-b2a7-5097-83c9-30ad92ff6532"
+      "scrmEmployeeId": "78258"
     },
     {
       "id": "7514c353-dc7f-51bb-a0db-9e827bf32f74",
@@ -3583,8 +3555,7 @@
       "departmentId": "kommercheskiy-departament-koll-tsentr-5-otdel-prodazh-17",
       "position": "РОП",
       "email": "ACherednikov@synergy.ru",
-      "scrmEmployeeId": "82118",
-      "manager": "25856f4f-a552-563a-839d-4e94475ff3d1"
+      "scrmEmployeeId": "82118"
     },
     {
       "id": "b6015fa4-d6ec-558a-a4e5-8c94aff9ee7f",
@@ -3595,8 +3566,7 @@
       "departmentId": "kommercheskiy-departament-koll-tsentr-5-otdel-prodazh-18",
       "position": "РОП",
       "email": "DRodionov@synergy.ru",
-      "scrmEmployeeId": "86590",
-      "manager": "25856f4f-a552-563a-839d-4e94475ff3d1"
+      "scrmEmployeeId": "86590"
     },
     {
       "id": "4b8d7b0c-ec1e-5461-a8e7-46bc282b8343",
@@ -3607,8 +3577,7 @@
       "departmentId": "kommercheskiy-departament-napravlenie-pryamykh-prodazh-otdel-pryamykh-prodazh-2",
       "position": "РОП",
       "email": "DZolotukhina@synergy.ru",
-      "scrmEmployeeId": "86785",
-      "manager": "911fd9dd-92e7-50ea-ae66-f514e0a82786"
+      "scrmEmployeeId": "86785"
     },
     {
       "id": "fb13daa3-bee0-51ee-bdbb-dc3b9a2c86e4",
@@ -3619,8 +3588,7 @@
       "departmentId": "kommercheskiy-departament-regionalnye-koll-tsentry-koll-tsentr-yaroslavl-otdel-prodazh-1",
       "position": "РОП",
       "email": "DGDanilov@synergy.ru",
-      "scrmEmployeeId": "80791",
-      "manager": "354ae6a5-d091-534a-b921-36f3eb18e7f7"
+      "scrmEmployeeId": "80791"
     },
     {
       "id": "4d24a6f8-c929-5610-b2c7-63fd27f2430c",
@@ -3631,8 +3599,7 @@
       "departmentId": "kommercheskiy-departament-regionalnye-koll-tsentry-koll-tsentr-yaroslavl-otdel-prodazh-3",
       "position": "РОП",
       "email": "VAlekperova@synergy.ru",
-      "scrmEmployeeId": "76940",
-      "manager": "354ae6a5-d091-534a-b921-36f3eb18e7f7"
+      "scrmEmployeeId": "76940"
     },
     {
       "id": "1199ebdb-fc8a-5cca-a40c-0ce52e8d1643",
@@ -3643,8 +3610,7 @@
       "departmentId": "kommercheskiy-departament-regionalnye-koll-tsentry-koll-tsentr-yaroslavl-otdel-prodazh-4",
       "position": "РОП",
       "email": "EPaxe@synergy.ru",
-      "scrmEmployeeId": "78590",
-      "manager": "354ae6a5-d091-534a-b921-36f3eb18e7f7"
+      "scrmEmployeeId": "78590"
     },
     {
       "id": "665d94d8-4c26-5b67-9c00-aefaf5e67762",
@@ -3655,8 +3621,7 @@
       "departmentId": "kommercheskiy-departament-regionalnye-koll-tsentry-koll-tsentr-yaroslavl-otdel-prodazh-5",
       "position": "РОП",
       "email": "ATikhomirova@synergy.ru",
-      "scrmEmployeeId": "69174",
-      "manager": "354ae6a5-d091-534a-b921-36f3eb18e7f7"
+      "scrmEmployeeId": "69174"
     },
     {
       "id": "e851ef3d-4989-56d2-a35e-2c1c92fec7b8",
@@ -3677,8 +3642,7 @@
       "departmentId": "kommercheskiy-departament-napravlenie-pryamykh-prodazh-otdel-pryamykh-prodazh-3",
       "position": "РОП",
       "email": "AShkurmetova@synergy.ru",
-      "scrmEmployeeId": "80211",
-      "manager": "38653514-3dd9-55ed-8fb9-fe6b8b710bec"
+      "scrmEmployeeId": "80211"
     },
     {
       "id": "25856f4f-a552-563a-839d-4e94475ff3d1",
@@ -3689,8 +3653,7 @@
       "departmentId": "kommercheskiy-departament-shtab-i-koordinatory",
       "position": "Руководитель",
       "email": "DKuznetsova@synergy.ru",
-      "scrmEmployeeId": "87289",
-      "manager": "c84ee245-c214-5b67-a76c-80e8fa8133f6"
+      "scrmEmployeeId": "87289"
     },
     {
       "id": "354ae6a5-d091-534a-b921-36f3eb18e7f7",
@@ -3701,8 +3664,7 @@
       "departmentId": "kommercheskiy-departament-regionalnye-koll-tsentry-koll-tsentr-yaroslavl",
       "position": "Руководитель",
       "email": "IULinnik@synergy.ru",
-      "scrmEmployeeId": "132310",
-      "manager": "d50e7836-cff4-5588-99f7-4d9050804099"
+      "scrmEmployeeId": "132310"
     },
     {
       "id": "dbd2e88d-ba78-5f0c-96da-9db3fc2b4f3b",
@@ -5151,8 +5113,7 @@
       "departmentId": "kommercheskiy-departament-regionalnye-koll-tsentry",
       "position": "Руководитель",
       "email": "SZhidkikh@synergy.ru",
-      "scrmEmployeeId": "91545",
-      "manager": "c84ee245-c214-5b67-a76c-80e8fa8133f6"
+      "scrmEmployeeId": "91545"
     },
     {
       "id": "d172a030-4ad1-5f09-a8df-fc1f0fb95653",

@@ -20,6 +20,7 @@ import {
     DepartmentNameTakenError,
     ProfileIncompleteError,
     DepartmentNotEmptyError,
+    DepartmentHeadInactiveError,
     EmployeeNotFoundError,
     DepartmentNotFoundError,
     InvalidRefreshTokenError,
@@ -29,6 +30,9 @@ import {
     SamePasswordError,
     WeakPasswordError,
     WrongPasswordError,
+    SeedPasswordsNotFoundError,
+    SeedPasswordsCorruptedError,
+    SeedPasswordsCleanupFailedError,
 } from '../domain/errors';
 import { registerAuthErrorStatuses } from './auth-error-status';
 
@@ -48,6 +52,7 @@ const FACTORIES: Record<string, () => Error> = {
     loginTaken: () => new LoginTakenError(),
     departmentNameTaken: () => new DepartmentNameTakenError(),
     departmentNotEmpty: () => new DepartmentNotEmptyError(),
+    departmentHeadInactive: () => new DepartmentHeadInactiveError(),
     employeeNotFound: () => new EmployeeNotFoundError(),
     departmentNotFound: () => new DepartmentNotFoundError(),
     profileIncomplete: () => new ProfileIncompleteError(),
@@ -55,6 +60,9 @@ const FACTORIES: Record<string, () => Error> = {
     resetClosed: () => new PasswordResetRequestClosedError(),
     dismissed: () => new EmployeeDismissedError(),
     ownReset: () => new OwnPasswordResetForbiddenError(),
+    seedPasswordsNotFound: () => new SeedPasswordsNotFoundError(),
+    seedPasswordsCorrupted: () => new SeedPasswordsCorruptedError(),
+    seedPasswordsCleanupFailed: () => new SeedPasswordsCleanupFailedError(),
 };
 
 @Controller('probe')
@@ -106,12 +114,16 @@ describe('auth domain errors over HTTP', () => {
         ['departmentNameTaken', 409, 'DEPARTMENT_NAME_TAKEN'],
         ['profileIncomplete', 400, 'PROFILE_INCOMPLETE'],
         ['departmentNotEmpty', 409, 'DEPARTMENT_NOT_EMPTY'],
+        ['departmentHeadInactive', 409, 'DEPARTMENT_HEAD_INACTIVE'],
         ['employeeNotFound', 404, 'EMPLOYEE_NOT_FOUND'],
         ['departmentNotFound', 404, 'DEPARTMENT_NOT_FOUND'],
         ['resetNotFound', 404, 'PASSWORD_RESET_REQUEST_NOT_FOUND'],
         ['resetClosed', 409, 'PASSWORD_RESET_REQUEST_CLOSED'],
         ['dismissed', 409, 'EMPLOYEE_DISMISSED'],
         ['ownReset', 409, 'OWN_PASSWORD_RESET_FORBIDDEN'],
+        ['seedPasswordsNotFound', 404, 'SEED_PASSWORDS_NOT_FOUND'],
+        ['seedPasswordsCorrupted', 500, 'SEED_PASSWORDS_CORRUPTED'],
+        ['seedPasswordsCleanupFailed', 500, 'SEED_PASSWORDS_CLEANUP_FAILED'],
     ])('%s answers %i with code %s', async (kind, status, code) => {
         expect(FACTORIES[kind]()).toBeInstanceOf(BaseError);
 

@@ -4,6 +4,7 @@ import { Department } from '../domain/department';
 import { DepartmentName, InvalidDepartmentNameError } from '../domain/department-name';
 import { EmployeeProfile } from '../domain/employee-profile';
 import {
+    DepartmentHeadInactiveError,
     DepartmentNameTakenError,
     DepartmentNotEmptyError,
     DepartmentNotFoundError,
@@ -129,6 +130,22 @@ describe('CreateDepartmentUseCase', () => {
         expect(departments.save).not.toHaveBeenCalled();
     });
 
+    it('rejects a dismissed head with DEPARTMENT_HEAD_INACTIVE and saves nothing', async () => {
+        const { users, profiles, departments, create } = setup();
+        addEmployee(users, profiles, 'gone', undefined, false);
+        await expect(create.execute({ name: 'QA', headUserId: 'gone' })).rejects.toBeInstanceOf(
+            DepartmentHeadInactiveError,
+        );
+        expect(departments.save).not.toHaveBeenCalled();
+    });
+
+    it('locks the row of the head, as the dismissal does', async () => {
+        const { users, profiles, create } = setup();
+        addEmployee(users, profiles, 'boss');
+        await create.execute({ name: 'QA', headUserId: 'boss' });
+        expect(users.findByIdForUpdate).toHaveBeenCalledWith('boss');
+    });
+
     it('rejects an empty name', async () => {
         const { create } = setup();
         await expect(create.execute({ name: '  ' })).rejects.toBeInstanceOf(
@@ -194,6 +211,26 @@ describe('UpdateDepartmentUseCase', () => {
             EmployeeNotFoundError,
         );
         expect(departments.byId.get('d1')?.headUserId).toBeUndefined();
+    });
+
+    it('rejects a dismissed head with DEPARTMENT_HEAD_INACTIVE and changes nothing', async () => {
+        const { users, profiles, departments, update } = setup();
+        addEmployee(users, profiles, 'a');
+        addEmployee(users, profiles, 'gone', undefined, false);
+        addDepartment(departments, 'd1', 'QA', 'a');
+        await expect(update.execute('d1', { headUserId: 'gone' })).rejects.toBeInstanceOf(
+            DepartmentHeadInactiveError,
+        );
+        expect(departments.save).not.toHaveBeenCalled();
+        expect(departments.byId.get('d1')?.headUserId).toBe('a');
+    });
+
+    it('locks the row of the new head, as the dismissal does', async () => {
+        const { users, profiles, departments, update } = setup();
+        addEmployee(users, profiles, 'b');
+        addDepartment(departments, 'd1', 'QA');
+        await update.execute('d1', { headUserId: 'b' });
+        expect(users.findByIdForUpdate).toHaveBeenCalledWith('b');
     });
 
     it('rejects an unknown department with 404', async () => {

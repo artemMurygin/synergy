@@ -70,6 +70,10 @@ export const envSchema = z
             ),
         TRUST_PROXY: z.string().optional(),
         AUTH_SEED_FILE: z.string().optional(),
+        AUTH_SEED_PASSWORDS_FILE: z
+            .string()
+            .optional()
+            .transform((v) => (v === undefined || v.trim() === '' ? undefined : v.trim())),
         AUTH_SEED_USERS: z
             .string()
             .optional()

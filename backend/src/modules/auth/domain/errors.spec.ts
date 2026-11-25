@@ -8,6 +8,7 @@ import {
     PasswordResetRequestNotFoundError,
     DepartmentNameTakenError,
     DepartmentNotEmptyError,
+    DepartmentHeadInactiveError,
     DepartmentNotFoundError,
     EmailTakenError,
     EmployeeNotFoundError,
@@ -22,6 +23,7 @@ describe('auth directory errors', () => {
         [new LoginTakenError(), 'LOGIN_TAKEN'],
         [new DepartmentNameTakenError(), 'DEPARTMENT_NAME_TAKEN'],
         [new DepartmentNotEmptyError(), 'DEPARTMENT_NOT_EMPTY'],
+        [new DepartmentHeadInactiveError(), 'DEPARTMENT_HEAD_INACTIVE'],
         [new EmployeeNotFoundError(), 'EMPLOYEE_NOT_FOUND'],
         [new DepartmentNotFoundError(), 'DEPARTMENT_NOT_FOUND'],
     ])('%s carries its code', (error, code) => {

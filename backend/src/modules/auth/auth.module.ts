@@ -52,11 +52,14 @@ import { AdminLock } from './domain/ports/admin-lock.port';
 import { HierarchyQuery } from './domain/ports/hierarchy-query.port';
 import { PgAdminLock } from './infrastructure/pg-admin-lock';
 import { SlonikHierarchyQuery } from './infrastructure/slonik-hierarchy.query';
-import { SetEmployeeManagerUseCase } from './application/set-employee-manager.use-case';
 import { AdminDepartmentsController } from './interface/http/admin-departments.controller';
 import { AdminRolesController } from './interface/http/admin-roles.controller';
 import { AdminEmployeesController } from './interface/http/admin-employees.controller';
 import { AdminPasswordResetRequestsController } from './interface/http/admin-password-reset-requests.controller';
+import { AdminSeedPasswordsController } from './interface/http/admin-seed-passwords.controller';
+import { ClaimSeedPasswordsUseCase } from './application/claim-seed-passwords.use-case';
+import { SeedPasswordVaultPort } from './domain/ports/seed-password-vault.port';
+import { SeedPasswordVault } from './infrastructure/seed-password-vault';
 import { ListOpenPasswordResetRequestsUseCase } from './application/list-open-password-reset-requests.use-case';
 import { RejectPasswordResetRequestUseCase } from './application/reject-password-reset-request.use-case';
 import { AccessTokenService } from './domain/ports/access-token-service.port';
@@ -125,6 +128,7 @@ class RedisLifecycle implements OnApplicationShutdown {
         AdminRolesController,
         AdminPasswordResetRequestsController,
         AdminDepartmentsController,
+        AdminSeedPasswordsController,
     ],
     providers: [
         LoginUseCase,
@@ -136,7 +140,6 @@ class RedisLifecycle implements OnApplicationShutdown {
         ListActiveUsersUseCase,
         SeedDirectoryUseCase,
         ProvisionEmployee,
-        SetEmployeeManagerUseCase,
         ActiveAdminGuard,
         AccessScopeResolver,
         { provide: ACCESS_SCOPE_RESOLVER, useExisting: AccessScopeResolver },
@@ -157,6 +160,13 @@ class RedisLifecycle implements OnApplicationShutdown {
         ResetEmployeePasswordUseCase,
         ListOpenPasswordResetRequestsUseCase,
         RejectPasswordResetRequestUseCase,
+        ClaimSeedPasswordsUseCase,
+        {
+            provide: SeedPasswordVaultPort,
+            inject: [ConfigService],
+            useFactory: (config: ConfigService<Env, true>): SeedPasswordVaultPort =>
+                new SeedPasswordVault(config.get('AUTH_SEED_PASSWORDS_FILE', { infer: true })),
+        },
         ListDepartmentsUseCase,
         CreateDepartmentUseCase,
         UpdateDepartmentUseCase,

@@ -4,14 +4,14 @@ import { EmployeeNotFoundError } from '../domain/errors';
 import { AuthSessionRepository } from '../domain/ports/auth-session-repository.port';
 import { Clock } from '../domain/ports/clock.port';
 import { EmployeeQuery } from '../domain/ports/employee-query.port';
-import { UserProfileRepository } from '../domain/ports/user-profile-repository.port';
+import { DepartmentRepository } from '../domain/ports/department-repository.port';
 import { PasswordResetRequestRepositoryPort } from '../domain/ports/password-reset-request-repository.port';
 import { UserRepository } from '../domain/ports/user-repository.port';
 import { ActiveAdminGuard } from './active-admin-guard';
 
 /**
  * Dismisses an employee: deactivation and revocation of every refresh session and the
- * cancellation of the open password reset request and the reset of the manager of direct subordinates in one transaction. Idempotent; refuses to dismiss the last active admin.
+ * cancellation of the open password reset request and the removal of his headship of departments in one transaction. Idempotent; refuses to dismiss the last active admin.
  */
 @Injectable()
 export class DismissEmployeeUseCase {
@@ -22,7 +22,7 @@ export class DismissEmployeeUseCase {
         private readonly employees: EmployeeQuery,
         private readonly requests: PasswordResetRequestRepositoryPort,
         private readonly clock: Clock,
-        private readonly profiles: UserProfileRepository,
+        private readonly departments: DepartmentRepository,
     ) {}
 
     async execute(userId: string): Promise<EmployeeView> {
@@ -34,8 +34,8 @@ export class DismissEmployeeUseCase {
             if (!user.isActive) return;
             await this.sessions.revokeAllForUser(userId);
             await this.users.setActive(userId, false);
-            // Direct subordinates are left without a manager; deeper levels keep theirs.
-            await this.profiles.clearManagerOfSubordinates(userId);
+            // The dismissed employee stops heading departments; the subordinates' manager is derived.
+            await this.departments.clearHeadOf(userId);
             // A dismissed employee has nothing to reset: the open request is cancelled, not closed by an admin.
             const request = await this.requests.findOpenByUserIdForUpdate(userId);
             if (request !== null) {

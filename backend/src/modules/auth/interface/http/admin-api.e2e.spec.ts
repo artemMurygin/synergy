@@ -37,7 +37,6 @@ import {
     NOW,
 } from '../../application/test-doubles';
 import { UpdateDepartmentUseCase } from '../../application/update-department.use-case';
-import { SetEmployeeManagerUseCase } from '../../application/set-employee-manager.use-case';
 import { HierarchyQuery } from '../../domain/ports/hierarchy-query.port';
 import { UpdateEmployeeProfileUseCase } from '../../application/update-employee-profile.use-case';
 import { AuthSession } from '../../domain/auth-session';
@@ -162,8 +161,7 @@ describe('administration API (end to end)', () => {
                 GetEmployeeUseCase,
                 CreateEmployeeUseCase,
                 UpdateEmployeeProfileUseCase,
-                SetEmployeeManagerUseCase,
-                { provide: HierarchyQuery, useValue: new FakeHierarchy(profiles) },
+                { provide: HierarchyQuery, useValue: new FakeHierarchy() },
                 ReplaceEmployeeRolesUseCase,
                 DismissEmployeeUseCase,
                 RestoreEmployeeUseCase,
@@ -185,7 +183,6 @@ describe('administration API (end to end)', () => {
         seedSystemRoles();
         sessions.byId.clear();
         profiles.byUserId.clear();
-        profiles.managers.clear();
         departments.byId.clear();
     });
 
@@ -387,6 +384,34 @@ describe('administration API (end to end)', () => {
             expect((await api('GET', `/admin/employees?search=${'a'.repeat(101)}`)).status).toBe(
                 400,
             );
+        });
+    });
+
+    describe('manager field in the input', () => {
+        it('answers 400 for managerId on create and on edit, changing nothing', async () => {
+            const created = await createEmployee({
+                login: 'ivanov',
+                lastName: 'Иванов',
+                firstName: 'Иван',
+            });
+            const before = users.byId.size;
+
+            const create = await api('POST', '/admin/employees', {
+                body: {
+                    login: 'petrov',
+                    lastName: 'Петров',
+                    firstName: 'Пётр',
+                    managerId: randomUUID(),
+                },
+            });
+            expect(create.status).toBe(400);
+            expect(users.byId.size).toBe(before);
+
+            const patch = await api('PATCH', `/admin/employees/${created.id}`, {
+                body: { position: 'X', managerId: null },
+            });
+            expect(patch.status).toBe(400);
+            expect(profiles.byUserId.get(created.id)?.position).toBeUndefined();
         });
     });
 
@@ -751,6 +776,29 @@ describe('administration API (end to end)', () => {
             expect(res.status).toBe(409);
             expect(await res.json()).toMatchObject({ code: 'DEPARTMENT_NOT_EMPTY' });
             expect(departments.byId.has(department.id)).toBe(true);
+        });
+
+        it('answers 409 DEPARTMENT_HEAD_INACTIVE for a dismissed head, changing nothing', async () => {
+            addUser('root', ['admin']);
+            const gone = await createEmployee({ login: 'gone', lastName: 'Б', firstName: 'Б' });
+            await api('POST', `/admin/employees/${gone.id}/dismiss`);
+
+            const created = await api('POST', '/admin/departments', {
+                body: { name: 'Отдел', headUserId: gone.id },
+            });
+            expect(created.status).toBe(409);
+            expect(await created.json()).toMatchObject({ code: 'DEPARTMENT_HEAD_INACTIVE' });
+            expect(departments.byId.size).toBe(0);
+
+            const department = (await (
+                await api('POST', '/admin/departments', { body: { name: 'Отдел' } })
+            ).json()) as { id: string };
+            const assigned = await api('PATCH', `/admin/departments/${department.id}`, {
+                body: { headUserId: gone.id },
+            });
+            expect(assigned.status).toBe(409);
+            expect(await assigned.json()).toMatchObject({ code: 'DEPARTMENT_HEAD_INACTIVE' });
+            expect(departments.byId.get(department.id)?.headUserId).toBeUndefined();
         });
 
         it('answers 404 for an unknown department', async () => {

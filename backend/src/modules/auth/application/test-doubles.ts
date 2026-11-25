@@ -2,7 +2,7 @@ import { vi } from 'vitest';
 import { InMemoryTransactionRunner } from '../../../database/postgres/testing/in-memory-transaction-runner';
 import type { AccessRole } from '../domain/access/access-role';
 import type { AuthSession } from '../domain/auth-session';
-import type { Department } from '../domain/department';
+import { Department } from '../domain/department';
 import type { DepartmentName } from '../domain/department-name';
 import type { DepartmentView } from '../domain/department-view';
 import type { Email } from '../domain/email';
@@ -164,19 +164,6 @@ export class FakeProfiles extends UserProfileRepository {
         this.byUserId.set(profile.userId, profile);
         return Promise.resolve();
     });
-    /** Manager per employee: the source of truth, like the column; `save` does not touch it. */
-    readonly managers = new Map<string, string>();
-    setManager = vi.fn((userId: string, managerId: string | null) => {
-        if (managerId === null) this.managers.delete(userId);
-        else this.managers.set(userId, managerId);
-        return Promise.resolve();
-    });
-    clearManagerOfSubordinates = vi.fn((managerId: string) => {
-        for (const [userId, current] of this.managers) {
-            if (current === managerId) this.managers.delete(userId);
-        }
-        return Promise.resolve();
-    });
     isEmailTaken = vi.fn((email: Email, exceptUserId?: string) =>
         Promise.resolve(
             [...this.byUserId.values()].some(
@@ -186,22 +173,9 @@ export class FakeProfiles extends UserProfileRepository {
     );
 }
 
-/** Manager chain walks FakeProfiles.managers; the other queries are plain stubs. */
 export class FakeHierarchy extends HierarchyQuery {
-    constructor(private readonly profiles: FakeProfiles) {
-        super();
-    }
-    subordinatesOf = vi.fn(() => Promise.resolve<string[]>([]));
-    departmentMembers = vi.fn(() => Promise.resolve<string[]>([]));
-    managerChain = vi.fn((userId: string) => {
-        const chain: string[] = [];
-        let current = this.profiles.managers.get(userId);
-        while (current !== undefined && !chain.includes(current) && current !== userId) {
-            chain.push(current);
-            current = this.profiles.managers.get(current);
-        }
-        return Promise.resolve(chain);
-    });
+    subordinatesOf = vi.fn((_userId: string, _maxDepth: number) => Promise.resolve<string[]>([]));
+    departmentMembers = vi.fn((_userId: string) => Promise.resolve<string[]>([]));
 }
 
 export class FakeDepartments extends DepartmentRepository {
@@ -232,6 +206,22 @@ export class FakeDepartments extends DepartmentRepository {
             ).length,
         ),
     );
+    clearHeadOf = vi.fn((userId: string) => {
+        for (const [id, department] of this.byId) {
+            if (department.headUserId === userId) {
+                this.byId.set(
+                    id,
+                    Department.restore({
+                        id: department.id,
+                        name: department.name,
+                        parentId: department.parentId,
+                        headUserId: undefined,
+                    }),
+                );
+            }
+        }
+        return Promise.resolve();
+    });
     delete = vi.fn((id: string) => {
         this.byId.delete(id);
         return Promise.resolve();
@@ -292,13 +282,26 @@ export class FakeEmployeeQuery extends EmployeeQuery {
                     ? null
                     : { id: department.id, name: department.name.value },
             roles: this.roleRefs(userId),
-            managerId: this.profiles.managers.get(userId) ?? null,
+            managerId: this.managerRef(userId)?.id ?? null,
             manager: this.managerRef(userId),
         };
     }
 
+    /** Nearest head up the department tree, not the employee himself (like the SQL query). */
     private managerRef(userId: string): { id: string; fullName: string } | null {
-        const managerId = this.profiles.managers.get(userId);
+        const visited = new Set<string>();
+        let current = this.departments.byId.get(
+            this.profiles.byUserId.get(userId)?.departmentId ?? '',
+        );
+        let managerId: string | undefined;
+        while (current !== undefined && !visited.has(current.id)) {
+            visited.add(current.id);
+            if (current.headUserId !== undefined && current.headUserId !== userId) {
+                managerId = current.headUserId;
+                break;
+            }
+            current = this.departments.byId.get(current.parentId ?? '');
+        }
         if (managerId === undefined) return null;
         const manager = this.users.byId.get(managerId);
         const name = this.profiles.byUserId.get(managerId)?.name;

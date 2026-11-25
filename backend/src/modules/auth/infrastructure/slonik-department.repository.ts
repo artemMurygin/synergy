@@ -112,6 +112,11 @@ export class SlonikDepartmentRepository extends DepartmentRepository {
         return z.number().parse(count);
     }
 
+    async clearHeadOf(userId: string): Promise<void> {
+        await this.tx.executor().query(sql.unsafe`
+            UPDATE auth_departments SET head_user_id = NULL WHERE head_user_id = ${userId}`);
+    }
+
     async delete(id: string): Promise<void> {
         try {
             await this.tx.executor().query(sql.unsafe`

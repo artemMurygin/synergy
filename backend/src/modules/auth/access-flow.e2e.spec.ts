@@ -42,6 +42,9 @@ import { AccessScopeResolver } from './application/access-scope-resolver';
 import { ActiveAdminGuard } from './application/active-admin-guard';
 import { CreateRoleUseCase } from './application/create-role.use-case';
 import { DeleteRoleUseCase } from './application/delete-role.use-case';
+import { DismissEmployeeUseCase } from './application/dismiss-employee.use-case';
+import { RestoreEmployeeUseCase } from './application/restore-employee.use-case';
+import { UpdateDepartmentUseCase } from './application/update-department.use-case';
 import { ReplaceEmployeeRolesUseCase } from './application/replace-employee-roles.use-case';
 import { RoleAudit } from './application/role-audit';
 import {
@@ -51,13 +54,17 @@ import {
     FakeHierarchy,
     FakeProfiles,
     FakeRoleQuery,
+    FakePasswordResetRequests,
     FakeRoles,
+    FakeSessions,
     FakeUsers,
     NOW,
     fakeClock,
 } from './application/test-doubles';
 import { ACCESS_SCOPE_RESOLVER } from './auth.tokens';
 import { AuthModule } from './auth.module';
+import { Department } from './domain/department';
+import { DepartmentName } from './domain/department-name';
 import { AccessRole } from './domain/access/access-role';
 import { RoleName } from './domain/access/role-name';
 import { EMPLOYEE_ROLE_ID } from './domain/access/system-roles';
@@ -75,15 +82,21 @@ const HEAD = '22222222-2222-4222-8222-222222222222';
 const ANNA = '33333333-3333-4333-8333-333333333333';
 const BORIS = '44444444-4444-4444-8444-444444444444';
 const VERA = '55555555-5555-4555-8555-555555555555';
+const CARL = '66666666-6666-4666-8666-666666666666';
+const NEW_HEAD = '77777777-7777-4777-8777-777777777777';
 const SECRET = 's'.repeat(40);
 
-/** Department of each user: Anna, Boris and the head share one, Vera is elsewhere. */
+/** Department of each user: Anna, Boris and the head share one, Carl is in its child, Vera is elsewhere. */
 const DEPARTMENT = new Map<string, string>([
     [HEAD, 'sales'],
     [ANNA, 'sales'],
     [BORIS, 'sales'],
+    [CARL, 'sales-east'],
     [VERA, 'support'],
+    [NEW_HEAD, 'support'],
 ]);
+/** Department tree: `sales-east` is nested in `sales`. */
+const PARENT = new Map<string, string>([['sales-east', 'sales']]);
 
 const fakeLogger = {
     setContext: () => undefined,
@@ -138,14 +151,36 @@ const users = new FakeUsers();
 users.adminRoleIds.add(ADMIN_ROLE);
 const roles = new FakeRoles();
 const profiles = new FakeProfiles();
-const hierarchy = new FakeHierarchy(profiles);
+const hierarchy = new FakeHierarchy();
+const departmentsRepo = new FakeDepartments(profiles);
+/** Subordinates as the SQL query does: the whole subtree of the departments the user heads. */
+const subordinates = (userId: string): string[] => {
+    const roots = [...departmentsRepo.byId.values()]
+        .filter((d) => d.headUserId === userId)
+        .map((d) => d.id);
+    const subtree = new Set<string>(roots);
+    for (let grew = true; grew;) {
+        grew = false;
+        for (const [child, parent] of PARENT) {
+            if (subtree.has(parent) && !subtree.has(child)) {
+                subtree.add(child);
+                grew = true;
+            }
+        }
+    }
+    return [...DEPARTMENT.keys()].filter(
+        (id) => id !== userId && subtree.has(DEPARTMENT.get(id) ?? ''),
+    );
+};
+hierarchy.subordinatesOf.mockImplementation((userId: string) =>
+    Promise.resolve(subordinates(userId)),
+);
 const departmentMembers = (userId: string): string[] => {
     const own = DEPARTMENT.get(userId);
     return [...DEPARTMENT.keys()].filter((id) => DEPARTMENT.get(id) === own && own !== undefined);
 };
-hierarchy.departmentMembers = vi.fn(() => Promise.resolve<string[]>([]));
-hierarchy.departmentMembers.mockImplementation((...args: unknown[]) =>
-    Promise.resolve(departmentMembers(args[0] as string)),
+hierarchy.departmentMembers.mockImplementation((userId: string) =>
+    Promise.resolve(departmentMembers(userId)),
 );
 const resolver = new AccessScopeResolver(users, roles, hierarchy);
 
@@ -210,7 +245,10 @@ describe('access flow: role of a department head, tasks over HTTP and through th
     let tokens: JwtAccessTokenService;
     const taskRepository = new InMemoryTaskRepository();
     const directory = new FakeUserDirectory(
-        [ADMIN, HEAD, ANNA, BORIS, VERA].map((id) => ({ id, login: id.slice(0, 4) })),
+        [ADMIN, HEAD, ANNA, BORIS, VERA, CARL, NEW_HEAD].map((id) => ({
+            id,
+            login: id.slice(0, 4),
+        })),
     );
 
     const published: DomainEvent[] = [];
@@ -232,10 +270,32 @@ describe('access flow: role of a department head, tasks over HTTP and through th
     const replaceRoles = new ReplaceEmployeeRolesUseCase(
         users,
         guard,
-        new FakeEmployeeQuery(users, profiles, new FakeDepartments(profiles), roles),
+        new FakeEmployeeQuery(users, profiles, departmentsRepo, roles),
         roles,
         audit,
         fakeClock,
+    );
+
+    const updateDepartment = new UpdateDepartmentUseCase(
+        departmentsRepo,
+        users,
+        new FakeEmployeeQuery(users, profiles, departmentsRepo, roles),
+        transactions,
+    );
+    const dismiss = new DismissEmployeeUseCase(
+        users,
+        new FakeSessions(),
+        guard,
+        new FakeEmployeeQuery(users, profiles, departmentsRepo, roles),
+        new FakePasswordResetRequests(),
+        fakeClock,
+        departmentsRepo,
+    );
+
+    const restore = new RestoreEmployeeUseCase(
+        users,
+        new FakeEmployeeQuery(users, profiles, departmentsRepo, roles),
+        transactions,
     );
 
     const bearer = (userId: string): Record<string, string> => ({
@@ -275,7 +335,16 @@ describe('access flow: role of a department head, tasks over HTTP and through th
         roles.byId.set(ADMIN_ROLE, systemRole(ADMIN_ROLE, 'Администратор', 'admin'));
         roles.byId.set(EMPLOYEE_ROLE_ID, systemRole(EMPLOYEE_ROLE_ID, 'Сотрудник', 'employee'));
         addUser(ADMIN, [ADMIN_ROLE]);
-        for (const id of [HEAD, ANNA, BORIS, VERA]) addUser(id);
+        for (const id of [HEAD, ANNA, BORIS, VERA, CARL, NEW_HEAD]) addUser(id);
+        for (const id of ['sales', 'sales-east', 'support']) {
+            await departmentsRepo.save(
+                Department.restore({
+                    id,
+                    name: DepartmentName.of(id),
+                    parentId: PARENT.get(id),
+                }),
+            );
+        }
 
         tokens = new JwtAccessTokenService({
             secret: SECRET,
@@ -325,6 +394,7 @@ describe('access flow: role of a department head, tasks over HTTP and through th
             [ANNA, 'Задача Анны'],
             [BORIS, 'Задача Бориса'],
             [VERA, 'Задача Веры'],
+            [CARL, 'Задача Карла'],
             [HEAD, 'Задача руководителя'],
         ] as const) {
             const response = await fetch(`${base}/tasks`, {
@@ -369,5 +439,60 @@ describe('access flow: role of a department head, tasks over HTTP and through th
         // The freed role can now be deleted.
         const [custom] = [...roles.byId.values()].filter((r) => !r.isSystem);
         await deleteRole.execute(ADMIN, custom.id);
+    });
+    describe('scope subordinates', () => {
+        let roleId: string;
+
+        it('shows the tasks of the own and the nested department to the head, without a new token', async () => {
+            const role = await createRole.execute(ADMIN, {
+                name: 'Начальник',
+                description: 'Видит задачи подчинённых',
+                grants: [{ permission: 'tasks.read', scope: 'subordinates' }],
+            });
+            roleId = role.id;
+            await replaceRoles.execute(ADMIN, HEAD, [roleId]);
+            // Before the head is set the role gives nothing beyond the own tasks.
+            expect(await listTitles(HEAD)).toEqual(['Задача руководителя']);
+
+            await updateDepartment.execute('sales', { headUserId: HEAD });
+
+            const expected = [
+                'Задача Анны',
+                'Задача Бориса',
+                'Задача Карла',
+                'Задача руководителя',
+            ];
+            expect(await listTitles(HEAD)).toEqual(expected);
+            expect(await agentTitles(HEAD)).toEqual(expected);
+            expect(await listTitles(ANNA)).toEqual(['Задача Анны']);
+        });
+
+        it('stops showing them after the head of the department is replaced', async () => {
+            await updateDepartment.execute('sales', { headUserId: NEW_HEAD });
+
+            expect(await listTitles(HEAD)).toEqual(['Задача руководителя']);
+            expect(await agentTitles(HEAD)).toEqual(['Задача руководителя']);
+        });
+
+        it('stops showing them once the head is dismissed', async () => {
+            await updateDepartment.execute('sales', { headUserId: HEAD });
+            expect(await listTitles(HEAD)).toContain('Задача Анны');
+
+            await dismiss.execute(HEAD);
+
+            expect(departmentsRepo.byId.get('sales')?.headUserId).toBeUndefined();
+            expect(await agentTitles(HEAD)).toEqual([]);
+            const dismissed = await fetch(`${base}/tasks?limit=50&page=0`, {
+                headers: bearer(HEAD),
+            });
+            expect(dismissed.status).toBe(200);
+            const dismissedBody = (await dismissed.json()) as { items: { title: string }[] };
+            expect(dismissedBody.items).toEqual([]);
+
+            await restore.execute(HEAD);
+
+            expect(await listTitles(HEAD)).toEqual(['Задача руководителя']);
+            expect(await agentTitles(HEAD)).toEqual(['Задача руководителя']);
+        });
     });
 });

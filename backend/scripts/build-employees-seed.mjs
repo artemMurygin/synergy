@@ -6,8 +6,9 @@
 //   id_empl_scrm, LOGIN, used to fill #N/A logins and ids.
 // --emails: a sheet with the columns Сотрудник and «...Email» (EMAIL in --main is often #NAME?).
 // Departments form a tree from the paths in «Подразделение» (name = last segment, `parent` = id of
-// the path one level up); heads are derived from the manager links; `position` is the «Роль»
-// column; `head` and `manager` are user ids (stable UUIDs of the logins); `manager` is kept only for employees of a department without a head and for heads.
+// the path one level up, `id` = slug of the full path); heads are derived from the «Руководитель ФИО» links (used only to find heads, the file has no `manager`); `position` is the «Роль»
+// column; `head` is a user id (stable UUID of the login); an employee's manager follows from the department tree.
+// Manual corrections come from db/seeds/employees.overrides.json (see backend/README.md).
 // Warnings go to stderr, the file is written only when there are no errors.
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
@@ -89,7 +90,7 @@ const outPath = argument('out') ?? 'db/seeds/employees.json';
 const overridesPath = argument('overrides') ?? 'db/seeds/employees.overrides.json';
 const overrides = existsSync(overridesPath)
     ? JSON.parse(readFileSync(overridesPath, 'utf8'))
-    : { managers: {}, departmentMoves: [] };
+    : { departmentMoves: [] };
 if (mainPath === undefined) {
     process.stderr.write('Usage: node scripts/build-employees-seed.mjs --main <xlsx> [--emails <xlsx>] [--out <json>]\n');
     process.exit(1);
@@ -168,20 +169,10 @@ for (const person of people) {
     }
 }
 
-// Manual corrections from the overrides file: manager by full name; null means "no manager".
-const managerOverrides = new Map(
-    Object.entries(overrides.managers ?? {}).map(([employee, manager]) => [personKey(employee), manager]),
-);
-for (const person of people) {
-    const override = managerOverrides.get(person.key);
-    if (override === undefined) continue;
-    warnings.push(
-        `${person.fullName}: manager «${person.managerName}» → ${override === null ? 'none' : `«${override}»`} (overrides)`,
-    );
-    person.managerName = override;
-    managerOverrides.delete(person.key);
+// The `managers` section is no longer supported: the manager of an employee follows from the department heads.
+if (overrides.managers !== undefined) {
+    errors.push('overrides: section «managers» is not supported, set the department head in «departmentHeads»');
 }
-for (const employee of managerOverrides.keys()) errors.push(`overrides: employee «${employee}» is not in the table`);
 
 // Pass 2: managers.
 for (const person of people) {
@@ -321,10 +312,7 @@ for (const path of departmentIds.keys()) {
     });
 }
 
-// The manager is kept only where the department has no head, or for the head himself.
 const users = people.map((person) => {
-    const head = heads.get(person.department);
-    const keepManager = person.manager && (head === undefined || head === person);
     return {
         id: userId(person.login),
         login: person.login,
@@ -333,7 +321,6 @@ const users = people.map((person) => {
         position: person.role,
         ...(person.email ? { email: person.email } : {}),
         ...(person.scrmId ? { scrmEmployeeId: person.scrmId } : {}),
-        ...(keepManager ? { manager: userId(person.manager.login) } : {}),
     };
 });
 
@@ -345,5 +332,5 @@ if (errors.length > 0) {
 writeFileSync(outPath, `${JSON.stringify({ departments, users }, null, 2)}\n`);
 process.stdout.write(
     `${outPath}: ${String(departments.length)} departments, ${String(users.length)} users, ` +
-        `${String(users.filter((u) => u.manager).length)} with a manager, ${String(warnings.length)} warnings\n`,
+        `${String(warnings.length)} warnings\n`,
 );

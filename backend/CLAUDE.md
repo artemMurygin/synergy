@@ -57,7 +57,7 @@
 
 - Каталог прав закрытый: `tasks.read|update|delete|create`, `transcripts.read|update`; области `own` < `department`, `subordinates` < `all` (без области только `tasks.create`). Права считаются на сервере на каждый запрос, в токене только системные роли (`rol`: admin/developer).
 - Фасад `AccessScopeResolver` (токен `ACCESS_SCOPE_RESOLVER` из `auth.tokens.ts`): `resolve(userId, permission)` -> `OwnerScope`, `effective(userId)`. `tasks` и `transcription` имеют свой порт политики и адаптер, домен `auth` не импортируют.
-- Миграция `053_access_roles.sql` (откат в комментарии к файлу): `auth_roles`, `auth_role_permissions`, `auth_user_roles.role_id`, `auth_user_profiles.manager_id`.
+- Миграция `053_access_roles.sql` (откат в комментарии к файлу): `auth_roles`, `auth_role_permissions`, `auth_user_roles.role_id`, `auth_user_profiles.manager_id` (удалена миграцией `056_drop_profile_manager.sql`: начальник вычисляется по отделам, область `subordinates` — поддерево отделов, где пользователь руководитель; увольнение снимает руководство).
 - Проверка доступа сквозная: `src/modules/auth/access-flow.e2e.spec.ts`; контракт с порталом: `roles-contract.spec.ts` (`UPDATE_CONTRACT=1`). Любой e2e-тест, поднимающий `TasksModule` или модуль расшифровок с заглушкой `AuthModule`, обязан подставить провайдер `ACCESS_SCOPE_RESOLVER` в заглушку.
 - Замер: `PROGRAMS_ETL_TEST_ADMIN_URL=... node --import tsx scripts/access-bench/cli.ts`.
 
@@ -93,6 +93,16 @@
 - Порядок первого запуска: 1) применить миграции `047`–`052`; 2) `npm run catalog:load -- --dry-run` и проверить отчёт; 3) `npm run catalog:load` (запись и эмбеддинги); 4) если эмбеддинги не досчитались (сеть, лимиты, нет ключа) — `npm run catalog:load -- --embeddings-only`.
 - Справочники (`program_levels`, `study_formats`, `admission_bases`, `course_kinds`) загрузчик не трогает: коды резолвятся из БД, расхождение с seed `048` — ошибка.
 - DB-тесты загрузчика (ParadeDB): `PROGRAMS_ETL_TEST_ADMIN_URL=postgresql://audit:audit@127.0.0.1:5433/postgres npx vitest run src/modules/price-policy-rag`; без переменной пропускаются.
+
+### Снимок каталога (первичная загрузка)
+
+Снимок `db/seeds/catalog-snapshot.json.gz` (gzip-JSON: 12 таблиц каталога, включая `search_documents` с эмбеддингами, и коды справочников) заливается при старте сервера `CatalogSnapshotSeeder` (`interface/startup`), если все таблицы каталога пусты. Работает в любом `NODE_ENV`, проверка и вставка идут в одной транзакции под advisory lock. Непустой каталог не трогается, ошибка пишется в лог и не валит старт.
+
+- Обновить снимок: `npm run catalog:snapshot -- export [--db <url>] [--file <path>] [--without-embeddings]` (по умолчанию `POSTGRES_URL` из `.env`).
+- Залить вручную: `npm run catalog:snapshot -- seed [--db <url>]`. Если снимок без эмбеддингов, затем `npm run catalog:load -- --embeddings-only`.
+- id справочников переносятся по `code`. Если кода нет в БД, загрузка откатывается (`CatalogSnapshotDictionaryMismatchError`).
+- Колонки берутся по пересечению снимка и текущей схемы, так что новые колонки с DEFAULT снимок не ломают. Перезалить непустой каталог: `TRUNCATE` таблиц каталога, затем `seed`.
+- DB-тест: `catalog-snapshot.integration.spec.ts` (заливка, сверка выгрузки со снимком, повторный запуск пропускается).
 
 ### Поиск и агент каталога
 

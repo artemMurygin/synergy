@@ -1,5 +1,7 @@
 /* eslint-disable @typescript-eslint/explicit-function-return-type */
 import { describe, expect, it } from 'vitest';
+import { Department } from '../domain/department';
+import { DepartmentName } from '../domain/department-name';
 import { AuthSession } from '../domain/auth-session';
 import { EmployeeNotFoundError, LastAdminError } from '../domain/errors';
 import { Login } from '../domain/login';
@@ -26,7 +28,8 @@ function setup() {
     const users = new FakeUsers();
     const sessions = new FakeSessions();
     const profiles = new FakeProfiles();
-    const query = new FakeEmployeeQuery(users, profiles, new FakeDepartments(profiles));
+    const departments = new FakeDepartments(profiles);
+    const query = new FakeEmployeeQuery(users, profiles, departments);
     const guard = new ActiveAdminGuard(users, new FakeAdminLock(), fakeTx);
     const requests = new FakePasswordResetRequests();
     return {
@@ -34,6 +37,7 @@ function setup() {
         sessions,
         requests,
         profiles,
+        departments,
         useCase: new DismissEmployeeUseCase(
             users,
             sessions,
@@ -41,7 +45,7 @@ function setup() {
             query,
             requests,
             fakeClock,
-            profiles,
+            departments,
         ),
     };
 }
@@ -75,32 +79,54 @@ function addSession(sessions: FakeSessions, id: string, userId: string) {
 }
 
 describe('DismissEmployeeUseCase', () => {
-    it('clears the manager of direct subordinates in the same transaction, deeper levels stay', async () => {
-        const { users, profiles, useCase } = setup();
+    it('clears the headship of the dismissed employee in the same transaction', async () => {
+        const { users, departments, useCase } = setup();
         addUser(users, 'a', ['admin']);
         addUser(users, 'boss', []);
-        addUser(users, 'mid', []);
-        addUser(users, 'low', []);
-        profiles.managers.set('mid', 'boss');
-        profiles.managers.set('low', 'mid');
-        profiles.managers.set('boss', 'a');
+        departments.byId.set(
+            'd1',
+            Department.restore({
+                id: 'd1',
+                name: DepartmentName.of('Отдел 1'),
+                headUserId: 'boss',
+            }),
+        );
+        departments.byId.set(
+            'd2',
+            Department.restore({
+                id: 'd2',
+                name: DepartmentName.of('Отдел 2'),
+                headUserId: 'boss',
+            }),
+        );
+        departments.byId.set(
+            'd3',
+            Department.restore({ id: 'd3', name: DepartmentName.of('Отдел 3'), headUserId: 'a' }),
+        );
         const inTx: boolean[] = [];
-        profiles.clearManagerOfSubordinates.mockImplementationOnce((id: string) => {
+        const original = departments.clearHeadOf.getMockImplementation();
+        departments.clearHeadOf.mockImplementationOnce((id: string) => {
             inTx.push(fakeTx.isInTransaction());
-            for (const [userId, manager] of profiles.managers) {
-                if (manager === id) profiles.managers.delete(userId);
-            }
-            return Promise.resolve();
+            return original ? original(id) : Promise.resolve();
         });
 
-        const view = await useCase.execute('boss');
+        await useCase.execute('boss');
 
-        expect(profiles.clearManagerOfSubordinates).toHaveBeenCalledWith('boss');
+        expect(departments.clearHeadOf).toHaveBeenCalledWith('boss');
         expect(inTx).toEqual([true]);
-        expect(profiles.managers.has('mid')).toBe(false);
-        expect(profiles.managers.get('low')).toBe('mid');
-        // The dismissed employee keeps his own manager.
-        expect(view.managerId).toBe('a');
+        expect(departments.byId.get('d1')?.headUserId).toBeUndefined();
+        expect(departments.byId.get('d2')?.headUserId).toBeUndefined();
+        expect(departments.byId.get('d3')?.headUserId).toBe('a');
+    });
+
+    it('a repeated dismissal is idempotent and does not touch the headship again', async () => {
+        const { users, departments, useCase } = setup();
+        addUser(users, 'a', ['admin']);
+        addUser(users, 'boss', [], false);
+
+        await useCase.execute('boss');
+
+        expect(departments.clearHeadOf).not.toHaveBeenCalled();
     });
 
     it('deactivates the employee and revokes all their sessions in one transaction', async () => {

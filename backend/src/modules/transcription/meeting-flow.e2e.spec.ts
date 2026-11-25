@@ -717,9 +717,14 @@ describe.skipIf(adminUrl === undefined || s3Endpoint === undefined)(
             const boss = await addUser('boss');
             const subordinate = await addUser('sub');
             const stranger = await addUser('stranger');
+            const departmentId = `dept-${randomUUID()}`;
             await client?.query(
-                'INSERT INTO auth_user_profiles (user_id, manager_id) VALUES ($1, $2), ($3, NULL)',
-                [subordinate.id, boss.id, stranger.id],
+                'INSERT INTO auth_departments (id, name, head_user_id) VALUES ($1, $1, $2)',
+                [departmentId, boss.id],
+            );
+            await client?.query(
+                'INSERT INTO auth_user_profiles (user_id, department_id) VALUES ($1, $2), ($3, NULL)',
+                [subordinate.id, departmentId, stranger.id],
             );
             await giveTranscriptRole(boss, 'subordinates', 'own');
             const ofSubordinate = await seedFailedTranscript(subordinate);

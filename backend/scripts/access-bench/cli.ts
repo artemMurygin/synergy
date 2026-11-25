@@ -67,7 +67,8 @@ async function main(): Promise<void> {
     await client.connect();
     const pool = await createPool(url);
     try {
-        // Users: row n has manager row floor((n-1)/BRANCHING); row 0 is the root head.
+        // Users: row n sits in its own department `d<n>` headed by it; the parent of `d<n>` is
+        // `d<floor((n-1)/BRANCHING)>`, row 0 is the root head, its subtree is the whole company.
         await client.query(
             `INSERT INTO auth_users (id, login, password_hash, must_change_password)
              SELECT ('00000000-0000-4000-8000-' || lpad(n::text, 12, '0'))::uuid, 'u' || n, 'x', false
@@ -75,12 +76,18 @@ async function main(): Promise<void> {
             [USERS],
         );
         await client.query(
-            `INSERT INTO auth_user_profiles (user_id, manager_id)
-             SELECT ('00000000-0000-4000-8000-' || lpad(n::text, 12, '0'))::uuid,
-                    CASE WHEN n = 0 THEN NULL
-                         ELSE ('00000000-0000-4000-8000-' || lpad(((n - 1) / $2)::text, 12, '0'))::uuid END
+            `INSERT INTO auth_departments (id, name, parent_id, head_user_id)
+             SELECT 'd' || n, 'd' || n,
+                    CASE WHEN n = 0 THEN NULL ELSE 'd' || ((n - 1) / $2) END,
+                    ('00000000-0000-4000-8000-' || lpad(n::text, 12, '0'))::uuid
              FROM generate_series(0, $1 - 1) AS n`,
             [USERS, BRANCHING],
+        );
+        await client.query(
+            `INSERT INTO auth_user_profiles (user_id, department_id)
+             SELECT ('00000000-0000-4000-8000-' || lpad(n::text, 12, '0'))::uuid, 'd' || n
+             FROM generate_series(0, $1 - 1) AS n`,
+            [USERS],
         );
         await client.query(
             `INSERT INTO task (title, creator_id, initiator_id, assignee_id)
