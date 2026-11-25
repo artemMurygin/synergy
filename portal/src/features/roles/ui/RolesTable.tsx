@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { Badge } from '@/components/ui/badge'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import { ADMIN_ROLE_ID, EMPLOYEE_ROLE_ID } from '@/lib/system-roles'
 import type { Role } from '../model/roles.schema'
 
 export interface RolesTableProps {
@@ -11,14 +12,6 @@ export interface RolesTableProps {
   renderDelete?: (role: Role) => ReactNode
   /** Block under the rows inside the card (empty state of the custom roles) */
   footer?: ReactNode
-}
-
-const ADMIN_ROLE_ID = '00000000-0000-4000-8000-000000000001'
-const EMPLOYEE_ROLE_ID = '00000000-0000-4000-8000-000000000003'
-
-/** Display name: the backend already returns the system roles under their Russian names. */
-export function roleDisplayName(role: Pick<Role, 'name'>): string {
-  return role.name
 }
 
 const iconButtonClass =
@@ -54,7 +47,7 @@ export function RolesTable({ roles, onOpen, renderDelete, footer }: RolesTablePr
         </TableHeader>
         <TableBody className="block md:table-row-group">
           {roles.map((role) => {
-            const name = roleDisplayName(role)
+            const name = role.name
             const readOnly = isAdmin(role)
             const verb = readOnly ? 'Открыть' : 'Изменить'
             return (

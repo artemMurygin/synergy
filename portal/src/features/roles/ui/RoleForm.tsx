@@ -5,13 +5,12 @@ import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import type { PermissionGrant } from '@/lib/schemas'
 import type { RoleFormErrors } from '../model/roles.errors'
+import { ADMIN_ROLE_ID } from '@/lib/system-roles'
 import type { PermissionCatalogItem, Role, RoleInput } from '../model/roles.schema'
 import { PermissionMatrix } from './PermissionMatrix'
 
 export const ROLE_NAME_MAX = 100
 export const NAME_REQUIRED_MESSAGE = 'Введите название роли'
-
-const ADMIN_ROLE_ID = '00000000-0000-4000-8000-000000000001'
 
 export interface RoleFormProps {
   /** Absent: creation mode */
