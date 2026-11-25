@@ -4,7 +4,7 @@ import { z } from 'zod';
 import { millisColumn, toTimestampOrNull } from '../../../../database/postgres/sql-time';
 import { TransactionRunnerPort } from '../../../../database/postgres/transaction-runner.port';
 import { EssayCheck, type EssayCheckProps } from '../../domain/essay-check';
-import { EssayCheckResult } from '../../domain/essay-check-result';
+import { EssayCheckResult, REQUIREMENT } from '../../domain/essay-check-result';
 import { EssayText } from '../../domain/essay-text';
 import { EssayTopic } from '../../domain/essay-topic';
 import type { EssayCheckRepository } from '../../domain/ports/essay-check-repository.port';
@@ -29,6 +29,34 @@ const resultSchema = z.object({
     criteria: z.array(itemSchema),
     recommendations: z.array(z.string()),
 });
+
+/**
+ * Rows written before the single-requirement format hold `requirements: [...]` and may carry
+ * the retired «Не проверялось» verdict. Convert them on read so old checks stay readable.
+ */
+function normalizeLegacyResult(raw: unknown): unknown {
+    if (typeof raw !== 'object' || raw === null) return raw;
+    const obj = raw as Record<string, unknown>;
+    const fixItem = (value: unknown): unknown => {
+        if (typeof value !== 'object' || value === null) return value;
+        const it = value as Record<string, unknown>;
+        return it.verdict === 'Не проверялось' ? { ...it, verdict: 'Незачет' } : it;
+    };
+    const criteria = Array.isArray(obj.criteria) ? obj.criteria.map(fixItem) : obj.criteria;
+    if ('requirement' in obj || !Array.isArray(obj.requirements)) return { ...obj, criteria };
+    const { requirements, ...rest } = obj;
+    const legacy = (requirements as unknown[]).map(fixItem);
+    const volume =
+        legacy.find(
+            (it) =>
+                (it as { description?: unknown } | null)?.description === REQUIREMENT.description,
+        ) ?? legacy[0];
+    const requirement =
+        typeof volume === 'object' && volume !== null
+            ? { ...volume, name: REQUIREMENT.name, description: REQUIREMENT.description }
+            : volume;
+    return { ...rest, criteria, requirement };
+}
 
 const checkRow = z.object({
     id: z.string(),
@@ -63,7 +91,7 @@ function toEssayCheck(raw: unknown): EssayCheck {
         result:
             row.result === null || row.result === undefined
                 ? null
-                : EssayCheckResult.create(resultSchema.parse(row.result)),
+                : EssayCheckResult.create(resultSchema.parse(normalizeLegacyResult(row.result))),
         errorCode: row.error_code,
         createdAt: new Date(row.created_at),
         startedAt: toDateOrNull(row.started_at),

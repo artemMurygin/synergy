@@ -145,6 +145,30 @@ describe.skipIf(adminUrl === undefined)('SlonikEssayCheckRepository', () => {
         expect(found?.completedAt?.getTime()).toBe(minutes(2).getTime());
     });
 
+    it('reads a legacy result with a requirements array', async () => {
+        const check = create();
+        await repo.save(check);
+        const legacy = {
+            ...RESULT,
+            requirement: undefined,
+            requirements: [
+                { ...RESULT.requirement, name: 'Требование №1' },
+                {
+                    ...RESULT.requirement,
+                    name: 'Требование №2',
+                    description: 'Самостоятельность',
+                    verdict: 'Не проверялось',
+                },
+            ],
+        };
+        await client.query(
+            "UPDATE synergy_essay_checks SET status = 'done', result = $2::jsonb WHERE id = $1",
+            [check.id, JSON.stringify(legacy)],
+        );
+        const found = await repo.findById(check.id);
+        expect(found?.result).toEqual(RESULT);
+    });
+
     it('persists a failed check with its error code', async () => {
         const check = create();
         await repo.save(check);

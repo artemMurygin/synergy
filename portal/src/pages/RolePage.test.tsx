@@ -94,8 +94,16 @@ describe('RolePage: existing role', () => {
     expect(calls.find((c) => c.method === 'PATCH')?.body).toEqual({ name: 'Руководитель отдела', description: 'Видит задачи подчинённых', grants: managerRoleFixture.grants })
   })
 
-  it('deletes through the confirmation and goes to the list', async () => {
-    api()
+  it('deletes through the confirmation and goes to the list even when the deleted role then answers 404', async () => {
+    let deleted = false
+    api((c) => {
+      if (c.path === `/admin/roles/${managerRoleFixture.id}` && c.method === 'DELETE') {
+        deleted = true
+        return new Response(null, { status: 204 })
+      }
+      if (deleted && c.path === `/admin/roles/${managerRoleFixture.id}` && c.method === 'GET') return json({ code: 'ROLE_NOT_FOUND', message: 'нет' }, 404)
+      return undefined
+    })
     renderAt(path)
     await userEvent.click(await screen.findByRole('button', { name: 'Удалить роль' }))
     await userEvent.click(screen.getByRole('button', { name: 'Удалить' }))

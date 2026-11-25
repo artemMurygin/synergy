@@ -2,7 +2,7 @@ import type { PermissionCatalogItem, Role } from './roles.schema'
 
 export const adminRoleFixture: Role = {
   id: '00000000-0000-4000-8000-000000000001',
-  name: 'admin',
+  name: 'Администратор',
   description: 'Полный доступ',
   system: true,
   grants: [
@@ -36,7 +36,7 @@ export const permissionsCatalogFixture: PermissionCatalogItem[] = [
 
 export const developerRoleFixture: Role = {
   id: '00000000-0000-4000-8000-000000000002',
-  name: 'developer',
+  name: 'Разработчик',
   description: 'Очередь заявок, навыки и баги; задачи — свои',
   system: true,
   grants: [
@@ -48,7 +48,7 @@ export const developerRoleFixture: Role = {
 
 export const employeeRoleFixture: Role = {
   id: '00000000-0000-4000-8000-000000000003',
-  name: 'employee',
+  name: 'Сотрудник',
   description: 'Базовые права: свои задачи и свои расшифровки встреч',
   system: true,
   grants: [

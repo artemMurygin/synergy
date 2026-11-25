@@ -13,11 +13,12 @@ export interface RolesTableProps {
   footer?: ReactNode
 }
 
-const SYSTEM_LABELS: Record<string, string> = { admin: 'Администратор', developer: 'Разработчик', employee: 'Сотрудник' }
+const ADMIN_ROLE_ID = '00000000-0000-4000-8000-000000000001'
+const EMPLOYEE_ROLE_ID = '00000000-0000-4000-8000-000000000003'
 
-/** Display name: the system roles are stored under their codes. */
-export function roleDisplayName(role: Pick<Role, 'name' | 'system'>): string {
-  return (role.system && SYSTEM_LABELS[role.name]) || role.name
+/** Display name: the backend already returns the system roles under their Russian names. */
+export function roleDisplayName(role: Pick<Role, 'name'>): string {
+  return role.name
 }
 
 const iconButtonClass =
@@ -31,8 +32,8 @@ function Icon({ children }: { children: ReactNode }) {
   )
 }
 
-const isAdmin = (role: Role) => role.system && role.name === 'admin'
-const isEmployee = (role: Role) => role.system && role.name === 'employee'
+const isAdmin = (role: Role) => role.system && role.id === ADMIN_ROLE_ID
+const isEmployee = (role: Role) => role.system && role.id === EMPLOYEE_ROLE_ID
 
 /* Roles Card (E2GoPV): header row 11/700 uppercase, rows 64 high. At 360 (G99EW1) a row folds into a card:
    name with the badge, "Прав: N · Сотрудников: M" and the 44x44 actions in the top right corner. */

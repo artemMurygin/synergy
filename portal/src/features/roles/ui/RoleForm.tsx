@@ -28,7 +28,7 @@ export interface RoleFormProps {
   deleteAction?: ReactNode
 }
 
-export const isAdminRole = (role: Role | undefined): boolean => Boolean(role?.system && (role.id === ADMIN_ROLE_ID || role.name === 'admin'))
+export const isAdminRole = (role: Role | undefined): boolean => Boolean(role?.system && (role.id === ADMIN_ROLE_ID))
 
 /* Role card (tFk5r, PgD5z, SQfgd, NvH0K, HwP7t): "Основное" card 360 + "Права" card, footer with the actions.
    Create / custom role / administrator (read-only) / developer and employee (name locked). */
