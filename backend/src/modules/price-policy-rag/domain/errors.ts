@@ -123,3 +123,14 @@ export class CatalogIdEntityMismatchError extends Error {
         this.name = 'CatalogIdEntityMismatchError';
     }
 }
+
+/** Код справочника из снимка каталога не найден в справочнике целевой БД. */
+export class CatalogSnapshotDictionaryMismatchError extends Error {
+    constructor(
+        readonly dictionary: string,
+        readonly code: string,
+    ) {
+        super(`Справочник ${dictionary}: кода «${code}» из снимка нет в БД`);
+        this.name = 'CatalogSnapshotDictionaryMismatchError';
+    }
+}

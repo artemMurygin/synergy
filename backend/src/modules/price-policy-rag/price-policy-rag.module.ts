@@ -9,6 +9,7 @@ import type { Env } from '../../shared/config/env.schema';
 import { createChatModel } from '../../shared/llm';
 import { GetCatalogDetailsUseCase } from './application/use-cases/get-catalog-details.use-case';
 import { SearchCatalogUseCase } from './application/use-cases/search-catalog.use-case';
+import { SeedCatalogSnapshotUseCase } from './application/use-cases/seed-catalog-snapshot.use-case';
 import { CatalogDetailsQueryPort } from './domain/ports/catalog-details-query.port';
 import { CatalogSearchQueryPort } from './domain/ports/catalog-search-query.port';
 import { EmbeddingClientPort } from './domain/ports/embedding-client.port';
@@ -17,12 +18,16 @@ import { EmbeddingClient } from './infrastructure/openrouter/embedding-client';
 import { Reranker } from './infrastructure/openrouter/reranker';
 import { CatalogDetailsQuery } from './infrastructure/persistence/catalog-details-query';
 import { CatalogSearchQuery } from './infrastructure/persistence/catalog-search-query';
+import { CatalogSnapshotFile } from './infrastructure/persistence/catalog-snapshot-file';
+import { CatalogSnapshotStore } from './infrastructure/persistence/catalog-snapshot-store';
 import { CatalogAgentCapability } from './interface/agent/catalog-agent.capability';
+import { CatalogSnapshotSeeder } from './interface/startup/catalog-snapshot.seeder';
 import { CATALOG_AGENT_CONFIG, PRICE_POLICY_RAG_CONFIG } from './price-policy-rag.config';
 
 /**
  * Каталог программ и курсов: поиск, детали и агент каталога. Без ключа OpenRouter
  * эмбеддинги и реранкинг отключены (поиск идёт по BM25). CLI загрузчика модуль не использует.
+ * При старте пустой каталог заливается из снимка `db/seeds/catalog-snapshot.json.gz`.
  */
 @Module({
     imports: [PostgresModule],
@@ -92,6 +97,16 @@ import { CATALOG_AGENT_CONFIG, PRICE_POLICY_RAG_CONFIG } from './price-policy-ra
             useFactory: (details: CatalogDetailsQueryPort): GetCatalogDetailsUseCase =>
                 new GetCatalogDetailsUseCase(details),
         },
+        {
+            provide: SeedCatalogSnapshotUseCase,
+            inject: [PG_POOL],
+            useFactory: (pool: DatabasePool): SeedCatalogSnapshotUseCase =>
+                new SeedCatalogSnapshotUseCase(
+                    new CatalogSnapshotStore(pool),
+                    new CatalogSnapshotFile(),
+                ),
+        },
+        CatalogSnapshotSeeder,
         {
             provide: CATALOG_AGENT_CAPABILITY,
             inject: [ConfigService, SearchCatalogUseCase, GetCatalogDetailsUseCase],
