@@ -13,7 +13,6 @@ export const employeeSchema = z.object({
   email: z.string().nullable(),
   scrmEmployeeId: z.string().nullable(),
   roles: z.array(z.object({ id: z.string(), name: z.string() })),
-  managerId: z.string().nullish(),
   manager: z.object({ id: z.string(), fullName: z.string() }).nullish(),
   isActive: z.boolean()
 })
@@ -48,7 +47,6 @@ export interface CreateEmployeeInput {
   email?: string
   scrmEmployeeId?: string
   roleIds?: string[]
-  managerId?: string
 }
 
 /** Absent field stays as is, null clears it. */
@@ -60,5 +58,4 @@ export interface UpdateEmployeeInput {
   position?: string | null
   email?: string | null
   scrmEmployeeId?: string | null
-  managerId?: string | null
 }

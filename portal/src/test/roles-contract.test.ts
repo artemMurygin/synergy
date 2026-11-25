@@ -42,7 +42,6 @@ describe('roles and access backend contract', () => {
     const parsed = employeeSchema.safeParse(response)
     expect(parsed.success, JSON.stringify(parsed.error?.issues)).toBe(true)
     expect(parsed.data?.roles).toEqual(response.roles)
-    expect(parsed.data?.managerId).toBe(response.managerId)
     expect(parsed.data?.manager).toEqual(response.manager)
   })
 })

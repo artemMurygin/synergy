@@ -7,6 +7,29 @@ export const DEPARTMENT_GONE_MESSAGE = 'Отдел удалён. Выберит�
 export const LAST_ADMIN_TITLE = 'Нельзя оставить систему без администратора'
 export const LAST_ADMIN_TEXT = 'Сначала выдайте роль «Администратор» другому активному сотруднику'
 
+export const ROLES_LAST_ADMIN_TITLE = 'Нельзя снять роль «Администратор» с последнего активного администратора'
+export const ROLES_LAST_ADMIN_TEXT = 'Сначала назначьте администратором другого сотрудника'
+export const ROLES_SELF_ADMIN_TITLE = 'Нельзя снять роль «Администратор» с самого себя'
+export const ROLES_SELF_ADMIN_TEXT = 'Попросите другого администратора'
+
+export interface RolesErrorNotice {
+  kind: 'last_admin' | 'self_admin'
+  title: string
+  text: string
+}
+
+/** The 409 answers of "replace roles" that have their own text in the card; anything else is null (the generic message). */
+export function rolesErrorNotice(error: unknown): RolesErrorNotice | null {
+  switch (employeeErrorCode(error)) {
+    case 'LAST_ADMIN':
+      return { kind: 'last_admin', title: ROLES_LAST_ADMIN_TITLE, text: ROLES_LAST_ADMIN_TEXT }
+    case 'ADMIN_SELF_REMOVAL_FORBIDDEN':
+      return { kind: 'self_admin', title: ROLES_SELF_ADMIN_TITLE, text: ROLES_SELF_ADMIN_TEXT }
+    default:
+      return null
+  }
+}
+
 export interface EmployeeFormFieldErrors {
   login?: string
   email?: string

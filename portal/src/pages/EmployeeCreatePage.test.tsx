@@ -42,10 +42,17 @@ function renderPage() {
 function api(create: (c: FetchCall) => Response) {
   return stubFetch((c) => {
     if (c.path === '/admin/departments') return json([departmentFixture])
+    if (c.path === '/admin/roles') return json(rolesFromServer)
     if (c.path === '/admin/employees' && c.method === 'POST') return create(c)
     return json({}, 404)
   })
 }
+
+const rolesFromServer = [
+  { id: '00000000-0000-4000-8000-000000000001', name: 'Администратор', description: 'все права', system: true, grants: [], employeeCount: 1 },
+  { id: '00000000-0000-4000-8000-000000000003', name: 'Сотрудник', description: 'базовые права', system: true, grants: [], employeeCount: 9 },
+  { id: 'role-analyst', name: 'Аналитик', description: 'отчёты', system: false, grants: [], employeeCount: 2 }
+]
 
 const created = () => json({ employee: { ...employeeFixture, id: 'e-new' }, temporaryPassword: 'Kp7#vR2q-Lm9x' }, 201)
 
@@ -124,5 +131,26 @@ describe('EmployeeCreatePage', () => {
     renderPage()
     await userEvent.click(screen.getByRole('button', { name: 'Отмена' }))
     expect(screen.getByText('list-page')).toBeTruthy()
+  })
+
+  it('offers the roles of the dictionary, keeps «Сотрудник» on and sends only the chosen ids', async () => {
+    const { calls } = api(created)
+    renderPage()
+    const analyst = (await screen.findByRole('checkbox', { name: 'Аналитик' })) as HTMLInputElement
+    const employee = screen.getByRole('checkbox', { name: 'Сотрудник' }) as HTMLInputElement
+    expect(employee.checked).toBe(true)
+    expect(employee.disabled).toBe(true)
+    await fillRequired()
+    await userEvent.click(analyst)
+    await userEvent.click(screen.getByRole('button', { name: 'Создать сотрудника' }))
+    await screen.findByRole('alertdialog', { name: 'Сотрудник создан' })
+    expect(calls.find((c) => c.method === 'POST')?.body).toMatchObject({ login: 'ivanov', roleIds: ['role-analyst'] })
+  })
+
+  it('has no manager field: the head comes from the department', async () => {
+    api(created)
+    renderPage()
+    await screen.findByRole('checkbox', { name: 'Аналитик' })
+    expect(screen.queryByLabelText(/Начальник/)).toBeNull()
   })
 })

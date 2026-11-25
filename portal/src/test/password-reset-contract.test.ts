@@ -22,7 +22,8 @@ describe('password reset backend contract', () => {
   ] as const)('%s is parsed by the portal schema', (_name, schema, response) => {
     const parsed = schema.safeParse(response)
     expect(parsed.success, JSON.stringify(parsed.error?.issues)).toBe(true)
-    expect(parsed.data).toEqual(response)
+    // the backend still sends managerId; the portal ignores it (the head comes from the departments)
+    expect(parsed.data).toEqual(JSON.parse(JSON.stringify(response, (key, value: unknown) => (key === 'managerId' ? undefined : value))))
   })
 
   it('an item keeps null comment and null department', () => {

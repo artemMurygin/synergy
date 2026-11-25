@@ -15,6 +15,7 @@ import {
   RolesEditor,
   employeeErrorCode,
   employeeFormErrors,
+  rolesErrorNotice,
   useDismissEmployee,
   useReplaceRoles,
   useRestoreEmployee,
@@ -63,6 +64,7 @@ function Card({ employee, created }: { employee: Employee; created: boolean }) {
   const meta = [employee.login, employee.position, employee.department?.name].filter(Boolean).join(' · ')
   const lastAdmin = (error: unknown) => employeeErrorCode(error) === 'LAST_ADMIN'
   const failure = (error: { message: string } | null, fallback: string) => (error && !lastAdmin(error) ? fallback : undefined)
+  const rolesNotice = rolesErrorNotice(roles.error)
 
   return (
     <article className="flex flex-col gap-6">
@@ -77,6 +79,7 @@ function Card({ employee, created }: { employee: Employee; created: boolean }) {
             <Badge tone={employee.isActive ? 'success' : 'neutral'}>{employee.isActive ? 'Активен' : 'Уволен'}</Badge>
           </div>
           <p className="break-words text-sm text-ink-60">{meta}</p>
+          {employee.manager ? <p className="break-words text-sm text-ink-60">Начальник: {employee.manager.fullName}</p> : null}
         </div>
       </header>
       <PasswordResetRequestBanner employeeId={employee.id} />
@@ -96,8 +99,9 @@ function Card({ employee, created }: { employee: Employee; created: boolean }) {
             roles={rolesList.data ?? employee.roles}
             pending={roles.isPending}
             saved={roles.isSuccess}
-            lastAdminError={lastAdmin(roles.error)}
-            error={failure(roles.error, 'Не удалось сохранить роли')}
+            lastAdminError={rolesNotice?.kind === 'last_admin'}
+            selfAdminError={rolesNotice?.kind === 'self_admin'}
+            error={rolesNotice ? undefined : failure(roles.error, 'Не удалось сохранить роли')}
             onSave={(next) => roles.mutate(next)}
           />
           {resetNotice ? (

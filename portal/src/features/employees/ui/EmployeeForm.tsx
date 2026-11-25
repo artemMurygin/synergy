@@ -8,7 +8,7 @@ import type { Department } from '@/features/departments'
 import { cn } from '@/lib/utils'
 import type { EmployeeFormFieldErrors } from '../model/employee-form-errors'
 import type { CreateEmployeeInput, Employee, UpdateEmployeeInput } from '../model/employees.schema'
-import type { RoleOption } from './role-labels'
+import { EMPLOYEE_ROLE_ID, type RoleOption } from './role-labels'
 
 export type EmployeeFormErrors = EmployeeFormFieldErrors
 
@@ -180,7 +180,7 @@ export function EmployeeForm(props: EmployeeFormProps) {
         login: trim(values.login),
         lastName: trim(values.lastName),
         firstName: trim(values.firstName),
-        roleIds: roleOptions.map((role) => role.id).filter((id) => values.roleIds.includes(id))
+        roleIds: roleOptions.map((role) => role.id).filter((id) => id !== EMPLOYEE_ROLE_ID && values.roleIds.includes(id))
       }
       if (trim(values.middleName)) input.middleName = trim(values.middleName)
       if (values.departmentId) input.departmentId = values.departmentId
@@ -309,15 +309,19 @@ export function EmployeeForm(props: EmployeeFormProps) {
         </fieldset>
         <fieldset className="flex min-w-0 flex-col">
           <SectionTitle>Роли</SectionTitle>
-          {roleOptions.map((role) => (
-            <Checkbox
-              key={role.id}
-              label={role.name}
-              description={role.description || undefined}
-              checked={values.roleIds.includes(role.id)}
-              onCheckedChange={(on) => toggle(role.id, on)}
-            />
-          ))}
+          {roleOptions.map((role) =>
+            role.id === EMPLOYEE_ROLE_ID ? (
+              <Checkbox key={role.id} label={role.name} description="системная · действует всегда: свои задачи и расшифровки" checked disabled onCheckedChange={() => undefined} />
+            ) : (
+              <Checkbox
+                key={role.id}
+                label={role.name}
+                description={[role.system ? 'системная' : null, role.description || null].filter(Boolean).join(' · ') || undefined}
+                checked={values.roleIds.includes(role.id)}
+                onCheckedChange={(on) => toggle(role.id, on)}
+              />
+            )
+          )}
           <p className="mt-1 text-xs text-ink-60">Без ролей сотрудник видит только «Новую идею» и «Мои заявки»</p>
         </fieldset>
         {general ? <Alert tone="error">{general}</Alert> : null}

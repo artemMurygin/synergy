@@ -22,7 +22,9 @@ afterEach(() => {
 
 const rolesDictionary = {
   admin: { id: '00000000-0000-4000-8000-000000000001', name: 'Администратор' },
-  developer: { id: 'role-dev', name: 'Разработчик' }
+  developer: { id: 'role-dev', name: 'Разработчик' },
+  employee: { id: '00000000-0000-4000-8000-000000000003', name: 'Сотрудник' },
+  analyst: { id: 'role-analyst', name: 'Аналитик' }
 }
 
 function renderPage(id = 'e1', state?: unknown) {
@@ -44,7 +46,7 @@ function server(initial: Employee, write: (c: FetchCall, state: { current: Emplo
   const state = { current: initial }
   return stubFetch((c) => {
     if (c.path === '/admin/departments') return json([departmentFixture])
-    if (c.path === '/admin/roles') return json([rolesDictionary.admin, rolesDictionary.developer].map((r) => ({ ...r, description: '', system: false, grants: [], employeeCount: 0 })))
+    if (c.path === '/admin/roles') return json([rolesDictionary.admin, rolesDictionary.developer, rolesDictionary.employee, rolesDictionary.analyst].map((r) => ({ ...r, description: '', system: r.id !== 'role-analyst', grants: [], employeeCount: 0 })))
     const custom = write(c, state)
     if (custom) return custom
     if (c.path === `/admin/employees/${state.current.id}` && c.method === 'GET') return json(state.current)
@@ -232,8 +234,34 @@ describe('EmployeePage', () => {
     await screen.findByRole('heading', { level: 1, name: 'Котова Анна Сергеевна' })
     await userEvent.click(screen.getByRole('checkbox', { name: /Администратор/ }))
     await userEvent.click(screen.getByRole('button', { name: 'Сохранить роли' }))
-    expect(await screen.findByText('Нельзя оставить систему без администратора')).toBeTruthy()
+    expect(await screen.findByText('Нельзя снять роль «Администратор» с последнего активного администратора')).toBeTruthy()
     expect((screen.getByRole('checkbox', { name: /Администратор/ }) as HTMLInputElement).checked).toBe(true)
+  })
+
+  it('explains a self-removal of admin and returns the boxes to the server set', async () => {
+    server(adminEmployeeFixture, (c) => (c.method === 'PUT' ? json({ message: 'self', code: 'ADMIN_SELF_REMOVAL_FORBIDDEN' }, 409) : undefined))
+    renderPage('e2')
+    await screen.findByRole('heading', { level: 1, name: 'Котова Анна Сергеевна' })
+    await userEvent.click(screen.getByRole('checkbox', { name: /Администратор/ }))
+    await userEvent.click(screen.getByRole('button', { name: 'Сохранить роли' }))
+    expect(await screen.findByText('Нельзя снять роль «Администратор» с самого себя')).toBeTruthy()
+    expect((screen.getByRole('checkbox', { name: /Администратор/ }) as HTMLInputElement).checked).toBe(true)
+  })
+
+  it('takes the dictionary from the roles list: custom role is offered, «Сотрудник» is locked on', async () => {
+    server(employeeFixture)
+    renderPage()
+    await screen.findByRole('heading', { level: 1, name: 'Иванов Иван Петрович' })
+    expect(await screen.findByRole('checkbox', { name: 'Аналитик' })).toBeTruthy()
+    const employee = screen.getByRole('checkbox', { name: 'Сотрудник' }) as HTMLInputElement
+    expect(employee.checked && employee.disabled).toBe(true)
+  })
+
+  it('shows the head read-only and offers no field to change him', async () => {
+    server({ ...employeeFixture, manager: { id: 'm1', fullName: 'Петров Пётр Петрович' } } as Employee)
+    renderPage()
+    expect(await screen.findByText(/Петров Пётр Петрович/)).toBeTruthy()
+    expect(screen.queryByLabelText(/Начальник/)).toBeNull()
   })
 
   it('dismisses only after the confirmation, and cancelling changes nothing', async () => {
