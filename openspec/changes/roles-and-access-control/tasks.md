@@ -171,8 +171,8 @@
 > files: portal/src/components/ui/scope-select.tsx; portal/src/components/ui/scope-select.test.tsx; portal/src/features/roles/ui/PermissionMatrix.tsx; portal/src/features/roles/ui/PermissionMatrix.test.tsx
 > frames: CIWd7, aPn3f, inmh7, neT27, SuF3O
 
-- [ ] 14.1 TDD: `ScopeSelect` — значения «Нет / Свои / Отдела / Подчинённые / Все», disabled, клавиатура, по образцу `components/ui/select`. Тесты: components/ui/scope-select.test.tsx. Вёрстка по фреймам CIWd7, aPn3f, inmh7, сверка с макетом в этой же задаче
-- [ ] 14.2 TDD: `PermissionMatrix` — группы «Задачи» и «Расшифровки встреч», `ScopeSelect` у прав с областью и `Switch` у `tasks.create`, `readOnly`, на 360 столбиком, код права только на 1440. Тесты: features/roles/ui/PermissionMatrix.test.tsx. Вёрстка по фреймам neT27, SuF3O, сверка с макетом в этой же задаче
+- [x] 14.1 TDD: `ScopeSelect` — значения «Нет / Свои / Отдела / Подчинённые / Все», disabled, клавиатура, по образцу `components/ui/select`. Тесты: components/ui/scope-select.test.tsx. Вёрстка по фреймам CIWd7, aPn3f, inmh7, сверка с макетом в этой же задаче
+- [x] 14.2 TDD: `PermissionMatrix` — группы «Задачи» и «Расшифровки встреч», `ScopeSelect` у прав с областью и `Switch` у `tasks.create`, `readOnly`, на 360 столбиком, код права только на 1440. Тесты: features/roles/ui/PermissionMatrix.test.tsx. Вёрстка по фреймам neT27, SuF3O, сверка с макетом в этой же задаче
 
 ## 15. portal: страница «Роли» и навигация
 > track: portal
@@ -182,9 +182,9 @@
 > files: portal/src/pages/RolesPage.tsx; portal/src/pages/RolesPage.test.tsx; portal/src/features/roles/ui/RolesTable.tsx; portal/src/features/roles/ui/RolesTable.test.tsx; portal/src/router.tsx; portal/src/features/shell/model/nav-items.ts; portal/src/features/shell/ui/SidebarNav.tsx
 > frames: E2GoPV, G99EW1, gn6Mf, fkqsP, ICD0X, EnZpI
 
-- [ ] 15.1 TDD: `RolesTable` — название с бейджем «Системная», описание, число прав, число сотрудников («все, всегда» у `employee`), действия; на 360 карточки. Тесты: features/roles/ui/RolesTable.test.tsx. Вёрстка по фреймам E2GoPV, G99EW1, сверка с макетом в этой же задаче
-- [ ] 15.2 TDD: `RolesPage` `/admin/roles` под `RequireRole admin` — загрузка (gn6Mf), пусто (fkqsP), ошибка с «Повторить» (ICD0X), кнопка «Создать роль». Тесты: pages/RolesPage.test.tsx. Вёрстка по фреймам gn6Mf, fkqsP, ICD0X
-- [ ] 15.3 TDD: пункт «Роли» (иконка `shield-check`) в группе «Администрирование» после «Отделы» — боковая панель и меню 360, только для админа; маршрут в `router.tsx`. Тесты: features/shell/model/nav-items.test.ts, ui/SidebarNav.test.tsx, ui/NavDrawer.test.tsx. Вёрстка по фрейму EnZpI, сверка с макетом в этой же задаче
+- [x] 15.1 TDD: `RolesTable` — название с бейджем «Системная», описание, число прав, число сотрудников («все, всегда» у `employee`), действия; на 360 карточки. Тесты: features/roles/ui/RolesTable.test.tsx. Вёрстка по фреймам E2GoPV, G99EW1, сверка с макетом в этой же задаче
+- [x] 15.2 TDD: `RolesPage` `/admin/roles` под `RequireRole admin` — загрузка (gn6Mf), пусто (fkqsP), ошибка с «Повторить» (ICD0X), кнопка «Создать роль». Тесты: pages/RolesPage.test.tsx. Вёрстка по фреймам gn6Mf, fkqsP, ICD0X
+- [x] 15.3 TDD: пункт «Роли» (иконка `shield-check`) в группе «Администрирование» после «Отделы» — боковая панель и меню 360, только для админа; маршрут в `router.tsx`. Тесты: features/shell/model/nav-items.test.ts, ui/SidebarNav.test.tsx, ui/NavDrawer.test.tsx. Вёрстка по фрейму EnZpI, сверка с макетом в этой же задаче
 
 ## 16. portal: карточка роли
 > track: portal
@@ -194,9 +194,9 @@
 > files: portal/src/pages/RolePage.tsx; portal/src/pages/RolePage.test.tsx; portal/src/features/roles/ui/RoleForm.tsx; portal/src/features/roles/ui/RoleForm.test.tsx; portal/src/features/roles/ui/DeleteRoleAction.tsx; portal/src/features/roles/ui/DeleteRoleAction.test.tsx; portal/src/router.tsx
 > frames: tFk5r, PgD5z, SQfgd, NvH0K, HwP7t, h41mL, X0XHhH, RU18I, IhiVE, rMkzI, RMtlJ, znU0v
 
-- [ ] 16.1 TDD: `RoleForm` — название и описание, матрица, валидация пустого названия (X0XHhH), `ROLE_NAME_TAKEN` у поля (h41mL), сохранение в процессе (RU18I), режимы: создание (tFk5r), кастомная (PgD5z), `admin` только чтение (SQfgd), `developer`/`employee` с заблокированным именем (NvH0K). Тесты: features/roles/ui/RoleForm.test.tsx. Вёрстка по перечисленным фреймам, сверка с макетом в этой же задаче
-- [ ] 16.2 TDD: `DeleteRoleAction` — подтверждение (IhiVE), `ROLE_IN_USE` с числом и без кнопки удаления (rMkzI), «Удаляем…» (RMtlJ), лист снизу на 360 (znU0v). Тесты: features/roles/ui/DeleteRoleAction.test.tsx. Вёрстка по перечисленным фреймам
-- [ ] 16.3 TDD: `RolePage` `/admin/roles/new` и `/admin/roles/:id` — загрузка роли и каталога, сохранение, переход к списку, 404 роли, 360 (HwP7t). Тесты: pages/RolePage.test.tsx. Вёрстка по фрейму HwP7t, сверка с макетом в этой же задаче
+- [x] 16.1 TDD: `RoleForm` — название и описание, матрица, валидация пустого названия (X0XHhH), `ROLE_NAME_TAKEN` у поля (h41mL), сохранение в процессе (RU18I), режимы: создание (tFk5r), кастомная (PgD5z), `admin` только чтение (SQfgd), `developer`/`employee` с заблокированным именем (NvH0K). Тесты: features/roles/ui/RoleForm.test.tsx. Вёрстка по перечисленным фреймам, сверка с макетом в этой же задаче
+- [x] 16.2 TDD: `DeleteRoleAction` — подтверждение (IhiVE), `ROLE_IN_USE` с числом и без кнопки удаления (rMkzI), «Удаляем…» (RMtlJ), лист снизу на 360 (znU0v). Тесты: features/roles/ui/DeleteRoleAction.test.tsx. Вёрстка по перечисленным фреймам
+- [x] 16.3 TDD: `RolePage` `/admin/roles/new` и `/admin/roles/:id` — загрузка роли и каталога, сохранение, переход к списку, 404 роли, 360 (HwP7t). Тесты: pages/RolePage.test.tsx. Вёрстка по фрейму HwP7t, сверка с макетом в этой же задаче
 
 ## 17. portal: роли и начальник в карточке и создании сотрудника
 > track: portal
@@ -206,10 +206,10 @@
 > files: portal/src/features/employees/ui/RolesEditor.tsx; portal/src/features/employees/ui/RolesEditor.test.tsx; portal/src/features/employees/ui/ManagerSelect.tsx; portal/src/features/employees/ui/ManagerSelect.test.tsx; portal/src/features/employees/model/employees.schema.ts; portal/src/features/employees/model/use-replace-roles.ts; portal/src/features/employees/model/employee-form-errors.ts; portal/src/pages/EmployeePage.tsx; portal/src/pages/EmployeeCreatePage.tsx
 > frames: FW0pe, KeoDE, G6RHyX, iNpW9, AmDVX, Vh4uG, NPS1D, Y8Stw
 
-- [ ] 17.1 TDD: схема сотрудника (`managerId`, роли `{id, name}`), `use-replace-roles` по id ролей, ошибки `MANAGER_CYCLE` и снятия последнего/своего `admin`. Тесты: model/employees.schema (дополнить), use-replace-roles, employee-form-errors.test.ts. Реализация: employees.schema.ts, use-replace-roles.ts, employee-form-errors.ts
-- [ ] 17.2 TDD: `RolesEditor` — мультивыбор из справочника ролей (список приходит пропсом), `employee` неактивна «действует всегда», ошибки последнего/своего admin (NPS1D, Y8Stw). Тесты: ui/RolesEditor.test.tsx. Вёрстка по фреймам FW0pe, KeoDE, NPS1D, Y8Stw, сверка с макетом в этой же задаче
-- [ ] 17.3 TDD: `ManagerSelect` — поиск, «Без начальника», сам сотрудник исключён, `MANAGER_CYCLE` у поля. Тесты: ui/ManagerSelect.test.tsx. Вёрстка по фреймам iNpW9, AmDVX, Vh4uG, сверка с макетом в этой же задаче
-- [ ] 17.4 TDD: `EmployeePage` и `EmployeeCreatePage` — справочник ролей из `rolesListQuery` (страница достаёт, фича получает пропсом), поле «Начальник» в профиле и форме создания (`roleIds` при создании). Тесты: pages/EmployeePage.test.tsx, EmployeeCreatePage.test.tsx. Вёрстка по фреймам FW0pe, KeoDE, G6RHyX, сверка с макетом в этой же задаче
+- [x] 17.1 TDD: схема сотрудника (роли `{id, name}`; ~~`managerId`~~ и ~~`MANAGER_CYCLE`~~ отменены change `department-head-hierarchy`: начальник вычисляется по отделам), `use-replace-roles` по id ролей, ошибки снятия последнего/своего `admin`. Тесты: model/employees.schema (дополнить), use-replace-roles, employee-form-errors.test.ts. Реализация: employees.schema.ts, use-replace-roles.ts, employee-form-errors.ts
+- [x] 17.2 TDD: `RolesEditor` — мультивыбор из справочника ролей (список приходит пропсом), `employee` неактивна «действует всегда», ошибки последнего/своего admin (NPS1D, Y8Stw). Тесты: ui/RolesEditor.test.tsx. Вёрстка по фреймам FW0pe, KeoDE, NPS1D, Y8Stw, сверка с макетом в этой же задаче
+- [x] 17.3 ~~TDD: `ManagerSelect` — поиск, «Без начальника», сам сотрудник исключён, `MANAGER_CYCLE` у поля. Тесты: ui/ManagerSelect.test.tsx. Вёрстка по фреймам iNpW9, AmDVX, Vh4uG, сверка с макетом в этой же задаче~~ Отменено change `department-head-hierarchy`: начальник не задаётся вручную, выбор не нужен
+- [x] 17.4 TDD: `EmployeePage` и `EmployeeCreatePage` — справочник ролей из `rolesListQuery` (страница достаёт, фича получает пропсом), `roleIds` при создании; ~~поле «Начальник» в профиле и форме создания~~ отменено change `department-head-hierarchy` (начальник показывается в карточке только для чтения). Тесты: pages/EmployeePage.test.tsx, EmployeeCreatePage.test.tsx. Вёрстка по фреймам FW0pe, KeoDE, G6RHyX, сверка с макетом в этой же задаче
 
 ## 18. Интеграционная проверка и документация
 > track: integration
