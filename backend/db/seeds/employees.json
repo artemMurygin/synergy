@@ -1,51 +1,6 @@
 {
   "departments": [
     {
-      "id": "voronezhskiy-filial",
-      "name": "Воронежский филиал"
-    },
-    {
-      "id": "voronezhskiy-filial-koll-tsentr",
-      "name": "Колл-центр",
-      "parent": "voronezhskiy-filial",
-      "head": "e365ac14-3a04-5a77-b62f-0ce522bc083f"
-    },
-    {
-      "id": "voronezhskiy-filial-koll-tsentr-otdel-prodazh-1",
-      "name": "Отдел продаж 1",
-      "parent": "voronezhskiy-filial-koll-tsentr",
-      "head": "1b8bec33-da66-5f84-ba89-503eb84fb7c5"
-    },
-    {
-      "id": "voronezhskiy-filial-koll-tsentr-otdel-prodazh-2",
-      "name": "Отдел продаж 2",
-      "parent": "voronezhskiy-filial-koll-tsentr",
-      "head": "537f053b-31c7-527c-ac56-d91531f35e50"
-    },
-    {
-      "id": "voronezhskiy-filial-koll-tsentr-otdel-prodazh-3",
-      "name": "Отдел продаж 3",
-      "parent": "voronezhskiy-filial-koll-tsentr",
-      "head": "180cf35f-dffa-5c95-bcee-9930b6a3f654"
-    },
-    {
-      "id": "voronezhskiy-filial-koll-tsentr-otdel-prodazh-4",
-      "name": "Отдел продаж 4",
-      "parent": "voronezhskiy-filial-koll-tsentr",
-      "head": "e365ac14-3a04-5a77-b62f-0ce522bc083f"
-    },
-    {
-      "id": "voronezhskiy-filial-upravlenie-po-rabote-s-personalom",
-      "name": "Управление по работе с персоналом",
-      "parent": "voronezhskiy-filial",
-      "head": "6e1e51f0-150a-5be6-b4aa-3217f7bdb261"
-    },
-    {
-      "id": "ispolnitelnaya-direktsiya",
-      "name": "Исполнительная дирекция",
-      "head": "c84ee245-c214-5b67-a76c-80e8fa8133f6"
-    },
-    {
       "id": "kommercheskiy-departament",
       "name": "Коммерческий департамент",
       "head": "c84ee245-c214-5b67-a76c-80e8fa8133f6"
@@ -53,7 +8,8 @@
     {
       "id": "kommercheskiy-departament-gosudarstvennye-proekty",
       "name": "Государственные проекты",
-      "parent": "kommercheskiy-departament"
+      "parent": "kommercheskiy-departament",
+      "head": "25856f4f-a552-563a-839d-4e94475ff3d1"
     },
     {
       "id": "kommercheskiy-departament-gosudarstvennye-proekty-otdel-prodazh-14-1",
@@ -208,7 +164,8 @@
     {
       "id": "kommercheskiy-departament-koll-tsentr-5",
       "name": "Колл-центр 5",
-      "parent": "kommercheskiy-departament"
+      "parent": "kommercheskiy-departament",
+      "head": "25856f4f-a552-563a-839d-4e94475ff3d1"
     },
     {
       "id": "kommercheskiy-departament-koll-tsentr-5-otdel-prodazh-17",
@@ -226,7 +183,7 @@
       "id": "kommercheskiy-departament-napravlenie-pryamykh-prodazh",
       "name": "Направление прямых продаж",
       "parent": "kommercheskiy-departament",
-      "head": "5150842a-dcbc-519a-855b-afcd6765ac31"
+      "head": "c84ee245-c214-5b67-a76c-80e8fa8133f6"
     },
     {
       "id": "kommercheskiy-departament-napravlenie-pryamykh-prodazh-otdel-pryamykh-prodazh-1",
@@ -277,10 +234,40 @@
       "head": "d50e7836-cff4-5588-99f7-4d9050804099"
     },
     {
+      "id": "kommercheskiy-departament-regionalnye-koll-tsentry-koll-tsentr-voronezh",
+      "name": "Колл-центр Воронеж",
+      "parent": "kommercheskiy-departament-regionalnye-koll-tsentry",
+      "head": "e365ac14-3a04-5a77-b62f-0ce522bc083f"
+    },
+    {
+      "id": "kommercheskiy-departament-regionalnye-koll-tsentry-koll-tsentr-voronezh-otdel-prodazh-1",
+      "name": "Отдел продаж 1",
+      "parent": "kommercheskiy-departament-regionalnye-koll-tsentry-koll-tsentr-voronezh",
+      "head": "1b8bec33-da66-5f84-ba89-503eb84fb7c5"
+    },
+    {
+      "id": "kommercheskiy-departament-regionalnye-koll-tsentry-koll-tsentr-voronezh-otdel-prodazh-2",
+      "name": "Отдел продаж 2",
+      "parent": "kommercheskiy-departament-regionalnye-koll-tsentry-koll-tsentr-voronezh",
+      "head": "537f053b-31c7-527c-ac56-d91531f35e50"
+    },
+    {
+      "id": "kommercheskiy-departament-regionalnye-koll-tsentry-koll-tsentr-voronezh-otdel-prodazh-3",
+      "name": "Отдел продаж 3",
+      "parent": "kommercheskiy-departament-regionalnye-koll-tsentry-koll-tsentr-voronezh",
+      "head": "180cf35f-dffa-5c95-bcee-9930b6a3f654"
+    },
+    {
+      "id": "kommercheskiy-departament-regionalnye-koll-tsentry-koll-tsentr-voronezh-otdel-prodazh-4",
+      "name": "Отдел продаж 4",
+      "parent": "kommercheskiy-departament-regionalnye-koll-tsentry-koll-tsentr-voronezh",
+      "head": "e365ac14-3a04-5a77-b62f-0ce522bc083f"
+    },
+    {
       "id": "kommercheskiy-departament-regionalnye-koll-tsentry-koll-tsentr-yaroslavl",
       "name": "Колл-центр Ярославль",
       "parent": "kommercheskiy-departament-regionalnye-koll-tsentry",
-      "head": "d50e7836-cff4-5588-99f7-4d9050804099"
+      "head": "354ae6a5-d091-534a-b921-36f3eb18e7f7"
     },
     {
       "id": "kommercheskiy-departament-regionalnye-koll-tsentry-koll-tsentr-yaroslavl-otdel-prodazh-1",
@@ -325,6 +312,12 @@
       "head": "6e1e51f0-150a-5be6-b4aa-3217f7bdb261"
     },
     {
+      "id": "kommercheskiy-departament-upravlenie-po-rabote-s-personalom-voronezhskiy-filial",
+      "name": "Воронежский филиал",
+      "parent": "kommercheskiy-departament-upravlenie-po-rabote-s-personalom",
+      "head": "6e1e51f0-150a-5be6-b4aa-3217f7bdb261"
+    },
+    {
       "id": "kommercheskiy-departament-upravlenie-po-rabote-s-personalom-koll-tsentr-yaroslavl",
       "name": "Колл-центр Ярославль",
       "parent": "kommercheskiy-departament-upravlenie-po-rabote-s-personalom",
@@ -343,21 +336,16 @@
       "head": "6e1e51f0-150a-5be6-b4aa-3217f7bdb261"
     },
     {
-      "id": "kommercheskiy-departament-uchebnyy-tsentr",
-      "name": "Учебный центр",
-      "parent": "kommercheskiy-departament",
-      "head": "6e1e51f0-150a-5be6-b4aa-3217f7bdb261"
-    },
-    {
-      "id": "yaroslavskiy-filial",
+      "id": "kommercheskiy-departament-upravlenie-po-rabote-s-personalom-yaroslavskiy-filial",
       "name": "Ярославский филиал",
+      "parent": "kommercheskiy-departament-upravlenie-po-rabote-s-personalom",
       "head": "6e1e51f0-150a-5be6-b4aa-3217f7bdb261"
     },
     {
-      "id": "yaroslavskiy-filial-upravlenie-po-rabote-s-personalom",
-      "name": "Управление по работе с персоналом",
-      "parent": "yaroslavskiy-filial",
-      "head": "6e1e51f0-150a-5be6-b4aa-3217f7bdb261"
+      "id": "kommercheskiy-departament-shtab-i-koordinatory",
+      "name": "Штаб и координаторы",
+      "parent": "kommercheskiy-departament",
+      "head": "25856f4f-a552-563a-839d-4e94475ff3d1"
     }
   ],
   "users": [
@@ -388,7 +376,7 @@
       "lastName": "Зорина",
       "firstName": "Александра",
       "middleName": "Всеволодовна",
-      "departmentId": "kommercheskiy-departament",
+      "departmentId": "kommercheskiy-departament-shtab-i-koordinatory",
       "position": "Аналитик",
       "email": "AZorina@synergy.ru",
       "scrmEmployeeId": "83159"
@@ -399,7 +387,7 @@
       "lastName": "Чуваева",
       "firstName": "Рината",
       "middleName": "Наильевна",
-      "departmentId": "kommercheskiy-departament-uchebnyy-tsentr",
+      "departmentId": "kommercheskiy-departament-upravlenie-po-rabote-s-personalom-uchebnyy-tsentr",
       "position": "HR",
       "email": "RAndreeva@synergy.ru",
       "scrmEmployeeId": "84734"
@@ -410,7 +398,7 @@
       "lastName": "Баркова",
       "firstName": "Татьяна",
       "middleName": "Александровна",
-      "departmentId": "voronezhskiy-filial-koll-tsentr-otdel-prodazh-1",
+      "departmentId": "kommercheskiy-departament-regionalnye-koll-tsentry-koll-tsentr-voronezh-otdel-prodazh-1",
       "position": "Менеджер по продажам",
       "email": "TAShamaeva@synergy.ru",
       "scrmEmployeeId": "99205"
@@ -421,7 +409,7 @@
       "lastName": "Беседина",
       "firstName": "Лидия",
       "middleName": "Андреевна",
-      "departmentId": "voronezhskiy-filial-koll-tsentr-otdel-prodazh-1",
+      "departmentId": "kommercheskiy-departament-regionalnye-koll-tsentry-koll-tsentr-voronezh-otdel-prodazh-1",
       "position": "Менеджер по продажам",
       "email": "LBesedina@synergy.ru",
       "scrmEmployeeId": "87309"
@@ -432,7 +420,7 @@
       "lastName": "Кузнецов",
       "firstName": "Дмитрий",
       "middleName": "Владимирович",
-      "departmentId": "voronezhskiy-filial-koll-tsentr-otdel-prodazh-1",
+      "departmentId": "kommercheskiy-departament-regionalnye-koll-tsentry-koll-tsentr-voronezh-otdel-prodazh-1",
       "position": "Менеджер по продажам",
       "email": "DVcKuznetsov@synergy.ru",
       "scrmEmployeeId": "95580"
@@ -443,7 +431,7 @@
       "lastName": "Пижек",
       "firstName": "Данил",
       "middleName": "Владимирович",
-      "departmentId": "voronezhskiy-filial-koll-tsentr-otdel-prodazh-1",
+      "departmentId": "kommercheskiy-departament-regionalnye-koll-tsentry-koll-tsentr-voronezh-otdel-prodazh-1",
       "position": "Менеджер по продажам",
       "email": "DPizhek@synergy.ru",
       "scrmEmployeeId": "93592"
@@ -1424,7 +1412,7 @@
       "lastName": "Хамадинурова",
       "firstName": "Алёна",
       "middleName": "Руслановна",
-      "departmentId": "voronezhskiy-filial-koll-tsentr-otdel-prodazh-4",
+      "departmentId": "kommercheskiy-departament-regionalnye-koll-tsentry-koll-tsentr-voronezh-otdel-prodazh-4",
       "position": "Менеджер по продажам",
       "email": "AKhamadinurova@synergy.ru",
       "scrmEmployeeId": "71635"
@@ -1654,7 +1642,7 @@
       "lastName": "Каплуновская",
       "firstName": "Анна",
       "middleName": "Дмитриевна",
-      "departmentId": "yaroslavskiy-filial-upravlenie-po-rabote-s-personalom",
+      "departmentId": "kommercheskiy-departament-upravlenie-po-rabote-s-personalom-yaroslavskiy-filial",
       "position": "HR",
       "email": "AKaplunovskaia@synergy.ru",
       "scrmEmployeeId": "81763"
@@ -1775,7 +1763,7 @@
       "lastName": "Щеголеватых",
       "firstName": "Анна",
       "middleName": "Александровна",
-      "departmentId": "voronezhskiy-filial-koll-tsentr-otdel-prodazh-2",
+      "departmentId": "kommercheskiy-departament-regionalnye-koll-tsentry-koll-tsentr-voronezh-otdel-prodazh-2",
       "position": "Менеджер по продажам",
       "email": "AShchegolevatykh@synergy.ru",
       "scrmEmployeeId": "68170"
@@ -1786,7 +1774,7 @@
       "lastName": "Лытнев",
       "firstName": "Владислав",
       "middleName": "Евгеньевич",
-      "departmentId": "voronezhskiy-filial-koll-tsentr-otdel-prodazh-3",
+      "departmentId": "kommercheskiy-departament-regionalnye-koll-tsentry-koll-tsentr-voronezh-otdel-prodazh-3",
       "position": "Менеджер по продажам",
       "email": "VLytnev@synergy.ru",
       "scrmEmployeeId": "78230"
@@ -1833,7 +1821,8 @@
       "departmentId": "kommercheskiy-departament-upravlenie-po-rabote-s-personalom",
       "position": "Руководитель",
       "email": "VIlekhmenev@synergy.ru",
-      "scrmEmployeeId": "74844"
+      "scrmEmployeeId": "74844",
+      "manager": "c84ee245-c214-5b67-a76c-80e8fa8133f6"
     },
     {
       "id": "2cc72437-7b64-5918-8699-3ba1b60a393b",
@@ -1884,7 +1873,7 @@
       "lastName": "Мурыгин",
       "firstName": "Артем",
       "middleName": "Александрович",
-      "departmentId": "kommercheskiy-departament",
+      "departmentId": "kommercheskiy-departament-gruppa-analitiki-i-avtomatizatsii",
       "position": "ИИ инженер",
       "email": "AMurygin@synergy.ru",
       "scrmEmployeeId": "134240"
@@ -1917,7 +1906,7 @@
       "lastName": "Кудрявцев",
       "firstName": "Максим",
       "middleName": "Владимирович",
-      "departmentId": "ispolnitelnaya-direktsiya",
+      "departmentId": "kommercheskiy-departament",
       "position": "Руководитель",
       "email": "mkudryavtsev@synergy.ru",
       "scrmEmployeeId": "70091"
@@ -2089,7 +2078,7 @@
       "lastName": "Гаврилова",
       "firstName": "Варвара",
       "middleName": "Вадимовна",
-      "departmentId": "kommercheskiy-departament",
+      "departmentId": "kommercheskiy-departament-shtab-i-koordinatory",
       "position": "Штаб и координаторы",
       "scrmEmployeeId": "122669"
     },
@@ -2099,7 +2088,7 @@
       "lastName": "Морозова",
       "firstName": "Анастасия",
       "middleName": "Александровна",
-      "departmentId": "kommercheskiy-departament-dispetcherskaya-sluzhba",
+      "departmentId": "kommercheskiy-departament-shtab-i-koordinatory",
       "position": "Штаб и координаторы",
       "email": "AAMorozova@synergy.ru",
       "scrmEmployeeId": "85139"
@@ -2110,7 +2099,7 @@
       "lastName": "Дронова",
       "firstName": "Алиса",
       "middleName": "Юрьевна",
-      "departmentId": "kommercheskiy-departament-napravlenie-pryamykh-prodazh",
+      "departmentId": "kommercheskiy-departament-shtab-i-koordinatory",
       "position": "Штаб и координаторы",
       "scrmEmployeeId": "122139"
     },
@@ -2120,7 +2109,7 @@
       "lastName": "Дроздова",
       "firstName": "Ульяна",
       "middleName": "Богдановна",
-      "departmentId": "kommercheskiy-departament-regionalnye-koll-tsentry",
+      "departmentId": "kommercheskiy-departament-shtab-i-koordinatory",
       "position": "Штаб и координаторы",
       "scrmEmployeeId": "94664"
     },
@@ -2130,7 +2119,7 @@
       "lastName": "Мутовина",
       "firstName": "Ксения",
       "middleName": "Юрьевна",
-      "departmentId": "kommercheskiy-departament-upravlenie-po-rabote-s-personalom",
+      "departmentId": "kommercheskiy-departament-shtab-i-koordinatory",
       "position": "Штаб и координаторы",
       "email": "KMutovina@synergy.ru",
       "scrmEmployeeId": "86468"
@@ -2141,7 +2130,7 @@
       "lastName": "Забелина",
       "firstName": "Наталья",
       "middleName": "Николаевна",
-      "departmentId": "kommercheskiy-departament",
+      "departmentId": "kommercheskiy-departament-shtab-i-koordinatory",
       "position": "Штаб и координаторы",
       "email": "NZabelina@synergy.ru",
       "scrmEmployeeId": "86295"
@@ -2152,7 +2141,7 @@
       "lastName": "Сметанина",
       "firstName": "Ульяна",
       "middleName": "Максимовна",
-      "departmentId": "kommercheskiy-departament",
+      "departmentId": "kommercheskiy-departament-shtab-i-koordinatory",
       "position": "Штаб и координаторы",
       "email": "USmetanina@synergy.ru",
       "scrmEmployeeId": "84111"
@@ -2184,7 +2173,7 @@
       "lastName": "Амбарцумян",
       "firstName": "Элен",
       "middleName": "Людвиговна",
-      "departmentId": "voronezhskiy-filial-koll-tsentr-otdel-prodazh-1",
+      "departmentId": "kommercheskiy-departament-regionalnye-koll-tsentry-koll-tsentr-voronezh-otdel-prodazh-1",
       "position": "Менеджер по продажам",
       "email": "EAmbartsumian@synergy.ru",
       "scrmEmployeeId": "130483"
@@ -2195,7 +2184,7 @@
       "lastName": "Дудина",
       "firstName": "Елена",
       "middleName": "Романовна",
-      "departmentId": "voronezhskiy-filial-koll-tsentr-otdel-prodazh-1",
+      "departmentId": "kommercheskiy-departament-regionalnye-koll-tsentry-koll-tsentr-voronezh-otdel-prodazh-1",
       "position": "Менеджер по продажам",
       "email": "ERDudina@synergy.ru",
       "scrmEmployeeId": "133717"
@@ -2206,7 +2195,7 @@
       "lastName": "Петрова",
       "firstName": "София",
       "middleName": "Евгеньевна",
-      "departmentId": "voronezhskiy-filial-koll-tsentr-otdel-prodazh-1",
+      "departmentId": "kommercheskiy-departament-regionalnye-koll-tsentry-koll-tsentr-voronezh-otdel-prodazh-1",
       "position": "Менеджер по продажам",
       "email": "SEPetrova@synergy.ru",
       "scrmEmployeeId": "131235"
@@ -2217,7 +2206,7 @@
       "lastName": "Сергиенко",
       "firstName": "Камилла",
       "middleName": "Ивановна",
-      "departmentId": "voronezhskiy-filial-koll-tsentr-otdel-prodazh-1",
+      "departmentId": "kommercheskiy-departament-regionalnye-koll-tsentry-koll-tsentr-voronezh-otdel-prodazh-1",
       "position": "Менеджер по продажам",
       "email": "KSergienko@synergy.ru",
       "scrmEmployeeId": "134043"
@@ -2228,7 +2217,7 @@
       "lastName": "Бурцева",
       "firstName": "Снежана",
       "middleName": "Владимировна",
-      "departmentId": "voronezhskiy-filial-koll-tsentr-otdel-prodazh-2",
+      "departmentId": "kommercheskiy-departament-regionalnye-koll-tsentry-koll-tsentr-voronezh-otdel-prodazh-2",
       "position": "Менеджер по продажам"
     },
     {
@@ -2237,7 +2226,7 @@
       "lastName": "Денисова",
       "firstName": "Алёна",
       "middleName": "Денисовна",
-      "departmentId": "voronezhskiy-filial-koll-tsentr-otdel-prodazh-2",
+      "departmentId": "kommercheskiy-departament-regionalnye-koll-tsentry-koll-tsentr-voronezh-otdel-prodazh-2",
       "position": "Менеджер по продажам",
       "email": "ADDenisova@synergy.ru",
       "scrmEmployeeId": "135069"
@@ -2248,7 +2237,7 @@
       "lastName": "Солаиман",
       "firstName": "Александр",
       "middleName": "Махерович",
-      "departmentId": "voronezhskiy-filial-koll-tsentr-otdel-prodazh-2",
+      "departmentId": "kommercheskiy-departament-regionalnye-koll-tsentry-koll-tsentr-voronezh-otdel-prodazh-2",
       "position": "Менеджер по продажам",
       "email": "ASolaiman@synergy.ru",
       "scrmEmployeeId": "130705"
@@ -2259,7 +2248,7 @@
       "lastName": "Вязникова",
       "firstName": "Оксана",
       "middleName": "Владимировна",
-      "departmentId": "voronezhskiy-filial-koll-tsentr-otdel-prodazh-3",
+      "departmentId": "kommercheskiy-departament-regionalnye-koll-tsentry-koll-tsentr-voronezh-otdel-prodazh-3",
       "position": "Менеджер по продажам",
       "email": "OViaznikova@synergy.ru",
       "scrmEmployeeId": "127840"
@@ -2270,7 +2259,7 @@
       "lastName": "Деряева",
       "firstName": "Анна",
       "middleName": "Антоновна",
-      "departmentId": "voronezhskiy-filial-koll-tsentr-otdel-prodazh-3",
+      "departmentId": "kommercheskiy-departament-regionalnye-koll-tsentry-koll-tsentr-voronezh-otdel-prodazh-3",
       "position": "Менеджер по продажам",
       "email": "ADeriaeva@synergy.ru",
       "scrmEmployeeId": "128370"
@@ -2281,7 +2270,7 @@
       "lastName": "Каруна",
       "firstName": "Алексей",
       "middleName": "Владимирович",
-      "departmentId": "voronezhskiy-filial-koll-tsentr-otdel-prodazh-3",
+      "departmentId": "kommercheskiy-departament-regionalnye-koll-tsentry-koll-tsentr-voronezh-otdel-prodazh-3",
       "position": "Менеджер по продажам",
       "email": "AKaruna@synergy.ru",
       "scrmEmployeeId": "131236"
@@ -2292,7 +2281,7 @@
       "lastName": "Морковская",
       "firstName": "Виктория",
       "middleName": "Игоревна",
-      "departmentId": "voronezhskiy-filial-koll-tsentr-otdel-prodazh-3",
+      "departmentId": "kommercheskiy-departament-regionalnye-koll-tsentry-koll-tsentr-voronezh-otdel-prodazh-3",
       "position": "Менеджер по продажам",
       "email": "VMorkovskaia@synergy.ru",
       "scrmEmployeeId": "133710"
@@ -2303,7 +2292,7 @@
       "lastName": "Письменный",
       "firstName": "Владислав",
       "middleName": "Игоревич",
-      "departmentId": "voronezhskiy-filial-koll-tsentr-otdel-prodazh-3",
+      "departmentId": "kommercheskiy-departament-regionalnye-koll-tsentry-koll-tsentr-voronezh-otdel-prodazh-3",
       "position": "Менеджер по продажам",
       "email": "VPismennyy@synergy.ru",
       "scrmEmployeeId": "132851"
@@ -2314,7 +2303,7 @@
       "lastName": "Прохорова",
       "firstName": "Анастасия",
       "middleName": "Владимировна",
-      "departmentId": "voronezhskiy-filial-koll-tsentr-otdel-prodazh-3",
+      "departmentId": "kommercheskiy-departament-regionalnye-koll-tsentry-koll-tsentr-voronezh-otdel-prodazh-3",
       "position": "Менеджер по продажам",
       "email": "AVaProkhorova@synergy.ru",
       "scrmEmployeeId": "133722"
@@ -2325,7 +2314,7 @@
       "lastName": "Цапу",
       "firstName": "Андрей",
       "middleName": "Сергеевич",
-      "departmentId": "voronezhskiy-filial-koll-tsentr-otdel-prodazh-3",
+      "departmentId": "kommercheskiy-departament-regionalnye-koll-tsentry-koll-tsentr-voronezh-otdel-prodazh-3",
       "position": "Менеджер по продажам",
       "email": "ATsapu@synergy.ru",
       "scrmEmployeeId": "131072"
@@ -2336,7 +2325,7 @@
       "lastName": "Шеремет",
       "firstName": "Владислав",
       "middleName": "Фёдорович",
-      "departmentId": "voronezhskiy-filial-koll-tsentr-otdel-prodazh-3",
+      "departmentId": "kommercheskiy-departament-regionalnye-koll-tsentry-koll-tsentr-voronezh-otdel-prodazh-3",
       "position": "Менеджер по продажам",
       "email": "VSheremet@synergy.ru",
       "scrmEmployeeId": "130686"
@@ -2347,7 +2336,7 @@
       "lastName": "Абашкина",
       "firstName": "Анастасия",
       "middleName": "Александровна",
-      "departmentId": "voronezhskiy-filial-koll-tsentr-otdel-prodazh-4",
+      "departmentId": "kommercheskiy-departament-regionalnye-koll-tsentry-koll-tsentr-voronezh-otdel-prodazh-4",
       "position": "Менеджер по продажам",
       "email": "AAbashkina@synergy.ru",
       "scrmEmployeeId": "131227"
@@ -3227,7 +3216,7 @@
       "lastName": "Аврамова",
       "firstName": "Ангелина",
       "middleName": "Юрьевна",
-      "departmentId": "kommercheskiy-departament",
+      "departmentId": "kommercheskiy-departament-upravlenie-po-rabote-s-personalom",
       "position": "HR",
       "email": "AAvramova@synergy.ru",
       "scrmEmployeeId": "131231"
@@ -3238,7 +3227,7 @@
       "lastName": "Студенова",
       "firstName": "Анна",
       "middleName": "Романовна",
-      "departmentId": "kommercheskiy-departament",
+      "departmentId": "kommercheskiy-departament-shtab-i-koordinatory",
       "position": "Штаб и координаторы",
       "email": "AStudenova@synergy.ru",
       "scrmEmployeeId": "134219"
@@ -3249,7 +3238,7 @@
       "lastName": "Рубцова",
       "firstName": "Алина",
       "middleName": "Игоревна",
-      "departmentId": "kommercheskiy-departament",
+      "departmentId": "kommercheskiy-departament-shtab-i-koordinatory",
       "position": "Штаб и координаторы",
       "email": "AIRubtsova@synergy.ru",
       "scrmEmployeeId": "132561"
@@ -3260,7 +3249,7 @@
       "lastName": "Казымов",
       "firstName": "Руслан",
       "middleName": "Александрович",
-      "departmentId": "voronezhskiy-filial-koll-tsentr-otdel-prodazh-1",
+      "departmentId": "kommercheskiy-departament-regionalnye-koll-tsentry-koll-tsentr-voronezh-otdel-prodazh-1",
       "position": "РОП",
       "email": "RKazymov@synergy.ru",
       "scrmEmployeeId": "87924",
@@ -3272,7 +3261,7 @@
       "lastName": "Антипенко",
       "firstName": "Константин",
       "middleName": "Александрович",
-      "departmentId": "voronezhskiy-filial-koll-tsentr-otdel-prodazh-2",
+      "departmentId": "kommercheskiy-departament-regionalnye-koll-tsentry-koll-tsentr-voronezh-otdel-prodazh-2",
       "position": "РОП",
       "email": "KAntipenko@synergy.ru",
       "scrmEmployeeId": "88286",
@@ -3284,7 +3273,7 @@
       "lastName": "Иванов",
       "firstName": "Николай",
       "middleName": "Валерьевич",
-      "departmentId": "voronezhskiy-filial-koll-tsentr-otdel-prodazh-3",
+      "departmentId": "kommercheskiy-departament-regionalnye-koll-tsentry-koll-tsentr-voronezh-otdel-prodazh-3",
       "position": "РОП",
       "email": "NVbIvanov@synergy.ru",
       "scrmEmployeeId": "85740",
@@ -3343,7 +3332,7 @@
       "lastName": "Заболотняя",
       "firstName": "Анастасия",
       "middleName": "Сергеевна",
-      "departmentId": "voronezhskiy-filial-koll-tsentr",
+      "departmentId": "kommercheskiy-departament-regionalnye-koll-tsentry-koll-tsentr-voronezh",
       "position": "Руководитель",
       "email": "AChechulina@synergy.ru",
       "scrmEmployeeId": "68500",
@@ -3594,7 +3583,8 @@
       "departmentId": "kommercheskiy-departament-koll-tsentr-5-otdel-prodazh-17",
       "position": "РОП",
       "email": "ACherednikov@synergy.ru",
-      "scrmEmployeeId": "82118"
+      "scrmEmployeeId": "82118",
+      "manager": "25856f4f-a552-563a-839d-4e94475ff3d1"
     },
     {
       "id": "b6015fa4-d6ec-558a-a4e5-8c94aff9ee7f",
@@ -3606,7 +3596,7 @@
       "position": "РОП",
       "email": "DRodionov@synergy.ru",
       "scrmEmployeeId": "86590",
-      "manager": "c84ee245-c214-5b67-a76c-80e8fa8133f6"
+      "manager": "25856f4f-a552-563a-839d-4e94475ff3d1"
     },
     {
       "id": "4b8d7b0c-ec1e-5461-a8e7-46bc282b8343",
@@ -3666,7 +3656,7 @@
       "position": "РОП",
       "email": "ATikhomirova@synergy.ru",
       "scrmEmployeeId": "69174",
-      "manager": "d50e7836-cff4-5588-99f7-4d9050804099"
+      "manager": "354ae6a5-d091-534a-b921-36f3eb18e7f7"
     },
     {
       "id": "e851ef3d-4989-56d2-a35e-2c1c92fec7b8",
@@ -3696,10 +3686,11 @@
       "lastName": "Кузнецова",
       "firstName": "Дарья",
       "middleName": "Андреевна",
-      "departmentId": "kommercheskiy-departament",
+      "departmentId": "kommercheskiy-departament-shtab-i-koordinatory",
       "position": "Руководитель",
       "email": "DKuznetsova@synergy.ru",
-      "scrmEmployeeId": "87289"
+      "scrmEmployeeId": "87289",
+      "manager": "c84ee245-c214-5b67-a76c-80e8fa8133f6"
     },
     {
       "id": "354ae6a5-d091-534a-b921-36f3eb18e7f7",
@@ -3707,10 +3698,11 @@
       "lastName": "Линник",
       "firstName": "Юлия",
       "middleName": "Александровна",
-      "departmentId": "kommercheskiy-departament",
+      "departmentId": "kommercheskiy-departament-regionalnye-koll-tsentry-koll-tsentr-yaroslavl",
       "position": "Руководитель",
       "email": "IULinnik@synergy.ru",
-      "scrmEmployeeId": "132310"
+      "scrmEmployeeId": "132310",
+      "manager": "d50e7836-cff4-5588-99f7-4d9050804099"
     },
     {
       "id": "dbd2e88d-ba78-5f0c-96da-9db3fc2b4f3b",
@@ -3957,7 +3949,7 @@
       "lastName": "Жоголева",
       "firstName": "Анна",
       "middleName": "Александровна",
-      "departmentId": "voronezhskiy-filial-upravlenie-po-rabote-s-personalom",
+      "departmentId": "kommercheskiy-departament-upravlenie-po-rabote-s-personalom-voronezhskiy-filial",
       "position": "HR",
       "email": "AZhogoleva@synergy.ru",
       "scrmEmployeeId": "131120"
@@ -3968,7 +3960,7 @@
       "lastName": "Савостикова",
       "firstName": "Ангелина",
       "middleName": "Александровна",
-      "departmentId": "voronezhskiy-filial-upravlenie-po-rabote-s-personalom",
+      "departmentId": "kommercheskiy-departament-upravlenie-po-rabote-s-personalom-voronezhskiy-filial",
       "position": "HR",
       "email": "ASavostikova@synergy.ru",
       "scrmEmployeeId": "91938"
@@ -4011,7 +4003,7 @@
       "lastName": "Уваров",
       "firstName": "Андрей",
       "middleName": "Евгеньевич",
-      "departmentId": "kommercheskiy-departament",
+      "departmentId": "kommercheskiy-departament-gruppa-analitiki-i-avtomatizatsii",
       "position": "Аналитик",
       "email": "AUvarov@synergy.ru",
       "scrmEmployeeId": "84225"
@@ -4033,7 +4025,7 @@
       "lastName": "Вязникова",
       "firstName": "Кристина",
       "middleName": "Владимировна",
-      "departmentId": "voronezhskiy-filial-koll-tsentr-otdel-prodazh-1",
+      "departmentId": "kommercheskiy-departament-regionalnye-koll-tsentry-koll-tsentr-voronezh-otdel-prodazh-1",
       "position": "Менеджер по продажам",
       "email": "KViaznikova@synergy.ru",
       "scrmEmployeeId": "125859"
@@ -4044,7 +4036,7 @@
       "lastName": "Нагорянская",
       "firstName": "София",
       "middleName": "Эдуардовна",
-      "departmentId": "voronezhskiy-filial-koll-tsentr-otdel-prodazh-1",
+      "departmentId": "kommercheskiy-departament-regionalnye-koll-tsentry-koll-tsentr-voronezh-otdel-prodazh-1",
       "position": "Менеджер по продажам",
       "email": "SNagorianskaia@synergy.ru",
       "scrmEmployeeId": "99788"
@@ -4055,7 +4047,7 @@
       "lastName": "Тихонова",
       "firstName": "Александра",
       "middleName": "Владимировна",
-      "departmentId": "voronezhskiy-filial-koll-tsentr-otdel-prodazh-1",
+      "departmentId": "kommercheskiy-departament-regionalnye-koll-tsentry-koll-tsentr-voronezh-otdel-prodazh-1",
       "position": "Менеджер по продажам",
       "email": "AVTikhonova@synergy.ru",
       "scrmEmployeeId": "126272"
@@ -4066,7 +4058,7 @@
       "lastName": "Белякова",
       "firstName": "Александра",
       "middleName": "Александровна",
-      "departmentId": "voronezhskiy-filial-koll-tsentr-otdel-prodazh-2",
+      "departmentId": "kommercheskiy-departament-regionalnye-koll-tsentry-koll-tsentr-voronezh-otdel-prodazh-2",
       "position": "Менеджер по продажам",
       "email": "AAaBeliakova@synergy.ru",
       "scrmEmployeeId": "84410"
@@ -4077,7 +4069,7 @@
       "lastName": "Нечаев",
       "firstName": "Иван",
       "middleName": "Геннадьевич",
-      "departmentId": "voronezhskiy-filial-koll-tsentr-otdel-prodazh-2",
+      "departmentId": "kommercheskiy-departament-regionalnye-koll-tsentry-koll-tsentr-voronezh-otdel-prodazh-2",
       "position": "Менеджер по продажам",
       "email": "IGNechaev@synergy.ru",
       "scrmEmployeeId": "125281"
@@ -4088,7 +4080,7 @@
       "lastName": "Пигуль",
       "firstName": "Владислав",
       "middleName": "Максимович",
-      "departmentId": "voronezhskiy-filial-koll-tsentr-otdel-prodazh-2",
+      "departmentId": "kommercheskiy-departament-regionalnye-koll-tsentry-koll-tsentr-voronezh-otdel-prodazh-2",
       "position": "Менеджер по продажам",
       "email": "VPigul@synergy.ru",
       "scrmEmployeeId": "122305"
@@ -4099,7 +4091,7 @@
       "lastName": "Сазанов",
       "firstName": "Семен",
       "middleName": "Сергеевич",
-      "departmentId": "voronezhskiy-filial-koll-tsentr-otdel-prodazh-2",
+      "departmentId": "kommercheskiy-departament-regionalnye-koll-tsentry-koll-tsentr-voronezh-otdel-prodazh-2",
       "position": "Менеджер по продажам",
       "email": "SSazanov@synergy.ru",
       "scrmEmployeeId": "83511"
@@ -4110,7 +4102,7 @@
       "lastName": "Сенцов",
       "firstName": "Артём",
       "middleName": "Алексеевич",
-      "departmentId": "voronezhskiy-filial-koll-tsentr-otdel-prodazh-2",
+      "departmentId": "kommercheskiy-departament-regionalnye-koll-tsentry-koll-tsentr-voronezh-otdel-prodazh-2",
       "position": "Менеджер по продажам",
       "email": "ASentsov@synergy.ru",
       "scrmEmployeeId": "101185"
@@ -4121,7 +4113,7 @@
       "lastName": "Минаков",
       "firstName": "Артем",
       "middleName": "Олегович",
-      "departmentId": "voronezhskiy-filial-koll-tsentr-otdel-prodazh-3",
+      "departmentId": "kommercheskiy-departament-regionalnye-koll-tsentry-koll-tsentr-voronezh-otdel-prodazh-3",
       "position": "Менеджер по продажам",
       "email": "AOMinakov@synergy.ru",
       "scrmEmployeeId": "96120"
@@ -4132,7 +4124,7 @@
       "lastName": "Михалева",
       "firstName": "Полина",
       "middleName": "Германовна",
-      "departmentId": "voronezhskiy-filial-koll-tsentr-otdel-prodazh-3",
+      "departmentId": "kommercheskiy-departament-regionalnye-koll-tsentry-koll-tsentr-voronezh-otdel-prodazh-3",
       "position": "Менеджер по продажам",
       "email": "PGMikhaleva@synergy.ru",
       "scrmEmployeeId": "125853"
@@ -4982,7 +4974,7 @@
       "lastName": "Бородихина",
       "firstName": "Арина",
       "middleName": "Леонидовна",
-      "departmentId": "voronezhskiy-filial-upravlenie-po-rabote-s-personalom",
+      "departmentId": "kommercheskiy-departament-upravlenie-po-rabote-s-personalom-voronezhskiy-filial",
       "position": "HR",
       "email": "ABorodikhina@synergy.ru",
       "scrmEmployeeId": "88647"

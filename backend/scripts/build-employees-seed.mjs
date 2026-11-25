@@ -10,7 +10,7 @@
 // column; `head` and `manager` are user ids (stable UUIDs of the logins); `manager` is kept only for employees of a department without a head and for heads.
 // Warnings go to stderr, the file is written only when there are no errors.
 import { createHash } from 'node:crypto';
-import { writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import ExcelJS from 'exceljs';
 
 const ROOTS = ['Коммерческий департамент', 'Воронежский филиал', 'Ярославский филиал', 'Исполнительная дирекция'];
@@ -86,6 +86,10 @@ function normalizeDepartment(path) {
 const mainPath = argument('main');
 const emailsPath = argument('emails');
 const outPath = argument('out') ?? 'db/seeds/employees.json';
+const overridesPath = argument('overrides') ?? 'db/seeds/employees.overrides.json';
+const overrides = existsSync(overridesPath)
+    ? JSON.parse(readFileSync(overridesPath, 'utf8'))
+    : { managers: {}, departmentMoves: [] };
 if (mainPath === undefined) {
     process.stderr.write('Usage: node scripts/build-employees-seed.mjs --main <xlsx> [--emails <xlsx>] [--out <json>]\n');
     process.exit(1);
@@ -140,6 +144,7 @@ for (const row of source) {
         key,
         fullName,
         managerName: row['Руководитель ФИО'],
+        sourceManagerName: row['Руководитель ФИО'],
         department: normalizeDepartment(row['Подразделение']),
         sourceDepartment: row['Подразделение'],
         position: row['Должность'],
@@ -163,8 +168,24 @@ for (const person of people) {
     }
 }
 
+// Manual corrections from the overrides file: manager by full name; null means "no manager".
+const managerOverrides = new Map(
+    Object.entries(overrides.managers ?? {}).map(([employee, manager]) => [personKey(employee), manager]),
+);
+for (const person of people) {
+    const override = managerOverrides.get(person.key);
+    if (override === undefined) continue;
+    warnings.push(
+        `${person.fullName}: manager «${person.managerName}» → ${override === null ? 'none' : `«${override}»`} (overrides)`,
+    );
+    person.managerName = override;
+    managerOverrides.delete(person.key);
+}
+for (const employee of managerOverrides.keys()) errors.push(`overrides: employee «${employee}» is not in the table`);
+
 // Pass 2: managers.
 for (const person of people) {
+    if (person.managerName === null) continue;
     const manager = byKey.get(personKey(person.managerName));
     if (manager === undefined) {
         warnings.push(`${person.fullName}: manager «${person.managerName}» is not in the table, left empty`);
@@ -184,6 +205,36 @@ for (const person of people) {
     if (target && target !== person.department && target.endsWith(`/${leaf}`)) {
         warnings.push(`${person.fullName}: department «${person.department}» does not exist, moved to the manager's «${target}»`);
         person.department = target;
+    }
+}
+
+// Manual corrections from the overrides file: the department `from` with its subtree gets the new
+// full path `to` (move, rename or dropping a level). Moves apply in the file order.
+for (const move of overrides.departmentMoves ?? []) {
+    let moved = 0;
+    for (const person of people) {
+        if (person.department !== move.from && !person.department.startsWith(`${move.from}/`)) continue;
+        person.department = `${move.to}${person.department.slice(move.from.length)}`;
+        moved += 1;
+    }
+    if (moved === 0) errors.push(`overrides: department «${move.from}» has no employees`);
+    else warnings.push(`department «${move.from}» → «${move.to}» (overrides, ${String(moved)} employees)`);
+}
+
+// Manual corrections from the overrides file: everyone with a role from `roleDepartments`, then
+// the people listed in `employeeDepartments` (by full name), go to the given department path.
+for (const [role, path] of Object.entries(overrides.roleDepartments ?? {})) {
+    const staff = people.filter((p) => p.role === role);
+    if (staff.length === 0) errors.push(`overrides: nobody has the role «${role}»`);
+    for (const person of staff) person.department = path;
+    warnings.push(`role «${role}» → department «${path}» (overrides, ${String(staff.length)} employees)`);
+}
+for (const [employee, path] of Object.entries(overrides.employeeDepartments ?? {})) {
+    const person = byKey.get(personKey(employee));
+    if (person === undefined) errors.push(`overrides: employee «${employee}» is not in the table`);
+    else {
+        warnings.push(`${person.fullName}: department «${person.department}» → «${path}» (overrides)`);
+        person.department = path;
     }
 }
 
@@ -243,7 +294,18 @@ for (const path of [...paths].sort((a, b) => a.localeCompare(b, 'ru'))) {
 }
 const departments = [];
 const depth = (path) => path.split('/').length;
+const headOverrides = new Map(Object.entries(overrides.departmentHeads ?? {}));
+for (const [path, headName] of headOverrides) {
+    if (!departmentIds.has(path)) errors.push(`overrides: department «${path}» does not exist`);
+    if (!byKey.has(personKey(headName))) errors.push(`overrides: head «${headName}» is not in the table`);
+}
 for (const path of [...departmentIds.keys()].sort((a, b) => depth(b) - depth(a))) {
+    const override = headOverrides.get(path);
+    if (override !== undefined && byKey.has(personKey(override))) {
+        heads.set(path, byKey.get(personKey(override)));
+        warnings.push(`department «${path}»: head «${override}» (overrides)`);
+        continue;
+    }
     const staff = members.get(path);
     const head = staff ? headOfStaffed(path, staff) : headOfEmpty(path);
     if (head) heads.set(path, head);
