@@ -10,3 +10,10 @@ dist
 google-sheets-secret.json
 *secret*.json
 *.pem
+
+# Мусор ОС и кэш сборки
+.DS_Store
+*.tsbuildinfo
+
+# Файлы стенда (в т.ч. deploy/.env с секретами) в контекст сборки не нужны
+deploy/

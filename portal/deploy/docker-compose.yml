@@ -1,0 +1,24 @@
+# Production-стенд веб-портала (frontend).
+# Запуск из папки deploy/:  docker compose up -d --build
+# Подробности — deploy/README.md.
+
+name: synergy-frontend
+
+services:
+  frontend:
+    build:
+      context: ..
+      dockerfile: Dockerfile
+      args:
+        VITE_API_URL: ${VITE_API_URL:?VITE_API_URL is required}
+    image: ${FRONTEND_IMAGE:-synergy/frontend:latest}
+    restart: unless-stopped
+    # Наружу только на localhost: публичный доступ — через reverse proxy с TLS
+    ports:
+      - "127.0.0.1:${FRONTEND_PORT:-8080}:8080"
+    read_only: true
+    tmpfs:
+      - /tmp
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }
