@@ -1,7 +1,7 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
 const UUID_EXAMPLE = '2cdc8ab1-6d50-49cc-ba14-54e4ac7ec231';
-const VERDICTS = ['Зачет', 'Незачет', 'Не проверялось'] as const;
+const VERDICTS = ['Зачет', 'Незачет'] as const;
 
 export class EssayCheckBody {
     @ApiProperty({ description: 'Essay topic, 1-500 characters', example: 'Тема сочинения' })
@@ -53,8 +53,8 @@ export class EssayCheckResultResponse {
     @ApiProperty()
     summary!: string;
 
-    @ApiProperty({ type: [EvaluationItemResponse] })
-    requirements!: EvaluationItemResponse[];
+    @ApiProperty({ type: EvaluationItemResponse, description: 'Volume requirement' })
+    requirement!: EvaluationItemResponse;
 
     @ApiProperty({ type: [EvaluationItemResponse], description: 'К1-К5 in order' })
     criteria!: EvaluationItemResponse[];

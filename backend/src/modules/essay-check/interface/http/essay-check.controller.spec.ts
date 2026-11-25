@@ -50,15 +50,7 @@ const doneView: EssayCheckView = {
         verdict: 'Зачет',
         wordCount: 300,
         summary: 'Итог.',
-        requirements: [
-            { name: 'Требование №1', description: 'Объём', comment: 'ок', verdict: 'Зачет' },
-            {
-                name: 'Требование №2',
-                description: 'Самостоятельность',
-                comment: 'ок',
-                verdict: 'Зачет',
-            },
-        ],
+        requirement: { name: 'Требование', description: 'Объём', comment: 'ок', verdict: 'Зачет' },
         criteria: ['К1', 'К2', 'К3', 'К4', 'К5'].map((name) => ({
             name,
             description: 'описание',

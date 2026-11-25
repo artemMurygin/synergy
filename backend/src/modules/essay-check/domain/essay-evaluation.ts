@@ -2,16 +2,12 @@ import { CRITERIA, CRITERION_KEYS, type CriterionKey } from './criteria';
 import {
     EssayCheckResult,
     type EvaluationItem,
-    type TotalVerdict,
+    REQUIREMENT,
     type Verdict,
 } from './essay-check-result';
 import type { EssayRules } from './essay-rules';
 import type { EssayText } from './essay-text';
-import type { IndependenceVerdict } from './independence-verdict';
 import type { RawGrading } from './raw-grading';
-
-const REQ1 = { name: 'Требование №1', description: 'Объём' } as const;
-const REQ2 = { name: 'Требование №2', description: 'Самостоятельность' } as const;
 
 const PASS: Verdict = 'Зачет';
 const FAIL: Verdict = 'Незачет';
@@ -19,7 +15,6 @@ const FAIL: Verdict = 'Незачет';
 export interface EvaluateInput {
     readonly essay: EssayText;
     readonly grading: RawGrading;
-    readonly independence: IndependenceVerdict;
     readonly rules: EssayRules;
 }
 
@@ -46,7 +41,7 @@ function formatRate(errors: number, wordCount: number): string {
 
 function volumeComment(wordCount: number, rules: EssayRules): string {
     if (wordCount < rules.minWords) {
-        return `Объём ${String(wordCount)} слов — требование №1 не выполнено, минимум ${String(rules.minWords)} слов.`;
+        return `Объём ${String(wordCount)} слов — требование не выполнено, минимум ${String(rules.minWords)} слов.`;
     }
     if (wordCount < rules.recommendedWords) {
         return `Объём ${String(wordCount)} слов — требование выполнено, но рекомендуемый объём — от ${String(rules.recommendedWords)} слов.`;
@@ -65,46 +60,25 @@ function grammarCriterion(input: EvaluateInput): EvaluationItem {
 }
 
 export const EssayEvaluation = {
-    /** Requirement №1 failed: the model is not called, everything is «Незачет». */
     evaluateTooShort(essay: EssayText, rules: EssayRules): EssayCheckResult {
-        const text = `Объём ${String(essay.wordCount)} слов — требование №1 не выполнено, работа не проверяется.`;
+        const text = `Объём ${String(essay.wordCount)} слов — требование не выполнено, работа не проверяется.`;
         return EssayCheckResult.create({
             verdict: FAIL,
             wordCount: essay.wordCount,
             summary: text,
-            requirements: [
-                { ...REQ1, comment: volumeComment(essay.wordCount, rules), verdict: FAIL },
-                {
-                    ...REQ2,
-                    comment: 'Не проверялось: требование №1 не выполнено.',
-                    verdict: 'Не проверялось',
-                },
-            ],
+            requirement: {
+                ...REQUIREMENT,
+                comment: volumeComment(essay.wordCount, rules),
+                verdict: FAIL,
+            },
             criteria: allCriteria(text),
             recommendations: [],
         });
     },
 
     evaluate(input: EvaluateInput): EssayCheckResult {
-        const { essay, grading, independence, rules } = input;
-        const volumeOk = essay.wordCount >= rules.minWords;
-        if (!volumeOk) return EssayEvaluation.evaluateTooShort(essay, rules);
-
-        const requirements: EvaluationItem[] = [
-            { ...REQ1, comment: volumeComment(essay.wordCount, rules), verdict: PASS },
-            { ...REQ2, comment: independence.comment, verdict: verdictOf(independence.passed) },
-        ];
-
-        if (!independence.passed) {
-            return EssayCheckResult.create({
-                verdict: FAIL,
-                wordCount: essay.wordCount,
-                summary: grading.summary,
-                requirements,
-                criteria: allCriteria('Требование №2 не выполнено, работа не проверяется.'),
-                recommendations: grading.recommendations,
-            });
-        }
+        const { essay, grading, rules } = input;
+        if (essay.wordCount < rules.minWords) return EssayEvaluation.evaluateTooShort(essay, rules);
 
         const criteria: EvaluationItem[] = [
             criterion('k1', grading.k1.comment, verdictOf(grading.k1.passed)),
@@ -113,15 +87,19 @@ export const EssayEvaluation = {
             criterion('k4', grading.k4.comment, verdictOf(grading.k4.passed)),
             grammarCriterion(input),
         ];
-        const passed = (i: number): boolean => criteria[i].verdict === PASS;
-        const total: TotalVerdict =
-            passed(0) && passed(1) && (passed(2) || passed(3) || passed(4)) ? PASS : FAIL;
+        const isPassed = (i: number): boolean => criteria[i].verdict === PASS;
+        const total: Verdict =
+            isPassed(0) && isPassed(1) && (isPassed(2) || isPassed(3) || isPassed(4)) ? PASS : FAIL;
 
         return EssayCheckResult.create({
             verdict: total,
             wordCount: essay.wordCount,
             summary: grading.summary,
-            requirements,
+            requirement: {
+                ...REQUIREMENT,
+                comment: volumeComment(essay.wordCount, rules),
+                verdict: PASS,
+            },
             criteria,
             recommendations: grading.recommendations,
         });

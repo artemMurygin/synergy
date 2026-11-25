@@ -14,7 +14,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 /** Error code written when a stale check is failed by the purge job. */
 const STALE_ERROR_CODE = 'ESSAY_CHECK_FAILED';
 
-const verdict = z.enum(['Зачет', 'Незачет', 'Не проверялось']);
+const verdict = z.enum(['Зачет', 'Незачет']);
 const itemSchema = z.object({
     name: z.string(),
     description: z.string(),
@@ -25,7 +25,7 @@ const resultSchema = z.object({
     verdict: z.enum(['Зачет', 'Незачет']),
     wordCount: z.number(),
     summary: z.string(),
-    requirements: z.array(itemSchema),
+    requirement: itemSchema,
     criteria: z.array(itemSchema),
     recommendations: z.array(z.string()),
 });

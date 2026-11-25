@@ -11,7 +11,6 @@ import { EssayRules } from '../../src/modules/essay-check/domain/essay-rules';
 import type { RawGrading } from '../../src/modules/essay-check/domain/raw-grading';
 import { ESSAY_CHECK_CONFIG } from '../../src/modules/essay-check/essay-check.config';
 import { EssayText } from '../../src/modules/essay-check/domain/essay-text';
-import { LlmIndependenceChecker } from '../../src/modules/essay-check/infrastructure/independence/llm-independence-checker';
 import {
     createEssayGradingModel,
     OpenRouterEssayGrader,
@@ -98,19 +97,14 @@ async function main(): Promise<void> {
         }
         const essay = EssayText.create(essayParts.join('\n'));
         const grading = await gradeWithRetry(grader, { topic, text: essay.value });
-        const independence = await new LlmIndependenceChecker().check({
-            text: essay.value,
-            grading,
-        });
         const result = EssayEvaluation.evaluate({
             essay,
             grading,
-            independence,
             rules: EssayRules.default,
         });
         const verdicts = result.criteria.map((c) => `${c.name}:${c.verdict}`).join(' ');
         console.log(
-            `#${index + 1} words ${result.wordCount} (reference ${example.words}) verdict ${result.verdict} (reference ${example.verdict}) | ${verdicts} | independence ${independence.passed}`,
+            `#${index + 1} words ${result.wordCount} (reference ${example.words}) verdict ${result.verdict} (reference ${example.verdict}) | ${verdicts}`,
         );
         console.log(`   K5: ${result.criteria[4]?.comment ?? ''}`);
     }

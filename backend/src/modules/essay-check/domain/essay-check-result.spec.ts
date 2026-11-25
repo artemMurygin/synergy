@@ -4,10 +4,12 @@ import { InvalidEssayCheckResultError } from './errors';
 import { EssayRules } from './essay-rules';
 import { EssayCheckResult, type EvaluationItem } from './essay-check-result';
 
-const reqs = (v2: EvaluationItem['verdict'] = 'Зачет'): EvaluationItem[] => [
-    { name: 'Требование №1', description: 'Объём', comment: 'ok', verdict: 'Зачет' },
-    { name: 'Требование №2', description: 'Самостоятельность', comment: 'ok', verdict: v2 },
-];
+const requirement = (): EvaluationItem => ({
+    name: 'Требование',
+    description: 'Объём',
+    comment: 'ok',
+    verdict: 'Зачет',
+});
 const crits = (): EvaluationItem[] =>
     CRITERION_KEYS.map((k) => ({ ...CRITERIA[k], comment: 'ok', verdict: 'Зачет' as const }));
 
@@ -15,7 +17,7 @@ const valid = (): EssayCheckResult => ({
     verdict: 'Зачет',
     wordCount: 358,
     summary: 'Итог.',
-    requirements: reqs(),
+    requirement: requirement(),
     criteria: crits(),
     recommendations: ['Совет'],
 });
@@ -52,35 +54,18 @@ describe('EssayCheckResult.create', () => {
         expect(result.criteria).toHaveLength(5);
     });
 
-    it('«Не проверялось» у требования №2 допустимо, рекомендаций может не быть', () => {
-        const result = EssayCheckResult.create({
-            ...valid(),
-            requirements: reqs('Не проверялось'),
-            recommendations: [],
-        });
-        expect(result.requirements[1].verdict).toBe('Не проверялось');
+    it('рекомендаций может не быть', () => {
+        const result = EssayCheckResult.create({ ...valid(), recommendations: [] });
+        expect(result.recommendations).toEqual([]);
+        expect(Object.keys(result.requirement)).toEqual([
+            'name',
+            'description',
+            'comment',
+            'verdict',
+        ]);
     });
 
-    it('«Не проверялось» у требования №1 отклоняется', () => {
-        const requirements = reqs();
-        requirements[0] = { ...requirements[0], verdict: 'Не проверялось' };
-        expect(() => EssayCheckResult.create({ ...valid(), requirements })).toThrow(
-            InvalidEssayCheckResultError,
-        );
-    });
-
-    it('«Не проверялось» у критерия отклоняется', () => {
-        const criteria = crits();
-        criteria[2] = { ...criteria[2], verdict: 'Не проверялось' };
-        expect(() => EssayCheckResult.create({ ...valid(), criteria })).toThrow(
-            InvalidEssayCheckResultError,
-        );
-    });
-
-    it('неверное число требований или критериев отклоняется', () => {
-        expect(() =>
-            EssayCheckResult.create({ ...valid(), requirements: reqs().slice(0, 1) }),
-        ).toThrow(InvalidEssayCheckResultError);
+    it('неверное число критериев отклоняется', () => {
         expect(() =>
             EssayCheckResult.create({ ...valid(), criteria: crits().slice(0, 4) }),
         ).toThrow(InvalidEssayCheckResultError);
@@ -93,9 +78,12 @@ describe('EssayCheckResult.create', () => {
         );
     });
 
-    it('неверный порядок требований отклоняется', () => {
+    it('требование с другим названием отклоняется', () => {
         expect(() =>
-            EssayCheckResult.create({ ...valid(), requirements: reqs().reverse() }),
+            EssayCheckResult.create({
+                ...valid(),
+                requirement: { ...requirement(), description: 'Самостоятельность' },
+            }),
         ).toThrow(InvalidEssayCheckResultError);
     });
 

@@ -25,15 +25,7 @@ const result = (): EssayCheckResult =>
         verdict: 'Зачет',
         wordCount: 3,
         summary: 'ok',
-        requirements: [
-            { name: 'Требование №1', description: 'Объём', comment: 'c', verdict: 'Зачет' },
-            {
-                name: 'Требование №2',
-                description: 'Самостоятельность',
-                comment: 'c',
-                verdict: 'Зачет',
-            },
-        ],
+        requirement: { name: 'Требование', description: 'Объём', comment: 'c', verdict: 'Зачет' },
         criteria: CRITERION_KEYS.map((k) => ({
             ...CRITERIA[k],
             comment: 'c',

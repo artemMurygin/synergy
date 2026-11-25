@@ -18,7 +18,6 @@ import type { EssayCheckRepository } from './domain/ports/essay-check-repository
 import type { EssayGrader } from './domain/ports/essay-grader.port';
 import type { EssayReportRenderer } from './domain/ports/essay-report-renderer.port';
 import type { EssayTextExtractor } from './domain/ports/essay-text-extractor.port';
-import type { IndependenceChecker } from './domain/ports/independence-checker.port';
 import { essayCheckSettings, type EssayCheckSettings } from './essay-check.config';
 import {
     ESSAY_CHECK_QUEUE,
@@ -27,12 +26,10 @@ import {
     ESSAY_CHECK_REPOSITORY,
     ESSAY_CHECK_SETTINGS,
     ESSAY_GRADER,
-    ESSAY_INDEPENDENCE_CHECKER,
     ESSAY_REPORT_RENDERER,
     ESSAY_TEXT_EXTRACTOR,
 } from './essay-check.tokens';
 import { ZipPdfEssayTextExtractor } from './infrastructure/extraction/essay-text-extractor';
-import { LlmIndependenceChecker } from './infrastructure/independence/llm-independence-checker';
 import {
     createEssayGradingModel,
     OpenRouterEssayGrader,
@@ -79,7 +76,6 @@ const now = (): Date => new Date();
         },
         { provide: ESSAY_CHECK_QUEUE, useClass: BullmqEssayCheckQueue },
         { provide: ESSAY_TEXT_EXTRACTOR, useClass: ZipPdfEssayTextExtractor },
-        { provide: ESSAY_INDEPENDENCE_CHECKER, useClass: LlmIndependenceChecker },
         { provide: ESSAY_REPORT_RENDERER, useClass: PdfkitEssayReportRenderer },
         {
             provide: ESSAY_GRADER,
@@ -190,24 +186,16 @@ const now = (): Date => new Date();
         },
         {
             provide: ProcessEssayCheckUseCase,
-            inject: [
-                ESSAY_CHECK_REPOSITORY,
-                ESSAY_GRADER,
-                ESSAY_INDEPENDENCE_CHECKER,
-                ESSAY_CHECK_SETTINGS,
-                PinoLogger,
-            ],
+            inject: [ESSAY_CHECK_REPOSITORY, ESSAY_GRADER, ESSAY_CHECK_SETTINGS, PinoLogger],
             useFactory: (
                 repository: EssayCheckRepository,
                 grader: EssayGrader,
-                independenceChecker: IndependenceChecker,
                 settings: EssayCheckSettings,
                 logger: PinoLogger,
             ): ProcessEssayCheckUseCase =>
                 new ProcessEssayCheckUseCase({
                     repository,
                     grader,
-                    independenceChecker,
                     rules: EssayRules.default,
                     staleMinutes: settings.staleMinutes,
                     logger,

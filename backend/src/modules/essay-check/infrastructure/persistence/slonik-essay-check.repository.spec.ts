@@ -34,7 +34,7 @@ const RESULT: EssayCheckResult = {
     verdict: 'Зачет',
     wordCount: 5,
     summary: 'Итог.',
-    requirements: [item('Требование №1', 'Объём'), item('Требование №2', 'Самостоятельность')],
+    requirement: item('Требование', 'Объём'),
     criteria: [
         item('К1', 'Соответствие теме'),
         item('К2', 'Аргументация. Привлечение литературного материала'),

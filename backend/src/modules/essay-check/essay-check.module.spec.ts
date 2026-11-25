@@ -20,7 +20,6 @@ import {
     ESSAY_CHECK_REPOSITORY,
     ESSAY_CHECK_SETTINGS,
     ESSAY_GRADER,
-    ESSAY_INDEPENDENCE_CHECKER,
     ESSAY_REPORT_RENDERER,
     ESSAY_TEXT_EXTRACTOR,
 } from './essay-check.tokens';
@@ -124,7 +123,6 @@ describe('EssayCheckModule', () => {
         expect(app.get(ESSAY_CHECK_QUEUE)).toBeInstanceOf(BullmqEssayCheckQueue);
         expect(app.get(ESSAY_CHECK_RATE_LIMITER)).toBeInstanceOf(RedisEssayCheckRateLimiter);
         expect(app.get(ESSAY_GRADER)).toBeInstanceOf(OpenRouterEssayGrader);
-        expect(app.get(ESSAY_INDEPENDENCE_CHECKER)).toBeDefined();
         expect(app.get(ESSAY_TEXT_EXTRACTOR)).toBeDefined();
         expect(app.get(ESSAY_REPORT_RENDERER)).toBeDefined();
         expect(app.get(ESSAY_CHECK_SETTINGS)).toEqual({

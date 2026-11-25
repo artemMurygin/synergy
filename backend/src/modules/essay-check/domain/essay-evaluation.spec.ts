@@ -14,7 +14,6 @@ function essayOf(words: number, prefix = ''): EssayText {
 
 function grading(overrides: Partial<RawGrading> = {}): RawGrading {
     return {
-        independence: { passed: true, comment: 'Текст самостоятельный.' },
         k1: { passed: true, comment: 'Тема раскрыта.' },
         k2: { passed: true, comment: 'Аргументы есть.' },
         k3: { passed: true, comment: 'Логика ясна.' },
@@ -26,10 +25,8 @@ function grading(overrides: Partial<RawGrading> = {}): RawGrading {
     };
 }
 
-const ok = { passed: true, comment: 'Самостоятельно.' };
-
-function run(essay: EssayText, g: RawGrading, independence = ok): EssayCheckResult {
-    return EssayEvaluation.evaluate({ essay, grading: g, independence, rules });
+function run(essay: EssayText, g: RawGrading): EssayCheckResult {
+    return EssayEvaluation.evaluate({ essay, grading: g, rules });
 }
 
 function errors(n: number, fragment = 'ашибка'): RawGrading['k5Errors'] {
@@ -41,14 +38,14 @@ function errors(n: number, fragment = 'ашибка'): RawGrading['k5Errors'] {
 }
 
 describe('EssayEvaluation.evaluateTooShort', () => {
-    it('230 слов: все незачёт, требование №2 не проверялось', () => {
+    it('230 слов: требование и все критерии незачёт', () => {
         const r = EssayEvaluation.evaluateTooShort(essayOf(230), rules);
-        const text = 'Объём 230 слов — требование №1 не выполнено, работа не проверяется.';
+        const text = 'Объём 230 слов — требование не выполнено, работа не проверяется.';
         expect(r.verdict).toBe('Незачет');
         expect(r.wordCount).toBe(230);
-        expect(r.requirements[0].verdict).toBe('Незачет');
-        expect(r.requirements[0].comment).toMatch(/^Объём 230 слов — /);
-        expect(r.requirements[1].verdict).toBe('Не проверялось');
+        expect(r.requirement).toMatchObject({ name: 'Требование', description: 'Объём' });
+        expect(r.requirement.verdict).toBe('Незачет');
+        expect(r.requirement.comment).toMatch(/^Объём 230 слов — /);
         expect(r.criteria.map((c) => c.name)).toEqual(['К1', 'К2', 'К3', 'К4', 'К5']);
         for (const c of r.criteria) {
             expect(c.verdict).toBe('Незачет');
@@ -59,22 +56,16 @@ describe('EssayEvaluation.evaluateTooShort', () => {
     });
 });
 
-describe('EssayEvaluation.evaluate: требования и К5', () => {
+describe('EssayEvaluation.evaluate: требование и К5', () => {
     it('250 слов: объём зачёт, комментарий про рекомендуемые 350', () => {
         const r = run(essayOf(250), grading());
-        expect(r.requirements[0].verdict).toBe('Зачет');
-        expect(r.requirements[0].comment).toContain('350');
+        expect(r.requirement.verdict).toBe('Зачет');
+        expect(r.requirement.comment).toContain('350');
     });
 
     it('349 слов упоминает 350, 350 слов — нет', () => {
-        expect(run(essayOf(349), grading()).requirements[0].comment).toContain('350');
-        expect(run(essayOf(350), grading()).requirements[0].comment).not.toContain('рекомендуемый');
-    });
-
-    it('требование №2 берётся из IndependenceVerdict', () => {
-        const r = run(essayOf(300), grading(), { passed: true, comment: 'Свой текст.' });
-        expect(r.requirements[1].verdict).toBe('Зачет');
-        expect(r.requirements[1].comment).toBe('Свой текст.');
+        expect(run(essayOf(349), grading()).requirement.comment).toContain('350');
+        expect(run(essayOf(350), grading()).requirement.comment).not.toContain('рекомендуемый');
     });
 
     it('К5: 17 ошибок на 350 словах — зачёт, 18 — незачёт', () => {
@@ -151,16 +142,5 @@ describe('EssayEvaluation.evaluate: итог и обнуление', () => {
         expect(r.verdict).toBe('Зачет');
         expect(r.summary).toBe('Хорошая работа.');
         expect(r.recommendations).toEqual(['Расширить аргументацию.']);
-    });
-
-    it('требование №2 незачёт → все критерии незачёт и итог незачёт', () => {
-        const r = run(essay, grading(), { passed: false, comment: 'Скопировано.' });
-        expect(r.requirements[1].verdict).toBe('Незачет');
-        expect(r.verdict).toBe('Незачет');
-        for (const c of r.criteria) {
-            expect(c.verdict).toBe('Незачет');
-            expect(c.comment).toContain('Требование №2');
-        }
-        expect(r.summary).toBe('Хорошая работа.');
     });
 });

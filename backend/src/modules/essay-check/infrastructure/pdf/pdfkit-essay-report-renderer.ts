@@ -61,8 +61,8 @@ export class PdfkitEssayReportRenderer implements EssayReportRenderer {
                     .fontSize(10)
                     .text(`Объём: ${String(result.wordCount)} сл.`, { paragraphGap: 8 });
 
-                this.heading(doc, 'Требования');
-                this.table(doc, result.requirements);
+                this.heading(doc, 'Требование');
+                this.table(doc, [result.requirement]);
                 this.heading(doc, 'Критерии');
                 this.table(doc, result.criteria);
 

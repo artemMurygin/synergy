@@ -8,8 +8,6 @@ import type { EssayCheckRepository } from '../domain/ports/essay-check-repositor
 import type { EssayGrader } from '../domain/ports/essay-grader.port';
 import type { EssayReportRenderer } from '../domain/ports/essay-report-renderer.port';
 import type { EssayTextExtractor } from '../domain/ports/essay-text-extractor.port';
-import type { IndependenceChecker } from '../domain/ports/independence-checker.port';
-import type { IndependenceVerdict } from '../domain/independence-verdict';
 import type { RawGrading } from '../domain/raw-grading';
 
 export class InMemoryEssayCheckRepository implements EssayCheckRepository {
@@ -77,7 +75,6 @@ export class FakeTextExtractor implements EssayTextExtractor {
 }
 
 export const SAMPLE_GRADING: RawGrading = {
-    independence: { passed: true, comment: 'Работа самостоятельна.' },
     k1: { passed: true, comment: 'Тема раскрыта.' },
     k2: { passed: true, comment: 'Аргументы приведены.' },
     k3: { passed: true, comment: 'Логика соблюдена.' },
@@ -95,20 +92,6 @@ export class FakeGrader implements EssayGrader {
         return this.outcome instanceof Error
             ? Promise.reject(this.outcome)
             : Promise.resolve(this.outcome);
-    }
-}
-
-export class FakeIndependenceChecker implements IndependenceChecker {
-    calls = 0;
-    constructor(
-        private readonly verdict: IndependenceVerdict = {
-            passed: true,
-            comment: 'Самостоятельно.',
-        },
-    ) {}
-    check(): Promise<IndependenceVerdict> {
-        this.calls += 1;
-        return Promise.resolve(this.verdict);
     }
 }
 

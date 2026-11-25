@@ -7,7 +7,6 @@ import { ESSAY_GRADING_SYSTEM_PROMPT } from './essay-grading-prompt';
 import { OpenRouterEssayGrader } from './openrouter-essay-grader';
 
 const GRADING: RawGrading = {
-    independence: { passed: true, comment: 'Самостоятельно' },
     k1: { passed: true, comment: 'Тема раскрыта' },
     k2: { passed: true, comment: 'Война и мир' },
     k3: { passed: true, comment: 'Логично' },

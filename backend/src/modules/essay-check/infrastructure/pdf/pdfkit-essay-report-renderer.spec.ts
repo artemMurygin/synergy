@@ -33,10 +33,7 @@ function buildCheck(essayText: string): EssayCheck {
             verdict: 'Зачет',
             wordCount: 400,
             summary: 'Работа выполнена хорошо и соответствует теме.',
-            requirements: [
-                item('Требование №1', 'Объём', 'Зачет'),
-                item('Требование №2', 'Самостоятельность', 'Зачет'),
-            ],
+            requirement: item('Требование', 'Объём', 'Зачет'),
             criteria: [
                 item('К1', 'Соответствие теме', 'Зачет'),
                 item('К2', 'Аргументация. Привлечение литературного материала', 'Зачет'),
@@ -72,8 +69,8 @@ describe('PdfkitEssayReportRenderer', () => {
         expect(flat).toContain('Что значит быть человеком?');
         expect(flat).toContain('Зачет');
         for (const k of ['К1', 'К2', 'К3', 'К4', 'К5']) expect(flat).toContain(k);
-        expect(flat).toContain('Требование №1');
-        expect(flat).toContain('Требование №2');
+        expect(flat).toContain('Требование');
+        expect(flat).toContain('Объём');
         expect(flat).toContain('Улучшите композицию.');
         expect(flat).toContain('Сочинение про человека и его выбор.');
         expect(flat).toContain('Предварительная оценка ИИ. Не заменяет проверку экспертом');

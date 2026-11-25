@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-const verdict = z.enum(['Зачет', 'Незачет', 'Не проверялось']);
+const verdict = z.enum(['Зачет', 'Незачет']);
 
 const evaluationItem = z.object({
     name: z.string(),
@@ -10,10 +10,10 @@ const evaluationItem = z.object({
 });
 
 export const essayCheckResultSchema = z.object({
-    verdict: z.enum(['Зачет', 'Незачет']),
+    verdict,
     wordCount: z.number().int().nonnegative(),
     summary: z.string(),
-    requirements: z.array(evaluationItem),
+    requirement: evaluationItem,
     criteria: z.array(evaluationItem),
     recommendations: z.array(z.string()),
 });

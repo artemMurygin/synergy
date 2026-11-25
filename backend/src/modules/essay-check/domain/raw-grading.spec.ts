@@ -3,7 +3,6 @@ import { RawGradingSchema } from './raw-grading';
 
 const j = { passed: true, comment: 'ok' };
 const valid = (): Record<string, unknown> => ({
-    independence: j,
     k1: j,
     k2: j,
     k3: j,
@@ -29,8 +28,8 @@ describe('RawGradingSchema', () => {
         expect(RawGradingSchema.safeParse(rest).success).toBe(false);
     });
 
-    it('отклоняет ответ без independence', () => {
-        const { independence: _i, ...rest } = valid();
+    it('отклоняет ответ без k1', () => {
+        const { k1: _k1, ...rest } = valid();
         expect(RawGradingSchema.safeParse(rest).success).toBe(false);
     });
 

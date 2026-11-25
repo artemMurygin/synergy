@@ -5,14 +5,12 @@ import type { EssayRules } from '../domain/essay-rules';
 import type { EssayText } from '../domain/essay-text';
 import type { EssayCheckRepository } from '../domain/ports/essay-check-repository.port';
 import type { EssayGrader } from '../domain/ports/essay-grader.port';
-import type { IndependenceChecker } from '../domain/ports/independence-checker.port';
 
 export const ESSAY_CHECK_FAILED_CODE = 'ESSAY_CHECK_FAILED';
 
 export interface ProcessEssayCheckDeps {
     readonly repository: EssayCheckRepository;
     readonly grader: EssayGrader;
-    readonly independenceChecker: IndependenceChecker;
     readonly rules: EssayRules;
     readonly staleMinutes: number;
     readonly logger: PinoLogger;
@@ -70,10 +68,6 @@ export class ProcessEssayCheckUseCase {
 
     private async gradeAndEvaluate(topic: string, essay: EssayText): Promise<EssayCheckResult> {
         const grading = await this.deps.grader.grade({ topic, text: essay.value });
-        const independence = await this.deps.independenceChecker.check({
-            text: essay.value,
-            grading,
-        });
-        return EssayEvaluation.evaluate({ essay, grading, independence, rules: this.deps.rules });
+        return EssayEvaluation.evaluate({ essay, grading, rules: this.deps.rules });
     }
 }

@@ -19,10 +19,10 @@ describe('essay grading prompt', () => {
         );
     });
 
-    it('describes independence, three error types, K2 works and the output language', () => {
+    it('describes three error types, K2 works and the output language, without independence', () => {
         const p = ESSAY_GRADING_SYSTEM_PROMPT;
-        expect(p).toContain('явных признаках заимствования');
-        expect(p).toContain('цитат больше собственного текста');
+        expect(p).not.toContain('independence');
+        expect(p).not.toContain('Самостоятельность');
         for (const type of ['орфография', 'пунктуация', 'грамматика']) expect(p).toContain(type);
         expect(p).toContain('дословн');
         expect(p).toContain('названия произведений');

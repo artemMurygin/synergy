@@ -6,7 +6,6 @@ export const GRAMMAR_ERROR_TYPES = ['орфография', 'пунктуаци�
 
 /** Structured LLM answer: judgements only; verdicts for volume, K5 and the total are computed by code. */
 export const RawGradingSchema = z.object({
-    independence: judgement,
     k1: judgement,
     k2: judgement,
     k3: judgement,

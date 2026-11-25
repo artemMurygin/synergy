@@ -4,16 +4,12 @@ import { EssayGradingFailedError } from '../domain/errors';
 import { EssayRules } from '../domain/essay-rules';
 import { CHECK_ID, T0, doneCheck, failedCheck, queuedCheck } from './check-fixtures';
 import { ProcessEssayCheckUseCase } from './process-essay-check.use-case';
-import { FakeGrader, FakeIndependenceChecker, InMemoryEssayCheckRepository } from './test-doubles';
+import { FakeGrader, InMemoryEssayCheckRepository } from './test-doubles';
 
-function setup(
-    grader = new FakeGrader(),
-    independence = new FakeIndependenceChecker(),
-): {
+function setup(grader = new FakeGrader()): {
     useCase: ProcessEssayCheckUseCase;
     repository: InMemoryEssayCheckRepository;
     grader: FakeGrader;
-    independence: FakeIndependenceChecker;
     log: ReturnType<typeof recordingLogger>;
 } {
     const repository = new InMemoryEssayCheckRepository();
@@ -21,37 +17,34 @@ function setup(
     const useCase = new ProcessEssayCheckUseCase({
         repository,
         grader,
-        independenceChecker: independence,
         rules: EssayRules.default,
         staleMinutes: 10,
         logger: log.logger,
         now: () => T0,
     });
-    return { useCase, repository, grader, independence, log };
+    return { useCase, repository, grader, log };
 }
 
 describe('ProcessEssayCheckUseCase', () => {
-    it('grades, checks independence, evaluates and completes', async () => {
-        const { useCase, repository, grader, independence } = setup();
+    it('grades, evaluates and completes', async () => {
+        const { useCase, repository, grader } = setup();
         await repository.save(queuedCheck(300));
         await useCase.execute({ checkId: CHECK_ID, isLastAttempt: false });
         const check = repository.items.get(CHECK_ID);
         expect(check?.status).toBe('done');
         expect(check?.result?.verdict).toBe('Зачет');
         expect(grader.calls).toBe(1);
-        expect(independence.calls).toBe(1);
     });
 
     it('does not call the grader for an essay shorter than minWords', async () => {
-        const { useCase, repository, grader, independence } = setup();
+        const { useCase, repository, grader } = setup();
         await repository.save(queuedCheck(100));
         await useCase.execute({ checkId: CHECK_ID, isLastAttempt: false });
         const check = repository.items.get(CHECK_ID);
         expect(check?.status).toBe('done');
         expect(check?.result?.verdict).toBe('Незачет');
-        expect(check?.result?.requirements[1].verdict).toBe('Не проверялось');
+        expect(check?.result?.requirement.verdict).toBe('Незачет');
         expect(grader.calls).toBe(0);
-        expect(independence.calls).toBe(0);
     });
 
     it('rethrows a grader error when it is not the last attempt', async () => {

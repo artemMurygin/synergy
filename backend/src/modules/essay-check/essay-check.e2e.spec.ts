@@ -17,7 +17,6 @@ import { EssayRules } from './domain/essay-rules';
 import type { EssayCheckQueue } from './domain/ports/essay-check-queue.port';
 import type { RawGrading } from './domain/raw-grading';
 import { ESSAY_CHECK_SETTINGS } from './essay-check.tokens';
-import { LlmIndependenceChecker } from './infrastructure/independence/llm-independence-checker';
 import { PdfkitEssayReportRenderer } from './infrastructure/pdf/pdfkit-essay-report-renderer';
 import { EssayCheckController } from './interface/http/essay-check.controller';
 
@@ -30,7 +29,6 @@ const words = (n: number): string =>
     Array.from({ length: n }, (_, i) => `слово${'абвгд'[i % 5] ?? ''}`).join(' ');
 
 const GRADING: RawGrading = {
-    independence: { passed: true, comment: 'Признаков заимствованного текста не обнаружено.' },
     k1: { passed: true, comment: 'Автор прямо отвечает на вопрос.' },
     k2: { passed: true, comment: 'Аргументы из двух произведений.' },
     k3: { passed: true, comment: 'Есть тезис, доказательство и вывод.' },
@@ -51,7 +49,6 @@ describe('essay-check end to end (fake grader, in-process queue)', () => {
             new ProcessEssayCheckUseCase({
                 repository,
                 grader,
-                independenceChecker: new LlmIndependenceChecker(),
                 rules: EssayRules.default,
                 staleMinutes: 10,
                 logger: recordingLogger().logger,
@@ -153,7 +150,7 @@ describe('essay-check end to end (fake grader, in-process queue)', () => {
             'verdict',
             'wordCount',
             'summary',
-            'requirements',
+            'requirement',
             'criteria',
             'recommendations',
         ]);
@@ -163,14 +160,15 @@ describe('essay-check end to end (fake grader, in-process queue)', () => {
             summary: 'Работа соответствует теме.',
             recommendations: ['Проверьте согласование.'],
         });
-        const items = [...(result.requirements as object[]), ...(result.criteria as object[])];
+        const items = [result.requirement as object, ...(result.criteria as object[])];
         for (const item of items) {
             expect(Object.keys(item)).toEqual(['name', 'description', 'comment', 'verdict']);
         }
-        expect(result.requirements).toMatchObject([
-            { name: 'Требование №1', description: 'Объём', verdict: 'Зачет' },
-            { name: 'Требование №2', description: 'Самостоятельность', verdict: 'Зачет' },
-        ]);
+        expect(result.requirement).toMatchObject({
+            name: 'Требование',
+            description: 'Объём',
+            verdict: 'Зачет',
+        });
         expect(result.criteria).toMatchObject([
             { name: 'К1', description: 'Соответствие теме', verdict: 'Зачет' },
             {
@@ -221,15 +219,15 @@ describe('essay-check end to end (fake grader, in-process queue)', () => {
             verdict: string;
             wordCount: number;
             summary: string;
-            requirements: { verdict: string }[];
+            requirement: { verdict: string };
             criteria: { verdict: string; comment: string }[];
             recommendations: string[];
         };
-        const note = 'Объём 230 слов — требование №1 не выполнено, работа не проверяется.';
+        const note = 'Объём 230 слов — требование не выполнено, работа не проверяется.';
         expect(result.verdict).toBe('Незачет');
         expect(result.wordCount).toBe(230);
         expect(result.summary).toBe(note);
-        expect(result.requirements.map((r) => r.verdict)).toEqual(['Незачет', 'Не проверялось']);
+        expect(result.requirement.verdict).toBe('Незачет');
         expect(result.criteria.map((c) => c.verdict)).toEqual(Array(5).fill('Незачет'));
         expect(result.criteria.every((c) => c.comment === note)).toBe(true);
         expect(result.recommendations).toEqual([]);
