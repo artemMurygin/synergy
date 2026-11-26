@@ -106,7 +106,7 @@
 
 ### Поиск и агент каталога
 
-Change `programs-catalog-search-agent`. Агент `catalog` (`mode='isolated'`) заменил `sheetsQa` в оркестраторе веб-чата (`AgentProfileFactory`); Telegram-профиль, `SheetsQaModule` и его тесты не менялись. Модуль `PricePolicyRagModule` подключён в `AppModule`, экспортирует `CATALOG_AGENT_CAPABILITY`. Инструменты и их ответы — `src/modules/price-policy-rag/README.md`.
+Change `programs-catalog-search-agent`. Агент `catalog` (`mode='isolated'`) отвечает на вопросы по программам и курсам в оркестраторе веб-чата (`AgentProfileFactory`); прежний модуль `sheets-qa` (ответы по xlsx-прайсам) удалён. Модуль `PricePolicyRagModule` подключён в `AppModule`, экспортирует `CATALOG_AGENT_CAPABILITY`. Инструменты и их ответы — `src/modules/price-policy-rag/README.md`.
 
 - Поиск: параллельно эмбеддинг запроса (таймаут 2,5 с) и фасеты; один SQL (BM25 top-40 + вектор top-40 -> RRF k=60 -> top-30); реранкинг OpenRouter `/rerank` (таймаут 3 с); карточки; при `total < 3` подсказки `relax_hints`. Нет эмбеддинга -> только BM25 (`degraded: embedding`), сбой rerank -> порядок RRF (`degraded: rerank`).
 - Внешний идентификатор записи — `source_id` (`ПРГ-NNNN`, `КРС-NNNN`); внутренний UUID наружу не отдаётся; запись без `source_id` в поиск не попадает.
@@ -114,7 +114,7 @@ Change `programs-catalog-search-agent`. Агент `catalog` (`mode='isolated'`)
 - Переменная `CATALOG_RERANK_MODEL` (по умолчанию `cohere/rerank-v3.5`; `.env.example`).
 - Замер качества поиска: `npm run catalog:search-eval -- [--rerank-model <id>] [--no-rerank] [--only <n>]` (эталон `scripts/catalog-search-eval/questions.json`, отчёты `src/modules/price-policy-rag/data/search-eval/`, в `.gitignore`). Платный, запускается только вручную.
 - Порядок после деплоя (до работы с чатом, пока у записей нет `source_id`, поиск их не показывает): 1) миграция `052` применяется при старте; 2) `npm run catalog:load -- --dry-run` и проверить счётчик `program_exams` (около 400 строк); 3) `npm run catalog:load -- --replace` (перенос эмбеддингов по `content_hash`, досчёт изменённых ~300 документов); при сбое эмбеддингов — `--embeddings-only`; 4) вручную: замер `catalog:search-eval`, выбор `CATALOG_RERANK_MODEL`.
-- Откат: вернуть подключение `sheetsQa` в `assistant`; при необходимости `DROP TABLE program_exams; ALTER TABLE programs DROP COLUMN source_id; ALTER TABLE courses DROP COLUMN source_id; DELETE FROM schema_migrations WHERE name LIKE '052%';`; перезалить каталог прежней версией загрузчика.
+- Откат: при необходимости `DROP TABLE program_exams; ALTER TABLE programs DROP COLUMN source_id; ALTER TABLE courses DROP COLUMN source_id; DELETE FROM schema_migrations WHERE name LIKE '052%';`; перезалить каталог прежней версией загрузчика.
 
 ## Проверка итогового сочинения (`src/modules/essay-check`)
 

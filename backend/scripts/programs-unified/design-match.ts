@@ -1,4 +1,4 @@
-import { normalizeName, similarity, titleSimilarity } from '../../src/modules/sheets-qa/infrastructure/name-matching';
+import { normalizeName, similarity, titleSimilarity } from './name-matching';
 import type { ManifestProgram } from './manifest';
 import type { SheetGrid } from './sheet-merge';
 import { sameSheet } from './sheet-names';

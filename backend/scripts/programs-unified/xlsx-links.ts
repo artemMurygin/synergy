@@ -1,5 +1,5 @@
 import JSZip from 'jszip';
-import { parseLocation, type InternalLink } from '../../src/modules/sheets-qa/infrastructure/internal-links';
+import { parseLocation, type InternalLink } from './internal-links';
 
 const ENTITIES: Readonly<Record<string, string>> = { '&amp;': '&', '&apos;': "'", '&quot;': '"', '&lt;': '<', '&gt;': '>' };
 

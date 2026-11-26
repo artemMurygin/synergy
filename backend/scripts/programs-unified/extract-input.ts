@@ -1,4 +1,4 @@
-import { SHEET_LAYOUTS } from '../../src/modules/sheets-qa/sheets-qa.config';
+import { SHEET_LAYOUTS } from './sheet-layouts';
 import type { LoadedBook } from './book-loader';
 import type { Manifest, ManifestProgram } from './manifest';
 import { crossedLinks, crossedNote, linkPriceAll, type MbLinkOptions, type MbLinkResult } from './price-mb-link';

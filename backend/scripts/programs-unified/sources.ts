@@ -3,7 +3,7 @@ import {
     SHEET_LAYOUTS,
     type LinkRelationRule,
     type RowRange,
-} from '../../src/modules/sheets-qa/sheets-qa.config';
+} from './sheet-layouts';
 import { sameSheet } from './sheet-names';
 import type { TargetKey } from './targets';
 

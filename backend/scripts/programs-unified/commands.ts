@@ -5,7 +5,7 @@
 import { existsSync } from 'node:fs';
 import { mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { basename, join } from 'node:path';
-import { RELATION_OVERRIDES } from '../../src/modules/sheets-qa/sheets-qa.config';
+import { RELATION_OVERRIDES } from './sheet-layouts';
 import type { LoadedBook } from './book-loader';
 import { validateChunk, type ChunkOutput, type ValidatedChunk } from './chunk-validate';
 import { buildCoverageReport, type BatchEntry, type CoverageReport } from './coverage-report';

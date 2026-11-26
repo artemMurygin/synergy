@@ -1,6 +1,6 @@
 # Production-стенд веб-портала (frontend).
 # Запуск из папки deploy/:  docker compose up -d --build
-# Подробности — deploy/README.md.
+# Подробности — README.md в корне репозитория.
 
 name: synergy-frontend
 

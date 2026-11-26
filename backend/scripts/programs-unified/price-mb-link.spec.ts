@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { InternalLink } from '../../src/modules/sheets-qa/infrastructure/internal-links';
-import type { LinkRelationRule } from '../../src/modules/sheets-qa/sheets-qa.config';
+import type { InternalLink } from './internal-links';
+import type { LinkRelationRule } from './sheet-layouts';
 import { crossedLinks, linkPriceAll, linkPriceToMb, mbRowsOf, type MbLinkResult, type MbRow } from './price-mb-link';
 import type { BookData } from './types';
 

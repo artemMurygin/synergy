@@ -13,7 +13,6 @@ import { AuditAgentModule } from './modules/audit-agent/audit-agent.module';
 import { NotificationsModule } from './modules/notifications/notifications.module';
 import { AssistantModule } from './modules/assistant/assistant.module';
 import { PricePolicyRagModule } from './modules/price-policy-rag/price-policy-rag.module';
-import { SheetsQaModule } from './modules/sheets-qa/sheets-qa.module';
 import { PortalModule } from './modules/portal/portal.module';
 import { TasksModule } from './modules/tasks/tasks.module';
 import { FilesModule } from './modules/files/files.module';
@@ -31,7 +30,6 @@ import { EssayCheckModule } from './modules/essay-check/essay-check.module';
         QueueRootModule,
         AuthModule,
         AuditAgentModule,
-        SheetsQaModule,
         PricePolicyRagModule,
         AssistantModule,
         TasksModule,

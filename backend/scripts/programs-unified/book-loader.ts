@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { Workbook, type CellValue } from 'exceljs';
-import type { InternalLink } from '../../src/modules/sheets-qa/infrastructure/internal-links';
+import type { InternalLink } from './internal-links';
 import type { TokenProvider } from './google-auth';
 import { sameSheet } from './sheet-names';
 import { googleSheetName } from './sources';

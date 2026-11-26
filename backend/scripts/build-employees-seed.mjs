@@ -6,7 +6,7 @@
 //   id_empl_scrm, LOGIN, used to fill #N/A logins and ids.
 // --emails: a sheet with the columns Сотрудник and «...Email» (EMAIL in --main is often #NAME?).
 // Departments form a tree from the paths in «Подразделение» (name = last segment, `parent` = id of
-// the path one level up, `id` = slug of the full path); heads are derived from the «Руководитель ФИО» links (used only to find heads, the file has no `manager`); `position` is the «Роль»
+// the path one level up, `id` = stable UUID of the full path); heads are derived from the «Руководитель ФИО» links (used only to find heads, the file has no `manager`); `position` is the «Роль»
 // column; `head` is a user id (stable UUID of the login); an employee's manager follows from the department tree.
 // Manual corrections come from db/seeds/employees.overrides.json (see backend/README.md).
 // Warnings go to stderr, the file is written only when there are no errors.
@@ -17,18 +17,25 @@ import ExcelJS from 'exceljs';
 const ROOTS = ['Коммерческий департамент', 'Воронежский филиал', 'Ярославский филиал', 'Исполнительная дирекция'];
 const ORPHAN_PARENT = 'Коммерческий департамент';
 const USER_ID_NAMESPACE = 'synergy-employees-seed';
-/** Stable user id: a name-based UUID (v5 layout over SHA-1) of the lower-cased login. */
-const userId = (login) => {
-    const hex = createHash('sha1').update(`${USER_ID_NAMESPACE}:${login.toLowerCase()}`).digest('hex');
+const DEPARTMENT_ID_NAMESPACE = 'synergy-employees-seed-department';
+/** Name-based UUID (v5 layout over SHA-1) of `namespace:name`. */
+const nameUuid = (namespace, name) => {
+    const hex = createHash('sha1').update(`${namespace}:${name}`).digest('hex');
     const variant = ((parseInt(hex.slice(16, 18), 16) & 0x3f) | 0x80).toString(16);
     return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-5${hex.slice(13, 16)}-${variant}${hex.slice(18, 20)}-${hex.slice(20, 32)}`;
 };
+/** Stable user id from the lower-cased login. */
+const userId = (login) => nameUuid(USER_ID_NAMESPACE, login.toLowerCase());
+/** Stable department id from its full path; the namespace differs from users, so ids never collide. */
+const departmentId = (path) => nameUuid(DEPARTMENT_ID_NAMESPACE, path);
 const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 const TRANSLIT = {
     а: 'a', б: 'b', в: 'v', г: 'g', д: 'd', е: 'e', ё: 'e', ж: 'zh', з: 'z', и: 'i', й: 'y',
     к: 'k', л: 'l', м: 'm', н: 'n', о: 'o', п: 'p', р: 'r', с: 's', т: 't', у: 'u', ф: 'f',
     х: 'kh', ц: 'ts', ч: 'ch', ш: 'sh', щ: 'shch', ъ: '', ы: 'y', ь: '', э: 'e', ю: 'yu', я: 'ya',
 };
+const translit = (text) =>
+    [...text.toLowerCase()].map((char) => TRANSLIT[char] ?? char).join('');
 
 function argument(name) {
     const index = process.argv.indexOf(`--${name}`);
@@ -48,12 +55,6 @@ const clean = (value) => cellText(value).replace(/\s+/g, ' ').trim();
 const isNa = (value) => value === '' || value.startsWith('#');
 /** Key for matching people across sheets: ё = е, case and spaces ignored, trailing number dropped. */
 const personKey = (name) => name.replace(/ё/gi, 'е').replace(/\s+\d+$/, '').toLowerCase();
-const translit = (text) =>
-    [...text.toLowerCase()].map((char) => TRANSLIT[char] ?? char).join('');
-const slug = (text) =>
-    translit(text)
-        .replace(/[^a-z0-9]+/g, '-')
-        .replace(/^-|-$/g, '');
 
 async function readSheet(path, index) {
     const workbook = new ExcelJS.Workbook();
@@ -279,9 +280,7 @@ function headOfEmpty(path) {
 const heads = new Map();
 const departmentIds = new Map();
 for (const path of [...paths].sort((a, b) => a.localeCompare(b, 'ru'))) {
-    let id = slug(path);
-    if ([...departmentIds.values()].includes(id)) id = `${id}-${String(departmentIds.size + 1)}`;
-    departmentIds.set(path, id);
+    departmentIds.set(path, departmentId(path));
 }
 const departments = [];
 const depth = (path) => path.split('/').length;
@@ -312,7 +311,19 @@ for (const path of departmentIds.keys()) {
     });
 }
 
+// Roles from the overrides file: `employeeRoles` maps a full name or a login to the role list.
+const rolesByPerson = new Map();
+for (const [key, roles] of Object.entries(overrides.employeeRoles ?? {})) {
+    const person = byKey.get(personKey(key)) ?? people.find((p) => p.login.toLowerCase() === key.toLowerCase());
+    if (person === undefined) errors.push(`overrides: employee «${key}» for roles is not in the table`);
+    else {
+        rolesByPerson.set(person, roles);
+        warnings.push(`${person.fullName}: roles ${roles.join(', ')} (overrides)`);
+    }
+}
+
 const users = people.map((person) => {
+    const roles = rolesByPerson.get(person);
     return {
         id: userId(person.login),
         login: person.login,
@@ -321,8 +332,24 @@ const users = people.map((person) => {
         position: person.role,
         ...(person.email ? { email: person.email } : {}),
         ...(person.scrmId ? { scrmEmployeeId: person.scrmId } : {}),
+        ...(roles ? { roles } : {}),
     };
 });
+
+// Users outside the HR table (e.g. the technical admin): full records, the id comes from the login.
+for (const extra of overrides.extraUsers ?? []) {
+    if (typeof extra.login !== 'string' || extra.login === '') {
+        errors.push('overrides: extra user without a login');
+        continue;
+    }
+    if (extra.id !== undefined) errors.push(`overrides: extra user ${extra.login} must not set an id`);
+    if (logins.has(extra.login.toLowerCase())) {
+        errors.push(`overrides: extra user ${extra.login} duplicates a login from the table`);
+        continue;
+    }
+    users.push({ id: userId(extra.login), ...extra });
+    warnings.push(`extra user ${extra.login} (overrides)`);
+}
 
 for (const warning of warnings) process.stderr.write(`warning: ${warning}\n`);
 if (errors.length > 0) {

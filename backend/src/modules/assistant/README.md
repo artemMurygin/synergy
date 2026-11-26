@@ -15,7 +15,7 @@ HTTP-клиент определяется только заголовком `X-
 
 ## Возможности модулей
 
-Контракт лежит в `shared/agent-capability`: `AgentCapability` (`name`, `description`, `mode`, `buildAgent(ctx, options?)`) и `AgentRunContext` (`userId`, `threadId`, `attachments`). Реализуют контракт доменные модули (`SheetsQaAgentCapability`, `TasksAgentCapability` в `tasks/interface/agent`, `MeetingsAgentCapability` в `transcription/meeting/interface/agent`) и регистрируют под DI-токенами `SHEETS_QA_AGENT_CAPABILITY`, `TASKS_AGENT_CAPABILITY` и `MEETINGS_AGENT_CAPABILITY` из `shared/agent-capability`; `assistant` получает их по токену как `AgentCapability` и конкретных классов не импортирует. Общая фабрика моделей — `shared/llm` (`createChatModel`). Возможность видит только контекст запуска: пользователя берёт из `ctx`, а не из вопроса или от модели.
+Контракт лежит в `shared/agent-capability`: `AgentCapability` (`name`, `description`, `mode`, `buildAgent(ctx, options?)`) и `AgentRunContext` (`userId`, `threadId`, `attachments`). Реализуют контракт доменные модули (`TasksAgentCapability` в `tasks/interface/agent`, `MeetingsAgentCapability` в `transcription/meeting/interface/agent`) и регистрируют под DI-токенами `TASKS_AGENT_CAPABILITY` и `MEETINGS_AGENT_CAPABILITY` из `shared/agent-capability`; `assistant` получает их по токену как `AgentCapability` и конкретных классов не импортирует. Общая фабрика моделей — `shared/llm` (`createChatModel`). Возможность видит только контекст запуска: пользователя берёт из `ctx`, а не из вопроса или от модели.
 
 - `mode: 'isolated'` — подагент получает чистый контекст (цены: вопрос одним текстом, без истории).
 - `mode: 'fork'` — подагент видит форк контекста вызывающего (задачи, встречи): историю чата с блоками `[Вложения]` и сообщениями системы.
@@ -64,9 +64,9 @@ HTTP-клиент определяется только заголовком `X-
 
 ## Направление зависимостей
 
-`telegram → assistant → shared ← tasks, sheets-qa, transcription`
+`telegram → assistant → shared ← tasks, transcription`
 
-- `assistant` импортирует `SheetsQaModule`, `TasksModule` и `TranscriptionModule` и собирает их возможности в профили; эти модули про `assistant` не знают и зависят только от `shared/agent-capability`.
+- `assistant` импортирует `TasksModule` и `TranscriptionModule` и собирает их возможности в профили; эти модули про `assistant` не знают и зависят только от `shared/agent-capability`.
 - `assistant → files`: проверка вложений (`FindOwnedFilesUseCase`).
 - `assistant → agent-files`: подагент «специалист по файлам» (`FILES_AGENT_CAPABILITY`, режим `fork`) подключается в профиль «приложение» через `AgentProfileFactory`; в Telegram-профиль не входит. Оркестратор направляет к нему сообщения с изображениями и xlsx/docx, сборку таблиц и документов. Без `visionModel` в `agent-files.config.ts` специалист работает без `view_image`. `AgentRunner` вызывает `ctx.finish()` в `finally` (очистка рабочей папки). Подробности и параметры `visionModel`, `visionMaxSidePx`, `workspaceMax*` и `AGENT_WORKSPACE_ROOT` — `agent-files/README.md`.
 - Сообщение в чат о расшифровке идёт через отдельный `MeetingChatModule` (`transcription/meeting`), который импортирует и `TranscriptionModule`, и `AssistantModule`: так нет цикла `assistant ↔ transcription`.

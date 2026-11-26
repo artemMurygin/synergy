@@ -404,7 +404,7 @@ describe.skipIf(adminUrl === undefined)('telegram flow (modules wired end to end
                             TELEGRAM_LINK_TOKEN_TTL_SECONDS: 600,
                             TELEGRAM_DELIVERY_RESERVATION_MS: RESERVATION_MS,
                             TELEGRAM_API_BASE_URL: stub.baseUrl,
-                            // The assistant/sheets-qa agent model is built at wiring time; no request is sent.
+                            // The assistant agent model is built at wiring time; no request is sent.
                             OPENROUTER_API_KEY: 'test-key',
                             CHAT_SYSTEM_MESSAGE_RETRY_MS: 200,
                             CHAT_SYSTEM_MESSAGE_DEADLINE_MS: 10_000,

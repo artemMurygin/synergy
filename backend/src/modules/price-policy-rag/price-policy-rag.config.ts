@@ -1,5 +1,4 @@
 import { defineModuleConfig } from '../../shared/config/define-module-config';
-import { SHEETS_QA_CONFIG } from '../sheets-qa/sheets-qa.config';
 
 /** Настройки поиска по каталогу программ и курсов. Секреты остаются в env; профильных различий нет. */
 export const PRICE_POLICY_RAG_CONFIG = defineModuleConfig({
@@ -35,8 +34,12 @@ export const PRICE_POLICY_RAG_CONFIG = defineModuleConfig({
 
 /** Настройки агента каталога (capability `catalog`). */
 export const CATALOG_AGENT_CONFIG = {
-    /** Модель та же, что у sheets-qa. */
-    model: SHEETS_QA_CONFIG.model,
+    model: {
+        name: 'anthropic/claude-haiku-5.5',
+        provider: 'openrouter',
+        reasoningEffort: 'low',
+        promptCache: true,
+    },
     /** LangGraph recursion limit. */
     maxSteps: 10,
     /** Тайм-аут обёртки на один вопрос, мс. */

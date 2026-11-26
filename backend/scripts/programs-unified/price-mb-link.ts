@@ -1,10 +1,10 @@
-import type { InternalLink } from '../../src/modules/sheets-qa/infrastructure/internal-links';
-import { UNNAMED_SHEET } from '../../src/modules/sheets-qa/infrastructure/internal-links';
-import { normalizeName, similarity, titleSimilarity } from '../../src/modules/sheets-qa/infrastructure/name-matching';
+import type { InternalLink } from './internal-links';
+import { UNNAMED_SHEET } from './internal-links';
+import { normalizeName, similarity, titleSimilarity } from './name-matching';
 import {
     LINK_TITLE_MIN_SIMILARITY,
     type LinkRelationRule,
-} from '../../src/modules/sheets-qa/sheets-qa.config';
+} from './sheet-layouts';
 import { hasSheet, sameSheet, sheetKey } from './sheet-names';
 import { MB_SHEETS, type MbSheet } from './sources';
 import { columnIndex, type BookData } from './types';

@@ -29,10 +29,8 @@ COPY --from=build --chown=node:node /app/dist ./dist
 COPY --chown=node:node package.json ./
 # SQL-миграции применяются автоматически при старте; seeds нужны для seed:employees:prod
 COPY --chown=node:node db ./db
-COPY --chown=node:node scripts/seed-users.mjs ./scripts/seed-users.mjs
-# Агент sheets-qa читает данные по пути от рабочей папки (src/..., не dist): catalog.md, справки по листам
-# и xlsx-прайсы. xlsx не хранятся в git — положить в src/modules/sheets-qa/data/tables/ перед сборкой
-COPY --chown=node:node src/modules/sheets-qa/data ./src/modules/sheets-qa/data
+
+COPY --chown=node:node scripts/seed-users.mjs scripts/seed-portal.mjs ./scripts/
 
 # Рабочие папки запусков агента и файл временных паролей сида — на томе /app/data
 RUN mkdir -p /app/data/agent-workspaces /app/data/seed && chown -R node:node /app/data
