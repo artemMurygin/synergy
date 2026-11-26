@@ -15,5 +15,3 @@ google-sheets-secret.json
 .DS_Store
 *.tsbuildinfo
 
-# Файлы стенда (в т.ч. deploy/.env с секретами) в контекст сборки не нужны
-deploy/

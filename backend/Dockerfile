@@ -1,6 +1,5 @@
 # syntax=docker/dockerfile:1
-# Production-образ backend (NestJS API + воркеры BullMQ в одном процессе).
-# Для разработки — Dockerfile.dev и docker-compose.yml в этой папке.
+# Образ backend (NestJS API + воркеры BullMQ в одном процессе).
 
 ARG NODE_IMAGE=node:26-alpine
 

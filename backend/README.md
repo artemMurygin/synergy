@@ -24,7 +24,7 @@ node dist/main.js
 
 - Команда по умолчанию в образе; порт `3000`.
 - Нужны PostgreSQL 17 с расширениями `vector` и `pg_search` (`shared_preload_libraries = 'pg_search'`), Redis 7, S3-хранилище.
-- Переменные окружения — `deploy/.env.example`.
+- Переменные окружения — `.env.example`.
 - Миграции БД применяются автоматически при старте.
 
 Проверка:

@@ -1,43 +1,33 @@
-# Production-стенд проекта СИНЕРГИЯ.
-# Запуск из папки backend/deploy/:  docker compose --env-file .env up -d --build
-# Мониторинг (Prometheus, Loki, Grafana) — профиль monitoring:
-#   docker compose --profile monitoring up -d
-# Подробности — README.md в корне репозитория.
+# Запуск всего стенда:            docker compose up -d --build
+# Только инфраструктура:          docker compose up -d postgres redis minio   (npm run infra:up)
+# Мониторинг:                     docker compose --profile monitoring up -d
+# Переменные — .env (шаблон .env.example).
 
-name: synergy
-
-x-restart: &restart
+x-common: &common
   restart: unless-stopped
-
-x-logging: &logging
   logging:
     driver: json-file
     options: { max-size: "20m", max-file: "5" }
 
 services:
-  # --- Backend: NestJS API, WebSocket (socket.io), воркеры BullMQ ---
   backend:
-    <<: [*restart, *logging]
-    build:
-      context: ..
-      dockerfile: Dockerfile
+    <<: *common
+    build: .
     image: ${BACKEND_IMAGE:-synergy/backend:latest}
     env_file: .env
     environment:
       NODE_ENV: production
       PORT: "3000"
-      # Адреса сервисов внутри сети compose
       POSTGRES_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
       REDIS_HOST: redis
       REDIS_PORT: "6379"
-      REDIS_PASSWORD: ${REDIS_PASSWORD}
-      S3_ENDPOINT: ${S3_ENDPOINT:-http://minio:9000}
-      S3_FORCE_PATH_STYLE: ${S3_FORCE_PATH_STYLE:-true}
+      S3_ENDPOINT: http://minio:9000
+      S3_FORCE_PATH_STYLE: "true"
+      LOKI_URL: ""
       AGENT_WORKSPACE_ROOT: /app/data/agent-workspaces
       AUTH_SEED_PASSWORDS_FILE: /app/data/seed/passwords.json
     volumes:
       - backend_data:/app/data
-    # Наружу только на localhost: публичный доступ — через reverse proxy (portal/nginx или внешний балансировщик)
     ports:
       - "127.0.0.1:${BACKEND_PORT:-3000}:3000"
     depends_on:
@@ -45,95 +35,91 @@ services:
       redis: { condition: service_healthy }
       minio: { condition: service_healthy }
 
-  # --- PostgreSQL 17 с расширениями pg_search (BM25) и pgvector — сборка ParadeDB ---
+  # PostgreSQL 17 с pg_search (BM25) и pgvector — сборка ParadeDB
   postgres:
-    <<: [*restart, *logging]
+    <<: *common
     image: paradedb/paradedb:v0.26.8-pg17
     environment:
       POSTGRES_USER: ${POSTGRES_USER}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
       POSTGRES_DB: ${POSTGRES_DB}
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-5433}:5432"
     volumes:
-      - pgdata:/var/lib/postgresql/data
+      - pgdata_paradedb:/var/lib/postgresql/data
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
-      interval: 5s
-      timeout: 5s
+      interval: 3s
       retries: 30
 
-  # --- Redis 7: очереди BullMQ, rate limit, адаптер socket.io ---
   redis:
-    <<: [*restart, *logging]
+    <<: *common
     image: redis:7-alpine
-    command: ["redis-server", "--requirepass", "${REDIS_PASSWORD}", "--appendonly", "yes"]
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:-}
+    command: ["sh", "-c", "exec redis-server --appendonly yes $${REDIS_PASSWORD:+--requirepass \"$$REDIS_PASSWORD\"}"]
+    ports:
+      - "127.0.0.1:${REDIS_PORT_PUBLISHED:-6380}:6379"
     volumes:
       - redisdata:/data
     healthcheck:
-      test: ["CMD-SHELL", "redis-cli -a \"$${REDIS_PASSWORD}\" --no-auth-warning ping | grep -q PONG"]
-      interval: 5s
-      timeout: 5s
+      test: ["CMD-SHELL", "redis-cli $${REDIS_PASSWORD:+-a \"$$REDIS_PASSWORD\"} --no-auth-warning ping | grep -q PONG"]
+      interval: 3s
       retries: 30
-    environment:
-      REDIS_PASSWORD: ${REDIS_PASSWORD}
 
-  # --- S3-хранилище файлов (MinIO). Наружу не публикуется: файлы отдаёт только backend.
-  # Если используется внешний S3 — удалить сервис и зависимость от него, задать S3_ENDPOINT в .env ---
+  # S3-хранилище файлов. Официальные образы MinIO больше не публикуются; это сборка из исходников (Pigsty)
   minio:
-    <<: [*restart, *logging]
-    # Официальные образы MinIO больше не публикуются; это сборка MinIO из исходников (проект Pigsty)
+    <<: *common
     image: pgsty/minio:RELEASE.2026-08-04T00-00-00Z@sha256:b6bfe7239bfc83fb90d31612d9704d86039dd714f7904b3f1ad68f211e602372
     command: server /data --console-address ":9001"
     environment:
       MINIO_ROOT_USER: ${S3_ACCESS_KEY}
       MINIO_ROOT_PASSWORD: ${S3_SECRET_KEY}
+    ports:
+      - "127.0.0.1:${MINIO_PORT:-9000}:9000"
+      - "127.0.0.1:${MINIO_CONSOLE_PORT:-9001}:9001"
     volumes:
       - miniodata:/data
-    # Консоль MinIO — только с хоста (через SSH-туннель)
-    ports:
-      - "127.0.0.1:${MINIO_CONSOLE_PORT:-9001}:9001"
     healthcheck:
       test: ["CMD", "mc", "ready", "local"]
-      interval: 5s
-      timeout: 5s
+      interval: 3s
       retries: 30
 
-  # ===================== Мониторинг (profile: monitoring) =====================
   prometheus:
-    <<: [*restart, *logging]
+    <<: *common
     profiles: [monitoring]
-    image: prom/prometheus:${PROMETHEUS_VERSION:-latest}
+    image: prom/prometheus:latest
+    ports:
+      - "127.0.0.1:${PROMETHEUS_PORT:-9091}:9090"
     volumes:
-      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
-      - prometheusdata:/prometheus
+      - ./infra/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
 
   loki:
-    <<: [*restart, *logging]
+    <<: *common
     profiles: [monitoring]
-    image: grafana/loki:${LOKI_VERSION:-latest}
+    image: grafana/loki:latest
     command: -config.file=/etc/loki/local-config.yaml
-    volumes:
-      - lokidata:/loki
+    ports:
+      - "127.0.0.1:${LOKI_PORT:-3101}:3100"
 
   grafana:
-    <<: [*restart, *logging]
+    <<: *common
     profiles: [monitoring]
-    image: grafana/grafana:${GRAFANA_VERSION:-latest}
+    image: grafana/grafana:latest
     environment:
       GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-admin}
-      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD}
-    volumes:
-      - ../infra/grafana/provisioning:/etc/grafana/provisioning:ro
-      - ../infra/grafana/dashboards:/var/lib/grafana/dashboards:ro
-      - grafanadata:/var/lib/grafana
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-admin}
     ports:
       - "127.0.0.1:${GRAFANA_PORT:-3002}:3000"
+    volumes:
+      - ./infra/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./infra/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafanadata:/var/lib/grafana
     depends_on: [prometheus, loki]
 
 volumes:
-  pgdata:
+  pgdata_paradedb:
   redisdata:
   miniodata:
   backend_data:
-  prometheusdata:
-  lokidata:
   grafanadata:
