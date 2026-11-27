@@ -1,3 +1,4 @@
+import { testSettings } from './test-doubles';
 import { describe, expect, it } from 'vitest';
 import { ArgumentInvalidError } from '../../../shared/errors';
 import { SiteMonitorAccessPort } from '../domain/ports/site-monitor-access.port';
@@ -43,6 +44,7 @@ function setup(): {
         useCase: new SearchChangesInPeriodUseCase(
             access,
             query as unknown as SiteMonitorReportQueryPort,
+            testSettings,
         ),
     };
 }

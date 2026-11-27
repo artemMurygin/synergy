@@ -9,6 +9,9 @@ export interface HttpOptions {
     trustProxy?: string;
     /** Max JSON body size (the Express default of 100kb is too small for a long chat). */
     jsonBodyLimit?: string;
+    /** Лимиты приёма отчётов монитора (`/site-monitor/ingest`); по умолчанию 16mb / 5mb. */
+    ingestJsonLimit?: string;
+    ingestPngLimit?: string;
 }
 
 export const DEFAULT_JSON_BODY_LIMIT = '2mb';
@@ -32,8 +35,8 @@ export function configureHttp(app: NestExpressApplication, options: HttpOptions)
     // Раньше глобального парсера: уже разобранное тело он пропускает, а лимит остаётся общим.
     app.use(
         SITE_MONITOR_INGEST_PREFIX,
-        json({ limit: SITE_MONITOR_INGEST_JSON_LIMIT, inflate: true }),
-        raw({ type: 'image/png', limit: SITE_MONITOR_INGEST_PNG_LIMIT }),
+        json({ limit: options.ingestJsonLimit ?? SITE_MONITOR_INGEST_JSON_LIMIT, inflate: true }),
+        raw({ type: 'image/png', limit: options.ingestPngLimit ?? SITE_MONITOR_INGEST_PNG_LIMIT }),
     );
     app.useBodyParser('json', { limit: options.jsonBodyLimit ?? DEFAULT_JSON_BODY_LIMIT });
     app.use(cookieParser());

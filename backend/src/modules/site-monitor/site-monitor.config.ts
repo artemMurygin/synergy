@@ -15,6 +15,7 @@ export const SITE_MONITOR_CONFIG = defineModuleConfig({
         deliveryReservationMs: 120_000,
         defaultPageSize: 20,
         maxPageSize: 100,
+        defaultRunsLimit: 30,
         maxPeriodDays: 92,
         purgeCron: '30 3 * * *',
     },

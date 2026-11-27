@@ -1,3 +1,5 @@
+import { SiteMonitorSettings } from './application/ports/site-monitor-settings.port';
+import { SITE_MONITOR_CONFIG } from './site-monitor.config';
 import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -236,6 +238,10 @@ describe.skipIf(adminUrl === undefined)('site-monitor end to end', () => {
                     useValue: new JwtShotUrlSigner({ secret: 'k'.repeat(40), clock }),
                 },
                 { provide: Clock, useValue: clock },
+                {
+                    provide: SiteMonitorSettings,
+                    useValue: SITE_MONITOR_CONFIG.forProfile('development'),
+                },
                 { provide: TransactionRunnerPort, useValue: transactions },
                 { provide: SiteMonitorReportQueryPort, useClass: SlonikSiteMonitorReportQuery },
                 { provide: SiteMonitorRunRepositoryPort, useClass: SlonikSiteMonitorRunRepository },

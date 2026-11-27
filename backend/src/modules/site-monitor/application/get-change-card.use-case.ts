@@ -5,9 +5,9 @@ import type { LinkPairs } from '../domain/link-pairs';
 import { Clock } from '../domain/ports/clock.port';
 import { ShotUrlSignerPort } from '../domain/ports/shot-url-signer.port';
 import { SiteMonitorAccessPort } from '../domain/ports/site-monitor-access.port';
-import { SITE_MONITOR_CONFIG } from '../site-monitor.config';
 import { loadReadableActor } from './load-readable-actor';
 import { SiteMonitorReportQueryPort } from './ports/site-monitor-report-query.port';
+import { SiteMonitorSettings } from './ports/site-monitor-settings.port';
 import { requirePublishedRun } from './read-params';
 import type { BlockView, CardDetailView, ShotView } from './views/site-monitor-report.views';
 
@@ -37,6 +37,7 @@ export class GetChangeCardUseCase {
         private readonly query: SiteMonitorReportQueryPort,
         private readonly signer: ShotUrlSignerPort,
         private readonly clock: Clock,
+        private readonly settings: SiteMonitorSettings,
     ) {}
 
     async execute(command: { userId: string; date: string; cardId: string }): Promise<ChangeCard> {
@@ -46,7 +47,7 @@ export class GetChangeCardUseCase {
         if (card === null) throw new CardNotFoundError(command.cardId);
 
         const expiresAt = new Date(
-            this.clock.now().getTime() + SITE_MONITOR_CONFIG.base.shotLinkTtlSec * 1000,
+            this.clock.now().getTime() + this.settings.shotLinkTtlSec * 1000,
         );
         const { rowId, blocks, ...rest } = card;
         return {

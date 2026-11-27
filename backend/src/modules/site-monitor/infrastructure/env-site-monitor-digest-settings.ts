@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { SiteMonitorDigestSettings } from '../application/ports/site-monitor-digest-settings.port';
-import { SITE_MONITOR_CONFIG } from '../site-monitor.config';
+import { SiteMonitorSettings } from '../application/ports/site-monitor-settings.port';
 
 /**
  * Настройки сводки из env (`SITE_MONITOR_TELEGRAM_CHAT_ID`, `TELEGRAM_BOT_TOKEN`, `PORTAL_PUBLIC_URL`).
@@ -10,7 +10,10 @@ import { SITE_MONITOR_CONFIG } from '../site-monitor.config';
  */
 @Injectable()
 export class EnvSiteMonitorDigestSettings extends SiteMonitorDigestSettings {
-    constructor(private readonly config: ConfigService) {
+    constructor(
+        private readonly config: ConfigService,
+        private readonly settings: SiteMonitorSettings,
+    ) {
         super();
     }
 
@@ -30,6 +33,6 @@ export class EnvSiteMonitorDigestSettings extends SiteMonitorDigestSettings {
     }
 
     get reservationMs(): number {
-        return SITE_MONITOR_CONFIG.base.deliveryReservationMs;
+        return this.settings.deliveryReservationMs;
     }
 }

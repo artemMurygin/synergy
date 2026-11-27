@@ -40,7 +40,7 @@ export class PublishRunUseCase {
     private async publish(
         uploadId: string,
     ): Promise<{ result: PublishRunResult; superseded: MonitorRun | null }> {
-        const run = await this.runs.findById(uploadId);
+        const run = await this.runs.findById(uploadId, { forUpdate: true });
         if (run === null) throw new RunNotFoundError(uploadId);
 
         if (run.status === 'published') {

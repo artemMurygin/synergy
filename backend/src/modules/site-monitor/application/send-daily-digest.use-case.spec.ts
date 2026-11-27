@@ -100,7 +100,10 @@ class FakeQuery extends SiteMonitorReportQueryPort {
 
     overviewResult: RunOverviewView | null = overview;
 
-    async overview(): Promise<RunOverviewView | null> {
+    overviewRunIds: string[] = [];
+
+    async overview(runId: string): Promise<RunOverviewView | null> {
+        this.overviewRunIds.push(runId);
         return Promise.resolve(this.overviewResult);
     }
 
@@ -120,7 +123,15 @@ class FakeQuery extends SiteMonitorReportQueryPort {
 
     listRuns = vi.fn();
 
-    findPublishedRun = vi.fn();
+    findPublishedRun = vi.fn(async () =>
+        Promise.resolve({
+            runId: RUN_ID,
+            date: '2026-11-26',
+            oldDate: '2026-11-24',
+            pagesChecked: 13346,
+            publishedAt: NOW,
+        }),
+    );
 
     getCard = vi.fn();
 
@@ -237,7 +248,11 @@ describe('SendDailyDigestUseCase', () => {
         messenger.failWith = failure;
         await expect(useCase.execute(command)).rejects.toBeInstanceOf(PermanentDeliveryError);
         expect(digests.digest?.status).toBe('failed');
-        expect(digests.digest?.failureReason).toContain(failure.message);
+        expect(digests.digest?.failureReason).toBe(
+            failure instanceof GroupChatUnavailableError
+                ? 'chat_unavailable'
+                : `rejected: ${failure.message}`,
+        );
         expect(logger.error).toHaveBeenCalled();
     });
 
@@ -251,6 +266,20 @@ describe('SendDailyDigestUseCase', () => {
         expect(digests.digest?.status).toBe('skipped');
         expect(digests.digest?.failureReason).toBe('not_configured');
         expect(logger.warn).toHaveBeenCalled();
+    });
+
+    it('composes the digest from the currently published run of the date, not the event run', async () => {
+        const { messenger, query, useCase } = setup();
+        query.findPublishedRun.mockResolvedValueOnce({
+            runId: 'republished-run',
+            date: '2026-11-26',
+            oldDate: '2026-11-24',
+            pagesChecked: 1,
+            publishedAt: NOW,
+        });
+        await expect(useCase.execute(command)).resolves.toEqual({ outcome: 'sent' });
+        expect(query.overviewRunIds).toEqual(['republished-run']);
+        expect(messenger.sent).toHaveLength(1);
     });
 
     it('fails permanently when the run has no published overview', async () => {

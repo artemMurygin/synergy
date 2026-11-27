@@ -1,3 +1,4 @@
+import { testSettings } from './test-doubles';
 import { describe, expect, it } from 'vitest';
 import { ArgumentInvalidError } from '../../../shared/errors';
 import { RunNotFoundError } from '../domain/errors';
@@ -94,9 +95,12 @@ describe('access', () => {
         const { access, query } = setup();
         access.allowed = false;
         const calls = [
-            new ListRunsUseCase(access, query).execute({ userId: 'u' }),
+            new ListRunsUseCase(access, query, testSettings).execute({ userId: 'u' }),
             new GetRunOverviewUseCase(access, query).execute({ userId: 'u', date: 'latest' }),
-            new ListChangeCardsUseCase(access, query).execute({ userId: 'u', date: 'latest' }),
+            new ListChangeCardsUseCase(access, query, testSettings).execute({
+                userId: 'u',
+                date: 'latest',
+            }),
             new ListAddedPagesUseCase(access, query).execute({ userId: 'u', date: 'latest' }),
             new ListRemovedPagesUseCase(access, query).execute({ userId: 'u', date: 'latest' }),
             new GetReliabilityUseCase(access, query).execute({ userId: 'u', date: 'latest' }),
@@ -111,13 +115,13 @@ describe('access', () => {
 describe('ListRunsUseCase', () => {
     it('defaults limit to 30 and delegates', async () => {
         const { access, query } = setup();
-        await new ListRunsUseCase(access, query).execute({ userId: 'u' });
+        await new ListRunsUseCase(access, query, testSettings).execute({ userId: 'u' });
         expect(query.last()).toEqual({ method: 'listRuns', args: [{ limit: 30, before: null }] });
     });
 
     it('passes a valid before and limit', async () => {
         const { access, query } = setup();
-        await new ListRunsUseCase(access, query).execute({
+        await new ListRunsUseCase(access, query, testSettings).execute({
             userId: 'u',
             limit: 100,
             before: '2026-11-20',
@@ -128,14 +132,17 @@ describe('ListRunsUseCase', () => {
     it.each([0, 101, 1.5])('rejects limit %s', async (limit) => {
         const { access, query } = setup();
         await expect(
-            new ListRunsUseCase(access, query).execute({ userId: 'u', limit }),
+            new ListRunsUseCase(access, query, testSettings).execute({ userId: 'u', limit }),
         ).rejects.toBeInstanceOf(ArgumentInvalidError);
     });
 
     it('rejects a malformed before', async () => {
         const { access, query } = setup();
         await expect(
-            new ListRunsUseCase(access, query).execute({ userId: 'u', before: '26.11.2026' }),
+            new ListRunsUseCase(access, query, testSettings).execute({
+                userId: 'u',
+                before: '26.11.2026',
+            }),
         ).rejects.toBeInstanceOf(ArgumentInvalidError);
     });
 });
@@ -172,7 +179,7 @@ describe('GetRunOverviewUseCase', () => {
 describe('ListChangeCardsUseCase', () => {
     it('applies defaults and returns page info', async () => {
         const { access, query } = setup();
-        const result = await new ListChangeCardsUseCase(access, query).execute({
+        const result = await new ListChangeCardsUseCase(access, query, testSettings).execute({
             userId: 'u',
             date: '2026-11-26',
         });
@@ -185,7 +192,7 @@ describe('ListChangeCardsUseCase', () => {
 
     it('passes filters', async () => {
         const { access, query } = setup();
-        await new ListChangeCardsUseCase(access, query).execute({
+        await new ListChangeCardsUseCase(access, query, testSettings).execute({
             userId: 'u',
             date: '2026-11-26',
             tags: ['новый контент'],
@@ -204,7 +211,7 @@ describe('ListChangeCardsUseCase', () => {
 
     it('rejects unknown tag, short or long q, bad page and pageSize', async () => {
         const { access, query } = setup();
-        const useCase = new ListChangeCardsUseCase(access, query);
+        const useCase = new ListChangeCardsUseCase(access, query, testSettings);
         const base = { userId: 'u', date: '2026-11-26' };
         for (const bad of [
             { tags: ['нет'] },
@@ -222,7 +229,7 @@ describe('ListChangeCardsUseCase', () => {
 
     it('accepts q of 2 and 200 characters', async () => {
         const { access, query } = setup();
-        const useCase = new ListChangeCardsUseCase(access, query);
+        const useCase = new ListChangeCardsUseCase(access, query, testSettings);
         await useCase.execute({ userId: 'u', date: 'latest', q: 'ab' });
         await useCase.execute({ userId: 'u', date: 'latest', q: 'x'.repeat(200) });
     });
@@ -231,7 +238,10 @@ describe('ListChangeCardsUseCase', () => {
         const { access, query } = setup();
         query.published = null;
         await expect(
-            new ListChangeCardsUseCase(access, query).execute({ userId: 'u', date: 'latest' }),
+            new ListChangeCardsUseCase(access, query, testSettings).execute({
+                userId: 'u',
+                date: 'latest',
+            }),
         ).rejects.toBeInstanceOf(RunNotFoundError);
     });
 });

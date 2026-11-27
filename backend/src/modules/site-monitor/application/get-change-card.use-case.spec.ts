@@ -11,7 +11,7 @@ import type {
     CardDetailView,
     PublishedRunView,
 } from './views/site-monitor-report.views';
-import { NOW } from './test-doubles';
+import { NOW, testSettings } from './test-doubles';
 
 class Access extends SiteMonitorAccessPort {
     allowed = true;
@@ -114,7 +114,7 @@ function setup() {
         access,
         query,
         signer,
-        useCase: new GetChangeCardUseCase(access, query, signer, new Clk()),
+        useCase: new GetChangeCardUseCase(access, query, signer, new Clk(), testSettings),
     };
 }
 

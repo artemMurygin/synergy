@@ -1,3 +1,4 @@
+import { testSettings } from '../../application/test-doubles';
 import type { Queue } from 'bullmq';
 import type { PinoLogger } from 'nestjs-pino';
 import { describe, expect, it, vi } from 'vitest';
@@ -22,6 +23,7 @@ function setup(execute = vi.fn().mockResolvedValue(RESULT)): {
     const worker = new SiteMonitorPurgeWorker(
         { upsertJobScheduler } as unknown as Queue,
         { execute } as unknown as PurgeSiteMonitorDataUseCase,
+        testSettings,
         logger as unknown as PinoLogger,
     );
     return { worker, execute, upsertJobScheduler, info, error };

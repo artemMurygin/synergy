@@ -1,3 +1,4 @@
+import { testSettings } from './test-doubles';
 import { describe, expect, it } from 'vitest';
 import { ArgumentInvalidError } from '../../../shared/errors';
 import { SiteMonitorAccessPort } from '../domain/ports/site-monitor-access.port';
@@ -30,7 +31,11 @@ function setup(): { access: FakeAccess; query: FakeQuery; useCase: GetPageHistor
     return {
         access,
         query,
-        useCase: new GetPageHistoryUseCase(access, query as unknown as SiteMonitorReportQueryPort),
+        useCase: new GetPageHistoryUseCase(
+            access,
+            query as unknown as SiteMonitorReportQueryPort,
+            testSettings,
+        ),
     };
 }
 

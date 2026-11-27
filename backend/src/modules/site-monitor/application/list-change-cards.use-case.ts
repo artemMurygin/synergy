@@ -3,13 +3,8 @@ import { ChangeTag } from '../domain/change-tag';
 import { SiteMonitorAccessPort } from '../domain/ports/site-monitor-access.port';
 import { loadReadableActor } from './load-readable-actor';
 import { SiteMonitorReportQueryPort } from './ports/site-monitor-report-query.port';
-import {
-    PAGE_SIZE_DEFAULT,
-    PAGE_SIZE_MAX,
-    checkInt,
-    checkSearch,
-    requirePublishedRun,
-} from './read-params';
+import { SiteMonitorSettings } from './ports/site-monitor-settings.port';
+import { checkInt, checkSearch, requirePublishedRun } from './read-params';
 import type { CardFilter, CardListView } from './views/site-monitor-report.views';
 
 export interface ListChangeCardsCommand {
@@ -30,6 +25,7 @@ export class ListChangeCardsUseCase {
     constructor(
         private readonly access: SiteMonitorAccessPort,
         private readonly query: SiteMonitorReportQueryPort,
+        private readonly settings: SiteMonitorSettings,
     ) {}
 
     async execute(command: ListChangeCardsCommand): Promise<ListChangeCardsResult> {
@@ -37,9 +33,9 @@ export class ListChangeCardsUseCase {
         const page = checkInt('page', command.page ?? 1, 1, Number.MAX_SAFE_INTEGER);
         const pageSize = checkInt(
             'pageSize',
-            command.pageSize ?? PAGE_SIZE_DEFAULT,
+            command.pageSize ?? this.settings.defaultPageSize,
             1,
-            PAGE_SIZE_MAX,
+            this.settings.maxPageSize,
         );
         const filter: CardFilter = {};
         if (command.tags !== undefined) {

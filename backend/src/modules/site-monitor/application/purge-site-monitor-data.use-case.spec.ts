@@ -9,7 +9,7 @@ import type {
 } from '../domain/ports/site-monitor-run-repository.port';
 import { ReportDate } from '../domain/report-date';
 import { PurgeSiteMonitorDataUseCase } from './purge-site-monitor-data.use-case';
-import { InMemoryRunRepository, InMemoryShotStorage } from './test-doubles';
+import { InMemoryRunRepository, InMemoryShotStorage, testSettings } from './test-doubles';
 
 const NOW = new Date('2026-11-27T03:30:00Z');
 const CARD = CardKey.parse('a'.repeat(64));
@@ -87,7 +87,12 @@ function setup(): {
     const storage = new InMemoryShotStorage();
     const warn = vi.fn();
     const logger = { warn, info: vi.fn(), error: vi.fn(), setContext: () => undefined };
-    const purge = new PurgeSiteMonitorDataUseCase(runs, storage, logger as unknown as PinoLogger);
+    const purge = new PurgeSiteMonitorDataUseCase(
+        runs,
+        storage,
+        testSettings,
+        logger as unknown as PinoLogger,
+    );
     return { runs, storage, warn, purge };
 }
 

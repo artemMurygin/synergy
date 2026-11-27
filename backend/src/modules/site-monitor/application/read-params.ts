@@ -6,8 +6,6 @@ import type { PublishedRunView } from './views/site-monitor-report.views';
 
 export const SEARCH_MIN = 2;
 export const SEARCH_MAX = 200;
-export const PAGE_SIZE_DEFAULT = 20;
-export const PAGE_SIZE_MAX = 100;
 
 /** `YYYY-MM-DD` или `latest`; иное — ArgumentInvalidError. */
 export function parseDateRef(raw: string): string {

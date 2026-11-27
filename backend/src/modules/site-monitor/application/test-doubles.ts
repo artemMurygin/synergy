@@ -14,6 +14,12 @@ import { ShotStoragePort } from '../domain/ports/shot-storage.port';
 import type { ReportDate } from '../domain/report-date';
 import type { RunDraft } from '../domain/run-draft';
 
+import { SITE_MONITOR_CONFIG } from '../site-monitor.config';
+import type { SiteMonitorSettings } from './ports/site-monitor-settings.port';
+
+/** Настройки профиля development для тестов use case'ов. */
+export const testSettings: SiteMonitorSettings = SITE_MONITOR_CONFIG.forProfile('development');
+
 export const NOW = new Date('2026-11-26T12:00:00Z');
 
 export class FixedClock extends Clock {
@@ -38,7 +44,7 @@ export class InMemoryRunRepository extends SiteMonitorRunRepositoryPort {
         return Promise.resolve();
     }
 
-    async findById(id: string): Promise<MonitorRun | null> {
+    async findById(id: string, _options?: { forUpdate?: boolean }): Promise<MonitorRun | null> {
         return Promise.resolve(this.runs.get(id) ?? null);
     }
 
@@ -47,6 +53,27 @@ export class InMemoryRunRepository extends SiteMonitorRunRepositoryPort {
             (run) => run.status === 'published' && run.date.equals(date),
         );
         return Promise.resolve(found ?? null);
+    }
+
+    async recordShot(shot: {
+        runId: string;
+        cardKey: string;
+        blockKey: string;
+        side: string;
+        objectKey: string;
+        sizeBytes: number;
+    }): Promise<boolean> {
+        const run = this.runs.get(shot.runId);
+        const found = run?.shots.find(
+            (candidate) =>
+                candidate.expected &&
+                candidate.cardKey.value === shot.cardKey &&
+                candidate.blockKey.value === shot.blockKey &&
+                candidate.side === shot.side,
+        );
+        if (run?.status !== 'uploading' || found === undefined) return Promise.resolve(false);
+        found.upload(shot.objectKey, shot.sizeBytes);
+        return Promise.resolve(true);
     }
 
     async save(run: MonitorRun): Promise<void> {

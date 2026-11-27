@@ -1,6 +1,8 @@
 import { BullModule } from '@nestjs/bullmq';
 import { Module, type OnModuleInit } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { configProfile } from '../../shared/config/config-profile';
+import type { Env } from '../../shared/config/env.schema';
 import { PostgresModule } from '../../database/postgres/postgres.module';
 import { DomainEventRegistry } from '../../shared/outbox/application/domain-event-registry';
 import { AuthModule } from '../auth/auth.module';
@@ -18,6 +20,7 @@ import { ListRunsUseCase } from './application/list-runs.use-case';
 import { OpenBlockShotUseCase } from './application/open-block-shot.use-case';
 import { SiteMonitorDigestSettings } from './application/ports/site-monitor-digest-settings.port';
 import { SiteMonitorReportQueryPort } from './application/ports/site-monitor-report-query.port';
+import { SiteMonitorSettings } from './application/ports/site-monitor-settings.port';
 import { PublishRunUseCase } from './application/publish-run.use-case';
 import { PurgeSiteMonitorDataUseCase } from './application/purge-site-monitor-data.use-case';
 import { SearchChangesInPeriodUseCase } from './application/search-changes-in-period.use-case';
@@ -47,6 +50,7 @@ import { SiteMonitorIngestController } from './interface/http/site-monitor-inges
 import { SiteMonitorReportsController } from './interface/http/site-monitor-reports.controller';
 import { SiteMonitorShotsController } from './interface/http/site-monitor-shots.controller';
 import { registerSiteMonitorErrorStatuses } from './interface/site-monitor-error-status';
+import { SITE_MONITOR_CONFIG } from './site-monitor.config';
 
 const COMPLETED_RETENTION_COUNT = 30;
 const FAILED_RETENTION_COUNT = 100;
@@ -100,6 +104,12 @@ const FAILED_RETENTION_COUNT = 100;
         { provide: ShotStoragePort, useClass: S3ShotStorage },
         { provide: SiteMonitorAccessPort, useClass: AccessScopeSiteMonitorAccess },
         { provide: Clock, useClass: SystemClock },
+        {
+            provide: SiteMonitorSettings,
+            inject: [ConfigService],
+            useFactory: (config: ConfigService<Env, true>): SiteMonitorSettings =>
+                SITE_MONITOR_CONFIG.forProfile(configProfile(config)),
+        },
         {
             provide: ShotUrlSignerPort,
             inject: [ConfigService, Clock],

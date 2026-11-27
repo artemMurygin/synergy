@@ -320,6 +320,90 @@ describe.skipIf(adminUrl === undefined)('SlonikSiteMonitorRunRepository', () => 
         expect(found?.shots.find((s) => s.objectKey !== null)?.unavailable).toBeNull();
     });
 
+    it('createDraft keeps the block title separate from the heading', async () => {
+        const cards = [makeCard(1)];
+        const draft = RunDraft.create({ cards, ...DRAFT_EXTRAS });
+        await repo.createDraft(newRun(draft, '2026-11-26', [{ card: cards[0] }]), draft);
+
+        const row = (
+            await client.query<{ title: string; heading: string }>(
+                'SELECT title, heading FROM site_monitor_card_blocks',
+            )
+        ).rows[0];
+        expect(row).toEqual({ title: 'Блок', heading: 'Заголовок блока' });
+    });
+
+    it('recordShot keeps shots accepted by parallel uploads', async () => {
+        const cards = [makeCard(1, ['changed', 'added'])];
+        const draft = RunDraft.create({ cards, ...DRAFT_EXTRAS });
+        const run = newRun(draft, '2026-11-26', [{ card: cards[0] }]);
+        await repo.createDraft(run, draft);
+        const base = { runId: run.id, cardKey: cards[0].key.value };
+
+        const results = await Promise.all([
+            repo.recordShot({
+                ...base,
+                blockKey: 'changed:0',
+                side: 'old',
+                objectKey: 'k/a',
+                sizeBytes: 1,
+            }),
+            repo.recordShot({
+                ...base,
+                blockKey: 'added:1',
+                side: 'new',
+                objectKey: 'k/b',
+                sizeBytes: 2,
+            }),
+        ]);
+
+        expect(results).toEqual([true, true]);
+        const found = await repo.findById(run.id);
+        expect(found?.shots.map((s) => s.objectKey).sort()).toEqual(['k/a', 'k/b']);
+    });
+
+    it('recordShot does not roll back a published run or touch its shots', async () => {
+        const cards = [makeCard(1)];
+        const draft = RunDraft.create({ cards, ...DRAFT_EXTRAS });
+        const run = newRun(draft, '2026-11-26', [{ card: cards[0] }]);
+        await repo.createDraft(run, draft);
+        run.publish(new Date('2026-11-26T09:00:00Z'));
+        await repo.save(run);
+
+        const recorded = await repo.recordShot({
+            runId: run.id,
+            cardKey: cards[0].key.value,
+            blockKey: 'changed:0',
+            side: 'old',
+            objectKey: 'k/late',
+            sizeBytes: 1,
+        });
+
+        expect(recorded).toBe(false);
+        const found = await repo.findById(run.id);
+        expect(found?.status).toBe('published');
+        expect(found?.publishedAt).not.toBeNull();
+        expect(found?.shots[0].objectKey).toBeNull();
+    });
+
+    it('recordShot rejects an unexpected shot', async () => {
+        const cards = [makeCard(1)];
+        const draft = RunDraft.create({ cards, ...DRAFT_EXTRAS });
+        const run = newRun(draft, '2026-11-26', [{ card: cards[0] }]);
+        await repo.createDraft(run, draft);
+
+        const recorded = await repo.recordShot({
+            runId: run.id,
+            cardKey: cards[0].key.value,
+            blockKey: 'changed:9',
+            side: 'old',
+            objectKey: 'k/x',
+            sizeBytes: 1,
+        });
+
+        expect(recorded).toBe(false);
+    });
+
     it('the partial unique index allows one published run per date', async () => {
         const first = RunDraft.create({ cards: [makeCard(1)], ...DRAFT_EXTRAS });
         const a = newRun(first);

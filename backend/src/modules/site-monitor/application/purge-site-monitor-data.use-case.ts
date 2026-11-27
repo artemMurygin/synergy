@@ -3,7 +3,7 @@ import { PinoLogger } from 'nestjs-pino';
 import { ShotStoragePort } from '../domain/ports/shot-storage.port';
 import { SiteMonitorRunRepositoryPort } from '../domain/ports/site-monitor-run-repository.port';
 import { ReportDate } from '../domain/report-date';
-import { SITE_MONITOR_CONFIG } from '../site-monitor.config';
+import { SiteMonitorSettings } from './ports/site-monitor-settings.port';
 
 export interface PurgeSiteMonitorDataResult {
     draftsDeleted: number;
@@ -23,6 +23,7 @@ export class PurgeSiteMonitorDataUseCase {
     constructor(
         private readonly runs: SiteMonitorRunRepositoryPort,
         private readonly storage: ShotStoragePort,
+        private readonly settings: SiteMonitorSettings,
         private readonly logger: PinoLogger,
     ) {
         this.logger.setContext(PurgeSiteMonitorDataUseCase.name);
@@ -30,7 +31,7 @@ export class PurgeSiteMonitorDataUseCase {
 
     async execute(input: { now: Date }): Promise<PurgeSiteMonitorDataResult> {
         const { now } = input;
-        const config = SITE_MONITOR_CONFIG.base;
+        const config = this.settings;
         const stale = await this.runs.findStale({
             uploadingBefore: new Date(now.getTime() - config.draftTtlHours * MS_PER_HOUR),
             supersededAny: true,

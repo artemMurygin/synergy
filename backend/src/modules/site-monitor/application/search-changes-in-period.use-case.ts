@@ -2,16 +2,10 @@ import { Injectable } from '@nestjs/common';
 import { ArgumentInvalidError } from '../../../shared/errors';
 import { ChangeTag } from '../domain/change-tag';
 import { SiteMonitorAccessPort } from '../domain/ports/site-monitor-access.port';
-import { SITE_MONITOR_CONFIG } from '../site-monitor.config';
 import { loadReadableActor } from './load-readable-actor';
 import { SiteMonitorReportQueryPort } from './ports/site-monitor-report-query.port';
-import {
-    PAGE_SIZE_DEFAULT,
-    PAGE_SIZE_MAX,
-    checkInt,
-    checkPeriod,
-    checkSearch,
-} from './read-params';
+import { SiteMonitorSettings } from './ports/site-monitor-settings.port';
+import { checkInt, checkPeriod, checkSearch } from './read-params';
 import type {
     CardFilter,
     PeriodAggregatesView,
@@ -72,16 +66,18 @@ export class SearchChangesInPeriodUseCase {
     constructor(
         private readonly access: SiteMonitorAccessPort,
         private readonly query: SiteMonitorReportQueryPort,
+        private readonly settings: SiteMonitorSettings,
     ) {}
 
     async execute(command: SearchChangesInPeriodCommand): Promise<SearchChangesInPeriodResult> {
         await loadReadableActor(this.access, command.userId);
-        const { from, to } = checkPeriod(
-            command.from,
-            command.to,
-            SITE_MONITOR_CONFIG.base.maxPeriodDays,
+        const { from, to } = checkPeriod(command.from, command.to, this.settings.maxPeriodDays);
+        const limit = checkInt(
+            'limit',
+            command.limit ?? this.settings.defaultPageSize,
+            1,
+            this.settings.maxPageSize,
         );
-        const limit = checkInt('limit', command.limit ?? PAGE_SIZE_DEFAULT, 1, PAGE_SIZE_MAX);
         const filter: CardFilter = {};
         if (command.tags !== undefined) {
             filter.tags = command.tags.map((tag) => ChangeTag.parse(tag).value);

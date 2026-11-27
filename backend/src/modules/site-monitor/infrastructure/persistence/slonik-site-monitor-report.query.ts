@@ -487,6 +487,7 @@ export class SlonikSiteMonitorReportQuery extends SiteMonitorReportQueryPort {
                 z.object({
                     block_key: z.string(),
                     kind: z.enum(['changed', 'added', 'removed']),
+                    title: z.string(),
                     heading: z.string().nullable(),
                     label: z.string().nullable(),
                     text_diff: z.unknown(),
@@ -497,7 +498,7 @@ export class SlonikSiteMonitorReportQuery extends SiteMonitorReportQueryPort {
                     images: z.unknown(),
                 }),
             )`
-            SELECT block_key, kind, heading, label, text_diff, lines, preview, text_lines,
+            SELECT block_key, kind, title, heading, label, text_diff, lines, preview, text_lines,
                    links, images
             FROM site_monitor_card_blocks WHERE card_id = ${row.id} ORDER BY position`,
         );
@@ -524,7 +525,7 @@ export class SlonikSiteMonitorReportQuery extends SiteMonitorReportQueryPort {
             return {
                 key: block.block_key,
                 kind: block.kind,
-                title: block.heading ?? '',
+                title: block.title,
                 heading: block.heading,
                 label: block.label,
                 text:

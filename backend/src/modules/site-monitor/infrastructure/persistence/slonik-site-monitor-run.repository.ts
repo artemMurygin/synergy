@@ -171,6 +171,7 @@ export class SlonikSiteMonitorRunRepository implements SiteMonitorRunRepositoryP
                 block.key.value,
                 position,
                 block.kind,
+                block.title,
                 block.heading,
                 block.label,
                 json(block.textDiff),
@@ -184,9 +185,9 @@ export class SlonikSiteMonitorRunRepository implements SiteMonitorRunRepositoryP
         if (rows.length === 0) return;
         await this.transactions.executor().query(sql.unsafe`
             INSERT INTO site_monitor_card_blocks
-                (card_id, block_key, position, kind, heading, label, text_diff, lines, preview,
+                (card_id, block_key, position, kind, title, heading, label, text_diff, lines, preview,
                  text_lines, links, images)
-            SELECT t.card_id, t.block_key, t.position, t.kind, t.heading, t.label,
+            SELECT t.card_id, t.block_key, t.position, t.kind, t.title, t.heading, t.label,
                    t.text_diff::jsonb, t.lines, t.preview, t.text_lines::jsonb, t.links::jsonb,
                    t.images::jsonb
             FROM ${sql.unnest(rows, [
@@ -197,12 +198,13 @@ export class SlonikSiteMonitorRunRepository implements SiteMonitorRunRepositoryP
                 'text',
                 'text',
                 'text',
+                'text',
                 'int4',
                 'text',
                 'text',
                 'text',
                 'text',
-            ])} AS t (card_id, block_key, position, kind, heading, label, text_diff, lines,
+            ])} AS t (card_id, block_key, position, kind, title, heading, label, text_diff, lines,
                       preview, text_lines, links, images)`);
     }
 
@@ -284,10 +286,15 @@ export class SlonikSiteMonitorRunRepository implements SiteMonitorRunRepositoryP
             )} AS t (kind, url, title, result, http_status, reasons)`);
     }
 
-    async findById(id: string): Promise<MonitorRun | null> {
+    async findById(id: string, options?: { forUpdate?: boolean }): Promise<MonitorRun | null> {
         if (!UUID.test(id)) return null;
-        const row = await this.transactions.executor().maybeOne(sql.unsafe`
-            SELECT ${RUN_COLUMNS} FROM site_monitor_runs WHERE id = ${id}`);
+        const db = this.transactions.executor();
+        const row =
+            options?.forUpdate === true
+                ? await db.maybeOne(sql.unsafe`
+                    SELECT ${RUN_COLUMNS} FROM site_monitor_runs WHERE id = ${id} FOR UPDATE`)
+                : await db.maybeOne(sql.unsafe`
+                    SELECT ${RUN_COLUMNS} FROM site_monitor_runs WHERE id = ${id}`);
         return row === null ? null : this.toRun(row);
     }
 
@@ -349,6 +356,33 @@ export class SlonikSiteMonitorRunRepository implements SiteMonitorRunRepositoryP
             shotsPurgedAt: toDateOrNull(row.shots_purged_at),
             shots,
         });
+    }
+
+    async recordShot(shot: {
+        runId: string;
+        cardKey: string;
+        blockKey: string;
+        side: string;
+        objectKey: string;
+        sizeBytes: number;
+    }): Promise<boolean> {
+        if (!UUID.test(shot.runId)) return false;
+        // FOR SHARE на строке прогона: publish (FOR UPDATE) дожидается записи снимка,
+        // а запись после публикации видит status <> 'uploading' и ничего не меняет.
+        const updated = await this.transactions.executor().anyFirst(sql.unsafe`
+            WITH run AS (
+                SELECT id FROM site_monitor_runs
+                WHERE id = ${shot.runId} AND status = 'uploading'
+                FOR SHARE
+            )
+            UPDATE site_monitor_block_shots AS s SET
+                object_key = ${shot.objectKey}, size_bytes = ${shot.sizeBytes}, unavailable = NULL
+            FROM site_monitor_cards c, run
+            WHERE c.run_id = run.id AND c.card_key = ${shot.cardKey}
+              AND s.card_id = c.id AND s.block_key = ${shot.blockKey}
+              AND s.side = ${shot.side} AND s.expected
+            RETURNING s.card_id`);
+        return updated.length > 0;
     }
 
     async save(run: MonitorRun): Promise<void> {

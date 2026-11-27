@@ -69,7 +69,8 @@ describe('UploadBlockShotUseCase', () => {
             .get(ctx.uploadId)
             ?.shots.find((candidate) => candidate.side === 'new' && candidate.objectKey === key);
         expect(shot?.sizeBytes).toBe(PNG.length);
-        expect(ctx.runs.saves).toHaveLength(1);
+        // точечная запись снимка, без перезаписи агрегата целиком
+        expect(ctx.runs.saves).toHaveLength(0);
     });
 
     it('accepts a PNG split into tiny chunks', async () => {

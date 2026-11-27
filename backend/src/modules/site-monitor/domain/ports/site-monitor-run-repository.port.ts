@@ -20,8 +20,22 @@ export interface StaleRuns {
 export abstract class SiteMonitorRunRepositoryPort {
     /** Одна транзакция, пакетные вставки: прогон, карточки, блоки, снимки, страницы. */
     abstract createDraft(run: MonitorRun, draft: RunDraft): Promise<void>;
-    abstract findById(id: string): Promise<MonitorRun | null>;
+    /** `forUpdate` блокирует строку прогона до конца транзакции (publish против параллельных PUT). */
+    abstract findById(id: string, options?: { forUpdate?: boolean }): Promise<MonitorRun | null>;
     abstract findPublishedByDate(date: ReportDate): Promise<MonitorRun | null>;
+    /**
+     * Точечно записывает один принятый снимок, не трогая остальные снимки и статус прогона.
+     * Атомарно проверяет `status='uploading'`; `false`, если прогон уже не черновик
+     * или снимок не ожидается.
+     */
+    abstract recordShot(shot: {
+        runId: string;
+        cardKey: string;
+        blockKey: string;
+        side: string;
+        objectKey: string;
+        sizeBytes: number;
+    }): Promise<boolean>;
     /** Пишет статус и снимки. */
     abstract save(run: MonitorRun): Promise<void>;
     abstract deleteRun(id: string): Promise<void>;

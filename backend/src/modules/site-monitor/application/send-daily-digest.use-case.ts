@@ -55,7 +55,7 @@ export class SendDailyDigestUseCase {
         if (this.settings.chatId === null || !this.settings.botConfigured) {
             return this.skip(digest, input.date);
         }
-        const html = await this.compose(digest, input.runId, input.date);
+        const html = await this.compose(digest, input.date);
         return this.deliver(digest, this.settings.chatId, html);
     }
 
@@ -86,7 +86,13 @@ export class SendDailyDigestUseCase {
         return { outcome: 'skipped' };
     }
 
-    private async compose(digest: DailyDigest, runId: string, date: string): Promise<string> {
+    /** Сводка строится по текущему опубликованному прогону даты: прогон из события мог быть вытеснен. */
+    private async compose(digest: DailyDigest, date: string): Promise<string> {
+        const published = await this.reports.findPublishedRun(date);
+        if (published === null) {
+            return this.failPermanently(digest, `Published run for ${date} not found`);
+        }
+        const runId = published.runId;
         const [overview, cards, reliability] = await Promise.all([
             this.reports.overview(runId),
             this.reports.listCards(runId, { substantive: true }, { page: 1, pageSize: TOP_CARDS }),
@@ -127,11 +133,11 @@ export class SendDailyDigestUseCase {
                     error,
                 );
             }
-            if (
-                error instanceof GroupChatUnavailableError ||
-                error instanceof GroupChatRejectedError
-            ) {
-                return this.failPermanently(digest, error.message, error);
+            if (error instanceof GroupChatUnavailableError) {
+                return this.failPermanently(digest, 'chat_unavailable', error);
+            }
+            if (error instanceof GroupChatRejectedError) {
+                return this.failPermanently(digest, `rejected: ${error.message}`, error);
             }
             throw error;
         }

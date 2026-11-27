@@ -55,8 +55,16 @@ export class UploadBlockShotUseCase {
         const objectKey = shotObjectKey(run.id, cardKey.value, blockKey.value, side);
         const { sizeBytes } = await this.storage.put(objectKey, body);
 
-        run.acceptShot(cardKey, blockKey, side, objectKey, sizeBytes);
-        await this.runs.save(run);
+        // Точечная запись одного снимка: параллельные PUT и publish не затирают друг друга.
+        const recorded = await this.runs.recordShot({
+            runId: run.id,
+            cardKey: cardKey.value,
+            blockKey: blockKey.value,
+            side,
+            objectKey,
+            sizeBytes,
+        });
+        if (!recorded) throw new RunNotUploadingError(run.id);
     }
 }
 

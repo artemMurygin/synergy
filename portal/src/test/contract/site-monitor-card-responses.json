@@ -32,7 +32,7 @@
       {
         "key": "changed:0",
         "kind": "changed",
-        "title": "Цены 2026",
+        "title": "Блок цен",
         "heading": "Цены 2026",
         "label": "Таблица",
         "text": {
@@ -100,7 +100,7 @@
       {
         "key": "added:0",
         "kind": "added",
-        "title": "О программе",
+        "title": "Описание программы",
         "heading": "О программе",
         "label": "Текст",
         "text": null,
@@ -141,7 +141,7 @@
       {
         "key": "changed:0",
         "kind": "changed",
-        "title": "",
+        "title": "Футер",
         "heading": "",
         "label": "Подвал",
         "text": {
@@ -166,7 +166,7 @@
       {
         "key": "removed:1",
         "kind": "removed",
-        "title": "Акция",
+        "title": "Баннер",
         "heading": "Акция",
         "label": "Баннер",
         "text": null,

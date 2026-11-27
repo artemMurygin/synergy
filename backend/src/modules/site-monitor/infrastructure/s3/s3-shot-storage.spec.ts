@@ -1,3 +1,4 @@
+import { testSettings } from '../../application/test-doubles';
 import { Readable } from 'node:stream';
 import { describe, expect, it } from 'vitest';
 import { FileTooLargeError } from '../../../files/domain/errors';
@@ -8,7 +9,7 @@ const MB = 1024 * 1024;
 
 function setup(): { storage: S3ShotStorage; objects: InMemoryObjectStorage } {
     const objects = new InMemoryObjectStorage();
-    return { storage: new S3ShotStorage(objects), objects };
+    return { storage: new S3ShotStorage(objects, testSettings), objects };
 }
 
 async function read(stream: Readable): Promise<Buffer> {

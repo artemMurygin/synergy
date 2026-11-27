@@ -7,7 +7,7 @@ import {
     PurgeSiteMonitorDataUseCase,
     type PurgeSiteMonitorDataResult,
 } from '../../application/purge-site-monitor-data.use-case';
-import { SITE_MONITOR_CONFIG } from '../../site-monitor.config';
+import { SiteMonitorSettings } from '../../application/ports/site-monitor-settings.port';
 import {
     SITE_MONITOR_JOB_NAMES,
     SITE_MONITOR_PURGE_SCHEDULER_ID,
@@ -25,6 +25,7 @@ export class SiteMonitorPurgeWorker extends GracefulWorkerHost implements OnAppl
     constructor(
         @InjectQueue(SITE_MONITOR_QUEUE_NAME) private readonly queue: Queue,
         private readonly purgeData: PurgeSiteMonitorDataUseCase,
+        private readonly settings: SiteMonitorSettings,
         private readonly logger: PinoLogger,
     ) {
         super();
@@ -34,7 +35,7 @@ export class SiteMonitorPurgeWorker extends GracefulWorkerHost implements OnAppl
     async onApplicationBootstrap(): Promise<void> {
         await this.queue.upsertJobScheduler(
             SITE_MONITOR_PURGE_SCHEDULER_ID,
-            { pattern: SITE_MONITOR_CONFIG.base.purgeCron, tz: SITE_MONITOR_TIME_ZONE },
+            { pattern: this.settings.purgeCron, tz: SITE_MONITOR_TIME_ZONE },
             { name: SITE_MONITOR_JOB_NAMES.PURGE, data: {} },
         );
     }

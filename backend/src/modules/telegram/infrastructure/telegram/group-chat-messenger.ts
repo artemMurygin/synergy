@@ -10,6 +10,7 @@ import {
 import {
     BotApiRateLimitedError,
     ChatUnavailableError,
+    BotApiRejectedError,
     TransientDeliveryError,
 } from '../../application/errors';
 import { BotApiClient } from './bot-api-client';
@@ -46,5 +47,9 @@ function mapError(error: unknown): Error {
     if (error instanceof ChatUnavailableError) {
         return new GroupChatUnavailableError(text, error, error.metadata);
     }
-    return new GroupChatRejectedError(text, cause);
+    if (error instanceof BotApiRejectedError) {
+        return new GroupChatRejectedError(text, cause);
+    }
+    // Непредвиденная ошибка клиента — не явный отказ Telegram: пробрасываем как есть.
+    return cause ?? new Error(text);
 }

@@ -1,3 +1,5 @@
+import { SiteMonitorSettings } from '../../application/ports/site-monitor-settings.port';
+import { SITE_MONITOR_CONFIG } from '../../site-monitor.config';
 import { randomUUID } from 'node:crypto';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -176,6 +178,10 @@ describe.skipIf(adminUrl === undefined)('site-monitor read contract', () => {
                 { provide: SiteMonitorAccessPort, useClass: AllowAll },
                 { provide: ShotUrlSignerPort, useClass: FakeSigner },
                 { provide: Clock, useValue: clock },
+                {
+                    provide: SiteMonitorSettings,
+                    useValue: SITE_MONITOR_CONFIG.forProfile('development'),
+                },
                 { provide: TransactionRunnerPort, useValue: transactions },
                 { provide: SiteMonitorReportQueryPort, useClass: SlonikSiteMonitorReportQuery },
                 { provide: SiteMonitorRunRepositoryPort, useValue: runs },
