@@ -27,7 +27,10 @@ async function setup(): Promise<Context> {
     const runs = new InMemoryRunRepository();
     const storage = new InMemoryShotStorage();
     const report = JSON.parse(
-        readFileSync(join(__dirname, '__fixtures__/monitor-report.sample.json'), 'utf8'),
+        readFileSync(
+            join(__dirname, '../interface/http/__fixtures__/monitor-report.sample.json'),
+            'utf8',
+        ),
     ) as MonitorReportInput;
     const { uploadId } = await new CreateRunUploadUseCase(runs, new FixedClock()).execute({
         report,

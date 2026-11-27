@@ -8,7 +8,10 @@ import { FixedClock, InMemoryRunRepository, NOW } from './test-doubles';
 
 function sample(): MonitorReportInput {
     return JSON.parse(
-        readFileSync(join(__dirname, '__fixtures__/monitor-report.sample.json'), 'utf8'),
+        readFileSync(
+            join(__dirname, '../interface/http/__fixtures__/monitor-report.sample.json'),
+            'utf8',
+        ),
     ) as MonitorReportInput;
 }
 

@@ -131,6 +131,21 @@ Change `programs-catalog-search-agent`. Агент `catalog` (`mode='isolated'`)
 - Сквозной тест: `npx vitest run src/modules/essay-check/essay-check.e2e.spec.ts` (фейковый грейдер, очередь in-process).
 - Откат: убрать `EssayCheckModule` из `AppModule`; `DROP TABLE synergy_essay_checks; DELETE FROM schema_migrations WHERE name LIKE '054%';`
 
+## Монитор сайта (`src/modules/site-monitor`)
+
+Change `site-monitor-reports`. Монитор synergy.ru присылает ежедневный отчёт (модель + PNG-снимки блоков), сотрудники с правом `site_monitor.read` читают его, в Telegram-группу уходит одна сводка в день. Эндпоинты, коды ошибок, срок хранения и порядок отправки с примером `curl` — `src/modules/site-monitor/README.md`.
+
+| Что | Где |
+|---|---|
+| Приём | `POST /site-monitor/ingest/reports` -> `PUT .../shots/...` -> `POST .../publish`, Bearer `SITE_MONITOR_INGEST_TOKEN` (без JWT) |
+| Чтение | `GET /site-monitor/runs/...` (JWT + право `site_monitor.read`), снимки `GET /site-monitor/shots/:token` |
+| Таблицы | `site_monitor_*` (runs, cards, card_pages, card_blocks, block_shots, pages_added, pages_removed, reliability_pages, digests), миграция `057_site_monitor.sql` |
+| Очередь | BullMQ `site-monitor`: ежедневная очистка черновиков, вытесненных прогонов и просроченных снимков |
+| Настройки | `site-monitor.config.ts`; env `SITE_MONITOR_INGEST_TOKEN`, `SITE_MONITOR_SHOT_URL_SECRET`, `SITE_MONITOR_TELEGRAM_CHAT_ID` (`.env.example`) |
+
+- Сквозной тест: `PROGRAMS_ETL_TEST_ADMIN_URL=... npx vitest run src/modules/site-monitor/site-monitor.e2e.spec.ts`.
+- Откат миграции 057: убрать `SiteMonitorModule` из `AppModule`; `DROP TABLE` в порядке `site_monitor_digests, _reliability_pages, _pages_removed, _pages_added, _block_shots, _card_blocks, _card_pages, _cards, _runs`; `DELETE FROM auth_role_permissions WHERE permission = 'site_monitor.read'`; `DELETE FROM schema_migrations WHERE name = '057'` (точный текст отката — комментарий в начале файла миграции).
+
 ## Прочее
 
 - Переменные окружения (секреты, URL, `NODE_ENV`) — только через `src/shared/config/env.schema.ts` и `.env.example`; остальные настройки — `<module>.config.ts` с профилями `development`/`production`.

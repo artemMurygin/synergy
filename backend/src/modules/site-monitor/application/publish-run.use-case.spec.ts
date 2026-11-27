@@ -50,7 +50,10 @@ function setup(): Context {
     );
     const report = (): MonitorReportInput =>
         JSON.parse(
-            readFileSync(join(__dirname, '__fixtures__/monitor-report.sample.json'), 'utf8'),
+            readFileSync(
+                join(__dirname, '../interface/http/__fixtures__/monitor-report.sample.json'),
+                'utf8',
+            ),
         ) as MonitorReportInput;
     const draft = async (): Promise<{ uploadId: string; cardId: string }> => {
         const input = report();

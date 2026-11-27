@@ -39,10 +39,7 @@ const PNG = Buffer.concat([
 ]);
 
 const sample = JSON.parse(
-    readFileSync(
-        join(__dirname, '../../application/__fixtures__/monitor-report.sample.json'),
-        'utf8',
-    ),
+    readFileSync(join(__dirname, '__fixtures__/monitor-report.sample.json'), 'utf8'),
 ) as Record<string, unknown>;
 
 const silent = {
