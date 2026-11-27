@@ -26,6 +26,14 @@ import type {
 import { SendDailyDigestUseCase } from './send-daily-digest.use-case';
 import { FixedClock, NOW } from './test-doubles';
 
+class MutableClock extends FixedClock {
+    offsetMs = 0;
+
+    override now(): Date {
+        return new Date(super.now().getTime() + this.offsetMs);
+    }
+}
+
 const DATE = ReportDate.parse('2026-11-26');
 const RUN_ID = 'run-1';
 
@@ -49,8 +57,10 @@ class InMemoryDigests extends DailyDigestRepositoryPort {
         if (current === null) return Promise.resolve(null);
         const free = current.status === 'pending' || current.isReservationStale(staleBefore);
         if (!free) return Promise.resolve(null);
-        current.reserve(now, staleBefore);
-        return Promise.resolve(current);
+        const copy = current.clone();
+        copy.reserve(now, staleBefore);
+        this.digest = copy.clone();
+        return Promise.resolve(copy);
     }
 
     async find(): Promise<DailyDigest | null> {
@@ -62,7 +72,7 @@ class InMemoryDigests extends DailyDigestRepositoryPort {
             this.saveFailures -= 1;
             return Promise.reject(new Error('connection reset'));
         }
-        this.digest = digest;
+        this.digest = digest.clone();
         this.saved.push(digest.status);
         return Promise.resolve();
     }
@@ -163,6 +173,7 @@ function settings(over: Partial<SiteMonitorDigestSettings> = {}): SiteMonitorDig
 }
 
 function setup(over: Partial<SiteMonitorDigestSettings> = {}): SetupResult {
+    const clock = new MutableClock();
     const digests = new InMemoryDigests();
     const messenger = new FakeMessenger();
     const query = new FakeQuery();
@@ -172,10 +183,10 @@ function setup(over: Partial<SiteMonitorDigestSettings> = {}): SetupResult {
         query,
         messenger,
         settings(over),
-        new FixedClock(),
+        clock,
         logger as unknown as PinoLogger,
     );
-    return { digests, messenger, query, logger, useCase };
+    return { digests, messenger, query, logger, clock, useCase };
 }
 
 interface SetupResult {
@@ -183,6 +194,7 @@ interface SetupResult {
     messenger: FakeMessenger;
     query: FakeQuery;
     logger: { setContext: Mock; warn: Mock; error: Mock; info: Mock };
+    clock: MutableClock;
     useCase: SendDailyDigestUseCase;
 }
 
@@ -281,7 +293,7 @@ describe('SendDailyDigestUseCase', () => {
     });
 
     it('fails permanently and never sends a second message when sent cannot be saved', async () => {
-        const { digests, messenger, logger, useCase } = setup();
+        const { digests, messenger, logger, clock, useCase } = setup();
         digests.saveFailsOnStatus = 'sent';
         await expect(useCase.execute(command)).rejects.toBeInstanceOf(PermanentDeliveryError);
         expect(messenger.sent).toHaveLength(1);
@@ -289,11 +301,28 @@ describe('SendDailyDigestUseCase', () => {
             expect.objectContaining({ date: '2026-11-26', messageId: '777' }),
             expect.any(String),
         );
+        expect(digests.digest?.status).toBe('failed');
+        expect(digests.digest?.failureReason).toBe('sent_not_recorded: messageId=777');
+        expect(digests.digest?.telegramMessageId).toBe(777n);
         // Повторная доставка того же события после истечения резерва.
-        await expect(
-            useCase.execute(command).catch((error: unknown) => error),
-        ).resolves.not.toBeInstanceOf(RetryLaterDeliveryError);
+        clock.offsetMs = 10 * 120_000;
+        await expect(useCase.execute(command)).resolves.toEqual({ outcome: 'already_handled' });
         expect(messenger.sent).toHaveLength(1);
+    });
+
+    it('logs and leaves the row sending when even the fallback record cannot be saved', async () => {
+        const { digests, messenger, logger, useCase } = setup();
+        const original = digests.save.bind(digests);
+        digests.save = async (digest: DailyDigest) => {
+            if (digest.status === 'sent' || digest.status === 'failed') {
+                return Promise.reject(new Error('db down'));
+            }
+            return original(digest);
+        };
+        await expect(useCase.execute(command)).rejects.toBeInstanceOf(PermanentDeliveryError);
+        expect(messenger.sent).toHaveLength(1);
+        expect(digests.digest?.status).toBe('sending');
+        expect(logger.error).toHaveBeenCalledTimes(2);
     });
 
     it('keeps errors before sending retryable', async () => {

@@ -27,6 +27,13 @@ const DEFAULT_RETRY_AFTER_MS = 30_000;
 const TOP_CARDS = 3;
 /** Попытки сохранить `sent` после успешной отправки. */
 const SAVE_AFTER_SEND_ATTEMPTS = 3;
+/** Базовая пауза между попытками сохранения (растёт линейно). */
+const SAVE_BACKOFF_MS = 100;
+
+const sleep = (ms: number): Promise<void> =>
+    new Promise((resolve) => {
+        setTimeout(resolve, ms);
+    });
 
 @Injectable()
 export class SendDailyDigestUseCase {
@@ -155,13 +162,19 @@ export class SendDailyDigestUseCase {
             return this.failPermanently(digest, `permanent: ${text}`, cause);
         }
         // Сообщение уже ушло: повторно его слать нельзя ни при каких ошибках сохранения.
-        digest.markSent(this.clock.now(), sent.messageId);
-        await this.saveAfterSend(digest, sent.messageId);
+        const now = this.clock.now();
+        const fallback = digest.clone();
+        digest.markSent(now, sent.messageId);
+        await this.saveAfterSend(digest, fallback, sent.messageId);
         return { outcome: 'sent' };
     }
 
     /** Повторяет сохранение `sent`; если не вышло — постоянная ошибка, чтобы outbox не слал снова. */
-    private async saveAfterSend(digest: DailyDigest, messageId: bigint): Promise<void> {
+    private async saveAfterSend(
+        digest: DailyDigest,
+        fallback: DailyDigest,
+        messageId: bigint,
+    ): Promise<void> {
         let lastError: unknown;
         for (let attempt = 1; attempt <= SAVE_AFTER_SEND_ATTEMPTS; attempt += 1) {
             try {
@@ -169,6 +182,9 @@ export class SendDailyDigestUseCase {
                 return;
             } catch (error) {
                 lastError = error;
+                if (attempt < SAVE_AFTER_SEND_ATTEMPTS) {
+                    await sleep(SAVE_BACKOFF_MS * attempt);
+                }
             }
         }
         const date = digest.date.value;
@@ -177,21 +193,15 @@ export class SendDailyDigestUseCase {
             { date, messageId: messageId.toString(), err: lastError },
             'Site monitor digest was sent but its status could not be saved',
         );
-        // Лучшее усилие: закрыть сводку, чтобы после истечения резерва её не отправили снова.
+        // Лучшее усилие: закрыть сводку доменным переходом, чтобы после истечения резерва её не слали снова.
         try {
-            await this.digests.save(
-                DailyDigest.restore({
-                    date: digest.date,
-                    runId: digest.runId,
-                    status: 'failed',
-                    reservedAt: digest.reservedAt,
-                    sentAt: digest.sentAt,
-                    telegramMessageId: messageId,
-                    failureReason: reason,
-                }),
+            fallback.markSentUnrecorded(digest.sentAt ?? this.clock.now(), messageId);
+            await this.digests.save(fallback);
+        } catch (error) {
+            this.logger.error(
+                { date, messageId: messageId.toString(), err: error },
+                'Site monitor digest fallback record failed; row stays sending and may be re-sent after the reservation expires',
             );
-        } catch {
-            // Хранилище недоступно: остаётся запись в логе с датой и messageId.
         }
         throw new PermanentDeliveryError(
             reason,

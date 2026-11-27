@@ -106,6 +106,22 @@ export class DailyDigest {
         this.props.telegramMessageId = telegramMessageId;
     }
 
+    /**
+     * Сообщение ушло, но `sent` сохранить не удалось: sending -> failed с отметкой отправки,
+     * чтобы протухший резерв не привёл ко второй отправке.
+     */
+    markSentUnrecorded(now: Date, telegramMessageId: bigint): void {
+        this.move('failed', 'be marked sent-unrecorded');
+        this.props.sentAt = now;
+        this.props.telegramMessageId = telegramMessageId;
+        this.props.failureReason = `sent_not_recorded: messageId=${telegramMessageId.toString()}`;
+    }
+
+    /** Независимая копия агрегата (для запасного сохранения). */
+    clone(): DailyDigest {
+        return new DailyDigest({ ...this.props });
+    }
+
     /** Временный сбой: sending -> pending. */
     releaseForRetry(): void {
         this.move('pending', 'be released for retry');

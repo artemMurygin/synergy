@@ -51,6 +51,23 @@ describe('DailyDigest', () => {
         expect(digest.failureReason).toBe('not_configured');
     });
 
+    it('sending -> failed with sent mark via markSentUnrecorded; not from sent or pending', () => {
+        const digest = pending();
+        digest.reserve(NOW, new Date(NOW.getTime() - 120_000));
+        const copy = digest.clone();
+        digest.markSent(NOW, 9n);
+        expect(() => {
+            digest.markSentUnrecorded(NOW, 9n);
+        }).toThrow(InvalidDigestTransitionError);
+        expect(() => {
+            pending().markSentUnrecorded(NOW, 9n);
+        }).toThrow(InvalidDigestTransitionError);
+        copy.markSentUnrecorded(NOW, 9n);
+        expect(copy.status).toBe('failed');
+        expect(copy.telegramMessageId).toBe(9n);
+        expect(copy.failureReason).toBe('sent_not_recorded: messageId=9');
+    });
+
     it('does not send, fail or skip from the wrong state', () => {
         expect(() => {
             pending().markSent(NOW, 1n);
