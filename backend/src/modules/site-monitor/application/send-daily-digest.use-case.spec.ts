@@ -36,6 +36,9 @@ class InMemoryDigests extends DailyDigestRepositoryPort {
 
     saveFailsOnStatus: string | null = null;
 
+    /** Сколько первых сохранений статуса `saveFailsOnStatus` упадёт; Infinity — всегда. */
+    saveFailures = Infinity;
+
     async createIfAbsent(date: ReportDate, runId: string): Promise<void> {
         this.digest ??= DailyDigest.createPending(date, runId);
         return Promise.resolve();
@@ -55,7 +58,8 @@ class InMemoryDigests extends DailyDigestRepositoryPort {
     }
 
     async save(digest: DailyDigest): Promise<void> {
-        if (this.saveFailsOnStatus === digest.status) {
+        if (this.saveFailsOnStatus === digest.status && this.saveFailures > 0) {
+            this.saveFailures -= 1;
             return Promise.reject(new Error('connection reset'));
         }
         this.digest = digest;
@@ -266,13 +270,39 @@ describe('SendDailyDigestUseCase', () => {
         expect(logger.error).toHaveBeenCalled();
     });
 
-    it('keeps the original database error when saving after a successful send fails', async () => {
+    it('retries saving sent with the same message id and sends only one message', async () => {
         const { digests, messenger, useCase } = setup();
         digests.saveFailsOnStatus = 'sent';
+        digests.saveFailures = 1;
+        await expect(useCase.execute(command)).resolves.toEqual({ outcome: 'sent' });
+        expect(messenger.sent).toHaveLength(1);
+        expect(digests.digest?.status).toBe('sent');
+        expect(digests.digest?.telegramMessageId).toBe(777n);
+    });
+
+    it('fails permanently and never sends a second message when sent cannot be saved', async () => {
+        const { digests, messenger, logger, useCase } = setup();
+        digests.saveFailsOnStatus = 'sent';
+        await expect(useCase.execute(command)).rejects.toBeInstanceOf(PermanentDeliveryError);
+        expect(messenger.sent).toHaveLength(1);
+        expect(logger.error).toHaveBeenCalledWith(
+            expect.objectContaining({ date: '2026-11-26', messageId: '777' }),
+            expect.any(String),
+        );
+        // Повторная доставка того же события после истечения резерва.
+        await expect(
+            useCase.execute(command).catch((error: unknown) => error),
+        ).resolves.not.toBeInstanceOf(RetryLaterDeliveryError);
+        expect(messenger.sent).toHaveLength(1);
+    });
+
+    it('keeps errors before sending retryable', async () => {
+        const { digests, messenger, useCase } = setup();
+        digests.reserve = () => Promise.reject(new Error('connection reset'));
         const result = useCase.execute(command);
         await expect(result).rejects.toThrow('connection reset');
         await expect(result).rejects.not.toBeInstanceOf(PermanentDeliveryError);
-        expect(messenger.sent).toHaveLength(1);
+        expect(messenger.sent).toHaveLength(0);
     });
 
     it.each([

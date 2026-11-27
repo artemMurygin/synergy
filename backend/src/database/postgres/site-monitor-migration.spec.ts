@@ -1,6 +1,4 @@
 import { randomUUID } from 'node:crypto';
-import { readFile } from 'node:fs/promises';
-import { join } from 'node:path';
 import { Client } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { migrate } from './migrator';
@@ -140,26 +138,13 @@ describe.skipIf(adminUrl === undefined)('057_site_monitor migration', () => {
         ]);
     });
 
-    it('058 adds the block title column and can be applied again safely', async () => {
-        const columns = async (): Promise<Record<string, unknown>[]> =>
-            query(
-                `SELECT column_name FROM information_schema.columns
-                 WHERE table_name = 'site_monitor_card_blocks' AND column_name = 'title'`,
-            );
-        expect(await columns()).toHaveLength(1);
-        const sql = await readFile(
-            join(
-                __dirname,
-                '..',
-                '..',
-                '..',
-                'db',
-                'migrations',
-                '058_site_monitor_block_title.sql',
-            ),
-            'utf8',
+    it('has the block title column NOT NULL with an empty default (in 057)', async () => {
+        const rows = await query(
+            `SELECT is_nullable, column_default FROM information_schema.columns
+             WHERE table_name = 'site_monitor_card_blocks' AND column_name = 'title'`,
         );
-        await client.query(sql);
-        expect(await columns()).toHaveLength(1);
+        expect(rows).toHaveLength(1);
+        expect(rows[0].is_nullable).toBe('NO');
+        expect(rows[0].column_default).toBe("''::text");
     });
 });

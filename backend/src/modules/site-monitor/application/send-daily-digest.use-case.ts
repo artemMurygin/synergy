@@ -11,7 +11,7 @@ import {
     GroupChatTransientError,
     GroupChatUnavailableError,
 } from '../../telegram/contracts/group-chat-messenger';
-import type { DailyDigest } from '../domain/daily-digest';
+import { DailyDigest } from '../domain/daily-digest';
 import { formatDigest } from '../domain/format-digest';
 import { Clock } from '../domain/ports/clock.port';
 import { DailyDigestRepositoryPort } from '../domain/ports/daily-digest-repository.port';
@@ -25,6 +25,8 @@ export type SendDailyDigestOutcome = 'sent' | 'already_handled' | 'skipped' | 'f
 /** Пауза перед повтором, если Telegram не назвал `retry_after`. */
 const DEFAULT_RETRY_AFTER_MS = 30_000;
 const TOP_CARDS = 3;
+/** Попытки сохранить `sent` после успешной отправки. */
+const SAVE_AFTER_SEND_ATTEMPTS = 3;
 
 @Injectable()
 export class SendDailyDigestUseCase {
@@ -152,10 +154,49 @@ export class SendDailyDigestUseCase {
             const text = cause?.message ?? 'unknown error';
             return this.failPermanently(digest, `permanent: ${text}`, cause);
         }
-        // Сообщение уже ушло: ошибка сохранения не делает сбой постоянным и не должна вести к fail().
+        // Сообщение уже ушло: повторно его слать нельзя ни при каких ошибках сохранения.
         digest.markSent(this.clock.now(), sent.messageId);
-        await this.digests.save(digest);
+        await this.saveAfterSend(digest, sent.messageId);
         return { outcome: 'sent' };
+    }
+
+    /** Повторяет сохранение `sent`; если не вышло — постоянная ошибка, чтобы outbox не слал снова. */
+    private async saveAfterSend(digest: DailyDigest, messageId: bigint): Promise<void> {
+        let lastError: unknown;
+        for (let attempt = 1; attempt <= SAVE_AFTER_SEND_ATTEMPTS; attempt += 1) {
+            try {
+                await this.digests.save(digest);
+                return;
+            } catch (error) {
+                lastError = error;
+            }
+        }
+        const date = digest.date.value;
+        const reason = `sent_not_recorded: messageId=${messageId.toString()}`;
+        this.logger.error(
+            { date, messageId: messageId.toString(), err: lastError },
+            'Site monitor digest was sent but its status could not be saved',
+        );
+        // Лучшее усилие: закрыть сводку, чтобы после истечения резерва её не отправили снова.
+        try {
+            await this.digests.save(
+                DailyDigest.restore({
+                    date: digest.date,
+                    runId: digest.runId,
+                    status: 'failed',
+                    reservedAt: digest.reservedAt,
+                    sentAt: digest.sentAt,
+                    telegramMessageId: messageId,
+                    failureReason: reason,
+                }),
+            );
+        } catch {
+            // Хранилище недоступно: остаётся запись в логе с датой и messageId.
+        }
+        throw new PermanentDeliveryError(
+            reason,
+            lastError instanceof Error ? lastError : undefined,
+        );
     }
 
     private async failPermanently(
