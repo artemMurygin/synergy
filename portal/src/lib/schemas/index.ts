@@ -180,7 +180,8 @@ export const permissionSchema = z.enum([
   'tasks.delete',
   'tasks.create',
   'transcripts.read',
-  'transcripts.update'
+  'transcripts.update',
+  'site_monitor.read'
 ])
 export type Permission = z.infer<typeof permissionSchema>
 

@@ -1,3 +1,5 @@
+import type { Permission } from "@/features/auth";
+
 /** Key of a nav icon; the shell maps it to a glyph, so the model stays free of JSX. */
 export type NavIconName =
   | "lightbulb"
@@ -11,7 +13,8 @@ export type NavIconName =
   | "archive"
   | "users"
   | "building-2"
-  | "shield-check";
+  | "shield-check"
+  | "scan-search";
 
 export interface NavItem {
   to: string;
@@ -22,7 +25,7 @@ export interface NavItem {
 }
 
 export interface NavGroup {
-  key: "main" | "developer" | "admin";
+  key: "main" | "monitoring" | "developer" | "admin";
   /** Visible caption of the group; the common group has none. */
   caption: string | null;
   ariaLabel: string;
@@ -40,6 +43,13 @@ const MAIN: NavGroup = {
     { to: "/roadmap", label: "Роадмап", icon: "map" },
     { to: "/bugs", label: "Поддержка", icon: "life-buoy", excludePath: "/bugs/queue" },
   ],
+};
+
+const MONITORING: NavGroup = {
+  key: "monitoring",
+  caption: "Сайт",
+  ariaLabel: "Сайт",
+  items: [{ to: "/site-monitor", label: "Монитор сайта", icon: "scan-search" }],
 };
 
 const DEVELOPER: NavGroup = {
@@ -65,9 +75,11 @@ const ADMIN: NavGroup = {
   ],
 };
 
-export function visibleGroups(roles: readonly string[]): NavGroup[] {
+/** The groups of the user: «Сайт» by the permission, the rest by roles. */
+export function visibleGroups(roles: readonly string[], can: (permission: Permission) => boolean): NavGroup[] {
   return [
     MAIN,
+    ...(can("site_monitor.read") ? [MONITORING] : []),
     ...(roles.includes("developer") ? [DEVELOPER] : []),
     ...(roles.includes("admin") ? [ADMIN] : []),
   ];

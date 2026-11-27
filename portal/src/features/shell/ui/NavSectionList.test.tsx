@@ -13,7 +13,7 @@ function setup(opts: { variant?: Variant; roles?: string[]; queueCount?: number;
   const { variant = "expanded", roles = ["developer", "admin"], queueCount = 0, employeesCount = 0, path = "/requests", onNavigate } = opts;
   return render(
     <MemoryRouter initialEntries={[path]}>
-      <NavSectionList groups={visibleGroups(roles)} variant={variant} counts={{ "/queue": queueCount, "/admin/employees": employeesCount }} onNavigate={onNavigate} />
+      <NavSectionList groups={visibleGroups(roles, () => false)} variant={variant} counts={{ "/queue": queueCount, "/admin/employees": employeesCount }} onNavigate={onNavigate} />
     </MemoryRouter>,
   );
 }
