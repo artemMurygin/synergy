@@ -90,3 +90,17 @@ describe('site-monitor.labels formats', () => {
     expect(pagesLabel(1000).replace(/\s/g, ' ')).toBe('1 000 страниц')
   })
 })
+
+describe('card labels', () => {
+  it('builds card texts', async () => {
+    const l = await import('./site-monitor.labels')
+    expect(l.expandLabel(2)).toBe('Что изменилось · 2 изменения')
+    expect(l.summarySourceLabel('template')).toBe('описание: шаблон')
+    expect(l.summarySourceLabel('none')).toBe('описание: нет')
+    expect(l.shotsCountLabel(0)).toBe('снимков нет')
+    expect(l.shotsCountLabel(1)).toBe('снимок: 1 блок')
+    expect(l.shotsCountLabel(3)).toBe('снимок: 3 блока')
+    expect(l.shownCardsLabel(5, 12)).toBe('Показано 5 из 12 карточек')
+    expect(l.showMoreCardsLabel(50)).toBe('Показать ещё 50 карточек')
+  })
+})

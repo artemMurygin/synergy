@@ -1,0 +1,167 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import type { ReactNode } from 'react'
+import { MemoryRouter, useLocation } from 'react-router'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import * as api from '../model/site-monitor.api'
+import { cardListItemFixture, cardsPageFixture, reportOverviewFixture } from '../model/site-monitor.fixtures'
+import { ChangeCardItem } from './ChangeCardItem'
+import { ChangedTab } from './ChangedTab'
+
+vi.mock('../model/site-monitor.api')
+
+const overview = reportOverviewFixture()
+const items = (from: number, count: number) =>
+  Array.from({ length: count }, (_, i) => cardListItemFixture({ id: `c${String(from + i)}`, title: `Карточка ${String(from + i)}` }))
+
+const slots = {
+  details: (cardId: string) => <div data-testid="details">детали {cardId}</div>,
+  state: ({ kind, onReset }: { kind: 'empty' | 'filtered'; onReset: () => void }) => (
+    <div data-testid="state" data-kind={kind}>
+      <button onClick={onReset}>reset-from-state</button>
+    </div>
+  )
+}
+
+function Loc() {
+  const l = useLocation()
+  return <output data-testid="loc">{l.pathname + l.search}</output>
+}
+
+function mount(entry = '/site-monitor/2026-11-26') {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  const wrapper = ({ children }: { children: ReactNode }) => (
+    <QueryClientProvider client={client}>
+      <MemoryRouter initialEntries={[entry]}>
+        {children}
+        <Loc />
+      </MemoryRouter>
+    </QueryClientProvider>
+  )
+  return render(<ChangedTab date="2026-11-26" overview={overview} slots={slots} />, { wrapper })
+}
+
+beforeEach(() => vi.resetAllMocks())
+afterEach(cleanup)
+
+const loc = () => screen.getByTestId('loc').textContent ?? ''
+
+describe('ChangedTab: list', () => {
+  it('renders the first portion with counters', async () => {
+    vi.mocked(api.getCards).mockResolvedValue(cardsPageFixture({ items: items(1, 3), total: 3, totalAll: 5 }))
+    mount()
+    expect(await screen.findByText('Карточка 1')).toBeTruthy()
+    expect(screen.getByText('Показано 3 из 5 карточек')).toBeTruthy()
+    expect(api.getCards).toHaveBeenCalledWith('2026-11-26', expect.objectContaining({ page: 1, pageSize: 50 }))
+    expect(screen.queryByRole('button', { name: /Показать ещё/ })).toBeNull()
+  })
+
+  it('loads the next portion by "Показать ещё N карточек"', async () => {
+    vi.mocked(api.getCards)
+      .mockResolvedValueOnce(cardsPageFixture({ items: items(1, 50), total: 120, totalAll: 120, page: 1 }))
+      .mockResolvedValueOnce(cardsPageFixture({ items: items(51, 50), total: 120, totalAll: 120, page: 2 }))
+    mount()
+    await screen.findByText('Карточка 1')
+    const more = screen.getByRole('button', { name: 'Показать ещё 50 карточек' })
+    await userEvent.click(more)
+    expect(await screen.findByText('Карточка 51')).toBeTruthy()
+    expect(api.getCards).toHaveBeenLastCalledWith('2026-11-26', expect.objectContaining({ page: 2 }))
+    expect(screen.getByRole('button', { name: 'Показать ещё 20 карточек' })).toBeTruthy()
+  })
+
+  it('a filter change starts again from the first portion', async () => {
+    vi.mocked(api.getCards).mockResolvedValue(cardsPageFixture({ items: items(1, 50), total: 120, totalAll: 120 }))
+    mount()
+    await screen.findByText('Карточка 1')
+    await userEvent.click(screen.getByRole('button', { name: /техническое/ }))
+    await waitFor(() => expect(api.getCards).toHaveBeenCalledTimes(2))
+    expect(api.getCards).toHaveBeenLastCalledWith(
+      '2026-11-26',
+      expect.objectContaining({ page: 1, tags: ['новый контент', 'удалён контент', 'изменён текст', 'исправление ссылок'] })
+    )
+    expect(loc()).toContain('tags=')
+  })
+})
+
+describe('ChangedTab: open card', () => {
+  it('expanding writes card to the address and shows the details slot', async () => {
+    vi.mocked(api.getCards).mockResolvedValue(cardsPageFixture({ items: items(1, 2), total: 2, totalAll: 2 }))
+    mount()
+    await screen.findByText('Карточка 2')
+    await userEvent.click(screen.getAllByRole('button', { name: /Что изменилось/ })[1]!)
+    expect(loc()).toContain('card=c2')
+    expect(screen.getByTestId('details').textContent).toBe('детали c2')
+  })
+
+  it('opens the card named in the address and collapses it', async () => {
+    vi.mocked(api.getCards).mockResolvedValue(cardsPageFixture({ items: items(1, 2), total: 2, totalAll: 2 }))
+    mount('/site-monitor/2026-11-26?card=c1')
+    expect(await screen.findByTestId('details')).toBeTruthy()
+    await userEvent.click(screen.getByRole('button', { name: 'Свернуть' }))
+    expect(screen.queryByTestId('details')).toBeNull()
+    expect(loc()).not.toContain('card=')
+  })
+})
+
+describe('ChangedTab: empty states', () => {
+  it('no cards and no filters -> empty', async () => {
+    vi.mocked(api.getCards).mockResolvedValue(cardsPageFixture({ items: [], total: 0, totalAll: 0 }))
+    mount()
+    expect((await screen.findByTestId('state')).getAttribute('data-kind')).toBe('empty')
+  })
+
+  it('no cards with filters -> filtered, reset clears the address', async () => {
+    vi.mocked(api.getCards).mockResolvedValue(cardsPageFixture({ items: [], total: 0, totalAll: 9 }))
+    mount('/site-monitor/2026-11-26?substantive=1&section=/about')
+    const state = await screen.findByTestId('state')
+    expect(state.getAttribute('data-kind')).toBe('filtered')
+    await userEvent.click(within(state).getByRole('button'))
+    expect(loc()).toBe('/site-monitor/2026-11-26')
+  })
+})
+
+describe('ChangeCardItem', () => {
+  const base = { expanded: false, onToggle: () => undefined, slots: { details: <div data-testid="d" /> } }
+
+  it('shows title, tag, pages count, first url, section, summary and flags', () => {
+    render(
+      <ChangeCardItem
+        {...base}
+        item={cardListItemFixture({ title: 'Цены', pagesCount: 8, url: 'https://synergy.ru/a/', section: '/a', summary: 'Цена выросла', changesCount: 2, shotsCount: 1 })}
+      />
+    )
+    expect(screen.getByText('Цены')).toBeTruthy()
+    expect(screen.getByText('изменён текст')).toBeTruthy()
+    expect(screen.getByText('8 страниц')).toBeTruthy()
+    expect(screen.getByText('https://synergy.ru/a/')).toBeTruthy()
+    expect(screen.getByText('раздел /a')).toBeTruthy()
+    expect(screen.getByText('Цена выросла')).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Что изменилось · 2 изменения' }).getAttribute('aria-expanded')).toBe('false')
+    expect(screen.getByText('описание: модель')).toBeTruthy()
+    expect(screen.getByText('снимок: 1 блок')).toBeTruthy()
+  })
+
+  it('summarySource none shows the placeholder and "снимков нет"', () => {
+    render(<ChangeCardItem {...base} item={cardListItemFixture({ summary: '', summarySource: 'none', shotsCount: 0 })} />)
+    expect(screen.getByText('Описание не сформировано')).toBeTruthy()
+    expect(screen.getByText('описание: нет')).toBeTruthy()
+    expect(screen.getByText('снимков нет')).toBeTruthy()
+  })
+
+  it('template source flag', () => {
+    render(<ChangeCardItem {...base} item={cardListItemFixture({ summarySource: 'template' })} />)
+    expect(screen.getByText('описание: шаблон')).toBeTruthy()
+  })
+
+  it('details slot only when expanded; toggle calls onToggle', async () => {
+    const onToggle = vi.fn()
+    const { rerender } = render(<ChangeCardItem {...base} onToggle={onToggle} item={cardListItemFixture()} />)
+    expect(screen.queryByTestId('d')).toBeNull()
+    await userEvent.click(screen.getByRole('button', { name: /Что изменилось/ }))
+    expect(onToggle).toHaveBeenCalledTimes(1)
+    rerender(<ChangeCardItem {...base} expanded onToggle={onToggle} item={cardListItemFixture()} />)
+    expect(screen.getByTestId('d')).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Свернуть' }).getAttribute('aria-expanded')).toBe('true')
+  })
+})

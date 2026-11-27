@@ -1,0 +1,90 @@
+import { useInfiniteQuery } from '@tanstack/react-query'
+import { useCallback, useMemo, type ReactNode } from 'react'
+import { Button } from '@/components/ui/button'
+import { cardsInfiniteQuery, CARDS_PAGE_SIZE } from '../model/site-monitor.queries'
+import { showMoreCardsLabel } from '../model/site-monitor.labels'
+import type { ReportOverview } from '../model/site-monitor.schema'
+import { useReportParams } from '../model/use-report-params'
+import { ChangeCardItem } from './ChangeCardItem'
+import { ChangeFilters, hasActiveFilters, type ChangeFiltersPatch } from './ChangeFilters'
+
+export interface ChangedTabStateProps {
+  kind: 'empty' | 'filtered'
+  date: string
+  onReset: () => void
+}
+
+interface ChangedTabProps {
+  date: string
+  overview: ReportOverview
+  slots: {
+    /** the expanded part of a card (ChangeCardDetails) */
+    details: (cardId: string) => ReactNode
+    /** the empty list (ReportState) */
+    state: (props: ChangedTabStateProps) => ReactNode
+  }
+}
+
+/** The "Изменённые" tab: filters, portions of 50 cards, the open card kept in the address. */
+export function ChangedTab({ date, overview, slots }: ChangedTabProps) {
+  const { params, setParams, resetFilters } = useReportParams()
+  const filters = useMemo(
+    () => ({ tags: params.tags, substantive: params.substantive, section: params.section ?? undefined, q: params.q }),
+    [params.tags, params.substantive, params.section, params.q]
+  )
+  const query = useInfiniteQuery(cardsInfiniteQuery(date, filters))
+  const onChange = useCallback((patch: ChangeFiltersPatch) => setParams(patch), [setParams])
+
+  const pages = query.data?.pages ?? []
+  const cards = pages.flatMap((page) => page.items)
+  const last = pages[pages.length - 1]
+  const total = last?.total ?? 0
+  const totalAll = last?.totalAll ?? overview.tabs.changed.cards
+  const remaining = Math.max(0, total - cards.length)
+  const filtered = hasActiveFilters(params)
+
+  return (
+    <div className="flex flex-col gap-5">
+      <ChangeFilters
+        tags={overview.tags}
+        sections={overview.sections}
+        params={params}
+        shown={total}
+        total={totalAll}
+        onChange={onChange}
+        onReset={resetFilters}
+      />
+      {query.isPending ? (
+        <p role="status" className="text-sm text-ink-60">
+          Загрузка…
+        </p>
+      ) : cards.length === 0 ? (
+        slots.state({ kind: filtered ? 'filtered' : 'empty', date, onReset: resetFilters })
+      ) : (
+        <>
+          <div className="flex flex-col gap-3">
+            {cards.map((item) => {
+              const expanded = params.card === item.id
+              return (
+                <ChangeCardItem
+                  key={item.id}
+                  item={item}
+                  expanded={expanded}
+                  onToggle={() => setParams({ card: expanded ? null : item.id })}
+                  slots={{ details: slots.details(item.id) }}
+                />
+              )
+            })}
+          </div>
+          {query.hasNextPage && (
+            <div className="flex justify-center py-1">
+              <Button variant="outline" disabled={query.isFetchingNextPage} onClick={() => void query.fetchNextPage()}>
+                {showMoreCardsLabel(Math.min(CARDS_PAGE_SIZE, remaining))}
+              </Button>
+            </div>
+          )}
+        </>
+      )}
+    </div>
+  )
+}

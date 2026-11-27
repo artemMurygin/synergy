@@ -79,3 +79,58 @@ function counted(count: number, forms: readonly [string, string, string]): strin
 export const changesLabel = (count: number): string => counted(count, ['изменение', 'изменения', 'изменений'])
 export const pagesLabel = (count: number): string => counted(count, ['страница', 'страницы', 'страниц'])
 export const cardsLabel = (count: number): string => counted(count, ['карточка', 'карточки', 'карточек'])
+
+export const blocksLabel = (count: number): string => counted(count, ['блок', 'блока', 'блоков'])
+
+export const NO_SUMMARY_LABEL = 'Описание не сформировано'
+export const COLLAPSE_LABEL = 'Свернуть'
+
+export const expandLabel = (changes: number): string => `Что изменилось · ${changesLabel(changes)}`
+
+const SUMMARY_SOURCES: Record<string, string> = { model: 'модель', template: 'шаблон', none: 'нет' }
+export const summarySourceLabel = (source: string): string => `описание: ${SUMMARY_SOURCES[source] ?? source}`
+
+export const shotsCountLabel = (count: number): string => (count > 0 ? `снимок: ${blocksLabel(count)}` : 'снимков нет')
+
+/** «Показано 246 из 309 карточек» */
+export const shownCardsLabel = (shown: number, all: number): string =>
+  `Показано ${formatNumber(shown)} из ${cardsLabel(all)}`
+
+export const showMoreCardsLabel = (count: number): string => `Показать ещё ${cardsLabel(count)}`
+
+/** «24 ноября» from a `YYYY-MM-DD` date, without the year. */
+export function formatReportDayMonth(date: string): string {
+  return formatReportDate(date).replace(/\s+\d{4}$/, '')
+}
+
+export const pagesCheckedLabel = (count: number): string =>
+  `${formatNumber(count)} ${pluralRu(count, ['страница проверена', 'страницы проверено', 'страниц проверено'])}`
+
+export const linesLabel = (count: number): string => counted(count, ['строка', 'строки', 'строк'])
+export const linksLabel = (count: number): string => counted(count, ['ссылка', 'ссылки', 'ссылок'])
+export const imagesLabel = (count: number): string => counted(count, ['изображение', 'изображения', 'изображений'])
+
+export const BLOCK_KIND_LABELS = { changed: 'изменён', added: 'добавлен', removed: 'удалён' } as const
+
+/** «Показать остальное: ещё 18 строк» */
+export const showRestLabel = (count: number): string => `Показать остальное: ещё ${linesLabel(count)}`
+export const hideRestLabel = 'Свернуть'
+
+export const CARD_NOT_FOUND_LABEL = 'Карточка не найдена'
+export const CARD_ERROR_LABEL = 'Не удалось загрузить карточку'
+export const CARD_LOADING_LABEL = 'Загрузка карточки…'
+
+export const SECTION_TITLES = {
+  pages: 'СТРАНИЦЫ КАРТОЧКИ',
+  meta: 'МЕТА-ТЕГИ СТРАНИЦЫ',
+  blocks: 'ИЗМЕНЁННЫЕ БЛОКИ',
+  outside: 'ИЗМЕНЕНИЯ ВНЕ БЛОКОВ',
+  links: 'ССЫЛКИ',
+  shots: 'СНИМКИ БЛОКА'
+} as const
+
+export const META_COLUMNS = { field: 'ПОЛЕ', old: 'БЫЛО', new: 'СТАЛО' } as const
+export const SHOT_CAPTIONS = { old: 'Было', new: 'Стало' } as const
+export const SHOTS_HINT = 'Снимок открывается в полном размере по клику.'
+export const LINK_REMOVED_PREFIX = 'Ссылка убрана: '
+export const LINK_ADDED_PREFIX = 'Ссылка добавлена: '
