@@ -10,7 +10,9 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { RequestContextMiddleware } from '../../shared/context/request-context.middleware';
 import { HttpExceptionFilter } from '../../shared/http/http-exception.filter';
 import { OutboxModule } from '../../shared/outbox/outbox.module';
+import { PORTAL_AGENT_CAPABILITY } from '../../shared/agent-capability';
 import { AuthModule } from '../auth/auth.module';
+import { ACCESS_SCOPE_RESOLVER } from '../auth/auth.tokens';
 import { AccessTokenService } from '../auth/domain/ports/access-token-service.port';
 import type { Role } from '../auth/domain/role';
 import { JwtAccessTokenService } from '../auth/infrastructure/jwt-access-token.service';
@@ -38,8 +40,9 @@ const tokens = new JwtAccessTokenService({
         { provide: AccessTokenService, useValue: tokens },
         { provide: APP_GUARD, useClass: JwtAuthGuard },
         { provide: APP_GUARD, useClass: RolesGuard },
+        { provide: ACCESS_SCOPE_RESOLVER, useValue: { effective: () => ({ systemRoles: [] }) } },
     ],
-    exports: [AccessTokenService],
+    exports: [AccessTokenService, ACCESS_SCOPE_RESOLVER],
 })
 class AuthStubModule {}
 
@@ -223,6 +226,8 @@ describe.skipIf(adminUrl === undefined)('portal notifications (modules wired end
             .useModule(AuthStubModule)
             .overrideModule(FilesModule)
             .useModule(NoFilesModule)
+            .overrideProvider(PORTAL_AGENT_CAPABILITY)
+            .useValue({})
             .overrideProvider(RequestAttachmentFilesPort)
             .useValue(noAttachmentFiles)
             .compile();

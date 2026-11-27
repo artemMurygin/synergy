@@ -52,6 +52,7 @@ import { SkillRepository } from './domain/ports/skill-repository.port';
 import { FilesModule } from '../files/files.module';
 import { RequestAttachmentFilesPort } from './domain/ports/request-attachment-files.port';
 import { PortalModule } from './portal.module';
+import { SeedPortalCatalogUseCase } from './application/seed-portal-catalog.use-case';
 
 const ANNA = '0b9a7c2e-1d3f-4a5b-8c6d-7e8f90a1b2c3';
 const STRANGER = '9c3e7d2b-1a4f-4b6c-8d5e-0f1a2b3c4d5e';
@@ -608,6 +609,87 @@ describe('portal flow (PortalModule wired end to end)', () => {
             const queue = await json('GET', '/portal/queue', dev());
             expect(queue.body.items.map((i) => i.id)).toContain(second.body.id);
             expect((await setStatus('launched')).status).toBe(409);
+        });
+    });
+    describe('catalog management through the API', () => {
+        const admin = (): Record<string, string> => bearer(DEV, ['admin']);
+        const dev = (): Record<string, string> => bearer(DEV, ['developer']);
+        interface CatalogTree {
+            products: {
+                name: string;
+                agents: { id: string; name: string; skills: { id: string; name: string }[] }[];
+            }[];
+        }
+        const tree = async (): Promise<CatalogTree> =>
+            (await (
+                await fetch(`${base}/portal/catalog`, { headers: bearer(STRANGER) })
+            ).json()) as CatalogTree;
+
+        it('lets an admin and a developer build the catalog, which an employee then sees', async () => {
+            const product = await json('POST', '/portal/products', admin(), { name: 'Закупки 2' });
+            expect(product.status).toBe(201);
+            const second = await json('POST', '/portal/products', admin(), { name: 'Продажи' });
+            expect(second.status).toBe(201);
+
+            const agent = await json('POST', '/portal/agents', dev(), {
+                name: 'Агент заказов',
+                productIds: [product.body.id],
+            });
+            expect(agent.status).toBe(201);
+            const agentId = agent.body.id;
+
+            const renamed = await json('PATCH', `/portal/agents/${agentId}`, dev(), {
+                name: 'Агент заказов v2',
+            });
+            expect(renamed.status).toBe(200);
+            const moved = await json('PATCH', `/portal/agents/${agentId}`, dev(), {
+                productIds: [second.body.id],
+            });
+            expect(moved.status).toBe(200);
+            expect(moved.body.products.map((p) => p.name)).toEqual(['Продажи']);
+
+            const skill = await json('POST', '/portal/skills', dev(), {
+                agentId,
+                name: 'Сверка заказов',
+            });
+            expect(skill.status).toBe(201);
+            const edited = await json('PATCH', `/portal/skills/${skill.body.id}`, dev(), {
+                description: 'Сверяет заказы с оплатами',
+            });
+            expect(edited.status).toBe(200);
+
+            const body = await tree();
+            const sales = body.products.find((p) => p.name === 'Продажи');
+            expect(sales?.agents.map((a) => a.name)).toEqual(['Агент заказов v2']);
+            expect(sales?.agents[0]?.skills.map((s) => s.name)).toEqual(['Сверка заказов']);
+            expect(body.products.find((p) => p.name === 'Закупки 2')?.agents ?? []).toEqual([]);
+        });
+
+        it('answers 403 for a developer creating a product and an employee creating an agent', async () => {
+            expect(
+                (await json('POST', '/portal/products', dev(), { name: 'Чужой продукт' })).status,
+            ).toBe(403);
+            expect(
+                (
+                    await json('POST', '/portal/agents', bearer(STRANGER), {
+                        name: 'Самозванец',
+                        productIds: ['product-control-center'],
+                    })
+                ).status,
+            ).toBe(403);
+        });
+
+        it('keeps the seeder from creating duplicates after the changes', async () => {
+            const seed = app.get(SeedPortalCatalogUseCase);
+            await seed.execute();
+            const before = await tree();
+            const names = before.products.map((p) => p.name.trim().toLowerCase());
+            expect(new Set(names).size).toBe(names.length);
+
+            const again = await seed.execute();
+            expect(again.productsCreated).toBe(0);
+            expect(again.agentsCreated).toBe(0);
+            expect(await tree()).toEqual(before);
         });
     });
     describe('comments feed', () => {

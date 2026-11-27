@@ -81,7 +81,8 @@ describe.skipIf(adminUrl === undefined)(
 
         describe('lockProduct', () => {
             it('находит продукт; неизвестный и некорректный UUID дают null', async () => {
-                expect(await repo.lockProduct(productId)).toEqual({
+                const found = await repo.lockProduct(productId);
+                expect({ id: found?.id, slug: found?.slug, name: found?.name }).toEqual({
                     id: productId,
                     slug: 'prod',
                     name: 'Продукт',

@@ -43,6 +43,7 @@ import { OpenFileForProcessingUseCase } from '../files/application/open-file-for
 import { ReleaseFileHoldUseCase } from '../files/application/release-file-hold.use-case';
 import { StoreGeneratedFileUseCase } from '../files/application/store-generated-file.use-case';
 import { FilesModule } from '../files/files.module';
+import { RequestAttachmentFilesPort } from '../portal/domain/ports/request-attachment-files.port';
 import { channelSubscriberName } from '../notifications/application/channel-delivery.subscriber';
 import { TestClient } from '../notifications/interface/ws/testing/realtime-gateway-fixture';
 import { NotificationsModule } from '../notifications/notifications.module';
@@ -446,6 +447,12 @@ describe.skipIf(adminUrl === undefined)('telegram flow (modules wired end to end
             .useModule(AuthStubModule)
             .overrideModule(FilesModule)
             .useModule(NoFilesModule)
+            .overrideProvider(RequestAttachmentFilesPort)
+            .useValue({
+                pin: () => Promise.resolve(),
+                createDownloadLink: () => Promise.reject(new Error('not used in this test')),
+                delete: () => Promise.resolve(),
+            })
             .overrideProvider(OutboxSettings)
             .useValue(
                 new OutboxSettings({

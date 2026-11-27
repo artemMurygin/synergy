@@ -41,6 +41,15 @@
 - Пометка справочная: права по отделу не проверяются. Удаление отдела каскадно (`ON DELETE CASCADE`) снимает пометки.
 - Контракт с порталом: `interface/http/guides-contract.spec.ts` (фикстуры `portal/src/test/contract/{guide-responses,product-departments-response,catalog-departments-response}.json`, обновление `UPDATE_CONTRACT=1`).
 
+## Агент портала (`src/modules/portal`)
+
+Специалист `portal` в профиле «приложение» ассистента: каталог, заявки и изменения каталога через чат (CC). Миграций нет; откат: убрать `portal` из списка профиля в `assistant/infrastructure/agent-profile-factory.ts` (и импорт `PortalModule` в `assistant.module.ts`), новые эндпоинты можно оставить.
+
+- Новые эндпоинты (префикс `/portal`): `POST /products` и `PATCH /products/:id` `{ name }` (admin); `POST /agents` `{ name, productIds }` и `PATCH /agents/:id` `{ name?, productIds? }` (developer); `PATCH /skills/:id` `{ name?, description? }` (developer). 400 пустое название/набор продуктов/PATCH без полей; 404 неизвестный продукт, агент, навык; 409 занятое название (регистр и пробелы не важны) или архивная сущность.
+- Роли: единая политика в `domain/portal-action-policy.ts` (`PORTAL_ACTION_ROLES`); `portal-action-policy.spec.ts` сверяет её с `@Roles` контроллеров. Инструменты берут свежие роли через порт `PortalActorRoles` на каждый вызов; use case'ы роли не проверяют. Отказ: «действие доступно только …», данные не меняются.
+- Инструменты (`interface/agent/portal-tools.ts`): `get_catalog`, `get_agent_guide`, `get_archive`, `list_departments`, `submit_request`, `list_my_requests`, `get_request`, `create_product`, `update_product`, `set_product_departments`, `create_agent`, `update_agent`, `archive_agent`, `restore_agent`, `create_skill`, `update_skill`, `change_skill_status`, `archive_skill`, `restore_skill`, `save_agent_guide`. Удаления, take/accept/reject заявок, багов, комментариев и вложений нет. Подтверждение изменений — правилами скилла `catalog-changes`, без серверного черновика.
+- Возможность: `PortalAgentCapability` (`name='portal'`, `mode='fork'`, токен `PORTAL_AGENT_CAPABILITY`), модель — `PORTAL_AGENT_CONFIG` в `portal.config.ts`. Сквозной тест: `portal-flow.e2e.spec.ts`. Начальное наполнение и примеры фраз: `openspec/changes/portal-agent-tools/runbook.md`.
+
 ## Восстановление пароля (`src/modules/auth`)
 
 Запрос сотрудника на сброс пароля через администратора. Таблица `auth_password_reset_requests` (миграция `046`; откат: `DROP TABLE auth_password_reset_requests;`): `id`, `user_id`, `status`, `comment`, `created_at`, `last_requested_at`, `closed_at`, `closed_by`; частичный уникальный индекс `UNIQUE (user_id) WHERE status='open'`, индекс `(status, created_at)`.
