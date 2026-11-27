@@ -1,0 +1,22 @@
+{
+  "items": [
+    {
+      "url": "https://synergy.ru/old-page",
+      "title": "Старая",
+      "section": "/old-page",
+      "reason": "http_404"
+    }
+  ],
+  "sections": [
+    {
+      "section": "/old-page",
+      "count": 1
+    }
+  ],
+  "reasons": [
+    {
+      "reason": "http_404",
+      "count": 1
+    }
+  ]
+}

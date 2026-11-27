@@ -41,3 +41,21 @@ export async function requirePublishedRun(
     if (run === null) throw new RunNotFoundError(date);
     return run;
 }
+
+const MS_PER_DAY = 86_400_000;
+
+/** Период `[from, to]`: даты валидны, `from <= to`, разница не больше `maxDays` дней. */
+export function checkPeriod(
+    rawFrom: string,
+    rawTo: string,
+    maxDays: number,
+): { from: string; to: string } {
+    const from = ReportDate.parse(rawFrom);
+    const to = ReportDate.parse(rawTo);
+    if (to.isBefore(from)) throw new ArgumentInvalidError('from must not be after to');
+    const days = Math.round((Date.parse(to.value) - Date.parse(from.value)) / MS_PER_DAY);
+    if (days > maxDays) {
+        throw new ArgumentInvalidError(`period must not exceed ${String(maxDays)} days`);
+    }
+    return { from: from.value, to: to.value };
+}

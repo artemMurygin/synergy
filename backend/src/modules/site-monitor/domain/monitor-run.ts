@@ -159,6 +159,12 @@ export class MonitorRun {
         this.props.status = 'superseded';
     }
 
+    /** Снимки опубликованного прогона после срока хранения: `expired` и отметка очистки. */
+    purgeShots(now: Date): void {
+        for (const shot of this.props.shots) shot.expire();
+        this.props.shotsPurgedAt = now;
+    }
+
     private countNotUploaded(): number {
         return this.props.shots.filter((shot) => shot.unavailable === 'not_uploaded').length;
     }

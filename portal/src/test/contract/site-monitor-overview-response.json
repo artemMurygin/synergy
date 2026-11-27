@@ -1,0 +1,75 @@
+{
+  "runId": "00000000-0000-4000-8000-000000000001",
+  "date": "2026-11-26",
+  "oldDate": "2026-11-24",
+  "pagesChecked": 13346,
+  "publishedAt": "2026-11-26T12:00:00.000Z",
+  "tabs": {
+    "changed": {
+      "pages": 4,
+      "cards": 3
+    },
+    "added": 2,
+    "removed": 1,
+    "reliability": 2
+  },
+  "tags": [
+    {
+      "tag": "новый контент",
+      "cards": 1
+    },
+    {
+      "tag": "удалён контент",
+      "cards": 0
+    },
+    {
+      "tag": "изменён текст",
+      "cards": 1
+    },
+    {
+      "tag": "исправление ссылок",
+      "cards": 0
+    },
+    {
+      "tag": "техническое",
+      "cards": 1
+    }
+  ],
+  "sections": [
+    {
+      "section": "/",
+      "changedCards": 1,
+      "added": 0,
+      "removed": 0
+    },
+    {
+      "section": "/News/Item",
+      "changedCards": 0,
+      "added": 1,
+      "removed": 0
+    },
+    {
+      "section": "/about/price",
+      "changedCards": 1,
+      "added": 0,
+      "removed": 0
+    },
+    {
+      "section": "/old-page",
+      "changedCards": 0,
+      "added": 0,
+      "removed": 1
+    },
+    {
+      "section": "/programs/new",
+      "changedCards": 1,
+      "added": 1,
+      "removed": 0
+    }
+  ],
+  "descriptions": {
+    "model": 1,
+    "template": 1,
+    "none": 1
+  }
+}

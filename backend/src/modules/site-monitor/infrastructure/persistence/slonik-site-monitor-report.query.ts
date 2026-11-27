@@ -12,6 +12,10 @@ import type {
     CardFilter,
     CardListItemView,
     CardListView,
+    PageHistoryItemView,
+    PeriodCardItemView,
+    PeriodCursor,
+    PeriodSearchView,
     DescriptionShares,
     PublishedRunView,
     PublishedShotView,
@@ -77,6 +81,21 @@ const cardRow = z.object({
     summary_source: z.enum(SUMMARY_SOURCES),
     changes_count: z.number(),
     shots_count: z.number(),
+});
+
+const periodCardRow = cardRow.extend({
+    run_date: z.string(),
+    tag_rank: z.number(),
+    position: z.number(),
+});
+
+const historyRow = z.object({
+    run_date: z.string(),
+    event: z.enum(['changed', 'added', 'removed']),
+    card_key: z.string().nullable(),
+    tag: z.string().nullable(),
+    summary: z.string().nullable(),
+    reason: z.string().nullable(),
 });
 
 const countRow = z.object({ key: z.string(), count: z.number() });
@@ -308,6 +327,142 @@ export class SlonikSiteMonitorReportQuery extends SiteMonitorReportQueryPort {
             ORDER BY c.tag_rank, c.position, c.card_key
             LIMIT ${page.pageSize} OFFSET ${(page.page - 1) * page.pageSize}`);
         return { items: rows.map(toListItem), total, totalAll };
+    }
+
+    async searchChangesInPeriod(input: {
+        from: ReportDateString;
+        to: ReportDateString;
+        filter: CardFilter;
+        limit: number;
+        cursor: PeriodCursor | null;
+    }): Promise<PeriodSearchView> {
+        const executor = this.transactions.executor();
+        const filter = input.filter;
+        const conditions: FragmentSqlToken[] = [
+            PUBLISHED,
+            sql.fragment`r.run_date BETWEEN ${input.from}::date AND ${input.to}::date`,
+        ];
+        if (filter.tags !== undefined) {
+            conditions.push(sql.fragment`c.tag = ANY(${sql.array([...filter.tags], 'text')})`);
+        }
+        if (filter.substantive === true) {
+            conditions.push(sql.fragment`c.tag_rank = ${SUBSTANTIVE_RANK}`);
+        }
+        if (filter.section !== undefined) {
+            const match = sectionCondition(sql.fragment`p.path`, filter.section);
+            conditions.push(sql.fragment`EXISTS (
+                SELECT 1 FROM site_monitor_card_pages p WHERE p.card_id = c.id AND ${match})`);
+        }
+        if (filter.q !== undefined) {
+            conditions.push(
+                sql.fragment`c.search_text ILIKE ${containsPattern(filter.q)} ESCAPE '\\'`,
+            );
+        }
+        const where = and(conditions);
+        const cursor = input.cursor;
+        const afterCursor =
+            cursor === null
+                ? sql.fragment`TRUE`
+                : sql.fragment`(r.run_date < ${cursor.date}::date OR (r.run_date = ${cursor.date}::date
+                    AND (c.tag_rank, c.position, c.card_key) >
+                        (${cursor.tagRank}, ${cursor.position}, ${cursor.cardKey})))`;
+
+        const rows = await executor.any(sql.type(periodCardRow)`
+            SELECT c.id, c.card_key, c.title, c.first_url, c.pages_count, c.section, c.tag,
+                   c.summary, c.summary_source, c.changes_count, c.tag_rank, c.position,
+                   to_char(r.run_date, ${DATE_FORMAT}) AS run_date,
+                   (SELECT count(*)::int FROM site_monitor_block_shots s
+                    WHERE s.card_id = c.id AND s.object_key IS NOT NULL) AS shots_count
+            FROM site_monitor_cards c
+            JOIN site_monitor_runs r ON r.id = c.run_id
+            WHERE ${where} AND ${afterCursor}
+            ORDER BY r.run_date DESC, c.tag_rank, c.position, c.card_key
+            LIMIT ${input.limit + 1}`);
+        const page = rows.slice(0, input.limit);
+        const last = page.at(-1);
+
+        const byDate = await executor.any(
+            sql.type(z.object({ key: z.string(), count: z.number() }))`
+                SELECT to_char(r.run_date, ${DATE_FORMAT}) AS key, count(*)::int AS count
+                FROM site_monitor_cards c JOIN site_monitor_runs r ON r.id = c.run_id
+                WHERE ${where} GROUP BY r.run_date ORDER BY r.run_date DESC`,
+        );
+        const byTag = await executor.any(sql.type(countRow)`
+            SELECT c.tag AS key, count(*)::int AS count
+            FROM site_monitor_cards c JOIN site_monitor_runs r ON r.id = c.run_id
+            WHERE ${where} GROUP BY c.tag`);
+        const bySection = await executor.any(sql.type(countRow)`
+            SELECT c.section AS key, count(*)::int AS count
+            FROM site_monitor_cards c JOIN site_monitor_runs r ON r.id = c.run_id
+            WHERE ${where} GROUP BY c.section
+            ORDER BY count(*) DESC, c.section COLLATE "C"`);
+        const tagCounts = new Map(byTag.map((tag) => [tag.key, tag.count]));
+
+        return {
+            items: page.map((row): PeriodCardItemView => ({
+                ...toListItem(row),
+                date: row.run_date,
+            })),
+            next:
+                rows.length > input.limit && last !== undefined
+                    ? {
+                          date: last.run_date,
+                          tagRank: last.tag_rank,
+                          position: last.position,
+                          cardKey: last.card_key,
+                      }
+                    : null,
+            aggregates: {
+                byDate: byDate.map((row) => ({ date: row.key, cards: row.count })),
+                byTag: CHANGE_TAGS.map((tag) => ({ tag, cards: tagCounts.get(tag) ?? 0 })),
+                bySection: bySection.map((row) => ({ section: row.key, cards: row.count })),
+            },
+        };
+    }
+
+    async pageHistory(input: {
+        path: string;
+        from: ReportDateString;
+        to: ReportDateString;
+        limit: number;
+    }): Promise<PageHistoryItemView[]> {
+        const range = sql.fragment`r.run_date BETWEEN ${input.from}::date AND ${input.to}::date`;
+        const rows = await this.transactions.executor().any(sql.type(historyRow)`
+            SELECT run_date, event, card_key, tag, summary, reason
+            FROM (
+                SELECT r.run_date, 'changed' AS event, 0 AS event_rank, c.card_key,
+                       c.tag, c.summary, NULL::text AS reason
+                FROM site_monitor_card_pages p
+                JOIN site_monitor_cards c ON c.id = p.card_id
+                JOIN site_monitor_runs r ON r.id = c.run_id
+                WHERE p.path = ${input.path} AND ${PUBLISHED} AND ${range}
+                UNION ALL
+                SELECT r.run_date, 'added', 1, NULL, NULL, NULL, NULL
+                FROM site_monitor_pages_added a
+                JOIN site_monitor_runs r ON r.id = a.run_id
+                WHERE a.path = ${input.path} AND ${PUBLISHED} AND ${range}
+                UNION ALL
+                SELECT r.run_date, 'removed', 2, NULL, NULL, NULL, x.reason
+                FROM site_monitor_pages_removed x
+                JOIN site_monitor_runs r ON r.id = x.run_id
+                WHERE x.path = ${input.path} AND ${PUBLISHED} AND ${range}
+            ) events
+            ORDER BY run_date DESC, event_rank, card_key
+            LIMIT ${input.limit}`);
+        return rows.map((row): PageHistoryItemView => {
+            const date = row.run_date;
+            if (row.event === 'added') return { date, event: 'added' };
+            if (row.event === 'removed') {
+                return { date, event: 'removed', reason: row.reason ?? undefined };
+            }
+            return {
+                date,
+                event: 'changed',
+                cardKey: row.card_key ?? undefined,
+                tag: CHANGE_TAGS.find((tag) => tag === row.tag),
+                summary: row.summary,
+            };
+        });
     }
 
     async getCard(runId: string, cardKey: string): Promise<CardDetailView | null> {

@@ -82,6 +82,12 @@ function card(blocks: BlockView[]): CardDetailView {
 }
 
 class Query extends SiteMonitorReportQueryPort {
+    searchChangesInPeriod(): never {
+        throw new Error('not used');
+    }
+    pageHistory(): never {
+        throw new Error('not used');
+    }
     run: PublishedRunView | null = RUN;
     detail: CardDetailView | null = null;
     asked: unknown[] = [];

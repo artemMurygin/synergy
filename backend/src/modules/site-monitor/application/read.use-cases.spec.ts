@@ -28,6 +28,12 @@ const RUN: PublishedRunView = {
 };
 
 class FakeQuery extends SiteMonitorReportQueryPort {
+    searchChangesInPeriod(): never {
+        throw new Error('not used');
+    }
+    pageHistory(): never {
+        throw new Error('not used');
+    }
     calls: { method: string; args: unknown[] }[] = [];
     published: PublishedRunView | null = RUN;
 

@@ -5,6 +5,9 @@ import type {
     CardDetailView,
     CardFilter,
     CardListView,
+    PageHistoryItemView,
+    PeriodCursor,
+    PeriodSearchView,
     PublishedRunView,
     PublishedShotView,
     ReliabilityView,
@@ -48,4 +51,21 @@ export abstract class SiteMonitorReportQueryPort {
         blockKey: string,
         side: ShotSide,
     ): Promise<PublishedShotView | null>;
+
+    /** Карточки опубликованных прогонов за период `[from, to]`; дата по убыванию, затем порядок дня. */
+    abstract searchChangesInPeriod(input: {
+        from: ReportDateString;
+        to: ReportDateString;
+        filter: CardFilter;
+        limit: number;
+        cursor: PeriodCursor | null;
+    }): Promise<PeriodSearchView>;
+
+    /** События страницы с точным `path` за период, по дням по убыванию. */
+    abstract pageHistory(input: {
+        path: string;
+        from: ReportDateString;
+        to: ReportDateString;
+        limit: number;
+    }): Promise<PageHistoryItemView[]>;
 }

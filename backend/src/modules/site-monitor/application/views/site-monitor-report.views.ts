@@ -173,3 +173,40 @@ export interface ReliabilityView {
 export interface PublishedShotView {
     objectKey: string | null;
 }
+
+/** Позиция keyset-курсора выдачи за период: дата убывает, остальное растёт. */
+export interface PeriodCursor {
+    date: ReportDateString;
+    tagRank: number;
+    position: number;
+    cardKey: string;
+}
+
+export interface PeriodCardItemView extends CardListItemView {
+    date: ReportDateString;
+}
+
+export interface PeriodAggregatesView {
+    byDate: { date: ReportDateString; cards: number }[];
+    byTag: { tag: ChangeTagValue; cards: number }[];
+    bySection: { section: string; cards: number }[];
+}
+
+export interface PeriodSearchView {
+    items: PeriodCardItemView[];
+    /** Позиция последнего элемента, если есть ещё; иначе null. */
+    next: PeriodCursor | null;
+    /** Агрегаты по всем карточкам, прошедшим фильтры (не только по странице). */
+    aggregates: PeriodAggregatesView;
+}
+
+export type PageHistoryEvent = 'changed' | 'added' | 'removed';
+
+export interface PageHistoryItemView {
+    date: ReportDateString;
+    event: PageHistoryEvent;
+    cardKey?: string;
+    tag?: ChangeTagValue;
+    summary?: string | null;
+    reason?: string;
+}

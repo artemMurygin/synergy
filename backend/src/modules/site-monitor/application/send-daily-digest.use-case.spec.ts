@@ -88,6 +88,12 @@ const reliability = {
 } as unknown as ReliabilityView;
 
 class FakeQuery extends SiteMonitorReportQueryPort {
+    searchChangesInPeriod(): never {
+        throw new Error('not used');
+    }
+    pageHistory(): never {
+        throw new Error('not used');
+    }
     listCardsFilter: unknown = null;
 
     pageArg: unknown = null;

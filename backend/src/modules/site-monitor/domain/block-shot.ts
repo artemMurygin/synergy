@@ -124,4 +124,12 @@ export class BlockShot {
     markNotUploaded(): void {
         this.props.unavailable = 'not_uploaded';
     }
+
+    /** Срок хранения истёк: загруженный PNG удалён из хранилища, остальные причины не меняются. */
+    expire(): void {
+        if (this.props.objectKey === null) return;
+        this.props.objectKey = null;
+        this.props.sizeBytes = null;
+        this.props.unavailable = 'expired';
+    }
 }

@@ -180,3 +180,23 @@ describe('MonitorRun', () => {
         }).toThrow(InvalidRunTransitionError);
     });
 });
+
+describe('MonitorRun.purgeShots', () => {
+    it('expires uploaded shots, keeps other reasons and stamps shotsPurgedAt', () => {
+        const run = newRun();
+        run.acceptShot(a, BlockKey.parse('changed:0'), 'old', 'k/old.png', 10);
+        run.publish(NOW);
+        const purgedAt = new Date('2027-02-25T00:00:00Z');
+
+        run.purgeShots(purgedAt);
+
+        expect(run.shotsPurgedAt).toEqual(purgedAt);
+        const byReason = run.shots.map((shot) => [shot.unavailable, shot.objectKey]);
+        expect(byReason).toEqual([
+            ['expired', null],
+            ['not_uploaded', null],
+            ['not_uploaded', null],
+            ['no_old_html', null],
+        ]);
+    });
+});

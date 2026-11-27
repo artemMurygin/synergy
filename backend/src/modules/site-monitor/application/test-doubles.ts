@@ -8,6 +8,7 @@ import { Clock } from '../domain/ports/clock.port';
 import {
     SiteMonitorRunRepositoryPort,
     type StaleRuns,
+    type StaleRunsCriteria,
 } from '../domain/ports/site-monitor-run-repository.port';
 import { ShotStoragePort } from '../domain/ports/shot-storage.port';
 import type { ReportDate } from '../domain/report-date';
@@ -60,7 +61,7 @@ export class InMemoryRunRepository extends SiteMonitorRunRepositoryPort {
         return Promise.resolve();
     }
 
-    async findStale(): Promise<StaleRuns> {
+    async findStale(_criteria?: StaleRunsCriteria): Promise<StaleRuns> {
         return Promise.resolve({ drafts: [], superseded: [], expiredShots: [] });
     }
 }

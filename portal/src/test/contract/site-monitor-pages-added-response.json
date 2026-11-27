@@ -1,0 +1,28 @@
+{
+  "items": [
+    {
+      "url": "https://synergy.ru/News/Item/",
+      "title": "Новость",
+      "section": "/News/Item",
+      "lastmod": null,
+      "preview": null
+    },
+    {
+      "url": "https://synergy.ru/programs/new",
+      "title": "Новая программа",
+      "section": "/programs/new",
+      "lastmod": "2026-11-25",
+      "preview": "Описание"
+    }
+  ],
+  "sections": [
+    {
+      "section": "/News/Item",
+      "count": 1
+    },
+    {
+      "section": "/programs/new",
+      "count": 1
+    }
+  ]
+}

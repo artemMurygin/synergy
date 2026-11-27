@@ -19,6 +19,12 @@ class Signer extends ShotUrlSignerPort {
 }
 
 class Query extends SiteMonitorReportQueryPort {
+    searchChangesInPeriod(): never {
+        throw new Error('not used');
+    }
+    pageHistory(): never {
+        throw new Error('not used');
+    }
     shot: PublishedShotView | null = { objectKey: 'site-monitor/r/c/changed:0-old.png' };
     asked: unknown[] = [];
     findPublishedShot = async (
