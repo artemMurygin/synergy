@@ -17,6 +17,8 @@ import {
 import { InvalidFrequencyError } from '../../domain/frequency';
 import { InvalidProcessTextError } from '../../domain/process-text';
 import { InvalidRequestTitleError } from '../../domain/request-title';
+import { InvalidSkillDescriptionError } from '../../domain/skill-description';
+import { InvalidSkillNameError } from '../../domain/skill-name';
 import { explainPortalError } from './portal-tool-errors';
 
 describe('explainPortalError', () => {
@@ -61,6 +63,13 @@ describe('explainPortalError', () => {
         expect(explainPortalError(new InvalidPriorUsageError('x'))).toContain('priorUsage');
         expect(explainPortalError(new InvalidProcessTextError('too long'))).toContain('too long');
         expect(explainPortalError(new InvalidDetailTextError('too long'))).toContain('too long');
+    });
+
+    it('валидация навыка называет поле по-русски', () => {
+        expect(explainPortalError(new InvalidSkillDescriptionError('too long'))).toContain(
+            'описание навыка',
+        );
+        expect(explainPortalError(new InvalidSkillNameError('empty'))).toContain('название навыка');
     });
 
     it('ArgumentInvalidError отдаёт сообщение', () => {

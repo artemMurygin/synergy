@@ -9,8 +9,8 @@ import { MAX_REJECT_REASON_LENGTH } from '../../domain/reject-reason';
 import { MAX_REQUEST_TITLE_LENGTH } from '../../domain/request-title';
 import { MAX_SKILL_NAME_LENGTH } from '../../domain/skill-name';
 import { FREQUENCY_PERIODS } from '../../domain/frequency';
+import { MAX_SKILL_DESCRIPTION_LENGTH } from '../../domain/skill-description';
 
-const MAX_DESCRIPTION_LENGTH = 10000;
 const MAX_PRODUCTS_PER_AGENT = 50;
 const MAX_NUMBER = 1_000_000;
 
@@ -52,7 +52,7 @@ export type PageQuery = z.infer<typeof pageQuerySchema>;
 
 const catalogName = z.string().trim().min(1).max(MAX_CATALOG_NAME_LENGTH);
 const skillName = z.string().trim().min(1).max(MAX_SKILL_NAME_LENGTH);
-const skillDescription = z.string().max(MAX_DESCRIPTION_LENGTH).default('');
+const skillDescription = z.string().max(MAX_SKILL_DESCRIPTION_LENGTH).default('');
 
 const existingSkill = z.strictObject({ kind: z.literal('existing_skill'), skillId: z.uuid() });
 const newSkill = z.strictObject({

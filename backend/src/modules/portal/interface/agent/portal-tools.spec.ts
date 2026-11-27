@@ -479,6 +479,30 @@ describe('мутирующие инструменты', () => {
         ).toBe('planned');
     });
 
+    it('слишком длинное описание навыка -> текст с названием поля, навык не меняется', async () => {
+        s.roles.roles = ['developer'];
+        const before = only(
+            [...s.fx.skills.byId.values()].filter((k) => k.id === s.planned.id),
+        ).description;
+
+        const updated = await call(s.tools, 'update_skill', {
+            skillId: s.planned.id,
+            description: 'а'.repeat(10_001),
+        });
+        const created = await call(s.tools, 'create_skill', {
+            agentId: s.planned.agentId,
+            name: 'Длинный',
+            description: 'а'.repeat(10_001),
+        });
+
+        expect(String(updated.error)).toContain('описание навыка');
+        expect(String(created.error)).toContain('описание навыка');
+        expect(
+            only([...s.fx.skills.byId.values()].filter((k) => k.id === s.planned.id)).description,
+        ).toBe(before);
+        expect([...s.fx.skills.byId.values()].some((k) => k.name.value === 'Длинный')).toBe(false);
+    });
+
     it('занятое название агента -> понятный текст', async () => {
         s.roles.roles = ['developer'];
 

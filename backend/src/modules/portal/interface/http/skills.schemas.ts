@@ -2,8 +2,7 @@ import { z } from 'zod';
 import { paginationQuerySchema } from '../../../../shared/http/pagination.schema';
 import { SKILL_STATUSES } from '../../domain/skill-status';
 import { MAX_SKILL_NAME_LENGTH } from '../../domain/skill-name';
-
-const MAX_DESCRIPTION_LENGTH = 10000;
+import { MAX_SKILL_DESCRIPTION_LENGTH } from '../../domain/skill-description';
 
 export const listSkillsQuerySchema = paginationQuerySchema.extend({
     status: z.enum(SKILL_STATUSES).optional(),
@@ -13,7 +12,7 @@ export type ListSkillsQuery = z.infer<typeof listSkillsQuerySchema>;
 export const createSkillSchema = z.object({
     agentId: z.uuid(),
     name: z.string().trim().min(1).max(MAX_SKILL_NAME_LENGTH),
-    description: z.string().max(MAX_DESCRIPTION_LENGTH).default(''),
+    description: z.string().max(MAX_SKILL_DESCRIPTION_LENGTH).default(''),
 });
 export type CreateSkillBody = z.infer<typeof createSkillSchema>;
 
@@ -23,7 +22,7 @@ export type ChangeSkillStatusBody = z.infer<typeof changeSkillStatusSchema>;
 export const updateSkillSchema = z
     .object({
         name: z.string().trim().min(1).max(MAX_SKILL_NAME_LENGTH).optional(),
-        description: z.string().max(MAX_DESCRIPTION_LENGTH).optional(),
+        description: z.string().max(MAX_SKILL_DESCRIPTION_LENGTH).optional(),
     })
     .refine((body) => body.name !== undefined || body.description !== undefined, {
         message: 'Pass name or description',

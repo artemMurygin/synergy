@@ -16,6 +16,8 @@ import {
 import { InvalidFrequencyError } from '../../domain/frequency';
 import { InvalidProcessTextError } from '../../domain/process-text';
 import { InvalidRequestTitleError } from '../../domain/request-title';
+import { InvalidSkillDescriptionError } from '../../domain/skill-description';
+import { InvalidSkillNameError } from '../../domain/skill-name';
 import { InvalidSkillStatusError, SKILL_STATUSES, SkillStatus } from '../../domain/skill-status';
 
 function nextStatuses(from: string): readonly string[] {
@@ -69,6 +71,12 @@ export function explainPortalError(error: unknown): string | null {
     if (error instanceof RequestNotFoundError) return 'Такую заявку не нашёл';
     if (error instanceof InvalidSkillStatusError) {
         return `Неизвестный статус навыка; допустимые значения: ${SKILL_STATUSES.join(', ')}`;
+    }
+    if (error instanceof InvalidSkillNameError) {
+        return `Недопустимое поле «название навыка» (name): ${error.message}`;
+    }
+    if (error instanceof InvalidSkillDescriptionError) {
+        return `Недопустимое поле «описание навыка» (description): ${error.message}`;
     }
     const field = explainRequestField(error);
     if (field !== null) return field;

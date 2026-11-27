@@ -1565,6 +1565,35 @@ describe.skipIf(adminUrl === undefined)('Slonik portal repositories', () => {
             expect(order).toEqual(['first-commit', 'second-locked']);
         });
 
+        it('findAgentForUpdate после ожидания блокировки видит связи, закоммиченные первой транзакцией', async () => {
+            const second = await insertProduct('race-second');
+            let release: () => void = () => undefined;
+            const gate = new Promise<void>((resolve) => {
+                release = resolve;
+            });
+            let firstLocked: () => void = () => undefined;
+            const locked = new Promise<void>((resolve) => {
+                firstLocked = resolve;
+            });
+            const first = transactions.run(async () => {
+                const agent = must(await catalog.findAgentForUpdate(agentId));
+                firstLocked();
+                await gate;
+                agent.replaceProducts([second]);
+                await catalog.saveAgent(agent);
+            });
+            await locked;
+            const seen = transactions.run(async () => {
+                const agent = must(await catalog.findAgentForUpdate(agentId));
+                return [...agent.productIds];
+            });
+            await new Promise((resolve) => setTimeout(resolve, 300));
+            release();
+            await first;
+
+            expect(await seen).toEqual([second]);
+        });
+
         it('findAgentForShare не блокирует другой FOR SHARE, но блокирует FOR UPDATE', async () => {
             const order: string[] = [];
             let release: () => void = () => undefined;
