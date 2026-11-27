@@ -55,6 +55,7 @@ describe('AgentProfileFactory', () => {
     const meetings = capability('meetings', 'fork');
     const vocalAi = capability('vocal-ai', 'fork');
     const files = capability('files', 'fork');
+    const portal = capability('portal', 'fork');
     const topLevelAgent = { name: 'orchestrator-agent' };
 
     function create(
@@ -69,6 +70,7 @@ describe('AgentProfileFactory', () => {
             meetings,
             vocalAi,
             files,
+            portal,
             orchestratorModel,
             checkpointer,
         });
@@ -82,6 +84,7 @@ describe('AgentProfileFactory', () => {
         meetings.buildAgent.mockClear();
         vocalAi.buildAgent.mockClear();
         files.buildAgent.mockClear();
+        portal.buildAgent.mockClear();
     });
 
     describe.each<ClientId>(['manager-app', 'employee-app'])(
@@ -96,7 +99,7 @@ describe('AgentProfileFactory', () => {
                 expect(options.model).toBe(orchestratorModel);
                 expect(options.checkpointer).toBe(checkpointer);
                 expect(options.systemPrompt).toBe(
-                    buildOrchestratorPrompt([catalog, tasks, meetings, vocalAi, files]),
+                    buildOrchestratorPrompt([catalog, tasks, meetings, vocalAi, files, portal]),
                 );
                 expect(options.tools ?? []).toEqual([]);
             });
@@ -136,6 +139,12 @@ describe('AgentProfileFactory', () => {
                         runnable: files.built,
                         mode: 'fork',
                     },
+                    {
+                        name: 'portal',
+                        description: portal.description,
+                        runnable: portal.built,
+                        mode: 'fork',
+                    },
                 ]);
             });
 
@@ -149,6 +158,7 @@ describe('AgentProfileFactory', () => {
                     'meetings',
                     'vocal-ai',
                     'files',
+                    'portal',
                 ]);
                 expect(subagents.map((s) => s.name)).not.toContain('sheets_qa');
             });
@@ -161,6 +171,7 @@ describe('AgentProfileFactory', () => {
                 expect(meetings.buildAgent).toHaveBeenCalledWith(ctx);
                 expect(vocalAi.buildAgent).toHaveBeenCalledWith(ctx);
                 expect(files.buildAgent).toHaveBeenCalledWith(ctx);
+                expect(portal.buildAgent).toHaveBeenCalledWith(ctx);
             });
         },
     );
@@ -182,7 +193,7 @@ describe('AgentProfileFactory', () => {
             create(new ClientProfileRegistry(), false).build('manager-app', ctx);
 
             expect(promptOf()).toBe(
-                buildOrchestratorPrompt([catalog, tasks, meetings, vocalAi, files]),
+                buildOrchestratorPrompt([catalog, tasks, meetings, vocalAi, files, portal]),
             );
         });
 
@@ -210,6 +221,7 @@ describe('AgentProfileFactory', () => {
             expect(meetings.buildAgent).not.toHaveBeenCalled();
             expect(vocalAi.buildAgent).not.toHaveBeenCalled();
             expect(files.buildAgent).not.toHaveBeenCalled();
+            expect(portal.buildAgent).not.toHaveBeenCalled();
         });
     });
 
@@ -229,6 +241,7 @@ describe('AgentProfileFactory', () => {
         expect(meetings.buildAgent).not.toHaveBeenCalled();
         expect(vocalAi.buildAgent).not.toHaveBeenCalled();
         expect(files.buildAgent).not.toHaveBeenCalled();
+        expect(portal.buildAgent).not.toHaveBeenCalled();
     });
 
     it('follows the registry when a client gets its own profile', () => {

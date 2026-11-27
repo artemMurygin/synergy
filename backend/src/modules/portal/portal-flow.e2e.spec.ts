@@ -18,6 +18,9 @@ import {
     FakeOutboxClock,
     InMemoryOutboxStore,
 } from '../../shared/outbox/testing/in-memory-outbox-store';
+import { PORTAL_AGENT_CAPABILITY } from '../../shared/agent-capability';
+import { AuthModule } from '../auth/auth.module';
+import { ACCESS_SCOPE_RESOLVER } from '../auth/auth.tokens';
 import { AccessTokenService } from '../auth/domain/ports/access-token-service.port';
 import type { Role } from '../auth/domain/role';
 import { JwtAccessTokenService } from '../auth/infrastructure/jwt-access-token.service';
@@ -107,8 +110,9 @@ class NoFilesModule {}
         { provide: APP_GUARD, useClass: RolesGuard },
         { provide: APP_FILTER, useClass: HttpExceptionFilter },
         { provide: PinoLogger, useValue: fakeLogger },
+        { provide: ACCESS_SCOPE_RESOLVER, useValue: { effective: () => ({ systemRoles: [] }) } },
     ],
-    exports: [AccessTokenService],
+    exports: [AccessTokenService, ACCESS_SCOPE_RESOLVER, PinoLogger],
 })
 class AuthStubModule {}
 
@@ -156,10 +160,14 @@ describe('portal flow (PortalModule wired end to end)', () => {
         const moduleRef = await Test.createTestingModule({
             imports: [AuthStubModule, OutboxStubModule, PortalModule],
         })
+            .overrideModule(AuthModule)
+            .useModule(AuthStubModule)
             .overrideModule(PostgresModule)
             .useModule(NoDatabaseModule)
             .overrideModule(FilesModule)
             .useModule(NoFilesModule)
+            .overrideProvider(PORTAL_AGENT_CAPABILITY)
+            .useValue({})
             .overrideProvider(RequestAttachmentFilesPort)
             .useValue(new FakeRequestAttachmentFiles(requests.log))
             .overrideProvider(RequestRepository)

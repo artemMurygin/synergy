@@ -499,6 +499,12 @@ describe('AgentRunner: userId reaches a subagent tool (design D4)', () => {
             meetings,
             vocalAi,
             files,
+            portal: {
+                name: 'portal',
+                description: 'Портал',
+                mode: 'fork',
+                buildAgent: () => createAgent({ model: fakeModel(), tools: [] }),
+            },
             orchestratorModel,
             checkpointer: new MemorySaver(),
         });

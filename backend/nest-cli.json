@@ -11,6 +11,10 @@
         "watchAssets": true
       },
       {
+        "include": "modules/portal/interface/agent/skills/**/*.md",
+        "watchAssets": true
+      },
+      {
         "include": "modules/essay-check/infrastructure/pdf/assets/fonts/*",
         "watchAssets": true
       }

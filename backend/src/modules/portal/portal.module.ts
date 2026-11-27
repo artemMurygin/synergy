@@ -1,6 +1,21 @@
 import { Module, type OnModuleInit } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { PinoLogger } from 'nestjs-pino';
 import { PostgresModule } from '../../database/postgres/postgres.module';
+import { PORTAL_AGENT_CAPABILITY } from '../../shared/agent-capability';
+import type { Env } from '../../shared/config/env.schema';
+import { createChatModel } from '../../shared/llm';
+import { AuthModule } from '../auth/auth.module';
 import { FilesModule } from '../files/files.module';
+import { PortalActorRoles } from './domain/ports/portal-actor-roles.port';
+import { AuthPortalActorRoles } from './infrastructure/auth-portal-actor-roles';
+import {
+    PORTAL_AGENT_SKILLS_DIR,
+    assertPortalSkillsPresent,
+} from './interface/agent/portal-agent-skills';
+import { PortalAgentCapability } from './interface/agent/portal-agent.capability';
+import type { PortalToolsDeps } from './interface/agent/portal-tools';
+import { PORTAL_AGENT_CONFIG } from './portal.config';
 import { DomainEventRegistry } from '../../shared/outbox/application/domain-event-registry';
 import { AcceptRequestUseCase } from './application/accept-request.use-case';
 import { ArchiveAgentUseCase } from './application/archive-agent.use-case';
@@ -90,7 +105,7 @@ import { registerPortalErrorStatuses } from './interface/portal-error-status';
 
 // Каталог, навыки и заявки портала Featurer. Маршруты защищены глобальными JwtAuthGuard и RolesGuard из AuthModule.
 @Module({
-    imports: [PostgresModule, FilesModule],
+    imports: [PostgresModule, AuthModule, FilesModule],
     controllers: [
         RequestsController,
         CommentsController,
@@ -159,8 +174,89 @@ import { registerPortalErrorStatuses } from './interface/portal-error-status';
         { provide: AgentGuideQuery, useClass: SlonikAgentGuideQuery },
         { provide: ProductAccessRepository, useClass: SlonikProductAccessRepository },
         { provide: DepartmentLookupPort, useClass: SlonikDepartmentLookup },
+        { provide: PortalActorRoles, useClass: AuthPortalActorRoles },
+        {
+            provide: PORTAL_AGENT_CAPABILITY,
+            inject: [
+                ConfigService,
+                PinoLogger,
+                PortalActorRoles,
+                DepartmentLookupPort,
+                GetCatalogUseCase,
+                GetAgentGuideUseCase,
+                GetArchiveUseCase,
+                SubmitRequestUseCase,
+                ListMyRequestsUseCase,
+                GetRequestUseCase,
+                CreateProductUseCase,
+                UpdateProductUseCase,
+                SetProductDepartmentsUseCase,
+                CreateAgentUseCase,
+                UpdateAgentUseCase,
+                ArchiveAgentUseCase,
+                CreateSkillUseCase,
+                UpdateSkillUseCase,
+                ChangeSkillStatusUseCase,
+                ArchiveSkillUseCase,
+                SaveAgentGuideUseCase,
+            ],
+            useFactory: (
+                config: ConfigService<Env, true>,
+                logger: PinoLogger,
+                roles: PortalActorRoles,
+                departments: DepartmentLookupPort,
+                getCatalog: GetCatalogUseCase,
+                getAgentGuide: GetAgentGuideUseCase,
+                getArchive: GetArchiveUseCase,
+                submitRequest: SubmitRequestUseCase,
+                listMyRequests: ListMyRequestsUseCase,
+                getRequest: GetRequestUseCase,
+                createProduct: CreateProductUseCase,
+                updateProduct: UpdateProductUseCase,
+                setProductDepartments: SetProductDepartmentsUseCase,
+                createAgent: CreateAgentUseCase,
+                updateAgent: UpdateAgentUseCase,
+                archiveAgent: ArchiveAgentUseCase,
+                createSkill: CreateSkillUseCase,
+                updateSkill: UpdateSkillUseCase,
+                changeSkillStatus: ChangeSkillStatusUseCase,
+                archiveSkill: ArchiveSkillUseCase,
+                saveAgentGuide: SaveAgentGuideUseCase,
+            ): PortalAgentCapability => {
+                assertPortalSkillsPresent(PORTAL_AGENT_SKILLS_DIR);
+                logger.setContext(PortalAgentCapability.name);
+                const deps: PortalToolsDeps = {
+                    roles,
+                    logger,
+                    departments,
+                    getCatalog,
+                    getAgentGuide,
+                    getArchive,
+                    submitRequest,
+                    listMyRequests,
+                    getRequest,
+                    createProduct,
+                    updateProduct,
+                    setProductDepartments,
+                    createAgent,
+                    updateAgent,
+                    archiveAgent,
+                    createSkill,
+                    updateSkill,
+                    changeSkillStatus,
+                    archiveSkill,
+                    saveAgentGuide,
+                };
+                return new PortalAgentCapability(
+                    deps,
+                    createChatModel(config, PORTAL_AGENT_CONFIG.model),
+                    PORTAL_AGENT_SKILLS_DIR,
+                );
+            },
+        },
     ],
     exports: [
+        PORTAL_AGENT_CAPABILITY,
         SeedPortalCatalogUseCase,
         Clock,
         RequestRepository,
