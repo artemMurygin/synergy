@@ -94,10 +94,7 @@ describe('AccessRole', () => {
     it('a role with site_monitor.read = all is rejected', () => {
         const role = custom();
         expect(() => {
-            role.replaceGrants(
-                [{ permission: 'site_monitor.read', scope: 'all' }],
-                LATER,
-            );
+            role.replaceGrants([{ permission: 'site_monitor.read', scope: 'all' }], LATER);
         }).toThrow(PermissionScopeInvalidError);
     });
 

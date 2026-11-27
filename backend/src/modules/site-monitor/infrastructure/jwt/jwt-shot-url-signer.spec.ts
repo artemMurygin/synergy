@@ -23,7 +23,9 @@ describe('JwtShotUrlSigner', () => {
         const jwt = new JwtService({ secret: SECRET });
         const payload = jwt.decode<{ exp: number }>(token);
         expect(payload.exp).toBe(expiresAt.getTime() / 1000);
-        const header = JSON.parse(Buffer.from(token.split('.')[0], 'base64url').toString());
+        const header = JSON.parse(
+            Buffer.from(token.split('.')[0] ?? '', 'base64url').toString(),
+        ) as { alg: string };
         expect(header.alg).toBe('HS256');
     });
 

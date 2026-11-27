@@ -37,51 +37,52 @@ class FakeQuery extends SiteMonitorReportQueryPort {
     calls: { method: string; args: unknown[] }[] = [];
     published: PublishedRunView | null = RUN;
 
-    private record<T>(method: string, args: unknown[], result: T): Promise<T> {
+    private record(method: string, args: unknown[], result: unknown): Promise<never> {
         this.calls.push({ method, args });
-        return Promise.resolve(result);
+        return Promise.resolve(result as never);
     }
 
-    listRuns(input: { limit: number; before: string | null }) {
+    listRuns(input: { limit: number; before: string | null }): Promise<never> {
         return this.record('listRuns', [input], { items: [], nextBefore: null });
     }
-    findPublishedRun(date: string) {
+    findPublishedRun(date: string): Promise<never> {
         return this.record('findPublishedRun', [date], this.published);
     }
-    overview(runId: string) {
-        return this.record('overview', [runId], { ...RUN } as never);
+    overview(runId: string): Promise<never> {
+        return this.record('overview', [runId], { ...RUN });
     }
-    listCards(runId: string, filter: unknown, page: unknown) {
+    listCards(runId: string, filter: unknown, page: unknown): Promise<never> {
         return this.record('listCards', [runId, filter, page], {
             items: [],
             total: 3,
             totalAll: 7,
         });
     }
-    getCard() {
+    getCard(): Promise<never> {
         return this.record('getCard', [], null);
     }
-    listAddedPages(runId: string, filter: unknown) {
+    listAddedPages(runId: string, filter: unknown): Promise<never> {
         return this.record('listAddedPages', [runId, filter], { items: [], sections: [] });
     }
-    listRemovedPages(runId: string, filter: unknown) {
+    listRemovedPages(runId: string, filter: unknown): Promise<never> {
         return this.record('listRemovedPages', [runId, filter], {
             items: [],
             sections: [],
             reasons: [],
         });
     }
-    findPublishedShot() {
+    findPublishedShot(): Promise<never> {
         return this.record('findPublishedShot', [], null);
     }
-    reliability(runId: string) {
-        return this.record('reliability', [runId], { ignoredByRules: 1 } as never);
+    reliability(runId: string): Promise<never> {
+        return this.record('reliability', [runId], { ignoredByRules: 1 });
     }
-    last() {
+    last(): { method: string; args: unknown[] } {
         return this.calls[this.calls.length - 1];
     }
 }
 
+// eslint-disable-next-line @typescript-eslint/explicit-function-return-type
 function setup() {
     const access = new FakeAccess();
     const query = new FakeQuery();
@@ -121,7 +122,7 @@ describe('ListRunsUseCase', () => {
             limit: 100,
             before: '2026-11-20',
         });
-        expect(query.last()?.args).toEqual([{ limit: 100, before: '2026-11-20' }]);
+        expect(query.last().args).toEqual([{ limit: 100, before: '2026-11-20' }]);
     });
 
     it.each([0, 101, 1.5])('rejects limit %s', async (limit) => {
@@ -194,7 +195,7 @@ describe('ListChangeCardsUseCase', () => {
             page: 2,
             pageSize: 50,
         });
-        expect(query.last()?.args).toEqual([
+        expect(query.last().args).toEqual([
             'run-1',
             { tags: ['новый контент'], substantive: true, section: '/about', q: 'цена' },
             { page: 2, pageSize: 50 },

@@ -91,20 +91,21 @@ class Query extends SiteMonitorReportQueryPort {
     run: PublishedRunView | null = RUN;
     detail: CardDetailView | null = null;
     asked: unknown[] = [];
-    listRuns = () => Promise.reject(new Error('unused'));
+    listRuns = (): Promise<never> => Promise.reject(new Error('unused'));
     findPublishedRun = async (): Promise<PublishedRunView | null> => Promise.resolve(this.run);
-    overview = () => Promise.reject(new Error('unused'));
-    listCards = () => Promise.reject(new Error('unused'));
+    overview = (): Promise<never> => Promise.reject(new Error('unused'));
+    listCards = (): Promise<never> => Promise.reject(new Error('unused'));
     getCard = async (runId: string, cardKey: string): Promise<CardDetailView | null> => {
         this.asked.push(runId, cardKey);
         return Promise.resolve(this.detail);
     };
-    listAddedPages = () => Promise.reject(new Error('unused'));
-    listRemovedPages = () => Promise.reject(new Error('unused'));
-    reliability = () => Promise.reject(new Error('unused'));
-    findPublishedShot = () => Promise.reject(new Error('unused'));
+    listAddedPages = (): Promise<never> => Promise.reject(new Error('unused'));
+    listRemovedPages = (): Promise<never> => Promise.reject(new Error('unused'));
+    reliability = (): Promise<never> => Promise.reject(new Error('unused'));
+    findPublishedShot = (): Promise<never> => Promise.reject(new Error('unused'));
 }
 
+// eslint-disable-next-line @typescript-eslint/explicit-function-return-type
 function setup() {
     const access = new Access();
     const query = new Query();

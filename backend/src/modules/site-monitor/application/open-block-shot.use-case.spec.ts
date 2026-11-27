@@ -1,4 +1,4 @@
-import { Readable } from 'node:stream';
+import { type Readable } from 'node:stream';
 import { describe, expect, it } from 'vitest';
 import { ShotNotFoundError } from '../domain/errors';
 import { ShotUrlSignerPort, type ShotTokenClaims } from '../domain/ports/shot-url-signer.port';
@@ -35,16 +35,17 @@ class Query extends SiteMonitorReportQueryPort {
         this.asked = [cardRowId, blockKey, side];
         return Promise.resolve(this.shot);
     };
-    listRuns = () => Promise.reject(new Error('unused'));
-    findPublishedRun = () => Promise.reject(new Error('unused'));
-    overview = () => Promise.reject(new Error('unused'));
-    listCards = () => Promise.reject(new Error('unused'));
-    getCard = () => Promise.reject(new Error('unused'));
-    listAddedPages = () => Promise.reject(new Error('unused'));
-    listRemovedPages = () => Promise.reject(new Error('unused'));
-    reliability = () => Promise.reject(new Error('unused'));
+    listRuns = (): Promise<never> => Promise.reject(new Error('unused'));
+    findPublishedRun = (): Promise<never> => Promise.reject(new Error('unused'));
+    overview = (): Promise<never> => Promise.reject(new Error('unused'));
+    listCards = (): Promise<never> => Promise.reject(new Error('unused'));
+    getCard = (): Promise<never> => Promise.reject(new Error('unused'));
+    listAddedPages = (): Promise<never> => Promise.reject(new Error('unused'));
+    listRemovedPages = (): Promise<never> => Promise.reject(new Error('unused'));
+    reliability = (): Promise<never> => Promise.reject(new Error('unused'));
 }
 
+// eslint-disable-next-line @typescript-eslint/explicit-function-return-type
 function setup() {
     const query = new Query();
     const storage = new InMemoryShotStorage();
