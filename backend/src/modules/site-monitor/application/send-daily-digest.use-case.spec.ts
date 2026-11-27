@@ -34,6 +34,8 @@ class InMemoryDigests extends DailyDigestRepositoryPort {
 
     readonly saved: string[] = [];
 
+    saveFailsOnStatus: string | null = null;
+
     async createIfAbsent(date: ReportDate, runId: string): Promise<void> {
         this.digest ??= DailyDigest.createPending(date, runId);
         return Promise.resolve();
@@ -53,6 +55,9 @@ class InMemoryDigests extends DailyDigestRepositoryPort {
     }
 
     async save(digest: DailyDigest): Promise<void> {
+        if (this.saveFailsOnStatus === digest.status) {
+            return Promise.reject(new Error('connection reset'));
+        }
         this.digest = digest;
         this.saved.push(digest.status);
         return Promise.resolve();
@@ -259,6 +264,15 @@ describe('SendDailyDigestUseCase', () => {
                   : `permanent: ${failure.message}`;
         expect(digests.digest?.failureReason).toBe(expectedReason);
         expect(logger.error).toHaveBeenCalled();
+    });
+
+    it('keeps the original database error when saving after a successful send fails', async () => {
+        const { digests, messenger, useCase } = setup();
+        digests.saveFailsOnStatus = 'sent';
+        const result = useCase.execute(command);
+        await expect(result).rejects.toThrow('connection reset');
+        await expect(result).rejects.not.toBeInstanceOf(PermanentDeliveryError);
+        expect(messenger.sent).toHaveLength(1);
     });
 
     it.each([

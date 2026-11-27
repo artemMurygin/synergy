@@ -125,11 +125,9 @@ export class SendDailyDigestUseCase {
         chatId: bigint,
         html: string,
     ): Promise<{ outcome: SendDailyDigestOutcome }> {
+        let sent: { messageId: bigint };
         try {
-            const sent = await this.messenger.send({ chatId, html });
-            digest.markSent(this.clock.now(), sent.messageId);
-            await this.digests.save(digest);
-            return { outcome: 'sent' };
+            sent = await this.messenger.send({ chatId, html });
         } catch (error) {
             if (error instanceof GroupChatTransientError) {
                 digest.releaseForRetry();
@@ -154,6 +152,10 @@ export class SendDailyDigestUseCase {
             const text = cause?.message ?? 'unknown error';
             return this.failPermanently(digest, `permanent: ${text}`, cause);
         }
+        // Сообщение уже ушло: ошибка сохранения не делает сбой постоянным и не должна вести к fail().
+        digest.markSent(this.clock.now(), sent.messageId);
+        await this.digests.save(digest);
+        return { outcome: 'sent' };
     }
 
     private async failPermanently(
