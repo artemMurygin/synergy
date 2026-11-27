@@ -10,4 +10,6 @@ export abstract class SkillRepository {
      * (`WHERE status = expectedStatus`): 0 строк → `InvalidSkillTransitionError` (конфликт).
      */
     abstract save(skill: Skill, expectedStatus?: SkillStatus): Promise<void>;
+    /** Обновляет только `name` и `description`; статус и даты не меняются. */
+    abstract saveDetails(skill: Skill): Promise<void>;
 }

@@ -40,8 +40,12 @@ export abstract class CatalogRepository {
     abstract findAgentForUpdate(id: string): Promise<Agent | null>;
     /** Продукты по идентификаторам, отсортированы по slug. */
     abstract findProductsByIds(ids: readonly string[]): Promise<Product[]>;
-    /** Обновляет только `archived_at`. */
+    /** Читает продукт с `FOR UPDATE`. */
+    abstract findProductForUpdate(id: string): Promise<Product | null>;
+    /** Сохраняет `name` и `archived_at` и синхронизирует связи с продуктами; занятое название -> `AgentNameTakenError`. */
     abstract saveAgent(agent: Agent): Promise<void>;
+    /** Обновляет `name`; занятое название -> `ProductNameTakenError`. */
+    abstract saveProduct(product: Product): Promise<void>;
     /** Агент по ключу названия `lower(btrim(name))`, включая архивных. */
     abstract findAgentByName(key: string): Promise<Agent | null>;
     /** Продукт по ключу названия `lower(btrim(name))`, включая архивных. */

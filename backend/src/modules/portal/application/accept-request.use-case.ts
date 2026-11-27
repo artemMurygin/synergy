@@ -4,28 +4,23 @@ import { TransactionRunnerPort } from '../../../database/postgres/transaction-ru
 import { ArgumentInvalidError } from '../../../shared/errors';
 import { DomainEventPublisherPort } from '../../../shared/ddd';
 import { RequestAcceptedEvent } from '../contracts/request-accepted.event';
-import { Agent } from '../domain/agent';
 import { CatalogName } from '../domain/catalog-name';
 import { EffortHours } from '../domain/effort-hours';
 import {
-    AgentNameTakenError,
     AgentNotFoundError,
-    ProductNameTakenError,
     ProductNotFoundError,
     RequestNotFoundError,
     SkillArchivedError,
     SkillNotFoundError,
-    SlugTakenError,
 } from '../domain/errors';
-import { CatalogRepository, type CatalogKind } from '../domain/ports/catalog-repository.port';
+import { CatalogRepository } from '../domain/ports/catalog-repository.port';
 import { Clock } from '../domain/ports/clock.port';
 import { RequestQuery } from '../domain/ports/request-query.port';
 import { RequestRepository } from '../domain/ports/request-repository.port';
 import { SkillRepository } from '../domain/ports/skill-repository.port';
-import { Product } from '../domain/product';
 import { Skill } from '../domain/skill';
 import { SkillName } from '../domain/skill-name';
-import { Slug } from '../domain/slug';
+import { CatalogEntryCreator } from './catalog-entry-creator';
 import type { RequestView } from './request-view';
 
 export type AcceptTarget =
@@ -44,9 +39,6 @@ export interface AcceptRequestInput {
     target: AcceptTarget;
 }
 
-/** Сколько раз подбирать slug при гонке за него (UNIQUE по slug). */
-const SLUG_ATTEMPTS = 3;
-
 @Injectable()
 export class AcceptRequestUseCase {
     constructor(
@@ -57,6 +49,11 @@ export class AcceptRequestUseCase {
         private readonly clock: Clock,
         private readonly transactions: TransactionRunnerPort,
         private readonly events: DomainEventPublisherPort,
+        private readonly creator: CatalogEntryCreator = new CatalogEntryCreator(
+            catalog,
+            transactions,
+            clock,
+        ),
     ) {}
 
     async execute(input: AcceptRequestInput): Promise<RequestView> {
@@ -151,41 +148,11 @@ export class AcceptRequestUseCase {
 
         const linkedProductIds = [...productIds];
         if (newProductName !== null) {
-            if ((await this.catalog.findProductByName(newProductName.key)) !== null) {
-                throw new ProductNameTakenError();
-            }
-            const product = await this.createWithFreeSlug(
-                'product',
-                Slug.fromName(newProductName.value, 'product'),
-                (slug) => {
-                    const created = Product.create({
-                        id: randomUUID(),
-                        slug,
-                        name: newProductName,
-                    });
-                    return this.catalog.insertProduct(created).then(() => created);
-                },
-            );
+            const product = await this.creator.createProduct(newProductName);
             linkedProductIds.push(product.id);
         }
 
-        if ((await this.catalog.findAgentByName(agentName.key)) !== null) {
-            throw new AgentNameTakenError();
-        }
-        const agent = await this.createWithFreeSlug(
-            'agent',
-            Slug.fromName(agentName.value, 'agent'),
-            (slug) => {
-                const created = Agent.create({
-                    id: randomUUID(),
-                    slug,
-                    name: agentName.value,
-                    productIds: linkedProductIds,
-                    now,
-                });
-                return this.catalog.insertAgent(created).then(() => created);
-            },
-        );
+        const agent = await this.creator.createAgent(agentName, linkedProductIds);
 
         const skill = Skill.create({
             id: randomUUID(),
@@ -196,24 +163,5 @@ export class AcceptRequestUseCase {
         });
         await this.skills.save(skill);
         return skill;
-    }
-
-    /**
-     * Подбирает свободный slug и вставляет запись во вложенной транзакции (savepoint),
-     * чтобы занятый slug не ломал внешнюю транзакцию; до `SLUG_ATTEMPTS` попыток.
-     */
-    private async createWithFreeSlug<T>(
-        kind: CatalogKind,
-        base: string,
-        insert: (slug: string) => Promise<T>,
-    ): Promise<T> {
-        for (let attempt = 1; ; attempt += 1) {
-            const slug = await this.catalog.nextFreeSlug(kind, base);
-            try {
-                return await this.transactions.savepoint(() => insert(slug));
-            } catch (error: unknown) {
-                if (!(error instanceof SlugTakenError) || attempt >= SLUG_ATTEMPTS) throw error;
-            }
-        }
     }
 }

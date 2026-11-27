@@ -18,6 +18,8 @@ import type { AgentGuide } from '../domain/agent-guide';
 import { AgentGuideQuery, type GuideRecord } from '../domain/ports/agent-guide-query.port';
 import { AgentGuideRepository } from '../domain/ports/agent-guide-repository.port';
 import { DepartmentLookupPort } from '../domain/ports/department-lookup.port';
+import { PortalActorRoles } from '../domain/ports/portal-actor-roles.port';
+import type { PortalRole } from '../domain/portal-action-policy';
 import {
     ProductAccessRepository,
     type ProductAccessView,
@@ -487,6 +489,14 @@ export class InMemorySkillRepository extends SkillRepository implements Transact
         this.persistedStatus.set(skill.id, skill.status);
         return Promise.resolve();
     }
+
+    readonly detailsSaved: Skill[] = [];
+
+    saveDetails(skill: Skill): Promise<void> {
+        this.detailsSaved.push(skill);
+        this.byId.set(skill.id, skill);
+        return Promise.resolve();
+    }
 }
 
 export class InMemoryCatalogRepository extends CatalogRepository implements TransactionParticipant {
@@ -566,9 +576,26 @@ export class InMemoryCatalogRepository extends CatalogRepository implements Tran
         return this.findAgent(id);
     }
 
+    findProductForUpdate(id: string): Promise<Product | null> {
+        return Promise.resolve([...this.products.values()].find((p) => p.id === id) ?? null);
+    }
+
     saveAgent(agent: Agent): Promise<void> {
+        const holder = this.agentByName(agent.name.trim().toLowerCase());
+        if (holder !== null && holder.id !== agent.id) {
+            return Promise.reject(new AgentNameTakenError());
+        }
         this.savedAgents.push(agent);
         this.agents.set(agent.id, agent);
+        return Promise.resolve();
+    }
+
+    saveProduct(product: Product): Promise<void> {
+        const holder = this.productByName(product.name.trim().toLowerCase());
+        if (holder !== null && holder.id !== product.id) {
+            return Promise.reject(new ProductNameTakenError());
+        }
+        this.products.set(product.slug, product);
         return Promise.resolve();
     }
 
@@ -1107,11 +1134,29 @@ export class InMemoryAgentGuideQuery extends AgentGuideQuery {
 }
 
 /** Справочник отделов в памяти (`id` → название). */
+export class FakePortalActorRoles extends PortalActorRoles {
+    constructor(public roles: readonly PortalRole[] = []) {
+        super();
+    }
+
+    systemRoles(): Promise<readonly PortalRole[]> {
+        return Promise.resolve(this.roles);
+    }
+}
+
 export class InMemoryDepartmentLookup extends DepartmentLookupPort {
     readonly departments = new Map<string, string>();
 
     findExistingIds(ids: readonly string[]): Promise<string[]> {
         return Promise.resolve(ids.filter((id) => this.departments.has(id)));
+    }
+
+    listAll(): Promise<{ id: string; name: string }[]> {
+        return Promise.resolve(
+            [...this.departments.entries()]
+                .map(([id, name]) => ({ id, name }))
+                .sort((a, b) => a.name.localeCompare(b.name)),
+        );
     }
 }
 

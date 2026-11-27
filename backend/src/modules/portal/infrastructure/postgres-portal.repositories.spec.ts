@@ -13,6 +13,7 @@ import {
     RequestNotFoundError,
 } from '../domain/errors';
 import { Agent } from '../domain/agent';
+import { CatalogName } from '../domain/catalog-name';
 import { Product } from '../domain/product';
 import { AgentNameTakenError, ProductNameTakenError, SlugTakenError } from '../domain/errors';
 import { CommentBody } from '../domain/comment-body';
@@ -30,6 +31,7 @@ import type { CatalogSeedProduct } from '../domain/ports/catalog-repository.port
 import { RequestTitle } from '../domain/request-title';
 import { Skill } from '../domain/skill';
 import { SkillName } from '../domain/skill-name';
+import { SlonikDepartmentLookup } from './slonik-department-lookup';
 import { SlonikCatalogQuery } from './slonik-catalog.query';
 import { SlonikCatalogRepository } from './slonik-catalog.repository';
 import { SlonikRequestQuery } from './slonik-request.query';
@@ -1409,10 +1411,14 @@ describe.skipIf(adminUrl === undefined)('Slonik portal repositories', () => {
 
             expect((await catalog.findProductsByIds([id]))[0]?.slug).toBe('crm');
             await expect(
-                catalog.insertProduct(Product.restore({ id: randomUUID(), slug: 'crm-x', name: ' crm ' })),
+                catalog.insertProduct(
+                    Product.restore({ id: randomUUID(), slug: 'crm-x', name: ' crm ' }),
+                ),
             ).rejects.toBeInstanceOf(ProductNameTakenError);
             await expect(
-                catalog.insertProduct(Product.restore({ id: randomUUID(), slug: 'crm', name: 'Другое' })),
+                catalog.insertProduct(
+                    Product.restore({ id: randomUUID(), slug: 'crm', name: 'Другое' }),
+                ),
             ).rejects.toBeInstanceOf(SlugTakenError);
         });
 
@@ -1614,24 +1620,117 @@ describe.skipIf(adminUrl === undefined)('Slonik portal repositories', () => {
             expect((await catalog.findAgent(agentId))?.archivedAt).toBeNull();
         });
 
-        it('saveAgent не меняет имя, даже если в объекте оно другое', async () => {
-            const original = must(await catalog.findAgent(agentId));
-            const forged = Agent.restore({
-                id: original.id,
-                slug: 'other',
-                name: 'Другое',
-                productIds: original.productIds,
-                archivedAt: T0,
-                createdAt: original.createdAt,
-                updatedAt: original.updatedAt,
-            });
+        it('saveAgent сохраняет name и archived_at, slug не меняется', async () => {
+            const agent = must(await catalog.findAgent(agentId));
+            agent.rename(CatalogName.of('  Новое имя '));
+            agent.archive(T0);
 
-            await catalog.saveAgent(forged);
+            await catalog.saveAgent(agent);
 
             const after = must(await catalog.findAgent(agentId));
-            expect(after.name).toBe('Задачи');
+            expect(after.name).toBe('Новое имя');
             expect(after.slug).toBe('cc-tasks');
             expect(after.archivedAt?.getTime()).toBe(T0.getTime());
+        });
+
+        it('saveAgent синхронизирует связи с продуктами: удаляет лишние, добавляет недостающие', async () => {
+            const second = await insertProduct('second');
+            const third = await insertProduct('third');
+            const agent = must(await catalog.findAgent(agentId));
+            agent.replaceProducts([productId, second]);
+            await catalog.saveAgent(agent);
+            expect(
+                must(await catalog.findAgent(agentId))
+                    .productIds.slice()
+                    .sort(),
+            ).toEqual([productId, second].sort());
+
+            const again = must(await catalog.findAgent(agentId));
+            again.replaceProducts([third]);
+            await catalog.saveAgent(again);
+
+            expect(must(await catalog.findAgent(agentId)).productIds).toEqual([third]);
+        });
+
+        it('saveAgent: занятое название другого агента -> AgentNameTakenError', async () => {
+            await insertAgent('other-agent', [productId]);
+            const agent = must(await catalog.findAgent(agentId));
+            agent.rename(CatalogName.of('  OTHER-agent '));
+
+            await expect(transactions.run(() => catalog.saveAgent(agent))).rejects.toBeInstanceOf(
+                AgentNameTakenError,
+            );
+        });
+
+        it('findProductForUpdate читает продукт, saveProduct обновляет name', async () => {
+            const product = must(
+                await transactions.run(() => catalog.findProductForUpdate(productId)),
+            );
+            expect(product.slug).toBe('control-center');
+            expect(
+                await transactions.run(() => catalog.findProductForUpdate(randomUUID())),
+            ).toBeNull();
+
+            product.rename(CatalogName.of('Новое название'));
+            await catalog.saveProduct(product);
+
+            const row = await client.query<{ name: string; slug: string }>(
+                'SELECT name, slug FROM portal_products WHERE id = $1',
+                [productId],
+            );
+            expect(row.rows[0]).toEqual({ name: 'Новое название', slug: 'control-center' });
+        });
+
+        it('saveProduct: занятое название -> ProductNameTakenError', async () => {
+            await insertProduct('Занятое');
+            const product = must(await catalog.findProductForUpdate(productId));
+            product.rename(CatalogName.of('занятое '));
+
+            await expect(
+                transactions.run(() => catalog.saveProduct(product)),
+            ).rejects.toBeInstanceOf(ProductNameTakenError);
+        });
+    });
+
+    describe('SlonikSkillRepository.saveDetails', () => {
+        it('обновляет только name и description, статус и даты остаются', async () => {
+            const skill = makeSkill('Старое');
+            await skills.save(skill);
+            const launchAt = new Date(T0.getTime() + 50 * SECOND);
+            skill.changeStatus('in_dev', launchAt);
+            await skills.save(skill, 'planned');
+            const before = must(await skills.findById(skill.id));
+
+            const loaded = must(await skills.findById(skill.id));
+            loaded.rename(SkillName.of('Новое'));
+            loaded.describe('Новое описание');
+            await skills.saveDetails(loaded);
+
+            const after = must(await skills.findById(skill.id));
+            expect(after.name.value).toBe('Новое');
+            expect(after.description).toBe('Новое описание');
+            expect(after.status).toBe(before.status);
+            expect(after.statusChangedAt.getTime()).toBe(before.statusChangedAt.getTime());
+            expect(after.launchedAt?.getTime() ?? null).toBe(before.launchedAt?.getTime() ?? null);
+            expect(after.archivedAt).toBeNull();
+        });
+    });
+
+    describe('SlonikDepartmentLookup.listAll', () => {
+        it('возвращает все отделы, отсортированные по названию', async () => {
+            await client.query('DELETE FROM auth_departments');
+            await client.query(
+                "INSERT INTO auth_departments (id, name) VALUES ('d-2', 'Яблоки'), ('d-1', 'Арбузы'), ('d-3', 'Бананы')",
+            );
+
+            const list = await new SlonikDepartmentLookup(transactions).listAll();
+
+            expect(list).toEqual([
+                { id: 'd-1', name: 'Арбузы' },
+                { id: 'd-3', name: 'Бананы' },
+                { id: 'd-2', name: 'Яблоки' },
+            ]);
+            await client.query('DELETE FROM auth_departments');
         });
     });
 });

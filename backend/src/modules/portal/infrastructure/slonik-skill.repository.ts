@@ -86,4 +86,11 @@ export class SlonikSkillRepository extends SkillRepository {
             throw new InvalidSkillTransitionError(expectedStatus, skill.status);
         }
     }
+
+    async saveDetails(skill: Skill): Promise<void> {
+        await this.transactions.executor().query(sql.unsafe`
+            UPDATE portal_skills
+            SET name = ${skill.name.value}, description = ${skill.description}
+            WHERE id = ${skill.id}`);
+    }
 }

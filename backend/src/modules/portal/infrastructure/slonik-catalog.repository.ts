@@ -105,10 +105,54 @@ export class SlonikCatalogRepository extends CatalogRepository {
         return rows.map((raw) => productRow.parse(raw));
     }
 
+    async findProductForUpdate(id: string): Promise<Product | null> {
+        if (!UUID_PATTERN.test(id)) return null;
+        const row = await this.transactions.executor().maybeOne(sql.unsafe`
+            SELECT id, slug, name FROM portal_products WHERE id = ${id} FOR UPDATE`);
+        return row === null ? null : productRow.parse(row);
+    }
+
     async saveAgent(agent: Agent): Promise<void> {
-        await this.transactions.executor().query(sql.unsafe`
-            UPDATE portal_agents SET archived_at = ${nullableTimestamp(agent.archivedAt)}
-            WHERE id = ${agent.id}`);
+        const executor = this.transactions.executor();
+        try {
+            await executor.query(sql.unsafe`
+                UPDATE portal_agents
+                SET name = ${agent.name}, archived_at = ${nullableTimestamp(agent.archivedAt)}
+                WHERE id = ${agent.id}`);
+        } catch (error) {
+            if (
+                error instanceof UniqueIntegrityConstraintViolationError &&
+                error.constraint === AGENT_NAME_INDEX
+            ) {
+                throw new AgentNameTakenError();
+            }
+            throw error;
+        }
+        await executor.query(sql.unsafe`
+            DELETE FROM portal_agent_products
+            WHERE agent_id = ${agent.id}
+              AND product_id <> ALL(${sql.array([...agent.productIds], 'uuid')})`);
+        for (const productId of agent.productIds) {
+            await executor.query(sql.unsafe`
+                INSERT INTO portal_agent_products (agent_id, product_id)
+                VALUES (${agent.id}, ${productId})
+                ON CONFLICT DO NOTHING`);
+        }
+    }
+
+    async saveProduct(product: Product): Promise<void> {
+        try {
+            await this.transactions.executor().query(sql.unsafe`
+                UPDATE portal_products SET name = ${product.name} WHERE id = ${product.id}`);
+        } catch (error) {
+            if (
+                error instanceof UniqueIntegrityConstraintViolationError &&
+                error.constraint === PRODUCT_NAME_INDEX
+            ) {
+                throw new ProductNameTakenError();
+            }
+            throw error;
+        }
     }
 
     async findAgentByName(key: string): Promise<Agent | null> {

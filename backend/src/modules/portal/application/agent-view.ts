@@ -1,15 +1,8 @@
 import type { Agent } from '../domain/agent';
 import type { Product } from '../domain/product';
+import { toProductView, type ProductView } from './product-view';
 
-export interface ProductView {
-    id: string;
-    slug: string;
-    name: string;
-}
-
-export function toProductView(product: Product): ProductView {
-    return { id: product.id, slug: product.slug, name: product.name };
-}
+export { toProductView, type ProductView };
 
 /** Представление агента для API: продукты (по slug) и архивная отметка. */
 export interface AgentView {
