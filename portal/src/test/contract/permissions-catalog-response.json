@@ -59,5 +59,11 @@
       "subordinates",
       "all"
     ]
+  },
+  {
+    "permission": "site_monitor.read",
+    "description": "Просмотр отчётов мониторинга сайта",
+    "scoped": false,
+    "scopes": []
   }
 ]

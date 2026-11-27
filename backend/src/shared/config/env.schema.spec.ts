@@ -196,6 +196,7 @@ describe('validateEnv telegram settings', () => {
                 NODE_ENV: 'production',
                 S3_ACCESS_KEY: 'a',
                 S3_SECRET_KEY: 'b',
+                SITE_MONITOR_SHOT_URL_SECRET: 's'.repeat(32),
             }),
         ).not.toThrow();
     });
@@ -256,6 +257,7 @@ describe('validateEnv file storage settings', () => {
                 NODE_ENV: 'production',
                 S3_ACCESS_KEY: 'prod-access-key',
                 S3_SECRET_KEY: 'prod-secret-key',
+                SITE_MONITOR_SHOT_URL_SECRET: 's'.repeat(32),
             };
 
             expect(() => validateEnv({ ...production, [name]: '' })).toThrow(
@@ -363,5 +365,71 @@ describe('validateEnv env contents', () => {
                 'S3_FORCE_PATH_STYLE',
             ].sort(),
         );
+    });
+});
+
+describe('validateEnv site monitor settings', () => {
+    const SECRET = 'a'.repeat(32);
+
+    it('treats all site monitor variables as optional outside production', () => {
+        const env = validateEnv(REQUIRED_ENV);
+
+        expect(env.SITE_MONITOR_INGEST_TOKEN).toBeUndefined();
+        expect(env.SITE_MONITOR_SHOT_URL_SECRET).toBeUndefined();
+        expect(env.SITE_MONITOR_TELEGRAM_CHAT_ID).toBeUndefined();
+    });
+
+    it('rejects an ingest token shorter than 32 characters', () => {
+        expect(() => validateEnv({ ...REQUIRED_ENV, SITE_MONITOR_INGEST_TOKEN: 'short' })).toThrow(
+            'SITE_MONITOR_INGEST_TOKEN',
+        );
+    });
+
+    it('rejects a shot url secret shorter than 32 characters', () => {
+        expect(() =>
+            validateEnv({ ...REQUIRED_ENV, SITE_MONITOR_SHOT_URL_SECRET: 'short' }),
+        ).toThrow('SITE_MONITOR_SHOT_URL_SECRET');
+    });
+
+    it('requires the shot url secret in production', () => {
+        expect(() =>
+            validateEnv({
+                ...REQUIRED_ENV,
+                NODE_ENV: 'production',
+                S3_ACCESS_KEY: 'k',
+                S3_SECRET_KEY: 'k',
+            }),
+        ).toThrow('SITE_MONITOR_SHOT_URL_SECRET is required when NODE_ENV=production');
+    });
+
+    it('accepts the full production set', () => {
+        const env = validateEnv({
+            ...REQUIRED_ENV,
+            NODE_ENV: 'production',
+            S3_ACCESS_KEY: 'k',
+            S3_SECRET_KEY: 'k',
+            SITE_MONITOR_INGEST_TOKEN: SECRET,
+            SITE_MONITOR_SHOT_URL_SECRET: SECRET,
+        });
+
+        expect(env.SITE_MONITOR_INGEST_TOKEN).toBe(SECRET);
+    });
+
+    it('parses a negative chat id to bigint', () => {
+        const env = validateEnv({
+            ...REQUIRED_ENV,
+            SITE_MONITOR_TELEGRAM_CHAT_ID: '-1001234567890',
+        });
+
+        expect(env.SITE_MONITOR_TELEGRAM_CHAT_ID).toBe(-1001234567890n);
+    });
+
+    it('rejects a non-integer chat id', () => {
+        expect(() =>
+            validateEnv({ ...REQUIRED_ENV, SITE_MONITOR_TELEGRAM_CHAT_ID: 'abc' }),
+        ).toThrow('SITE_MONITOR_TELEGRAM_CHAT_ID');
+        expect(() =>
+            validateEnv({ ...REQUIRED_ENV, SITE_MONITOR_TELEGRAM_CHAT_ID: '1.5' }),
+        ).toThrow('SITE_MONITOR_TELEGRAM_CHAT_ID');
     });
 });

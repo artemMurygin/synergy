@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { AccessRole } from './access-role';
-import { RoleSystemProtectedError } from './errors';
+import { PermissionScopeInvalidError, RoleSystemProtectedError } from './errors';
 import { PermissionCatalog } from './permission-catalog';
 import { RoleName } from './role-name';
 
@@ -82,6 +82,23 @@ describe('AccessRole', () => {
         for (const g of grants) {
             expect(g.scope).toBe(PermissionCatalog.isScoped(g.permission) ? 'all' : undefined);
         }
+    });
+
+    it('admin gets site_monitor.read without scope; developer and employee do not by default', () => {
+        expect(system('admin', []).grants).toContainEqual({ permission: 'site_monitor.read' });
+        for (const key of ['developer', 'employee'] as const) {
+            expect(system(key).grants.map((g) => g.permission)).not.toContain('site_monitor.read');
+        }
+    });
+
+    it('a role with site_monitor.read = all is rejected', () => {
+        const role = custom();
+        expect(() => {
+            role.replaceGrants(
+                [{ permission: 'site_monitor.read', scope: 'all' }],
+                LATER,
+            );
+        }).toThrow(PermissionScopeInvalidError);
     });
 
     it('admin cannot be changed', () => {

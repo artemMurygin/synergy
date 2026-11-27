@@ -11,6 +11,7 @@ describe('PermissionCatalog', () => {
             'tasks.create',
             'transcripts.read',
             'transcripts.update',
+            'site_monitor.read',
         ]);
     });
 
@@ -23,9 +24,21 @@ describe('PermissionCatalog', () => {
         expect(PermissionCatalog.isScoped('tasks.create')).toBe(false);
     });
 
+    it('site_monitor.read has no scope', () => {
+        expect(PermissionCatalog.isScoped('site_monitor.read')).toBe(false);
+        const entry = PermissionCatalog.entries().find((e) => e.permission === 'site_monitor.read');
+        expect(entry).toMatchObject({ scoped: false, scopes: [] });
+        expect(PermissionCatalog.parseGrant('site_monitor.read')).toEqual({
+            permission: 'site_monitor.read',
+        });
+        expect(() => PermissionCatalog.parseGrant('site_monitor.read', 'all')).toThrow(
+            PermissionScopeInvalidError,
+        );
+    });
+
     it('describes each permission with a description and allowed scopes', () => {
         const entries = PermissionCatalog.entries();
-        expect(entries).toHaveLength(6);
+        expect(entries).toHaveLength(7);
         const read = entries.find((e) => e.permission === 'tasks.read');
         expect(read?.scoped).toBe(true);
         expect(read?.scopes).toEqual(['own', 'department', 'subordinates', 'all']);
