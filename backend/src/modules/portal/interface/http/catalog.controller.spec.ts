@@ -1,9 +1,16 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ArchiveAgentUseCase } from '../../application/archive-agent.use-case';
+import { CreateAgentUseCase } from '../../application/create-agent.use-case';
+import { CreateProductUseCase } from '../../application/create-product.use-case';
+import { UpdateAgentUseCase } from '../../application/update-agent.use-case';
+import { UpdateProductUseCase } from '../../application/update-product.use-case';
 import { GetArchiveUseCase } from '../../application/get-archive.use-case';
 import { GetCatalogUseCase } from '../../application/get-catalog.use-case';
 import { SetProductDepartmentsUseCase } from '../../application/set-product-departments.use-case';
 import {
+    AgentArchivedError,
+    AgentNameTakenError,
+    ProductNameTakenError,
     AgentNotFoundError,
     DepartmentNotFoundError,
     ProductNotFoundError,
@@ -22,6 +29,10 @@ const getCatalog = { execute: vi.fn() };
 const getArchive = { execute: vi.fn() };
 const archiveAgent = { archive: vi.fn(), restore: vi.fn() };
 const setDepartments = { execute: vi.fn() };
+const createProduct = { execute: vi.fn() };
+const updateProduct = { execute: vi.fn() };
+const createAgent = { execute: vi.fn() };
+const updateAgent = { execute: vi.fn() };
 
 const agentView = {
     id: AGENT_ID,
@@ -42,6 +53,10 @@ describe('CatalogController', () => {
                 { provide: GetArchiveUseCase, useValue: getArchive },
                 { provide: ArchiveAgentUseCase, useValue: archiveAgent },
                 { provide: SetProductDepartmentsUseCase, useValue: setDepartments },
+                { provide: CreateProductUseCase, useValue: createProduct },
+                { provide: UpdateProductUseCase, useValue: updateProduct },
+                { provide: CreateAgentUseCase, useValue: createAgent },
+                { provide: UpdateAgentUseCase, useValue: updateAgent },
             ],
         });
     });
@@ -107,6 +122,10 @@ describe('CatalogController', () => {
         });
         archiveAgent.archive.mockResolvedValue(agentView);
         archiveAgent.restore.mockResolvedValue({ ...agentView, archivedAt: null });
+        createProduct.execute.mockResolvedValue({ ...CC, id: PRODUCT_ID });
+        updateProduct.execute.mockResolvedValue({ ...CC, id: PRODUCT_ID });
+        createAgent.execute.mockResolvedValue({ ...agentView, archivedAt: null });
+        updateAgent.execute.mockResolvedValue({ ...agentView, archivedAt: null });
     });
 
     function call(
@@ -310,6 +329,183 @@ describe('CatalogController', () => {
             expect(((await department.json()) as { code: string }).code).toBe(
                 'PORTAL_DEPARTMENT_NOT_FOUND',
             );
+        });
+    });
+
+    function send(
+        method: string,
+        path: string,
+        body: unknown,
+        headers: Record<string, string>,
+    ): Promise<Response> {
+        return fetch(`${fixture.base}${path}`, {
+            method,
+            headers: { ...headers, 'content-type': 'application/json' },
+            body: JSON.stringify(body),
+        });
+    }
+
+    describe.each([
+        ['POST', '/portal/products', 201],
+        ['PATCH', `/portal/products/${PRODUCT_ID}`, 200],
+    ] as const)('%s product (%s)', (method, path, okStatus) => {
+        const useCase = method === 'POST' ? createProduct : updateProduct;
+        const admin = (): Record<string, string> => fixture.bearer(['admin']);
+
+        it('answers with the product view', async () => {
+            const response = await send(method, path, { name: ' Control Center ' }, admin());
+
+            expect(response.status).toBe(okStatus);
+            expect(await response.json()).toEqual({ ...CC, id: PRODUCT_ID });
+            expect(useCase.execute).toHaveBeenCalledWith(
+                method === 'POST'
+                    ? { name: 'Control Center' }
+                    : { productId: PRODUCT_ID, name: 'Control Center' },
+            );
+        });
+
+        it('answers 403 for developer and employee, 401 without a token', async () => {
+            const body = { name: 'X' };
+            expect((await send(method, path, body, fixture.bearer(['developer']))).status).toBe(
+                403,
+            );
+            expect((await send(method, path, body, fixture.bearer())).status).toBe(403);
+            expect((await send(method, path, body, {})).status).toBe(401);
+            expect(useCase.execute).not.toHaveBeenCalled();
+        });
+
+        it.each([{}, { name: '   ' }, { name: 'a'.repeat(101) }, { name: 5 }])(
+            'answers 400 for body %j',
+            async (body) => {
+                expect((await send(method, path, body, admin())).status).toBe(400);
+                expect(useCase.execute).not.toHaveBeenCalled();
+            },
+        );
+
+        it('answers 409 for a taken name', async () => {
+            useCase.execute.mockRejectedValueOnce(new ProductNameTakenError());
+            expect((await send(method, path, { name: 'X' }, admin())).status).toBe(409);
+        });
+    });
+
+    it('answers 404 when patching an unknown product', async () => {
+        updateProduct.execute.mockRejectedValueOnce(new ProductNotFoundError(PRODUCT_ID));
+        const response = await send(
+            'PATCH',
+            `/portal/products/${PRODUCT_ID}`,
+            { name: 'X' },
+            fixture.bearer(['admin']),
+        );
+        expect(response.status).toBe(404);
+    });
+
+    describe('POST /portal/agents', () => {
+        const dev = (): Record<string, string> => fixture.bearer(['developer']);
+
+        it('creates an agent and answers 201 with the agent view', async () => {
+            const response = await send(
+                'POST',
+                '/portal/agents',
+                { name: ' Ассистент ', productIds: [PRODUCT_ID] },
+                dev(),
+            );
+
+            expect(response.status).toBe(201);
+            expect(createAgent.execute).toHaveBeenCalledWith({
+                name: 'Ассистент',
+                productIds: [PRODUCT_ID],
+            });
+            expect(await response.json()).toEqual({
+                id: AGENT_ID,
+                name: 'Ассистент',
+                products: [CC],
+                archivedAt: null,
+            });
+        });
+
+        it('answers 403 for an employee and an admin without developer, 401 without a token', async () => {
+            const body = { name: 'X', productIds: [PRODUCT_ID] };
+            expect((await send('POST', '/portal/agents', body, fixture.bearer())).status).toBe(403);
+            expect(
+                (await send('POST', '/portal/agents', body, fixture.bearer(['admin']))).status,
+            ).toBe(403);
+            expect((await send('POST', '/portal/agents', body, {})).status).toBe(401);
+            expect(createAgent.execute).not.toHaveBeenCalled();
+        });
+
+        it.each([
+            {},
+            { name: '  ', productIds: [PRODUCT_ID] },
+            { name: 'X', productIds: [] },
+            { name: 'X' },
+            { name: 'X', productIds: ['nope'] },
+            { name: 'a'.repeat(101), productIds: [PRODUCT_ID] },
+        ])('answers 400 for body %j', async (body) => {
+            expect((await send('POST', '/portal/agents', body, dev())).status).toBe(400);
+            expect(createAgent.execute).not.toHaveBeenCalled();
+        });
+
+        it('maps 404 for an unknown product and 409 for a taken name', async () => {
+            const body = { name: 'X', productIds: [PRODUCT_ID] };
+            createAgent.execute.mockRejectedValueOnce(new ProductNotFoundError(PRODUCT_ID));
+            expect((await send('POST', '/portal/agents', body, dev())).status).toBe(404);
+            createAgent.execute.mockRejectedValueOnce(new AgentNameTakenError());
+            expect((await send('POST', '/portal/agents', body, dev())).status).toBe(409);
+        });
+    });
+
+    describe('PATCH /portal/agents/:id', () => {
+        const path = `/portal/agents/${AGENT_ID}`;
+        const dev = (): Record<string, string> => fixture.bearer(['developer']);
+
+        it('passes only the given fields and answers 200 with the agent view', async () => {
+            const renamed = await send('PATCH', path, { name: ' Новый ' }, dev());
+            expect(renamed.status).toBe(200);
+            expect(updateAgent.execute).toHaveBeenLastCalledWith({
+                agentId: AGENT_ID,
+                name: 'Новый',
+            });
+            expect(((await renamed.json()) as { id: string }).id).toBe(AGENT_ID);
+
+            await send('PATCH', path, { productIds: [PRODUCT_ID] }, dev());
+            expect(updateAgent.execute).toHaveBeenLastCalledWith({
+                agentId: AGENT_ID,
+                productIds: [PRODUCT_ID],
+            });
+        });
+
+        it.each([{}, { name: '  ' }, { productIds: [] }, { productIds: ['nope'] }])(
+            'answers 400 for body %j',
+            async (body) => {
+                expect((await send('PATCH', path, body, dev())).status).toBe(400);
+                expect(updateAgent.execute).not.toHaveBeenCalled();
+            },
+        );
+
+        it('answers 400 for a malformed id', async () => {
+            expect((await send('PATCH', '/portal/agents/nope', { name: 'X' }, dev())).status).toBe(
+                400,
+            );
+        });
+
+        it('answers 403 without the role and 401 without a token', async () => {
+            expect((await send('PATCH', path, { name: 'X' }, fixture.bearer())).status).toBe(403);
+            expect((await send('PATCH', path, { name: 'X' }, {})).status).toBe(401);
+            expect(updateAgent.execute).not.toHaveBeenCalled();
+        });
+
+        it('maps 404 and 409 (archived agent, taken name)', async () => {
+            updateAgent.execute.mockRejectedValueOnce(new AgentNotFoundError(AGENT_ID));
+            expect((await send('PATCH', path, { name: 'X' }, dev())).status).toBe(404);
+            updateAgent.execute.mockRejectedValueOnce(new AgentArchivedError(AGENT_ID));
+            expect((await send('PATCH', path, { name: 'X' }, dev())).status).toBe(409);
+            updateAgent.execute.mockRejectedValueOnce(new AgentNameTakenError());
+            expect((await send('PATCH', path, { name: 'X' }, dev())).status).toBe(409);
+        });
+
+        it('does not shadow archive and restore routes', async () => {
+            expect((await call('POST', `${path}/archive`)).status).toBe(200);
+            expect(updateAgent.execute).not.toHaveBeenCalled();
         });
     });
 });

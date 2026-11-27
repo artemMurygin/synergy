@@ -6,6 +6,7 @@ import {
     HttpStatus,
     Param,
     ParseUUIDPipe,
+    Patch,
     Post,
     Put,
 } from '@nestjs/common';
@@ -15,11 +16,29 @@ import { zodToOpenApi } from '../../../../shared/http/zod-openapi';
 import { ZodValidationPipe } from '../../../../shared/http/zod-validation.pipe';
 import { Roles } from '../../../auth/interface/http/decorators';
 import { ArchiveAgentUseCase } from '../../application/archive-agent.use-case';
+import { CreateAgentUseCase } from '../../application/create-agent.use-case';
+import { CreateProductUseCase } from '../../application/create-product.use-case';
+import { UpdateAgentUseCase } from '../../application/update-agent.use-case';
+import { UpdateProductUseCase } from '../../application/update-product.use-case';
 import { GetArchiveUseCase } from '../../application/get-archive.use-case';
 import { GetCatalogUseCase } from '../../application/get-catalog.use-case';
 import { SetProductDepartmentsUseCase } from '../../application/set-product-departments.use-case';
-import { ArchiveResponse, CatalogResponse, ProductDepartmentsResponse } from './catalog.responses';
-import { type SetProductDepartmentsBody, setProductDepartmentsSchema } from './catalog.schemas';
+import {
+    ArchiveResponse,
+    CatalogResponse,
+    ProductDepartmentsResponse,
+    ProductResponse,
+} from './catalog.responses';
+import {
+    type CreateAgentBody,
+    createAgentSchema,
+    type ProductNameBody,
+    productNameSchema,
+    type SetProductDepartmentsBody,
+    setProductDepartmentsSchema,
+    type UpdateAgentBody,
+    updateAgentSchema,
+} from './catalog.schemas';
 import { AgentResponse } from './skills.responses';
 
 const errorResponse = (status: HttpStatus, description: string): MethodDecorator =>
@@ -39,6 +58,10 @@ export class CatalogController {
         private readonly getArchive: GetArchiveUseCase,
         private readonly archiveAgent: ArchiveAgentUseCase,
         private readonly setProductDepartments: SetProductDepartmentsUseCase,
+        private readonly createProduct: CreateProductUseCase,
+        private readonly updateProduct: UpdateProductUseCase,
+        private readonly createAgent: CreateAgentUseCase,
+        private readonly updateAgent: UpdateAgentUseCase,
     ) {}
 
     @Get('catalog')
@@ -114,5 +137,70 @@ export class CatalogController {
             departmentIds: body.departmentIds,
         });
         return new ProductDepartmentsResponse(view);
+    }
+
+    @Post('products')
+    @Roles('admin')
+    @ApiOperation({ summary: 'Create a product without agents and departments (admin)' })
+    @ApiBody({ schema: zodToOpenApi(productNameSchema) })
+    @ApiResponse({ status: HttpStatus.CREATED, type: ProductResponse })
+    @errorResponse(HttpStatus.BAD_REQUEST, 'Invalid name')
+    @errorResponse(HttpStatus.FORBIDDEN, 'Requires the admin role')
+    @errorResponse(HttpStatus.CONFLICT, 'Product name is taken')
+    @unauthorized
+    async createOneProduct(
+        @Body(new ZodValidationPipe(productNameSchema)) body: ProductNameBody,
+    ): Promise<ProductResponse> {
+        return new ProductResponse(await this.createProduct.execute(body));
+    }
+
+    @Patch('products/:id')
+    @Roles('admin')
+    @ApiOperation({ summary: 'Rename a product; slug stays (admin)' })
+    @ApiBody({ schema: zodToOpenApi(productNameSchema) })
+    @ApiResponse({ status: HttpStatus.OK, type: ProductResponse })
+    @errorResponse(HttpStatus.BAD_REQUEST, 'Invalid name')
+    @errorResponse(HttpStatus.FORBIDDEN, 'Requires the admin role')
+    @errorResponse(HttpStatus.NOT_FOUND, 'Product not found')
+    @errorResponse(HttpStatus.CONFLICT, 'Product name is taken')
+    @unauthorized
+    async renameProduct(
+        @Param('id') id: string,
+        @Body(new ZodValidationPipe(productNameSchema)) body: ProductNameBody,
+    ): Promise<ProductResponse> {
+        return new ProductResponse(await this.updateProduct.execute({ productId: id, ...body }));
+    }
+
+    @Post('agents')
+    @Roles('developer')
+    @ApiOperation({ summary: 'Create an agent in the given products (developer)' })
+    @ApiBody({ schema: zodToOpenApi(createAgentSchema) })
+    @ApiResponse({ status: HttpStatus.CREATED, type: AgentResponse })
+    @errorResponse(HttpStatus.BAD_REQUEST, 'Invalid name or product ids')
+    @forbidden
+    @errorResponse(HttpStatus.NOT_FOUND, 'Product not found')
+    @errorResponse(HttpStatus.CONFLICT, 'Agent name is taken')
+    @unauthorized
+    async createOneAgent(
+        @Body(new ZodValidationPipe(createAgentSchema)) body: CreateAgentBody,
+    ): Promise<AgentResponse> {
+        return new AgentResponse(await this.createAgent.execute(body));
+    }
+
+    @Patch('agents/:id')
+    @Roles('developer')
+    @ApiOperation({ summary: 'Rename an agent and/or replace its products (developer)' })
+    @ApiBody({ schema: zodToOpenApi(updateAgentSchema) })
+    @ApiResponse({ status: HttpStatus.OK, type: AgentResponse })
+    @badRequest
+    @forbidden
+    @errorResponse(HttpStatus.NOT_FOUND, 'Agent or product not found')
+    @errorResponse(HttpStatus.CONFLICT, 'Agent is archived or the name is taken')
+    @unauthorized
+    async updateOneAgent(
+        @Param('id', ParseUUIDPipe) id: string,
+        @Body(new ZodValidationPipe(updateAgentSchema)) body: UpdateAgentBody,
+    ): Promise<AgentResponse> {
+        return new AgentResponse(await this.updateAgent.execute({ agentId: id, ...body }));
     }
 }

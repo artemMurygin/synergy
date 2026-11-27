@@ -236,3 +236,10 @@ export class ProductDepartmentsResponse {
         this.departments = toDepartments(view.departments);
     }
 }
+
+export class ProductResponse extends ProductRefResponse {
+    constructor(view: { id: string; slug: string; name: string }) {
+        super();
+        Object.assign(this, { id: view.id, slug: view.slug, name: view.name });
+    }
+}

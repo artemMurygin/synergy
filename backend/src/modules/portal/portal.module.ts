@@ -8,6 +8,12 @@ import { ArchiveSkillUseCase } from './application/archive-skill.use-case';
 import { ChangeBugStatusUseCase } from './application/change-bug-status.use-case';
 import { ChangeSkillStatusUseCase } from './application/change-skill-status.use-case';
 import { EditCommentUseCase } from './application/edit-comment.use-case';
+import { CatalogEntryCreator } from './application/catalog-entry-creator';
+import { CreateAgentUseCase } from './application/create-agent.use-case';
+import { CreateProductUseCase } from './application/create-product.use-case';
+import { UpdateAgentUseCase } from './application/update-agent.use-case';
+import { UpdateProductUseCase } from './application/update-product.use-case';
+import { UpdateSkillUseCase } from './application/update-skill.use-case';
 import { CreateSkillUseCase } from './application/create-skill.use-case';
 import { GetArchiveUseCase } from './application/get-archive.use-case';
 import { GetAgentGuideUseCase } from './application/get-agent-guide.use-case';
@@ -128,6 +134,12 @@ import { registerPortalErrorStatuses } from './interface/portal-error-status';
         GetAgentGuideUseCase,
         SaveAgentGuideUseCase,
         SetProductDepartmentsUseCase,
+        CatalogEntryCreator,
+        CreateProductUseCase,
+        UpdateProductUseCase,
+        CreateAgentUseCase,
+        UpdateAgentUseCase,
+        UpdateSkillUseCase,
         SeedPortalCatalogUseCase,
         { provide: Clock, useClass: SystemClock },
         { provide: RequestRepository, useClass: SlonikRequestRepository },

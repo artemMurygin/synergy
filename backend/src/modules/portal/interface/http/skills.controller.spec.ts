@@ -2,6 +2,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 import { CreateSkillUseCase } from '../../application/create-skill.use-case';
 import { ChangeSkillStatusUseCase } from '../../application/change-skill-status.use-case';
 import { ArchiveSkillUseCase } from '../../application/archive-skill.use-case';
+import { UpdateSkillUseCase } from '../../application/update-skill.use-case';
 import { ListAgentsUseCase } from '../../application/list-agents.use-case';
 import { ListSkillsUseCase } from '../../application/list-skills.use-case';
 import { GetSkillUseCase } from '../../application/get-skill.use-case';
@@ -28,6 +29,7 @@ const listByAgent = { execute: vi.fn() };
 const createSkill = { execute: vi.fn() };
 const changeStatus = { execute: vi.fn() };
 const archiveSkill = { archive: vi.fn(), restore: vi.fn() };
+const updateSkill = { execute: vi.fn() };
 
 const skill: SkillView = {
     id: SKILL_ID,
@@ -58,6 +60,7 @@ describe('SkillsController', () => {
                 { provide: CreateSkillUseCase, useValue: createSkill },
                 { provide: ChangeSkillStatusUseCase, useValue: changeStatus },
                 { provide: ArchiveSkillUseCase, useValue: archiveSkill },
+                { provide: UpdateSkillUseCase, useValue: updateSkill },
             ],
         });
     });
@@ -96,6 +99,7 @@ describe('SkillsController', () => {
             archivedAt: new Date('2026-11-06T12:00:00.000Z'),
         });
         archiveSkill.restore.mockResolvedValue(skill);
+        updateSkill.execute.mockResolvedValue(skill);
     });
 
     const dev = (): Record<string, string> => fixture.bearer(['developer']);
@@ -436,5 +440,56 @@ describe('SkillsController', () => {
         const response = await call('POST', `/portal/skills/${SKILL_ID}/restore`);
         expect(response.status).toBe(409);
         expect(((await response.json()) as { code: string }).code).toBe('PORTAL_AGENT_ARCHIVED');
+    });
+
+    describe('PATCH /portal/skills/:id', () => {
+        const path = `/portal/skills/${SKILL_ID}`;
+
+        it('passes only the given fields and answers 200 with the skill card', async () => {
+            const response = await call('PATCH', path, { name: ' Новое ' });
+
+            expect(response.status).toBe(200);
+            expect(updateSkill.execute).toHaveBeenCalledWith({ skillId: SKILL_ID, name: 'Новое' });
+            expect(await response.json()).toMatchObject({
+                id: SKILL_ID,
+                name: 'Сводка встречи',
+                status: 'planned',
+                nextStatuses: ['in_dev'],
+                requestsCount: 2,
+            });
+
+            await call('PATCH', path, { description: '' });
+            expect(updateSkill.execute).toHaveBeenLastCalledWith({
+                skillId: SKILL_ID,
+                description: '',
+            });
+        });
+
+        it.each([{}, { name: '   ' }, { name: 'a'.repeat(201) }, { description: 5 }])(
+            'answers 400 for body %j',
+            async (body) => {
+                expect((await call('PATCH', path, body)).status).toBe(400);
+                expect(updateSkill.execute).not.toHaveBeenCalled();
+            },
+        );
+
+        it('answers 400 for a malformed id', async () => {
+            expect((await call('PATCH', '/portal/skills/nope', { name: 'x' })).status).toBe(400);
+        });
+
+        it('answers 403 without the role and 401 without a token', async () => {
+            expect((await call('PATCH', path, { name: 'x' }, fixture.bearer())).status).toBe(403);
+            expect((await call('PATCH', path, { name: 'x' }, {})).status).toBe(401);
+            expect(updateSkill.execute).not.toHaveBeenCalled();
+        });
+
+        it('maps 404 and 409 (archived skill or agent)', async () => {
+            updateSkill.execute.mockRejectedValueOnce(new SkillNotFoundError(SKILL_ID));
+            expect((await call('PATCH', path, { name: 'x' })).status).toBe(404);
+            updateSkill.execute.mockRejectedValueOnce(new SkillArchivedError(SKILL_ID));
+            expect((await call('PATCH', path, { name: 'x' })).status).toBe(409);
+            updateSkill.execute.mockRejectedValueOnce(new AgentArchivedError(AGENT_ID));
+            expect((await call('PATCH', path, { name: 'x' })).status).toBe(409);
+        });
     });
 });

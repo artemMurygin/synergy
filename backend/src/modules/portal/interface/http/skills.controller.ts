@@ -6,6 +6,7 @@ import {
     HttpStatus,
     Param,
     ParseUUIDPipe,
+    Patch,
     Post,
     Query,
 } from '@nestjs/common';
@@ -25,6 +26,7 @@ import { GetSkillUseCase } from '../../application/get-skill.use-case';
 import { ListAgentsUseCase } from '../../application/list-agents.use-case';
 import { ListSkillsByAgentUseCase } from '../../application/list-skills-by-agent.use-case';
 import { ListSkillsUseCase } from '../../application/list-skills.use-case';
+import { UpdateSkillUseCase } from '../../application/update-skill.use-case';
 import { userOf } from './user-of';
 import {
     type ChangeSkillStatusBody,
@@ -32,6 +34,8 @@ import {
     type CreateSkillBody,
     createSkillSchema,
     type ListSkillsQuery,
+    type UpdateSkillBody,
+    updateSkillSchema,
     listSkillsQuerySchema,
 } from './skills.schemas';
 import {
@@ -62,6 +66,7 @@ export class SkillsController {
         private readonly createSkillUseCase: CreateSkillUseCase,
         private readonly changeSkillStatus: ChangeSkillStatusUseCase,
         private readonly archiveSkill: ArchiveSkillUseCase,
+        private readonly updateSkillUseCase: UpdateSkillUseCase,
     ) {}
 
     @Get('agents')
@@ -136,6 +141,23 @@ export class SkillsController {
         @Body(new ZodValidationPipe(createSkillSchema)) body: CreateSkillBody,
     ): Promise<SkillResponse> {
         return new SkillResponse(await this.createSkillUseCase.execute(body));
+    }
+
+    @Patch('skills/:id')
+    @Roles('developer')
+    @ApiOperation({ summary: 'Change skill name and/or description; status untouched (developer)' })
+    @ApiBody({ schema: zodToOpenApi(updateSkillSchema) })
+    @ApiResponse({ status: HttpStatus.OK, type: SkillResponse })
+    @badRequest
+    @forbidden
+    @notFound
+    @errorResponse(HttpStatus.CONFLICT, 'The skill or its agent is archived')
+    @unauthorized
+    async update(
+        @Param('id', ParseUUIDPipe) id: string,
+        @Body(new ZodValidationPipe(updateSkillSchema)) body: UpdateSkillBody,
+    ): Promise<SkillResponse> {
+        return new SkillResponse(await this.updateSkillUseCase.execute({ skillId: id, ...body }));
     }
 
     @Post('skills/:id/status')

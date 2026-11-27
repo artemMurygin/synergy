@@ -19,3 +19,13 @@ export type CreateSkillBody = z.infer<typeof createSkillSchema>;
 
 export const changeSkillStatusSchema = z.object({ status: z.enum(SKILL_STATUSES) });
 export type ChangeSkillStatusBody = z.infer<typeof changeSkillStatusSchema>;
+
+export const updateSkillSchema = z
+    .object({
+        name: z.string().trim().min(1).max(MAX_SKILL_NAME_LENGTH).optional(),
+        description: z.string().max(MAX_DESCRIPTION_LENGTH).optional(),
+    })
+    .refine((body) => body.name !== undefined || body.description !== undefined, {
+        message: 'Pass name or description',
+    });
+export type UpdateSkillBody = z.infer<typeof updateSkillSchema>;
