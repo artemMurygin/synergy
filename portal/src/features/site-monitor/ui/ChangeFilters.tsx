@@ -88,8 +88,8 @@ export function ChangeFilters({ tags, sections, params, shown, total, onChange, 
           только содержательные
         </button>
       </div>
-      <div className="flex items-center gap-2.5">
-        <div className="w-[340px] shrink-0">
+      <div className="flex flex-col gap-2.5 md:flex-row md:items-center">
+        <div className="w-full shrink-0 md:w-[340px]">
           <SectionFilter sections={sectionCounts} value={params.section} onChange={(section) => onChange({ section })} />
         </div>
         <input
@@ -98,7 +98,7 @@ export function ChangeFilters({ tags, sections, params, shown, total, onChange, 
           onChange={(event) => setText(event.target.value)}
           aria-label="Поиск по карточкам"
           placeholder="Поиск по названию, адресу и описанию"
-          className="h-10 min-w-0 flex-1 rounded-md border border-border-strong bg-surface px-4 text-[14px] text-ink placeholder:text-ink-40 focus-visible:border-ink focus-visible:outline-none"
+          className="h-10 w-full min-w-0 md:flex-1 rounded-md border border-border-strong bg-surface px-4 text-[14px] text-ink placeholder:text-ink-40 focus-visible:border-ink focus-visible:outline-none"
         />
       </div>
       <div className="flex items-center gap-3">

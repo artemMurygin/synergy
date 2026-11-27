@@ -29,8 +29,8 @@ export function PageFilters({ sections, section, q, onChange, children }: PageFi
   return (
     <div className="flex flex-col gap-3 rounded-lg border border-border bg-surface px-4 py-3.5">
       {children}
-      <div className="flex items-center gap-2.5">
-        <div className="w-[340px] shrink-0">
+      <div className="flex flex-col gap-2.5 md:flex-row md:items-center">
+        <div className="w-full shrink-0 md:w-[340px]">
           <SectionFilter sections={sections.map((s) => ({ section: s.section, count: s.count }))} value={section} onChange={(next) => onChange({ section: next })} />
         </div>
         <input
@@ -39,7 +39,7 @@ export function PageFilters({ sections, section, q, onChange, children }: PageFi
           onChange={(event) => setText(event.target.value)}
           aria-label="Поиск по страницам"
           placeholder={PAGE_SEARCH_PLACEHOLDER}
-          className="h-10 min-w-0 flex-1 rounded-md border border-border-strong bg-surface px-4 text-[14px] text-ink placeholder:text-ink-40 focus-visible:border-ink focus-visible:outline-none"
+          className="h-10 w-full min-w-0 md:flex-1 rounded-md border border-border-strong bg-surface px-4 text-[14px] text-ink placeholder:text-ink-40 focus-visible:border-ink focus-visible:outline-none"
         />
       </div>
     </div>

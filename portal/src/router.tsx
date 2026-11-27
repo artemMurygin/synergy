@@ -1,7 +1,8 @@
 import { useQuery } from '@tanstack/react-query'
 import { Navigate, Outlet, Route, Routes } from 'react-router'
-import { RequireAuth, RequireRole, useSession } from '@/features/auth'
+import { RequireAuth, RequirePermission, RequireRole, useSession } from '@/features/auth'
 import { openPasswordResetRequestsCountQuery } from '@/features/employees'
+import { SITE_MONITOR_PERMISSION, SiteMonitorNoAccess } from '@/features/site-monitor'
 import { AppLayout, NavMenu, useSidebarCollapsed } from '@/features/shell'
 import { AgentPage } from '@/pages/AgentPage'
 import { ArchivePage } from '@/pages/ArchivePage'
@@ -25,6 +26,7 @@ import { NotFoundPage } from '@/pages/NotFoundPage'
 import { QueuePage } from '@/pages/QueuePage'
 import { RequestPage } from '@/pages/RequestPage'
 import { RoadmapPage } from '@/pages/RoadmapPage'
+import { SiteMonitorPage } from '@/pages/SiteMonitorPage'
 import { SkillsPage } from '@/pages/SkillsPage'
 
 function Shell() {
@@ -60,6 +62,10 @@ export function AppRoutes() {
           <Route path="/bugs" element={<MyBugsPage />} />
           <Route path="/bugs/new" element={<NewBugPage />} />
           <Route path="/bugs/:id" element={<BugPage />} />
+          <Route element={<RequirePermission permission={SITE_MONITOR_PERMISSION} fallback={<SiteMonitorNoAccess />} />}>
+            <Route path="/site-monitor" element={<SiteMonitorPage />} />
+            <Route path="/site-monitor/:date" element={<SiteMonitorPage />} />
+          </Route>
           <Route element={<RequireRole role="developer" />}>
             <Route path="/queue" element={<QueuePage />} />
             <Route path="/bugs/queue" element={<BugQueuePage />} />
