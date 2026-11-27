@@ -8,6 +8,8 @@ export type SummarySource = 'model' | 'template' | 'none';
 export interface CardPage {
     url: string;
     title: string;
+    /** pathname страницы для фильтра по разделу. */
+    path: string;
 }
 
 export interface MetaChange {
@@ -43,6 +45,8 @@ export interface ChangeCardProps {
     changesCount: number;
     meta: MetaChange[];
     outside: unknown;
+    /** lower(): названия, адреса, описание, заголовки, строки блоков. */
+    searchText: string;
     blocks: ChangeBlock[];
 }
 
@@ -95,6 +99,9 @@ export class ChangeCard {
     }
     get outside(): unknown {
         return this.props.outside;
+    }
+    get searchText(): string {
+        return this.props.searchText;
     }
     get blocks(): readonly ChangeBlock[] {
         return this.props.blocks;

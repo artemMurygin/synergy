@@ -1,0 +1,275 @@
+{
+    "schemaVersion": 1,
+    "model": {
+        "header": {
+            "date": "2026-11-26",
+            "old_date": "2026-11-24",
+            "pages_checked": 13346,
+            "added": 2,
+            "removed": 1,
+            "changed": 4,
+            "cards": 3
+        },
+        "cards": [
+            {
+                "id": "d022eae1f8eebd4164ef0f87f731c28d8c46b246b79f74d741f6c9d9cbad623f",
+                "title": "Стоимость обучения",
+                "tag": "изменён текст",
+                "section": "/about/price",
+                "size": 2,
+                "urls": [
+                    {
+                        "url": "https://synergy.ru/about/price/",
+                        "title": "Стоимость"
+                    },
+                    {
+                        "url": "https://synergy.ru/about/price-spo",
+                        "title": "Стоимость СПО"
+                    }
+                ],
+                "meta": [
+                    {
+                        "field": "title",
+                        "old": "Цены",
+                        "new": "Стоимость"
+                    }
+                ],
+                "outside": null,
+                "cms": {
+                    "secret": "CMS-ONLY-MARKER"
+                },
+                "blocks": [
+                    {
+                        "key": "changed:0",
+                        "kind": "changed",
+                        "title": "Блок цен",
+                        "heading": "Цены 2026",
+                        "label": "Таблица",
+                        "textDiff": {
+                            "removed_lines": ["Было 100 000"],
+                            "added_lines": ["Стало 120 000"],
+                            "removed_total": 1,
+                            "added_total": 1
+                        },
+                        "lines": 2,
+                        "preview": null,
+                        "textLines": null,
+                        "links": {
+                            "removed": [
+                                {
+                                    "text": "Заявка",
+                                    "href": "/old"
+                                }
+                            ],
+                            "added": [
+                                {
+                                    "text": "Заявка",
+                                    "href": "/new"
+                                }
+                            ]
+                        },
+                        "images": {
+                            "removed": 0,
+                            "added": 1
+                        }
+                    }
+                ]
+            },
+            {
+                "id": "82be18d985fd1aee2e6ba4f338e1507bf91f4b66c12dc888d8ed7416f6c62db7",
+                "title": "Новая программа",
+                "tag": "новый контент",
+                "section": "/programs/new",
+                "size": 1,
+                "urls": [
+                    {
+                        "url": "https://synergy.ru/programs/new",
+                        "title": "Новая программа"
+                    }
+                ],
+                "meta": [],
+                "outside": {
+                    "note": "вне блоков"
+                },
+                "blocks": [
+                    {
+                        "key": "added:0",
+                        "kind": "added",
+                        "title": "Описание программы",
+                        "heading": "О программе",
+                        "label": "Текст",
+                        "textDiff": null,
+                        "lines": 3,
+                        "preview": "Программа",
+                        "textLines": ["Первая строка", "Вторая"],
+                        "links": null,
+                        "images": 2
+                    }
+                ]
+            },
+            {
+                "id": "df1cb9049c441dd18a852a0a01e479a79012f5656dde8236975ab0bcef3819e0",
+                "title": "Футер",
+                "tag": "техническое",
+                "section": "/",
+                "size": 1,
+                "urls": [
+                    {
+                        "url": "https://synergy.ru/",
+                        "title": "Главная"
+                    }
+                ],
+                "meta": [],
+                "outside": null,
+                "blocks": [
+                    {
+                        "key": "changed:0",
+                        "kind": "changed",
+                        "title": "Футер",
+                        "heading": "",
+                        "label": "Подвал",
+                        "textDiff": {
+                            "removed_lines": [],
+                            "added_lines": [],
+                            "removed_total": 0,
+                            "added_total": 0
+                        },
+                        "lines": 0,
+                        "preview": null,
+                        "textLines": null,
+                        "links": null,
+                        "images": null
+                    },
+                    {
+                        "key": "removed:1",
+                        "kind": "removed",
+                        "title": "Баннер",
+                        "heading": "Акция",
+                        "label": "Баннер",
+                        "textDiff": null,
+                        "lines": 1,
+                        "preview": null,
+                        "textLines": ["Старый баннер"],
+                        "links": null,
+                        "images": 0
+                    }
+                ]
+            }
+        ],
+        "added": [
+            {
+                "url": "https://synergy.ru/programs/new",
+                "title": "Новая программа",
+                "section": "/programs/new",
+                "lastmod": "2026-11-25",
+                "preview": "Описание"
+            },
+            {
+                "url": "https://synergy.ru/News/Item/",
+                "title": "Новость",
+                "section": "/News/Item",
+                "lastmod": null,
+                "preview": null
+            }
+        ],
+        "removed": [
+            {
+                "url": "https://synergy.ru/old-page",
+                "title": "Старая",
+                "section": "/old-page",
+                "reason": "http_404"
+            }
+        ],
+        "reliability": {
+            "notDownloaded": [
+                {
+                    "url": "https://synergy.ru/x",
+                    "title": "X",
+                    "result": "unreachable",
+                    "httpStatus": null
+                }
+            ],
+            "doubtful": [
+                {
+                    "url": "https://synergy.ru/y",
+                    "title": "Y",
+                    "reasons": [
+                        {
+                            "code": "shared",
+                            "text": "Общий блок"
+                        }
+                    ]
+                }
+            ],
+            "sharedFiltered": {
+                "appeared": 3,
+                "disappeared": 1,
+                "pagesTotal": 40
+            },
+            "ignoredByRules": 5
+        },
+        "cmsOnly": [
+            {
+                "url": "CMS-ONLY-MARKER"
+            }
+        ],
+        "programLists": [
+            {
+                "name": "CMS-ONLY-MARKER"
+            }
+        ]
+    },
+    "descriptions": {
+        "d022eae1f8eebd4164ef0f87f731c28d8c46b246b79f74d741f6c9d9cbad623f": {
+            "summary": "Цена выросла со 100 до 120 тысяч",
+            "tag": "изменён текст",
+            "source": "model"
+        },
+        "82be18d985fd1aee2e6ba4f338e1507bf91f4b66c12dc888d8ed7416f6c62db7": {
+            "summary": "Добавлена программа",
+            "tag": "новый контент",
+            "source": "template"
+        },
+        "ead6ef03d61ee60c533d6d450c50a1e559a8a37f6b796a4094cd0dac6b744428": {
+            "summary": "Нет такой карточки",
+            "tag": "техническое",
+            "source": "model"
+        }
+    },
+    "screenshots": {
+        "d022eae1f8eebd4164ef0f87f731c28d8c46b246b79f74d741f6c9d9cbad623f": {
+            "changed:0": {
+                "old": {
+                    "file": "a/changed-0-old.png"
+                },
+                "new": {
+                    "file": "a/changed-0-new.png"
+                }
+            }
+        },
+        "82be18d985fd1aee2e6ba4f338e1507bf91f4b66c12dc888d8ed7416f6c62db7": {
+            "added:0": {
+                "new": {
+                    "file": "b/added-0-new.png"
+                }
+            }
+        },
+        "df1cb9049c441dd18a852a0a01e479a79012f5656dde8236975ab0bcef3819e0": {
+            "changed:0": {
+                "old": {
+                    "unavailable": "no_old_html"
+                },
+                "new": {
+                    "unavailable": "render_error"
+                }
+            }
+        },
+        "ead6ef03d61ee60c533d6d450c50a1e559a8a37f6b796a4094cd0dac6b744428": {
+            "changed:0": {
+                "new": {
+                    "file": "g.png"
+                }
+            }
+        }
+    }
+}

@@ -28,13 +28,14 @@ function card(key: string, blocks: ChangeBlock[] = []): ChangeCard {
         position: 0,
         tag: ChangeTag.parse('изменён текст'),
         title: 'Карточка',
-        pages: [{ url: 'https://synergy.ru/about', title: 'О нас' }],
+        pages: [{ url: 'https://synergy.ru/about', title: 'О нас', path: '/about' }],
         section: '/about',
         summary: null,
         summarySource: 'none',
         changesCount: 1,
         meta: [],
         outside: null,
+        searchText: '',
         blocks,
     });
 }
