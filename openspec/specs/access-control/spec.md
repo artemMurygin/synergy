@@ -6,7 +6,9 @@ TBD - created by archiving change roles-and-access-control. Update Purpose after
 ## Requirements
 
 ### Requirement: Каталог прав
-Система SHALL определять закрытый каталог прав в виде пар «ресурс.действие». На момент появления каталог MUST содержать: `tasks.read`, `tasks.update`, `tasks.delete`, `tasks.create`, `transcripts.read`, `transcripts.update`. Права `tasks.read`, `tasks.update`, `tasks.delete`, `transcripts.read`, `transcripts.update` MUST иметь область действия; `tasks.create` области не имеет. Каталог MUST расширяться добавлением новых пар без изменения механизма ролей. Роль MUST NOT содержать право, которого нет в каталоге.
+Система SHALL определять закрытый каталог прав в виде пар «ресурс.действие». Каталог MUST содержать: `tasks.read`, `tasks.update`, `tasks.delete`, `tasks.create`, `transcripts.read`, `transcripts.update`, `site_monitor.read`. Права `tasks.read`, `tasks.update`, `tasks.delete`, `transcripts.read`, `transcripts.update` MUST иметь область действия; `tasks.create` и `site_monitor.read` области не имеют. Каталог MUST расширяться добавлением новых пар без изменения механизма ролей. Роль MUST NOT содержать право, которого нет в каталоге.
+
+Право `site_monitor.read` разрешает просмотр отчётов монитора сайта. Системная роль `admin` MUST иметь его, как и все права каталога. Системные роли `developer` и `employee` MUST NOT получать его по умолчанию: право выдаётся через роль, которую назначает администратор.
 
 #### Scenario: Неизвестное право
 - **WHEN** администратор сохраняет роль с правом `tasks.export`
@@ -15,6 +17,22 @@ TBD - created by archiving change roles-and-access-control. Update Purpose after
 #### Scenario: Область у права без области
 - **WHEN** администратор указывает область для `tasks.create`
 - **THEN** система отвечает 400
+
+#### Scenario: Право монитора сайта в каталоге
+- **WHEN** администратор запрашивает `GET /admin/permissions`
+- **THEN** в ответе есть `site_monitor.read` без допустимых областей
+
+#### Scenario: Роль «Монитор сайта»
+- **WHEN** администратор создаёт роль «Монитор сайта» с правом `site_monitor.read` без области и назначает её сотруднику
+- **THEN** `GET /auth/me` этого сотрудника содержит `site_monitor.read`, без нового входа
+
+#### Scenario: Область у права монитора
+- **WHEN** администратор сохраняет роль с `site_monitor.read` = `all`
+- **THEN** система отвечает 400 и роль не меняется
+
+#### Scenario: Стартовые роли без права монитора
+- **WHEN** сотрудник имеет только роль `employee` или `developer`
+- **THEN** в его эффективных правах нет `site_monitor.read`
 
 ### Requirement: Области действия
 Система SHALL поддерживать для права четыре области, от узкой к широкой: `own` — объекты, где пользователь является владельцем; `department` — объекты, владелец которых работает в том же отделе, что и пользователь; `subordinates` — объекты самого пользователя и всех его подчинённых по иерархии, транзитивно; `all` — все объекты. Более широкая область MUST включать более узкую, кроме пары `department` / `subordinates`, которые MUST считаться независимыми и объединяться по «ИЛИ».
