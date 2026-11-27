@@ -68,7 +68,6 @@ CREATE TABLE site_monitor_card_blocks (
     block_key     text NOT NULL,
     position      integer NOT NULL,
     kind          text NOT NULL CHECK (kind IN ('changed','added','removed')),
-    title         text NOT NULL DEFAULT '',
     heading       text,
     label         text,
     text_diff     jsonb,

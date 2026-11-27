@@ -365,24 +365,34 @@ export class SlonikSiteMonitorRunRepository implements SiteMonitorRunRepositoryP
         side: string;
         objectKey: string;
         sizeBytes: number;
-    }): Promise<boolean> {
-        if (!UUID.test(shot.runId)) return false;
-        // FOR SHARE на строке прогона: publish (FOR UPDATE) дожидается записи снимка,
-        // а запись после публикации видит status <> 'uploading' и ничего не меняет.
-        const updated = await this.transactions.executor().anyFirst(sql.unsafe`
+    }): Promise<{ previousObjectKey: string | null } | null> {
+        if (!UUID.test(shot.runId)) return null;
+        // Эта проверка дублирует инвариант `MonitorRun.acceptShot` и нужна как защита от гонки:
+        // FOR SHARE на строке прогона — publish (FOR UPDATE) дожидается записи снимка, а запись
+        // после публикации видит status <> 'uploading' и ничего не меняет. Объект снимка уже лежит
+        // под уникальным ключом попытки, поэтому переключение object_key — единственное изменение.
+        const rows = await this.transactions.executor().any(sql.unsafe`
             WITH run AS (
                 SELECT id FROM site_monitor_runs
                 WHERE id = ${shot.runId} AND status = 'uploading'
                 FOR SHARE
+            ), target AS (
+                SELECT s.card_id, s.block_key, s.side, s.object_key AS previous_object_key
+                FROM site_monitor_block_shots s
+                JOIN site_monitor_cards c ON c.id = s.card_id
+                JOIN run ON c.run_id = run.id
+                WHERE c.card_key = ${shot.cardKey} AND s.block_key = ${shot.blockKey}
+                  AND s.side = ${shot.side} AND s.expected
+                FOR UPDATE OF s
             )
             UPDATE site_monitor_block_shots AS s SET
                 object_key = ${shot.objectKey}, size_bytes = ${shot.sizeBytes}, unavailable = NULL
-            FROM site_monitor_cards c, run
-            WHERE c.run_id = run.id AND c.card_key = ${shot.cardKey}
-              AND s.card_id = c.id AND s.block_key = ${shot.blockKey}
-              AND s.side = ${shot.side} AND s.expected
-            RETURNING s.card_id`);
-        return updated.length > 0;
+            FROM target t
+            WHERE s.card_id = t.card_id AND s.block_key = t.block_key AND s.side = t.side
+            RETURNING t.previous_object_key`);
+        if (rows.length === 0) return null;
+        const previous = (rows[0] as { previous_object_key: string | null }).previous_object_key;
+        return { previousObjectKey: previous };
     }
 
     async save(run: MonitorRun): Promise<void> {

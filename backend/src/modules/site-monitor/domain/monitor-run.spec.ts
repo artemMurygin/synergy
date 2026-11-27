@@ -137,6 +137,14 @@ describe('MonitorRun', () => {
         }).toThrow(ShotNotExpectedError);
     });
 
+    it('does not touch shots of a run that rejects the shot', () => {
+        const run = newRun();
+        expect(() => {
+            run.acceptShot(a, BlockKey.parse('changed:9'), 'old', 'k', 1);
+        }).toThrow(ShotNotExpectedError);
+        expect(run.shots.every((s) => s.objectKey === null)).toBe(true);
+    });
+
     it('rejects a shot when not uploading', () => {
         const run = newRun();
         run.publish(NOW);

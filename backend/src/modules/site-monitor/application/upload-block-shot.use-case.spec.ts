@@ -63,7 +63,12 @@ describe('UploadBlockShotUseCase', () => {
 
         await ctx.useCase.execute(input(ctx));
 
-        const key = `site-monitor/${ctx.uploadId}/${ctx.cardId}/changed:0-new.png`;
+        const [key] = [...ctx.storage.objects.keys()];
+        expect(key).toMatch(
+            new RegExp(
+                `^site-monitor/${ctx.uploadId}/${ctx.cardId}/changed:0-new-[0-9a-f-]{36}\\.png$`,
+            ),
+        );
         expect(ctx.storage.objects.get(key)).toEqual(PNG);
         const shot = ctx.runs.runs
             .get(ctx.uploadId)
@@ -91,6 +96,29 @@ describe('UploadBlockShotUseCase', () => {
 
         expect(ctx.storage.objects.size).toBe(1);
         expect([...ctx.storage.objects.values()][0]).toEqual(second);
+        // прежний объект снимка удалён, object_key указывает на новый
+        expect(ctx.storage.deletedKeys).toHaveLength(1);
+        const shot = ctx.runs.runs.get(ctx.uploadId)?.shots.find((s) => s.objectKey !== null);
+        expect(ctx.storage.objects.has(shot?.objectKey ?? '')).toBe(true);
+    });
+
+    it('keeps the previous object and object_key when publish wins the race, and removes the new object', async () => {
+        const ctx = await setup();
+        await ctx.useCase.execute(input(ctx));
+        const before = ctx.runs.runs.get(ctx.uploadId)?.shots.find((s) => s.objectKey !== null);
+        const previousKey = before?.objectKey ?? '';
+        const previousBody = ctx.storage.objects.get(previousKey);
+        // publish между проверкой и записью: use case видит uploading, запись в БД отклоняется
+        ctx.runs.recordShot = async () => Promise.resolve(null);
+
+        await expect(
+            ctx.useCase.execute(input(ctx, { body: Readable.from([Buffer.concat([PNG, PNG])]) })),
+        ).rejects.toBeInstanceOf(RunNotUploadingError);
+
+        const after = ctx.runs.runs.get(ctx.uploadId)?.shots.find((s) => s.objectKey !== null);
+        expect(after?.objectKey).toBe(previousKey);
+        expect(ctx.storage.objects.size).toBe(1);
+        expect(ctx.storage.objects.get(previousKey)).toEqual(previousBody);
     });
 
     it('rejects a body that is not a PNG by signature and stores nothing', async () => {

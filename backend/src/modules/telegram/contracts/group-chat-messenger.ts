@@ -4,6 +4,7 @@ export const GroupChatErrorCode = {
     Transient: 'GROUP_CHAT_TRANSIENT_FAILURE',
     Unavailable: 'GROUP_CHAT_UNAVAILABLE',
     Rejected: 'GROUP_CHAT_REJECTED',
+    Permanent: 'GROUP_CHAT_PERMANENT_FAILURE',
 } as const;
 
 export interface GroupChatMessage {
@@ -37,6 +38,11 @@ export class GroupChatUnavailableError extends BaseError {
 /** Telegram rejected the message itself: no retries. */
 export class GroupChatRejectedError extends BaseError {
     readonly code = GroupChatErrorCode.Rejected;
+}
+
+/** Any other failure the adapter did not classify as retryable (conflict, unexpected exception): no retries. */
+export class GroupChatPermanentError extends BaseError {
+    readonly code = GroupChatErrorCode.Permanent;
 }
 
 /** Sends an HTML message to a group chat; the only Telegram port exposed to other modules. */

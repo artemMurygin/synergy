@@ -139,11 +139,12 @@ Change `site-monitor-reports`. Монитор synergy.ru присылает еж
 |---|---|
 | Приём | `POST /site-monitor/ingest/reports` -> `PUT .../shots/...` -> `POST .../publish`, Bearer `SITE_MONITOR_INGEST_TOKEN` (без JWT) |
 | Чтение | `GET /site-monitor/runs/...` (JWT + право `site_monitor.read`), снимки `GET /site-monitor/shots/:token` |
-| Таблицы | `site_monitor_*` (runs, cards, card_pages, card_blocks, block_shots, pages_added, pages_removed, reliability_pages, digests), миграция `057_site_monitor.sql` |
+| Таблицы | `site_monitor_*` (runs, cards, card_pages, card_blocks, block_shots, pages_added, pages_removed, reliability_pages, digests), миграции `057_site_monitor.sql`, `058_site_monitor_block_title.sql` (колонка `title` блоков) |
 | Очередь | BullMQ `site-monitor`: ежедневная очистка черновиков, вытесненных прогонов и просроченных снимков |
 | Настройки | `site-monitor.config.ts`; env `SITE_MONITOR_INGEST_TOKEN`, `SITE_MONITOR_SHOT_URL_SECRET`, `SITE_MONITOR_TELEGRAM_CHAT_ID` (`.env.example`) |
 
 - Сквозной тест: `PROGRAMS_ETL_TEST_ADMIN_URL=... npx vitest run src/modules/site-monitor/site-monitor.e2e.spec.ts`.
+- Откат миграции 058: `ALTER TABLE site_monitor_card_blocks DROP COLUMN IF EXISTS title` и `DELETE FROM schema_migrations WHERE name = '058_site_monitor_block_title.sql'`.
 - Откат миграции 057: убрать `SiteMonitorModule` из `AppModule`; `DROP TABLE` в порядке `site_monitor_digests, _reliability_pages, _pages_removed, _pages_added, _block_shots, _card_blocks, _card_pages, _cards, _runs`; `DELETE FROM auth_role_permissions WHERE permission = 'site_monitor.read'`; `DELETE FROM schema_migrations WHERE name = '057'` (точный текст отката — комментарий в начале файла миграции).
 
 ## Прочее

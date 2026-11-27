@@ -25,8 +25,9 @@ export abstract class SiteMonitorRunRepositoryPort {
     abstract findPublishedByDate(date: ReportDate): Promise<MonitorRun | null>;
     /**
      * Точечно записывает один принятый снимок, не трогая остальные снимки и статус прогона.
-     * Атомарно проверяет `status='uploading'`; `false`, если прогон уже не черновик
-     * или снимок не ожидается.
+     * Атомарно проверяет `status='uploading'` и «снимок ожидается» (защита от гонки с publish,
+     * дублирует инвариант `MonitorRun.acceptShot`) и переключает `object_key` на новый.
+     * `null`, если запись отклонена; иначе прежний `object_key` снимка (его объект удаляет вызывающий).
      */
     abstract recordShot(shot: {
         runId: string;
@@ -35,7 +36,7 @@ export abstract class SiteMonitorRunRepositoryPort {
         side: string;
         objectKey: string;
         sizeBytes: number;
-    }): Promise<boolean>;
+    }): Promise<{ previousObjectKey: string | null } | null>;
     /** Пишет статус и снимки. */
     abstract save(run: MonitorRun): Promise<void>;
     abstract deleteRun(id: string): Promise<void>;

@@ -1,6 +1,7 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import {
     GroupChatMessengerPort,
+    GroupChatPermanentError,
     GroupChatRejectedError,
     GroupChatTransientError,
     GroupChatUnavailableError,
@@ -141,5 +142,26 @@ describe('TelegramGroupChatMessenger', () => {
         await expect(messenger.send({ chatId: CHAT_ID, html: '<b>' })).rejects.toBeInstanceOf(
             GroupChatRejectedError,
         );
+    });
+
+    it('maps 409 (conflict) to a permanent error', async () => {
+        stub.respond('sendMessage', {
+            status: 409,
+            body: { ok: false, error_code: 409, description: 'Conflict: something' },
+        });
+
+        await expect(messenger.send({ chatId: CHAT_ID, html: 'x' })).rejects.toBeInstanceOf(
+            GroupChatPermanentError,
+        );
+    });
+
+    it('maps an unexpected client exception to a permanent error', async () => {
+        const broken = new TelegramGroupChatMessenger({
+            sendMessage: () => Promise.reject(new TypeError('boom')),
+        } as unknown as BotApiClient);
+
+        const error = await broken.send({ chatId: CHAT_ID, html: 'x' }).catch((e: unknown) => e);
+        expect(error).toBeInstanceOf(GroupChatPermanentError);
+        expect((error as Error).message).toBe('boom');
     });
 });

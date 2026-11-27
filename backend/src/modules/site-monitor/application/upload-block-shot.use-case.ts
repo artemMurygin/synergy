@@ -1,14 +1,10 @@
+import { randomUUID } from 'node:crypto';
 import { Readable } from 'node:stream';
 import { Injectable } from '@nestjs/common';
 import { BlockKey } from '../domain/block-key';
 import { ShotSide } from '../domain/block-shot';
 import { CardKey } from '../domain/card-key';
-import {
-    InvalidShotImageError,
-    RunNotFoundError,
-    RunNotUploadingError,
-    ShotNotExpectedError,
-} from '../domain/errors';
+import { InvalidShotImageError, RunNotFoundError, RunNotUploadingError } from '../domain/errors';
 import { ShotStoragePort } from '../domain/ports/shot-storage.port';
 import { SiteMonitorRunRepositoryPort } from '../domain/ports/site-monitor-run-repository.port';
 
@@ -27,8 +23,9 @@ export function shotObjectKey(
     cardKey: string,
     blockKey: string,
     side: string,
+    attemptId: string,
 ): string {
-    return `site-monitor/${runId}/${cardKey}/${blockKey}-${side}.png`;
+    return `site-monitor/${runId}/${cardKey}/${blockKey}-${side}-${attemptId}.png`;
 }
 
 @Injectable()
@@ -45,26 +42,46 @@ export class UploadBlockShotUseCase {
 
         const run = await this.runs.findById(command.uploadId);
         if (run === null) throw new RunNotFoundError(command.uploadId);
-        if (run.status !== 'uploading') throw new RunNotUploadingError(run.id);
-        const expected = run.shots.some(
-            (shot) => shot.expected && shot.matches(cardKey, blockKey, side),
-        );
-        if (!expected) throw new ShotNotExpectedError(cardKey.value, blockKey.value, side);
+        // Инварианты приёма («прогон загружается», «снимок ожидается») — в агрегате; агрегат
+        // здесь не сохраняется, точечную запись делает `recordShot`.
+        const objectKey = shotObjectKey(run.id, cardKey.value, blockKey.value, side, randomUUID());
+        run.acceptShot(cardKey, blockKey, side, objectKey, 0);
 
         const body = await verifyPng(command.body);
-        const objectKey = shotObjectKey(run.id, cardKey.value, blockKey.value, side);
+        // Объект кладётся под уникальным ключом попытки: ни при каком порядке PUT и publish
+        // PNG опубликованного прогона не меняется.
         const { sizeBytes } = await this.storage.put(objectKey, body);
 
-        // Точечная запись одного снимка: параллельные PUT и publish не затирают друг друга.
-        const recorded = await this.runs.recordShot({
-            runId: run.id,
-            cardKey: cardKey.value,
-            blockKey: blockKey.value,
-            side,
-            objectKey,
-            sizeBytes,
-        });
-        if (!recorded) throw new RunNotUploadingError(run.id);
+        let recorded: { previousObjectKey: string | null } | null;
+        try {
+            recorded = await this.runs.recordShot({
+                runId: run.id,
+                cardKey: cardKey.value,
+                blockKey: blockKey.value,
+                side,
+                objectKey,
+                sizeBytes,
+            });
+        } catch (error) {
+            await this.removeQuietly(objectKey);
+            throw error;
+        }
+        if (recorded === null) {
+            await this.removeQuietly(objectKey);
+            throw new RunNotUploadingError(run.id);
+        }
+        if (recorded.previousObjectKey !== null) {
+            await this.removeQuietly(recorded.previousObjectKey);
+        }
+    }
+
+    /** Лишний объект не должен ломать ответ: его уберёт очистка по префиксу прогона. */
+    private async removeQuietly(key: string): Promise<void> {
+        try {
+            await this.storage.delete(key);
+        } catch {
+            // best effort
+        }
     }
 }
 

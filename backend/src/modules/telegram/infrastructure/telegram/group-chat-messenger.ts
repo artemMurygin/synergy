@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import {
     GroupChatMessengerPort,
+    GroupChatPermanentError,
     GroupChatRejectedError,
     GroupChatTransientError,
     GroupChatUnavailableError,
@@ -50,6 +51,6 @@ function mapError(error: unknown): Error {
     if (error instanceof BotApiRejectedError) {
         return new GroupChatRejectedError(text, cause);
     }
-    // Непредвиденная ошибка клиента — не явный отказ Telegram: пробрасываем как есть.
-    return cause ?? new Error(text);
+    // Всё, что не отнесено к повторяемым (409, непредвиденное исключение клиента), — постоянная ошибка.
+    return new GroupChatPermanentError(text, cause);
 }

@@ -6,7 +6,7 @@ import { SiteMonitorSettings } from '../../application/ports/site-monitor-settin
 
 const MB = 1024 * 1024;
 
-/** Снимки блоков поверх общего S3: ключи `site-monitor/<runId>/<cardKey>/<blockKey>-<side>.png`. */
+/** Снимки блоков поверх общего S3: ключи `site-monitor/<runId>/<cardKey>/<blockKey>-<side>-<attemptId>.png`. */
 @Injectable()
 export class S3ShotStorage extends ShotStoragePort {
     constructor(
@@ -27,6 +27,10 @@ export class S3ShotStorage extends ShotStoragePort {
 
     get(key: string): Promise<Readable | null> {
         return this.objects.get(key);
+    }
+
+    delete(key: string): Promise<void> {
+        return this.objects.delete(key);
     }
 
     deleteRunPrefix(runId: string): Promise<void> {

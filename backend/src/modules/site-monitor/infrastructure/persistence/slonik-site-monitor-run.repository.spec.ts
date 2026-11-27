@@ -357,7 +357,7 @@ describe.skipIf(adminUrl === undefined)('SlonikSiteMonitorRunRepository', () => 
             }),
         ]);
 
-        expect(results).toEqual([true, true]);
+        expect(results).toEqual([{ previousObjectKey: null }, { previousObjectKey: null }]);
         const found = await repo.findById(run.id);
         expect(found?.shots.map((s) => s.objectKey).sort()).toEqual(['k/a', 'k/b']);
     });
@@ -379,11 +379,55 @@ describe.skipIf(adminUrl === undefined)('SlonikSiteMonitorRunRepository', () => 
             sizeBytes: 1,
         });
 
-        expect(recorded).toBe(false);
+        expect(recorded).toBeNull();
         const found = await repo.findById(run.id);
         expect(found?.status).toBe('published');
         expect(found?.publishedAt).not.toBeNull();
         expect(found?.shots[0].objectKey).toBeNull();
+    });
+
+    it('recordShot switches object_key atomically and returns the previous one', async () => {
+        const cards = [makeCard(1)];
+        const draft = RunDraft.create({ cards, ...DRAFT_EXTRAS });
+        const run = newRun(draft, '2026-11-26', [{ card: cards[0] }]);
+        await repo.createDraft(run, draft);
+        const base = {
+            runId: run.id,
+            cardKey: cards[0].key.value,
+            blockKey: 'changed:0',
+            side: 'old',
+        };
+
+        const first = await repo.recordShot({ ...base, objectKey: 'k/1', sizeBytes: 1 });
+        const second = await repo.recordShot({ ...base, objectKey: 'k/2', sizeBytes: 2 });
+
+        expect(first).toEqual({ previousObjectKey: null });
+        expect(second).toEqual({ previousObjectKey: 'k/1' });
+        const shot = (await repo.findById(run.id))?.shots[0];
+        expect(shot?.objectKey).toBe('k/2');
+        expect(shot?.sizeBytes).toBe(2);
+    });
+
+    it('recordShot after publish leaves the published shot object_key unchanged', async () => {
+        const cards = [makeCard(1)];
+        const draft = RunDraft.create({ cards, ...DRAFT_EXTRAS });
+        const run = newRun(draft, '2026-11-26', [{ card: cards[0] }]);
+        await repo.createDraft(run, draft);
+        const base = {
+            runId: run.id,
+            cardKey: cards[0].key.value,
+            blockKey: 'changed:0',
+            side: 'old',
+        };
+        await repo.recordShot({ ...base, objectKey: 'k/published', sizeBytes: 1 });
+        const loaded = await repo.findById(run.id);
+        loaded?.publish(new Date('2026-11-26T09:00:00Z'));
+        if (loaded !== null) await repo.save(loaded);
+
+        const late = await repo.recordShot({ ...base, objectKey: 'k/late', sizeBytes: 9 });
+
+        expect(late).toBeNull();
+        expect((await repo.findById(run.id))?.shots[0].objectKey).toBe('k/published');
     });
 
     it('recordShot rejects an unexpected shot', async () => {
@@ -401,7 +445,7 @@ describe.skipIf(adminUrl === undefined)('SlonikSiteMonitorRunRepository', () => 
             sizeBytes: 1,
         });
 
-        expect(recorded).toBe(false);
+        expect(recorded).toBeNull();
     });
 
     it('the partial unique index allows one published run per date', async () => {

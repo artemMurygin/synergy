@@ -209,6 +209,26 @@ describe('configureHttp: site-monitor ingest parsers', () => {
         expect(response.status).toBe(413);
     });
 
+    it('applies limits passed as options to the ingest prefix only', async () => {
+        const base = await start({
+            allowedOrigins: [],
+            ingestJsonLimit: '1mb',
+            ingestPngLimit: '1mb',
+        });
+        const post = (path: string, size: number): Promise<Response> =>
+            json(base, path, JSON.stringify({ text: 'a'.repeat(size) }));
+        expect((await post('/site-monitor/ingest/json', MB / 2)).status).toBe(201);
+        expect((await post('/site-monitor/ingest/json', 2 * MB)).status).toBe(413);
+        // за пределами префикса остаётся глобальный лимит 2 МБ
+        expect((await post('/probe', MB + MB / 2)).status).not.toBe(413);
+        const png = await fetch(`${base}/site-monitor/ingest/png`, {
+            method: 'PUT',
+            headers: { 'content-type': 'image/png' },
+            body: Buffer.alloc(MB + 1, 1),
+        });
+        expect(png.status).toBe(413);
+    });
+
     it('reads a raw image/png body up to 5 MB as a Buffer', async () => {
         const base = await start({ allowedOrigins: [] });
         const put = (size: number): Promise<Response> =>

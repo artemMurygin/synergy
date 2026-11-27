@@ -6,6 +6,7 @@ import {
 } from '../../../shared/outbox/domain/delivery-errors';
 import {
     GroupChatMessengerPort,
+    GroupChatPermanentError,
     GroupChatRejectedError,
     GroupChatTransientError,
     GroupChatUnavailableError,
@@ -16,6 +17,7 @@ import { Clock } from '../domain/ports/clock.port';
 import { DailyDigestRepositoryPort } from '../domain/ports/daily-digest-repository.port';
 import { ReportDate } from '../domain/report-date';
 import { SiteMonitorDigestSettings } from './ports/site-monitor-digest-settings.port';
+import type { PublishedRunView } from './views/site-monitor-report.views';
 import { SiteMonitorReportQueryPort } from './ports/site-monitor-report-query.port';
 
 export type SendDailyDigestOutcome = 'sent' | 'already_handled' | 'skipped' | 'failed';
@@ -46,7 +48,9 @@ export class SendDailyDigestUseCase {
         date: string;
     }): Promise<{ outcome: SendDailyDigestOutcome }> {
         const date = ReportDate.parse(input.date);
-        await this.digests.createIfAbsent(date, input.runId);
+        // В сводке пишем прогон, по которому она собирается: текущий опубликованный прогон даты.
+        const published = await this.reports.findPublishedRun(input.date);
+        await this.digests.createIfAbsent(date, published?.runId ?? input.runId);
         const now = this.clock.now();
         const staleBefore = new Date(now.getTime() - this.settings.reservationMs);
         const digest = await this.digests.reserve(date, now, staleBefore);
@@ -55,7 +59,7 @@ export class SendDailyDigestUseCase {
         if (this.settings.chatId === null || !this.settings.botConfigured) {
             return this.skip(digest, input.date);
         }
-        const html = await this.compose(digest, input.date);
+        const html = await this.compose(digest, input.date, published);
         return this.deliver(digest, this.settings.chatId, html);
     }
 
@@ -87,8 +91,11 @@ export class SendDailyDigestUseCase {
     }
 
     /** Сводка строится по текущему опубликованному прогону даты: прогон из события мог быть вытеснен. */
-    private async compose(digest: DailyDigest, date: string): Promise<string> {
-        const published = await this.reports.findPublishedRun(date);
+    private async compose(
+        digest: DailyDigest,
+        date: string,
+        published: PublishedRunView | null,
+    ): Promise<string> {
         if (published === null) {
             return this.failPermanently(digest, `Published run for ${date} not found`);
         }
@@ -139,7 +146,13 @@ export class SendDailyDigestUseCase {
             if (error instanceof GroupChatRejectedError) {
                 return this.failPermanently(digest, `rejected: ${error.message}`, error);
             }
-            throw error;
+            if (error instanceof GroupChatPermanentError) {
+                return this.failPermanently(digest, `permanent: ${error.message}`, error);
+            }
+            // Любая неклассифицированная ошибка — тоже постоянная: сводка не должна остаться в `sending`.
+            const cause = error instanceof Error ? error : undefined;
+            const text = cause?.message ?? 'unknown error';
+            return this.failPermanently(digest, `permanent: ${text}`, cause);
         }
     }
 

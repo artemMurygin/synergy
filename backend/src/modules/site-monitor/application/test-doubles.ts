@@ -3,7 +3,8 @@ import { Readable } from 'node:stream';
 import type { CommonQueryMethods } from 'slonik';
 import { TransactionRunnerPort } from '../../../database/postgres/transaction-runner.port';
 import { DomainEventPublisherPort, type DomainEvent } from '../../../shared/ddd';
-import type { MonitorRun } from '../domain/monitor-run';
+import { BlockShot } from '../domain/block-shot';
+import { MonitorRun } from '../domain/monitor-run';
 import { Clock } from '../domain/ports/clock.port';
 import {
     SiteMonitorRunRepositoryPort,
@@ -44,8 +45,34 @@ export class InMemoryRunRepository extends SiteMonitorRunRepositoryPort {
         return Promise.resolve();
     }
 
+    /** Как БД, отдаёт независимую копию агрегата: правки копии не меняют сохранённое состояние. */
     async findById(id: string, _options?: { forUpdate?: boolean }): Promise<MonitorRun | null> {
-        return Promise.resolve(this.runs.get(id) ?? null);
+        const run = this.runs.get(id);
+        if (run === undefined) return Promise.resolve(null);
+        return Promise.resolve(
+            MonitorRun.restore({
+                id: run.id,
+                date: run.date,
+                oldDate: run.oldDate,
+                status: run.status,
+                header: run.header,
+                reliabilitySummary: run.reliabilitySummary,
+                createdAt: run.createdAt,
+                publishedAt: run.publishedAt,
+                shotsPurgedAt: run.shotsPurgedAt,
+                shots: run.shots.map((shot) =>
+                    BlockShot.restore({
+                        cardKey: shot.cardKey,
+                        blockKey: shot.blockKey,
+                        side: shot.side,
+                        expected: shot.expected,
+                        objectKey: shot.objectKey,
+                        sizeBytes: shot.sizeBytes,
+                        unavailable: shot.unavailable,
+                    }),
+                ),
+            }),
+        );
     }
 
     async findPublishedByDate(date: ReportDate): Promise<MonitorRun | null> {
@@ -62,7 +89,7 @@ export class InMemoryRunRepository extends SiteMonitorRunRepositoryPort {
         side: string;
         objectKey: string;
         sizeBytes: number;
-    }): Promise<boolean> {
+    }): Promise<{ previousObjectKey: string | null } | null> {
         const run = this.runs.get(shot.runId);
         const found = run?.shots.find(
             (candidate) =>
@@ -71,9 +98,10 @@ export class InMemoryRunRepository extends SiteMonitorRunRepositoryPort {
                 candidate.blockKey.value === shot.blockKey &&
                 candidate.side === shot.side,
         );
-        if (run?.status !== 'uploading' || found === undefined) return Promise.resolve(false);
+        if (run?.status !== 'uploading' || found === undefined) return Promise.resolve(null);
+        const previousObjectKey = found.objectKey;
         found.upload(shot.objectKey, shot.sizeBytes);
-        return Promise.resolve(true);
+        return Promise.resolve({ previousObjectKey });
     }
 
     async save(run: MonitorRun): Promise<void> {
@@ -106,6 +134,14 @@ export class InMemoryShotStorage extends ShotStoragePort {
         const body = Buffer.concat(chunks);
         this.objects.set(key, body);
         return { sizeBytes: body.length };
+    }
+
+    readonly deletedKeys: string[] = [];
+
+    async delete(key: string): Promise<void> {
+        this.deletedKeys.push(key);
+        this.objects.delete(key);
+        return Promise.resolve();
     }
 
     async get(key: string): Promise<Readable | null> {

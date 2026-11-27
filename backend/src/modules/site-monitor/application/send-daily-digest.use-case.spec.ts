@@ -6,6 +6,7 @@ import {
 } from '../../../shared/outbox/domain/delivery-errors';
 import {
     GroupChatMessengerPort,
+    GroupChatPermanentError,
     GroupChatRejectedError,
     GroupChatTransientError,
     GroupChatUnavailableError,
@@ -243,16 +244,20 @@ describe('SendDailyDigestUseCase', () => {
     it.each([
         ['unavailable', new GroupChatUnavailableError('bot kicked')],
         ['rejected', new GroupChatRejectedError('bad request')],
+        ['permanently failing', new GroupChatPermanentError('conflict')],
+        ['failing unexpectedly', new Error('boom')],
     ])('fails permanently when the chat is %s', async (_name, failure) => {
         const { digests, messenger, logger, useCase } = setup();
         messenger.failWith = failure;
         await expect(useCase.execute(command)).rejects.toBeInstanceOf(PermanentDeliveryError);
         expect(digests.digest?.status).toBe('failed');
-        expect(digests.digest?.failureReason).toBe(
+        const expectedReason =
             failure instanceof GroupChatUnavailableError
                 ? 'chat_unavailable'
-                : `rejected: ${failure.message}`,
-        );
+                : failure instanceof GroupChatRejectedError
+                  ? `rejected: ${failure.message}`
+                  : `permanent: ${failure.message}`;
+        expect(digests.digest?.failureReason).toBe(expectedReason);
         expect(logger.error).toHaveBeenCalled();
     });
 
@@ -269,8 +274,8 @@ describe('SendDailyDigestUseCase', () => {
     });
 
     it('composes the digest from the currently published run of the date, not the event run', async () => {
-        const { messenger, query, useCase } = setup();
-        query.findPublishedRun.mockResolvedValueOnce({
+        const { digests, messenger, query, useCase } = setup();
+        query.findPublishedRun.mockResolvedValue({
             runId: 'republished-run',
             date: '2026-11-26',
             oldDate: '2026-11-24',
@@ -279,6 +284,7 @@ describe('SendDailyDigestUseCase', () => {
         });
         await expect(useCase.execute(command)).resolves.toEqual({ outcome: 'sent' });
         expect(query.overviewRunIds).toEqual(['republished-run']);
+        expect(digests.digest?.runId).toBe('republished-run');
         expect(messenger.sent).toHaveLength(1);
     });
 
@@ -286,6 +292,14 @@ describe('SendDailyDigestUseCase', () => {
         const { digests, query, useCase } = setup();
         query.overviewResult = null;
         await expect(useCase.execute(command)).rejects.toBeInstanceOf(PermanentDeliveryError);
+        expect(digests.digest?.status).toBe('failed');
+    });
+
+    it('records the event run id when no run is published for the date', async () => {
+        const { digests, query, useCase } = setup();
+        query.findPublishedRun.mockResolvedValue(null as never);
+        await expect(useCase.execute(command)).rejects.toBeInstanceOf(PermanentDeliveryError);
+        expect(digests.digest?.runId).toBe(RUN_ID);
         expect(digests.digest?.status).toBe('failed');
     });
 });
