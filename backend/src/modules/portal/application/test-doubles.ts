@@ -71,7 +71,7 @@ import { ProcessText } from '../domain/process-text';
 import { RequestAttachments } from '../domain/request-attachments';
 import { SkillQuery, type SkillView } from '../domain/ports/skill-query.port';
 import { SkillRepository } from '../domain/ports/skill-repository.port';
-import type { Product } from '../domain/product';
+import { Product } from '../domain/product';
 import type { RequestStatusKind } from '../domain/request-decision';
 import { RequestStatusPolicy } from '../domain/request-status-policy';
 import type { Skill } from '../domain/skill';
@@ -506,7 +506,7 @@ export class InMemoryCatalogRepository extends CatalogRepository implements Tran
     }
 
     addProduct(slug: string, name: string): Product {
-        const product: Product = { id: `product-${slug}`, slug, name };
+        const product = Product.restore({ id: `product-${slug}`, slug, name });
         this.products.set(slug, product);
         return product;
     }

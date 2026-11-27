@@ -158,3 +158,44 @@ describe('Skill', () => {
         expect(skill.archivedAt).toEqual(T2);
     });
 });
+
+describe('Skill editing', () => {
+    it('rename changes only the name and reports the change', () => {
+        const skill = skillAt(['in_dev', 'testing', 'launched']);
+        const { status, statusChangedAt, launchedAt, agentId } = skill;
+        expect(skill.rename(SkillName.of('Новое имя'))).toBe(true);
+        expect(skill.name.value).toBe('Новое имя');
+        expect(skill.status).toBe(status);
+        expect(skill.statusChangedAt).toEqual(statusChangedAt);
+        expect(skill.launchedAt).toEqual(launchedAt);
+        expect(skill.agentId).toBe(agentId);
+    });
+
+    it('rename to the same name reports no change', () => {
+        expect(newSkill().rename(SkillName.of('Сводка встречи'))).toBe(false);
+    });
+
+    it('describe changes only the description and reports the change', () => {
+        const skill = newSkill();
+        expect(skill.describe('Другое')).toBe(true);
+        expect(skill.description).toBe('Другое');
+        expect(skill.status).toBe('planned');
+        expect(skill.describe('Другое')).toBe(false);
+    });
+
+    it('rejects edits of an archived skill', () => {
+        const skill = newSkill();
+        skill.archive(T1);
+        expect(() => skill.rename(SkillName.of('X'))).toThrow(SkillArchivedError);
+        expect(() => skill.describe('X')).toThrow(SkillArchivedError);
+        expect(() => {
+            skill.ensureEditable();
+        }).toThrow(SkillArchivedError);
+    });
+
+    it('ensureEditable passes for an active skill', () => {
+        expect(() => {
+            newSkill().ensureEditable();
+        }).not.toThrow();
+    });
+});

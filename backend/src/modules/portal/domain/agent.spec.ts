@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ArgumentInvalidError } from '../../../shared/errors';
 import { Agent } from './agent';
+import { CatalogName } from './catalog-name';
 import { AgentArchivedError } from './errors';
 
 const T0 = new Date('2026-01-01T10:00:00Z');
@@ -79,5 +80,74 @@ describe('Agent', () => {
         });
         expect(agent.archivedAt).toEqual(T1);
         expect(agent.productIds).toEqual(['p1']);
+    });
+});
+
+function storedAgent(name: string): Agent {
+    return Agent.restore({
+        id: 'a1',
+        slug: 's',
+        name,
+        productIds: ['p1'],
+        archivedAt: null,
+        createdAt: T0,
+        updatedAt: T0,
+    });
+}
+
+describe('Agent.rename', () => {
+    it('changes the name, keeps slug and archivedAt, and reports the change', () => {
+        const agent = newAgent();
+        expect(agent.rename(CatalogName.of('  Новый '))).toBe(true);
+        expect(agent.name).toBe('Новый');
+        expect(agent.slug).toBe('assistant');
+        expect(agent.archivedAt).toBeNull();
+    });
+
+    it('reports no change for the same name and does not touch', () => {
+        const agent = storedAgent('Ассистент');
+        expect(agent.rename(CatalogName.of('Ассистент'))).toBe(false);
+        expect(agent.updatedAt).toEqual(T0);
+    });
+
+    it('touches on change', () => {
+        const agent = storedAgent('A');
+        agent.rename(CatalogName.of('B'));
+        expect(agent.updatedAt.getTime()).toBeGreaterThan(T0.getTime());
+    });
+
+    it('throws for an archived agent', () => {
+        const agent = newAgent();
+        agent.archive(T1);
+        expect(() => agent.rename(CatalogName.of('X'))).toThrow(AgentArchivedError);
+    });
+});
+
+describe('Agent.replaceProducts', () => {
+    it('replaces products collapsing duplicates', () => {
+        const agent = newAgent();
+        expect(agent.replaceProducts(['p3', 'p3', 'p1'])).toBe(true);
+        expect([...agent.productIds].sort()).toEqual(['p1', 'p3']);
+        expect(agent.slug).toBe('assistant');
+    });
+
+    it('reports no change for the same set in another order', () => {
+        const agent = storedAgent('A');
+        expect(agent.replaceProducts(['p1', 'p1'])).toBe(false);
+        expect(agent.updatedAt).toEqual(T0);
+        const two = newAgent();
+        expect(two.replaceProducts(['p2', 'p1', 'p2'])).toBe(false);
+    });
+
+    it('rejects an empty set', () => {
+        const agent = newAgent();
+        expect(() => agent.replaceProducts([])).toThrow(ArgumentInvalidError);
+        expect(agent.productIds).toEqual(['p1', 'p2']);
+    });
+
+    it('throws for an archived agent', () => {
+        const agent = newAgent();
+        agent.archive(T1);
+        expect(() => agent.replaceProducts(['p9'])).toThrow(AgentArchivedError);
     });
 });

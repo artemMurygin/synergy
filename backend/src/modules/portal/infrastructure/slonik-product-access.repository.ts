@@ -3,7 +3,7 @@ import { ForeignKeyIntegrityConstraintViolationError, sql } from 'slonik';
 import { z } from 'zod';
 import { TransactionRunnerPort } from '../../../database/postgres/transaction-runner.port';
 import { DepartmentNotFoundError } from '../domain/errors';
-import type { Product } from '../domain/product';
+import { Product } from '../domain/product';
 import type { ProductAccess } from '../domain/product-access';
 import {
     ProductAccessRepository,
@@ -11,7 +11,9 @@ import {
 } from '../domain/ports/product-access-repository.port';
 import { UUID_PATTERN } from './sql-helpers';
 
-const productRow = z.object({ id: z.string(), slug: z.string(), name: z.string() });
+const productRow = z
+    .object({ id: z.string(), slug: z.string(), name: z.string() })
+    .transform((row) => Product.restore(row));
 const departmentRow = z.object({ id: z.string(), name: z.string() });
 
 @Injectable()
@@ -57,8 +59,11 @@ export class SlonikProductAccessRepository extends ProductAccessRepository {
               JOIN auth_departments d ON d.id = pd.department_id
              WHERE pd.product_id = ${id}
              ORDER BY lower(d.name), d.id`);
+        const { id: productId, slug, name } = productRow.parse(product);
         return {
-            ...productRow.parse(product),
+            id: productId,
+            slug,
+            name,
             departments: departments.map((row) => departmentRow.parse(row)),
         };
     }

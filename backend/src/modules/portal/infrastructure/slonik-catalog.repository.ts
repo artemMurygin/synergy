@@ -11,7 +11,7 @@ import {
     type CatalogSeedProduct,
     type CatalogSeedResult,
 } from '../domain/ports/catalog-repository.port';
-import type { Product } from '../domain/product';
+import { Product } from '../domain/product';
 import { millis, nullableTimestamp, toDate, UUID_PATTERN } from './sql-helpers';
 
 const agentRow = z.object({
@@ -22,7 +22,9 @@ const agentRow = z.object({
     product_ids: z.array(z.string()),
 });
 
-const productRow = z.object({ id: z.string(), slug: z.string(), name: z.string() });
+const productRow = z
+    .object({ id: z.string(), slug: z.string(), name: z.string() })
+    .transform((row) => Product.restore(row));
 
 const idRow = z.object({ id: z.string() });
 

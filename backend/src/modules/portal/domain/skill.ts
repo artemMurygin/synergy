@@ -106,6 +106,28 @@ export class Skill extends AggregateRoot<SkillProps> {
         return true;
     }
 
+    ensureEditable(): void {
+        if (this.props.archivedAt !== null) throw new SkillArchivedError(this.id);
+    }
+
+    /** Возвращает, изменилось ли состояние; архивный навык не меняется. */
+    rename(name: SkillName): boolean {
+        this.ensureEditable();
+        if (this.props.name.equals(name)) return false;
+        this.props.name = name;
+        this.touch();
+        return true;
+    }
+
+    /** Возвращает, изменилось ли состояние; архивный навык не меняется. */
+    describe(text: string): boolean {
+        this.ensureEditable();
+        if (this.props.description === text) return false;
+        this.props.description = text;
+        this.touch();
+        return true;
+    }
+
     validate(): void {
         // Инварианты обеспечивают VO и `changeStatus`.
     }

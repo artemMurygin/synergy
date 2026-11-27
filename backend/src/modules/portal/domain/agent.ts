@@ -1,5 +1,6 @@
 import { AggregateRoot } from '../../../shared/ddd';
 import { ArgumentInvalidError } from '../../../shared/errors';
+import type { CatalogName } from './catalog-name';
 import { AgentArchivedError } from './errors';
 
 export interface AgentProps {
@@ -72,6 +73,29 @@ export class Agent extends AggregateRoot<AgentProps> {
     restore(): boolean {
         if (this.props.archivedAt === null) return false;
         this.props.archivedAt = null;
+        this.touch();
+        return true;
+    }
+
+    /** Возвращает, изменилось ли состояние; архивный агент не меняется. */
+    rename(name: CatalogName): boolean {
+        this.ensureActive();
+        if (this.props.name === name.value) return false;
+        this.props.name = name.value;
+        this.touch();
+        return true;
+    }
+
+    /** Заменяет набор продуктов целиком; возвращает, изменилось ли состояние. */
+    replaceProducts(productIds: readonly string[]): boolean {
+        this.ensureActive();
+        const next = [...new Set(productIds)];
+        if (next.length === 0) {
+            throw new ArgumentInvalidError('Agent must belong to at least one product');
+        }
+        const current = new Set(this.props.productIds);
+        if (next.length === current.size && next.every((id) => current.has(id))) return false;
+        this.props.productIds = next;
         this.touch();
         return true;
     }

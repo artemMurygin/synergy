@@ -67,7 +67,9 @@ export class GetCatalogUseCase {
             departmentsOf.set(productId, list);
         }
         const refOf = (product: ProductRef): CatalogProductRef => ({
-            ...product,
+            id: product.id,
+            slug: product.slug,
+            name: product.name,
             departments: [...(departmentsOf.get(product.id) ?? [])],
         });
         const products = new Map<string, ProductRef>();

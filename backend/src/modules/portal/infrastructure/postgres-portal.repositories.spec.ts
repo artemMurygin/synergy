@@ -13,6 +13,7 @@ import {
     RequestNotFoundError,
 } from '../domain/errors';
 import { Agent } from '../domain/agent';
+import { Product } from '../domain/product';
 import { AgentNameTakenError, ProductNameTakenError, SlugTakenError } from '../domain/errors';
 import { CommentBody } from '../domain/comment-body';
 import { RequestComment } from '../domain/request-comment';
@@ -1404,14 +1405,14 @@ describe.skipIf(adminUrl === undefined)('Slonik portal repositories', () => {
 
         it('insertProduct сохраняет продукт; занятые название и slug дают типизированные ошибки', async () => {
             const id = randomUUID();
-            await catalog.insertProduct({ id, slug: 'crm', name: 'CRM' });
+            await catalog.insertProduct(Product.restore({ id, slug: 'crm', name: 'CRM' }));
 
             expect((await catalog.findProductsByIds([id]))[0]?.slug).toBe('crm');
             await expect(
-                catalog.insertProduct({ id: randomUUID(), slug: 'crm-x', name: ' crm ' }),
+                catalog.insertProduct(Product.restore({ id: randomUUID(), slug: 'crm-x', name: ' crm ' })),
             ).rejects.toBeInstanceOf(ProductNameTakenError);
             await expect(
-                catalog.insertProduct({ id: randomUUID(), slug: 'crm', name: 'Другое' }),
+                catalog.insertProduct(Product.restore({ id: randomUUID(), slug: 'crm', name: 'Другое' })),
             ).rejects.toBeInstanceOf(SlugTakenError);
         });
 

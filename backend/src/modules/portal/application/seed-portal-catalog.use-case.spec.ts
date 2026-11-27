@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { Agent } from '../domain/agent';
+import { Product } from '../domain/product';
 import { AgentNameTakenError, ProductNameTakenError, SlugTakenError } from '../domain/errors';
 import { PORTAL_CATALOG } from './portal-catalog';
 import { SeedPortalCatalogUseCase } from './seed-portal-catalog.use-case';
@@ -173,13 +174,13 @@ describe('InMemoryCatalogRepository: вставка и поиск', () => {
 
     it('insertProduct бросает ProductNameTakenError и SlugTakenError', async () => {
         const catalog = new InMemoryCatalogRepository();
-        await catalog.insertProduct({ id: 'p1', slug: 'crm', name: 'CRM' });
+        await catalog.insertProduct(Product.restore({ id: 'p1', slug: 'crm', name: 'CRM' }));
 
         await expect(
-            catalog.insertProduct({ id: 'p2', slug: 'other', name: ' crm ' }),
+            catalog.insertProduct(Product.restore({ id: 'p2', slug: 'other', name: ' crm ' })),
         ).rejects.toBeInstanceOf(ProductNameTakenError);
         await expect(
-            catalog.insertProduct({ id: 'p3', slug: 'crm', name: 'Другое' }),
+            catalog.insertProduct(Product.restore({ id: 'p3', slug: 'crm', name: 'Другое' })),
         ).rejects.toBeInstanceOf(SlugTakenError);
         expect((await catalog.findProductByName('crm'))?.id).toBe('p1');
     });
