@@ -1,5 +1,6 @@
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import cookieParser from 'cookie-parser';
+import { json, raw } from 'express';
 import { isOriginAllowed } from './origin-matcher';
 
 export interface HttpOptions {
@@ -12,6 +13,11 @@ export interface HttpOptions {
 
 export const DEFAULT_JSON_BODY_LIMIT = '2mb';
 
+/** Приём отчётов монитора: большое (в том числе gzip) JSON-тело и PNG-снимки блоков. */
+export const SITE_MONITOR_INGEST_PREFIX = '/site-monitor/ingest';
+export const SITE_MONITOR_INGEST_JSON_LIMIT = '16mb';
+export const SITE_MONITOR_INGEST_PNG_LIMIT = '5mb';
+
 export function parseTrustProxy(raw: string | undefined): boolean | number | string | undefined {
     const value = raw?.trim() ?? '';
     if (value === '') return undefined;
@@ -23,6 +29,12 @@ export function parseTrustProxy(raw: string | undefined): boolean | number | str
 export function configureHttp(app: NestExpressApplication, options: HttpOptions): void {
     const trustProxy = parseTrustProxy(options.trustProxy);
     if (trustProxy !== undefined) app.set('trust proxy', trustProxy);
+    // Раньше глобального парсера: уже разобранное тело он пропускает, а лимит остаётся общим.
+    app.use(
+        SITE_MONITOR_INGEST_PREFIX,
+        json({ limit: SITE_MONITOR_INGEST_JSON_LIMIT, inflate: true }),
+        raw({ type: 'image/png', limit: SITE_MONITOR_INGEST_PNG_LIMIT }),
+    );
     app.useBodyParser('json', { limit: options.jsonBodyLimit ?? DEFAULT_JSON_BODY_LIMIT });
     app.use(cookieParser());
     app.enableCors({

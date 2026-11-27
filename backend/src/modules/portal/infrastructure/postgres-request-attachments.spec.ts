@@ -73,6 +73,9 @@ class FakeStorage extends ObjectStoragePort {
         this.deleted.push(key);
         return Promise.resolve();
     }
+    deleteByPrefix(): Promise<void> {
+        return Promise.resolve();
+    }
     ensureBucket(): Promise<void> {
         return Promise.resolve();
     }

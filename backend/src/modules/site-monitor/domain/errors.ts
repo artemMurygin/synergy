@@ -9,6 +9,7 @@ export const SiteMonitorErrorCode = {
     CardNotFound: 'SITE_MONITOR_CARD_NOT_FOUND',
     ShotNotFound: 'SITE_MONITOR_SHOT_NOT_FOUND',
     InvalidRunTransition: 'SITE_MONITOR_INVALID_RUN_TRANSITION',
+    IngestDisabled: 'SITE_MONITOR_INGEST_DISABLED',
 } as const;
 
 /** Модель отчёта нарушает инварианты (повтор ключей, неизвестная метка, дата и т.п.). */
@@ -69,5 +70,13 @@ export class InvalidRunTransitionError extends BaseError {
 
     constructor(from: string, to: string) {
         super(`Run cannot move from ${from} to ${to}`);
+    }
+}
+
+export class IngestDisabledError extends BaseError {
+    readonly code = SiteMonitorErrorCode.IngestDisabled;
+
+    constructor() {
+        super('Site monitor ingest is disabled: SITE_MONITOR_INGEST_TOKEN is not set');
     }
 }

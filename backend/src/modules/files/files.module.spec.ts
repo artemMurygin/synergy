@@ -28,6 +28,7 @@ function fakeStorage(ensureBucket = vi.fn().mockResolvedValue(undefined)): Objec
         put: vi.fn(),
         get: vi.fn(),
         delete: vi.fn(),
+        deleteByPrefix: vi.fn(),
     };
 }
 

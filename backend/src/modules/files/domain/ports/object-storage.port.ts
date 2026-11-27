@@ -15,5 +15,7 @@ export abstract class ObjectStoragePort {
     abstract get(key: string): Promise<Readable | null>;
     /** Удаляет объект; отсутствие объекта — не ошибка. */
     abstract delete(key: string): Promise<void>;
+    /** Удаляет все объекты с префиксом `prefix`; пустой результат — не ошибка. */
+    abstract deleteByPrefix(prefix: string): Promise<void>;
     abstract ensureBucket(): Promise<void>;
 }

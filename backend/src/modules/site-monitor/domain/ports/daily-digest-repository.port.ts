@@ -9,5 +9,7 @@ export abstract class DailyDigestRepositoryPort {
      * null — сводку нельзя резервировать (уже обработана или резерв свежий).
      */
     abstract reserve(date: ReportDate, now: Date, staleBefore: Date): Promise<DailyDigest | null>;
+    /** Текущее состояние сводки дня: нужно, чтобы отличить «уже обработана» от «резерв свежий». */
+    abstract find(date: ReportDate): Promise<DailyDigest | null>;
     abstract save(digest: DailyDigest): Promise<void>;
 }

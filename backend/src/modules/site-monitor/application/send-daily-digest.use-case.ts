@@ -1,0 +1,153 @@
+import { Injectable } from '@nestjs/common';
+import { PinoLogger } from 'nestjs-pino';
+import {
+    PermanentDeliveryError,
+    RetryLaterDeliveryError,
+} from '../../../shared/outbox/domain/delivery-errors';
+import {
+    GroupChatMessengerPort,
+    GroupChatRejectedError,
+    GroupChatTransientError,
+    GroupChatUnavailableError,
+} from '../../telegram/contracts/group-chat-messenger';
+import type { DailyDigest } from '../domain/daily-digest';
+import { formatDigest } from '../domain/format-digest';
+import { Clock } from '../domain/ports/clock.port';
+import { DailyDigestRepositoryPort } from '../domain/ports/daily-digest-repository.port';
+import { ReportDate } from '../domain/report-date';
+import { SiteMonitorDigestSettings } from './ports/site-monitor-digest-settings.port';
+import { SiteMonitorReportQueryPort } from './ports/site-monitor-report-query.port';
+
+export type SendDailyDigestOutcome = 'sent' | 'already_handled' | 'skipped' | 'failed';
+
+/** Пауза перед повтором, если Telegram не назвал `retry_after`. */
+const DEFAULT_RETRY_AFTER_MS = 30_000;
+const TOP_CARDS = 3;
+
+@Injectable()
+export class SendDailyDigestUseCase {
+    constructor(
+        private readonly digests: DailyDigestRepositoryPort,
+        private readonly reports: SiteMonitorReportQueryPort,
+        private readonly messenger: GroupChatMessengerPort,
+        private readonly settings: SiteMonitorDigestSettings,
+        private readonly clock: Clock,
+        private readonly logger: PinoLogger,
+    ) {
+        this.logger.setContext(SendDailyDigestUseCase.name);
+    }
+
+    /**
+     * Одна сводка на дату. Временный сбой и свежий резерв другой доставки — `RetryLaterDeliveryError`,
+     * постоянный отказ — `PermanentDeliveryError`.
+     */
+    async execute(input: {
+        runId: string;
+        date: string;
+    }): Promise<{ outcome: SendDailyDigestOutcome }> {
+        const date = ReportDate.parse(input.date);
+        await this.digests.createIfAbsent(date, input.runId);
+        const now = this.clock.now();
+        const staleBefore = new Date(now.getTime() - this.settings.reservationMs);
+        const digest = await this.digests.reserve(date, now, staleBefore);
+        if (digest === null) return this.explainRefusal(date, now);
+
+        if (this.settings.chatId === null || !this.settings.botConfigured) {
+            return this.skip(digest, input.date);
+        }
+        const html = await this.compose(digest, input.runId, input.date);
+        return this.deliver(digest, this.settings.chatId, html);
+    }
+
+    private async explainRefusal(
+        date: ReportDate,
+        now: Date,
+    ): Promise<{ outcome: SendDailyDigestOutcome }> {
+        const current = await this.digests.find(date);
+        if (current?.status !== 'sending') {
+            return { outcome: 'already_handled' };
+        }
+        const reservedAt = current.reservedAt?.getTime() ?? now.getTime();
+        const wait = Math.max(reservedAt + this.settings.reservationMs - now.getTime(), 1000);
+        throw new RetryLaterDeliveryError('Digest is being sent by another delivery', wait);
+    }
+
+    private async skip(
+        digest: DailyDigest,
+        date: string,
+    ): Promise<{ outcome: SendDailyDigestOutcome }> {
+        digest.releaseForRetry();
+        digest.skip('not_configured');
+        await this.digests.save(digest);
+        this.logger.warn(
+            { date },
+            'Site monitor digest skipped: Telegram chat id or bot token is not configured',
+        );
+        return { outcome: 'skipped' };
+    }
+
+    private async compose(digest: DailyDigest, runId: string, date: string): Promise<string> {
+        const [overview, cards, reliability] = await Promise.all([
+            this.reports.overview(runId),
+            this.reports.listCards(runId, { substantive: true }, { page: 1, pageSize: TOP_CARDS }),
+            this.reports.reliability(runId),
+        ]);
+        if (overview === null || reliability === null) {
+            return this.failPermanently(digest, `Published run ${runId} not found`);
+        }
+        const base = this.settings.portalUrl ?? '';
+        return formatDigest({
+            overview,
+            topCards: cards.items.map((card) => ({ title: card.title, summary: card.summary })),
+            reliability: {
+                notDownloaded: reliability.notDownloaded.length,
+                doubtful: reliability.doubtful.length,
+            },
+            reportUrl: `${base}/site-monitor/${date}`,
+        });
+    }
+
+    private async deliver(
+        digest: DailyDigest,
+        chatId: bigint,
+        html: string,
+    ): Promise<{ outcome: SendDailyDigestOutcome }> {
+        try {
+            const sent = await this.messenger.send({ chatId, html });
+            digest.markSent(this.clock.now(), sent.messageId);
+            await this.digests.save(digest);
+            return { outcome: 'sent' };
+        } catch (error) {
+            if (error instanceof GroupChatTransientError) {
+                digest.releaseForRetry();
+                await this.digests.save(digest);
+                throw new RetryLaterDeliveryError(
+                    error.message,
+                    error.retryAfterMs ?? DEFAULT_RETRY_AFTER_MS,
+                    error,
+                );
+            }
+            if (
+                error instanceof GroupChatUnavailableError ||
+                error instanceof GroupChatRejectedError
+            ) {
+                return this.failPermanently(digest, error.message, error);
+            }
+            throw error;
+        }
+    }
+
+    private async failPermanently(
+        digest: DailyDigest,
+        reason: string,
+        cause?: Error,
+    ): Promise<never> {
+        digest.fail(reason);
+        await this.digests.save(digest);
+        this.logger.error(
+            { date: digest.date.value, reason },
+            'Site monitor digest was not delivered',
+        );
+        throw new PermanentDeliveryError(reason, cause);
+    }
+}

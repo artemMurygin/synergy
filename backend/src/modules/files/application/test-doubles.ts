@@ -158,6 +158,13 @@ export class InMemoryObjectStorage extends ObjectStoragePort {
         return Promise.resolve();
     });
 
+    deleteByPrefix = vi.fn((prefix: string) => {
+        for (const key of [...this.objects.keys()]) {
+            if (key.startsWith(prefix)) this.objects.delete(key);
+        }
+        return Promise.resolve();
+    });
+
     ensureBucket = vi.fn(() => Promise.resolve());
 }
 

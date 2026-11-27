@@ -14,6 +14,7 @@ import type {
     CardListView,
     DescriptionShares,
     PublishedRunView,
+    PublishedShotView,
     ReliabilityView,
     RemovedPageFilter,
     RemovedPagesView,
@@ -23,7 +24,7 @@ import type {
     SectionOverviewView,
     ShotView,
 } from '../../application/views/site-monitor-report.views';
-import { SHOT_UNAVAILABLE_REASONS } from '../../domain/block-shot';
+import { SHOT_UNAVAILABLE_REASONS, type ShotSide } from '../../domain/block-shot';
 import { CHANGE_TAGS } from '../../domain/change-tag';
 import { LinkPairs } from '../../domain/link-pairs';
 import { SitePath } from '../../domain/site-path';
@@ -471,6 +472,23 @@ export class SlonikSiteMonitorReportQuery extends SiteMonitorReportQueryPort {
                 GROUP BY a.reason ORDER BY a.reason COLLATE "C"`,
         );
         return { items: [...items], sections: [...sections], reasons: [...reasons] };
+    }
+
+    async findPublishedShot(
+        cardRowId: string,
+        blockKey: string,
+        side: ShotSide,
+    ): Promise<PublishedShotView | null> {
+        const row = await this.transactions.executor().maybeOne(
+            sql.type(z.object({ object_key: z.string().nullable() }))`
+                SELECT s.object_key
+                FROM site_monitor_block_shots s
+                JOIN site_monitor_cards c ON c.id = s.card_id
+                JOIN site_monitor_runs r ON r.id = c.run_id AND ${PUBLISHED}
+                WHERE s.card_id = ${cardRowId} AND s.block_key = ${blockKey}
+                  AND s.side = ${side}`,
+        );
+        return row === null ? null : { objectKey: row.object_key };
     }
 
     async reliability(runId: string): Promise<ReliabilityView | null> {

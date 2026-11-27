@@ -1,3 +1,4 @@
+import type { ShotSide } from '../../domain/block-shot';
 import type {
     AddedPageFilter,
     AddedPagesView,
@@ -5,6 +6,7 @@ import type {
     CardFilter,
     CardListView,
     PublishedRunView,
+    PublishedShotView,
     ReliabilityView,
     RemovedPageFilter,
     RemovedPagesView,
@@ -39,4 +41,11 @@ export abstract class SiteMonitorReportQueryPort {
     abstract listRemovedPages(runId: string, filter: RemovedPageFilter): Promise<RemovedPagesView>;
 
     abstract reliability(runId: string): Promise<ReliabilityView | null>;
+
+    /** Снимок по строке карточки; null, если прогон не опубликован или снимка нет. */
+    abstract findPublishedShot(
+        cardRowId: string,
+        blockKey: string,
+        side: ShotSide,
+    ): Promise<PublishedShotView | null>;
 }

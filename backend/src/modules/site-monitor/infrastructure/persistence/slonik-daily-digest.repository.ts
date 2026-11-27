@@ -60,6 +60,12 @@ export class SlonikDailyDigestRepository implements DailyDigestRepositoryPort {
         return row === null ? null : toDigest(row);
     }
 
+    async find(date: ReportDate): Promise<DailyDigest | null> {
+        const row = await this.transactions.executor().maybeOne(sql.unsafe`
+            SELECT ${COLUMNS} FROM site_monitor_digests WHERE run_date = ${date.value}`);
+        return row === null ? null : toDigest(row);
+    }
+
     async save(digest: DailyDigest): Promise<void> {
         await this.transactions.executor().query(sql.unsafe`
             UPDATE site_monitor_digests SET

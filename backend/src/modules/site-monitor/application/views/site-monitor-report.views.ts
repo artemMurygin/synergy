@@ -168,3 +168,8 @@ export interface ReliabilityView {
     ignoredByRules: number;
     descriptions: DescriptionShares;
 }
+
+/** Снимок блока опубликованного прогона; `objectKey = null` — снимок удалён или не загружен. */
+export interface PublishedShotView {
+    objectKey: string | null;
+}

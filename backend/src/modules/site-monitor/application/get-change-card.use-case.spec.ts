@@ -1,0 +1,192 @@
+import { describe, expect, it } from 'vitest';
+import { CardNotFoundError, RunNotFoundError } from '../domain/errors';
+import { Clock } from '../domain/ports/clock.port';
+import { SiteMonitorAccessPort } from '../domain/ports/site-monitor-access.port';
+import { ShotUrlSignerPort, type ShotTokenClaims } from '../domain/ports/shot-url-signer.port';
+import { SiteMonitorAccessDeniedError } from './errors';
+import { GetChangeCardUseCase } from './get-change-card.use-case';
+import { SiteMonitorReportQueryPort } from './ports/site-monitor-report-query.port';
+import type {
+    BlockView,
+    CardDetailView,
+    PublishedRunView,
+} from './views/site-monitor-report.views';
+import { NOW } from './test-doubles';
+
+class Access extends SiteMonitorAccessPort {
+    allowed = true;
+    async canRead(): Promise<boolean> {
+        return Promise.resolve(this.allowed);
+    }
+}
+
+class FakeSigner extends ShotUrlSignerPort {
+    signed: { claims: ShotTokenClaims; expiresAt: Date }[] = [];
+    sign(claims: ShotTokenClaims, expiresAt: Date): string {
+        this.signed.push({ claims, expiresAt });
+        return `tok-${claims.blockKey.replace(':', '_')}-${claims.side}`;
+    }
+    verify(): ShotTokenClaims | null {
+        return null;
+    }
+}
+
+class Clk extends Clock {
+    now(): Date {
+        return NOW;
+    }
+}
+
+const RUN: PublishedRunView = {
+    runId: 'run-1',
+    date: '2026-11-26',
+    oldDate: null,
+    pagesChecked: 1,
+    publishedAt: NOW,
+};
+
+function block(partial: Partial<BlockView> & Pick<BlockView, 'key' | 'kind'>): BlockView {
+    return {
+        title: 't',
+        heading: null,
+        label: null,
+        text: null,
+        lines: null,
+        preview: null,
+        textLines: null,
+        links: null,
+        images: null,
+        shots: { old: null, new: null },
+        ...partial,
+    };
+}
+
+function card(blocks: BlockView[]): CardDetailView {
+    return {
+        id: 'card-key',
+        rowId: 'row-9',
+        title: 'Card',
+        url: 'https://x/a',
+        pagesCount: 1,
+        section: '/a',
+        tag: 'новый контент',
+        summary: null,
+        summarySource: 'none',
+        changesCount: blocks.length,
+        shotsCount: 0,
+        pages: [{ url: 'https://x/a', title: 'A' }],
+        meta: [],
+        blocks,
+        outside: null,
+    };
+}
+
+class Query extends SiteMonitorReportQueryPort {
+    run: PublishedRunView | null = RUN;
+    detail: CardDetailView | null = null;
+    asked: unknown[] = [];
+    listRuns = () => Promise.reject(new Error('unused'));
+    findPublishedRun = async (): Promise<PublishedRunView | null> => Promise.resolve(this.run);
+    overview = () => Promise.reject(new Error('unused'));
+    listCards = () => Promise.reject(new Error('unused'));
+    getCard = async (runId: string, cardKey: string): Promise<CardDetailView | null> => {
+        this.asked.push(runId, cardKey);
+        return Promise.resolve(this.detail);
+    };
+    listAddedPages = () => Promise.reject(new Error('unused'));
+    listRemovedPages = () => Promise.reject(new Error('unused'));
+    reliability = () => Promise.reject(new Error('unused'));
+    findPublishedShot = () => Promise.reject(new Error('unused'));
+}
+
+function setup() {
+    const access = new Access();
+    const query = new Query();
+    const signer = new FakeSigner();
+    return {
+        access,
+        query,
+        signer,
+        useCase: new GetChangeCardUseCase(access, query, signer, new Clk()),
+    };
+}
+
+describe('GetChangeCardUseCase', () => {
+    it('rejects a user without the right', async () => {
+        const { access, useCase } = setup();
+        access.allowed = false;
+        await expect(
+            useCase.execute({ userId: 'u', date: 'latest', cardId: 'c' }),
+        ).rejects.toBeInstanceOf(SiteMonitorAccessDeniedError);
+    });
+
+    it('throws RunNotFoundError and CardNotFoundError', async () => {
+        const { query, useCase } = setup();
+        query.run = null;
+        await expect(
+            useCase.execute({ userId: 'u', date: 'latest', cardId: 'c' }),
+        ).rejects.toBeInstanceOf(RunNotFoundError);
+        query.run = RUN;
+        await expect(
+            useCase.execute({ userId: 'u', date: 'latest', cardId: 'c' }),
+        ).rejects.toBeInstanceOf(CardNotFoundError);
+        expect(query.asked).toEqual(['run-1', 'c']);
+    });
+
+    it('turns shots into signed urls, unavailable reasons or null', async () => {
+        const { query, signer, useCase } = setup();
+        query.detail = card([
+            block({
+                key: 'changed:0',
+                kind: 'changed',
+                shots: {
+                    old: { status: 'available' },
+                    new: { status: 'unavailable', reason: 'render_error' },
+                },
+            }),
+            block({
+                key: 'added:0',
+                kind: 'added',
+                shots: { old: null, new: { status: 'available' } },
+            }),
+            block({
+                key: 'removed:0',
+                kind: 'removed',
+                shots: { old: { status: 'available' }, new: null },
+            }),
+        ]);
+
+        const result = await useCase.execute({ userId: 'u', date: 'latest', cardId: 'card-key' });
+
+        const expiresAt = new Date(NOW.getTime() + 3600_000);
+        expect(result.blocks[0].shots).toEqual({
+            old: { url: '/site-monitor/shots/tok-changed_0-old', expiresAt },
+            new: { unavailable: 'render_error' },
+        });
+        expect(result.blocks[1].shots).toEqual({
+            old: null,
+            new: { url: '/site-monitor/shots/tok-added_0-new', expiresAt },
+        });
+        expect(result.blocks[2].shots.new).toBeNull();
+        expect(signer.signed[0]).toEqual({
+            claims: { cardRowId: 'row-9', blockKey: 'changed:0', side: 'old' },
+            expiresAt,
+        });
+        expect(signer.signed).toHaveLength(3);
+    });
+
+    it('exposes link pairs and does not leak internal fields', async () => {
+        const { query, useCase } = setup();
+        const links = {
+            pairs: [{ text: 'a', old: '/o', new: '/n' }],
+            removed: [],
+            added: [],
+        };
+        query.detail = card([block({ key: 'changed:0', kind: 'changed', links })]);
+        const result = await useCase.execute({ userId: 'u', date: 'latest', cardId: 'card-key' });
+        expect(result.blocks[0].links).toEqual(links);
+        expect(result).not.toHaveProperty('rowId');
+        expect(result.blocks[0]).not.toHaveProperty('textLines');
+        expect(result.pages).toEqual([{ url: 'https://x/a', title: 'A' }]);
+    });
+});
