@@ -8,7 +8,7 @@ export const GROUP_PAGES_LIMIT = 3
 
 export interface GroupPage {
   url: string
-  title: string
+  title: string | null
   section: string
 }
 
@@ -79,7 +79,7 @@ export function PageGroupList<T extends GroupPage>({ items, variant, limit = GRO
                 >
                   <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                     <span className={cn('truncate text-[15px] leading-[18px] font-semibold group-hover:underline', variant === 'added' ? 'text-info' : 'text-ink')}>
-                      {item.title}
+                      {item.title ?? item.url}
                     </span>
                     <span className="truncate text-xs leading-[15px] text-ink-60">{pagePath(item.url)}</span>
                   </span>

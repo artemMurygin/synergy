@@ -148,6 +148,8 @@ export const REMOVED_CAPTION =
   'Название — из предыдущего снимка. Страница, которая не скачалась из-за сбоя, сюда не попадает: она в «Надёжности».'
 
 export const filterSectionLabel = (section: string): string => `Раздел: ${section}`
+export const filterTagLabel = (tag: string): string => `Метка: ${tag}`
+export const FILTER_SUBSTANTIVE_LABEL = 'Только содержательные'
 export const filterSearchLabel = (q: string): string => `Поиск: «${q}»`
 export const filterReasonLabel = (reason: string): string => `Причина: ${removalReasonLabel(reason)}`
 

@@ -66,7 +66,8 @@ describe('SiteMonitorReport', () => {
 
   it('an invalid date shows not-found without a request', () => {
     setup('/site-monitor/2026-13-45')
-    expect(screen.getByText(/ещё не сформирован/)).toBeTruthy()
+    expect(screen.getByText('Отчёт не найден')).toBeTruthy()
+    expect(screen.queryByText(/ещё не сформирован/)).toBeNull()
     expect(api.getReport).not.toHaveBeenCalled()
   })
 

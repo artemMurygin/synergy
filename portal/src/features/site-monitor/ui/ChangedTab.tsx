@@ -2,16 +2,18 @@ import { useInfiniteQuery } from '@tanstack/react-query'
 import { useCallback, useMemo, type ReactNode } from 'react'
 import { Button } from '@/components/ui/button'
 import { cardsInfiniteQuery, CARDS_PAGE_SIZE } from '../model/site-monitor.queries'
-import { showMoreCardsLabel } from '../model/site-monitor.labels'
+import { FILTER_SUBSTANTIVE_LABEL, filterSearchLabel, filterSectionLabel, filterTagLabel, showMoreCardsLabel } from '../model/site-monitor.labels'
 import type { ReportOverview } from '../model/site-monitor.schema'
 import { useReportParams } from '../model/use-report-params'
 import { ChangeCardItem } from './ChangeCardItem'
 import { ChangeFilters, hasActiveFilters, type ChangeFiltersPatch } from './ChangeFilters'
 
 export interface ChangedTabStateProps {
-  kind: 'empty' | 'filtered'
+  kind: 'empty' | 'filtered' | 'error'
   date: string
+  filters?: readonly string[]
   onReset: () => void
+  onRetry?: () => void
 }
 
 interface ChangedTabProps {
@@ -42,6 +44,12 @@ export function ChangedTab({ date, overview, slots }: ChangedTabProps) {
   const totalAll = last?.totalAll ?? overview.tabs.changed.cards
   const remaining = Math.max(0, total - cards.length)
   const filtered = hasActiveFilters(params)
+  const active = [
+    ...params.tags.map(filterTagLabel),
+    ...(params.substantive ? [FILTER_SUBSTANTIVE_LABEL] : []),
+    ...(params.section ? [filterSectionLabel(params.section)] : []),
+    ...(params.q ? [filterSearchLabel(params.q)] : [])
+  ]
 
   return (
     <div className="flex flex-col gap-5">
@@ -54,12 +62,14 @@ export function ChangedTab({ date, overview, slots }: ChangedTabProps) {
         onChange={onChange}
         onReset={resetFilters}
       />
-      {query.isPending ? (
+      {query.isError && cards.length === 0 ? (
+        slots.state({ kind: 'error', date, onReset: resetFilters, onRetry: () => void query.refetch() })
+      ) : query.isPending ? (
         <p role="status" className="text-sm text-ink-60">
           Загрузка…
         </p>
       ) : cards.length === 0 ? (
-        slots.state({ kind: filtered ? 'filtered' : 'empty', date, onReset: resetFilters })
+        slots.state({ kind: filtered ? 'filtered' : 'empty', date, filters: active, onReset: resetFilters })
       ) : (
         <>
           <div className="flex flex-col gap-3">

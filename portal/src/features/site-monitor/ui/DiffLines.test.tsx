@@ -34,15 +34,15 @@ describe('LinkChanges', () => {
       <LinkChanges
         links={{
           pairs: [{ text: 'Профессия:', old: '/old', new: '/new' }],
-          removed: ['Дизайнер — /a'],
-          added: ['Колледж — /b']
+          removed: [{ text: 'Дизайнер', href: '/a' }],
+          added: [{ text: 'Колледж', href: '/b' }]
         }}
       />
     )
     expect(screen.getByText('Профессия:')).toBeTruthy()
     expect(screen.getByText('/old')).toBeTruthy()
     expect(screen.getByText('/new')).toBeTruthy()
-    expect(screen.getByText(/Ссылка убрана:/).parentElement?.textContent).toContain('Дизайнер — /a')
-    expect(screen.getByText(/Ссылка добавлена:/).parentElement?.textContent).toContain('Колледж — /b')
+    expect(screen.getByText(/Ссылка убрана:/).parentElement?.textContent).toContain('Дизайнер')
+    expect(screen.getByText(/Ссылка добавлена:/).parentElement?.textContent).toContain('Колледж')
   })
 })

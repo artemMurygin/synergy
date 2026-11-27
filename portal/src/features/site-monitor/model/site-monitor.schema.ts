@@ -71,12 +71,14 @@ export const blockShotSchema = z
   .nullable()
 export type BlockShot = z.infer<typeof blockShotSchema>
 
+const linkRefSchema = z.object({ text: z.string(), href: z.string() })
+
 export const changeBlockSchema = z.object({
   key: z.string(),
   kind: z.enum(['changed', 'added', 'removed']),
   title: z.string(),
-  heading: z.string(),
-  label: z.string(),
+  heading: z.string().nullable(),
+  label: z.string().nullable(),
   text: z
     .object({
       removedLines: z.array(z.string()),
@@ -85,13 +87,13 @@ export const changeBlockSchema = z.object({
       addedTotal: countSchema
     })
     .nullable(),
-  lines: countSchema,
+  lines: countSchema.nullable(),
   preview: z.string().nullable(),
   links: z
     .object({
       pairs: z.array(z.object({ text: z.string(), old: z.string(), new: z.string() })),
-      removed: z.array(z.string()),
-      added: z.array(z.string())
+      removed: z.array(linkRefSchema),
+      added: z.array(linkRefSchema)
     })
     .nullable(),
   // backend sends {added, removed} for changed blocks and a bare count for added/removed ones
@@ -114,7 +116,7 @@ export const addedPagesResponseSchema = z.object({
   items: z.array(
     z.object({
       url: z.string(),
-      title: z.string(),
+      title: z.string().nullable(),
       section: z.string(),
       lastmod: z.string().nullable(),
       preview: z.string().nullable()
@@ -125,7 +127,7 @@ export const addedPagesResponseSchema = z.object({
 export type AddedPagesResponse = z.infer<typeof addedPagesResponseSchema>
 
 export const removedPagesResponseSchema = z.object({
-  items: z.array(z.object({ url: z.string(), title: z.string(), section: z.string(), reason: z.string() })),
+  items: z.array(z.object({ url: z.string(), title: z.string().nullable(), section: z.string(), reason: z.string() })),
   sections: z.array(sectionCountSchema),
   reasons: z.array(z.object({ reason: z.string(), count: countSchema }))
 })
@@ -133,10 +135,10 @@ export type RemovedPagesResponse = z.infer<typeof removedPagesResponseSchema>
 
 export const reliabilityReportSchema = z.object({
   notDownloaded: z.array(
-    z.object({ url: z.string(), title: z.string(), result: z.string(), httpStatus: z.number().int().nullable() })
+    z.object({ url: z.string(), title: z.string().nullable(), result: z.string().nullable(), httpStatus: z.number().int().nullable() })
   ),
   doubtful: z.array(
-    z.object({ url: z.string(), title: z.string(), reasons: z.array(z.object({ code: z.string(), text: z.string() })) })
+    z.object({ url: z.string(), title: z.string().nullable(), reasons: z.array(z.object({ code: z.string(), text: z.string() })) })
   ),
   sharedFiltered: z.object({ appeared: countSchema, disappeared: countSchema, pagesTotal: countSchema }),
   ignoredByRules: countSchema,

@@ -45,7 +45,7 @@ function Section({ title, hint, children }: { title: string; hint: string; child
   )
 }
 
-function PageRow({ url, title, tone, children }: { url: string; title: string; tone: string; children: ReactNode }) {
+function PageRow({ url, title, tone, children }: { url: string; title: string | null; tone: string; children: ReactNode }) {
   return (
     <div className="flex items-center gap-3 py-2.5">
       <span className={cn('shrink-0', tone)}><AlertTriangle size={18} /></span>
@@ -56,7 +56,7 @@ function PageRow({ url, title, tone, children }: { url: string; title: string; t
         className="group flex min-w-0 flex-1 items-center gap-3 rounded-sm focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
       >
         <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <span className="truncate text-[15px] leading-[18px] font-semibold text-info group-hover:underline">{title}</span>
+          <span className="truncate text-[15px] leading-[18px] font-semibold text-info group-hover:underline">{title ?? pagePath(url)}</span>
           <span className="truncate text-xs leading-[15px] text-ink-60">{pagePath(url)}</span>
         </span>
         <span className="shrink-0 text-ink-40"><ExternalLink /></span>
@@ -90,7 +90,7 @@ export function ReliabilityTab({ date }: { date: string }) {
   return (
     <div className="flex flex-col gap-5">
       <p className="text-sm leading-normal text-ink-60">{RELIABILITY_CAPTION}</p>
-      <div role="group" aria-label="Сводка" className="flex gap-3">
+      <div role="group" aria-label="Сводка" className="flex flex-col gap-3 sm:flex-row sm:flex-wrap [&>*]:min-w-0">
         <Stat id="notDownloaded" value={formatNumber(notDownloaded.length)} tone="text-brand-red" {...STAT_LABELS.notDownloaded} />
         <Stat id="doubtful" value={formatNumber(doubtful.length)} tone="text-warning" {...STAT_LABELS.doubtful} />
         <Stat id="shared" value={formatNumber(sharedTotal)} tone="text-ink" {...STAT_LABELS.shared} />
@@ -130,7 +130,7 @@ export function ReliabilityTab({ date }: { date: string }) {
         )}
       </Section>
 
-      <div className="flex items-start gap-4">
+      <div className="flex flex-col items-stretch gap-4 md:flex-row md:items-start">
         <section aria-label={SHARED_TITLE} className="flex flex-1 flex-col gap-3 rounded-lg bg-surface p-5">
           <h3 className="text-base font-bold text-ink">{SHARED_TITLE}</h3>
           <p className="text-sm leading-normal text-ink-80">{sharedBody(sharedFiltered.appeared, sharedFiltered.disappeared)}</p>

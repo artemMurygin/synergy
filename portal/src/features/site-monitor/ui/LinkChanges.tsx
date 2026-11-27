@@ -16,13 +16,15 @@ export function LinkChanges({ links }: { links: NonNullable<ChangeBlock['links']
       {links.removed.map((link, index) => (
         <DiffLine key={`r${String(index)}`} kind="removed">
           <span>{LINK_REMOVED_PREFIX}</span>
-          {link}
+          {link.text ? `${link.text} ` : ''}
+          <span className="break-all font-mono text-xs">{link.href}</span>
         </DiffLine>
       ))}
       {links.added.map((link, index) => (
         <DiffLine key={`a${String(index)}`} kind="added">
           <span>{LINK_ADDED_PREFIX}</span>
-          {link}
+          {link.text ? `${link.text} ` : ''}
+          <span className="break-all font-mono text-xs">{link.href}</span>
         </DiffLine>
       ))}
     </div>

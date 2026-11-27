@@ -53,3 +53,25 @@ describe('site-monitor.schema contract fixtures', () => {
     expect(changeCardSchema.safeParse(card).success).toBe(true)
   })
 })
+
+describe('backend nullable fields and link objects', () => {
+  it('accepts null heading/label/lines and {text, href} removed/added links', () => {
+    const card = changeCardFixture()
+    const block = { ...card.blocks[0]!, heading: null, label: null, lines: null, links: { pairs: [], removed: [{ text: 'Заявка', href: '/old' }], added: [] } }
+    expect(changeCardSchema.safeParse({ ...card, blocks: [block] }).success).toBe(true)
+  })
+
+  it('accepts null titles and result for pages', () => {
+    expect(
+      reliabilityReportSchema.safeParse({
+        notDownloaded: [{ url: 'https://a', title: null, result: null, httpStatus: 500 }],
+        doubtful: [{ url: 'https://b', title: null, reasons: [] }],
+        sharedFiltered: { appeared: 0, disappeared: 0, pagesTotal: 0 },
+        ignoredByRules: 0,
+        descriptions: { model: 0, template: 0, none: 0 }
+      }).success
+    ).toBe(true)
+    expect(addedPagesResponseSchema.safeParse({ items: [{ url: 'u', title: null, section: '/', lastmod: null, preview: null }], sections: [] }).success).toBe(true)
+    expect(removedPagesResponseSchema.safeParse({ items: [{ url: 'u', title: null, section: '/', reason: 'r' }], sections: [], reasons: [] }).success).toBe(true)
+  })
+})

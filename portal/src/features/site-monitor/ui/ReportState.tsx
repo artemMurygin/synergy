@@ -45,8 +45,12 @@ export function ReportState({ kind, date, latestDate, title, filters, onRetry, o
       )
     case 'not-found':
       return (
-        <Panel icon={<FileClock />} tone="bg-info-soft text-info" title={`Отчёт за ${day} ещё не сформирован`}>
-          <p className={text}>Прогон этого дня ещё идёт или остановился до шага «Отчёт». Сравнение появится, когда шаг выполнится.</p>
+        <Panel icon={<FileClock />} tone="bg-info-soft text-info" title={date ? `Отчёт за ${day} ещё не сформирован` : 'Отчёт не найден'}>
+          <p className={text}>
+            {date
+              ? 'Прогон этого дня ещё идёт или остановился до шага «Отчёт». Сравнение появится, когда шаг выполнится.'
+              : 'В адресе указана неверная дата. Откройте последний отчёт или выберите день в календаре.'}
+          </p>
           <Button asChild className="mt-2 h-11">
             <Link to={latestDate ? `/site-monitor/${latestDate}` : '/site-monitor'}>К последнему отчёту</Link>
           </Button>

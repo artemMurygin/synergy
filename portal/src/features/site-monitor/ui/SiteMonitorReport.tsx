@@ -75,7 +75,7 @@ export function SiteMonitorReport({ date }: SiteMonitorReportProps) {
   }, [resolvedDate, navigate, location.search])
 
   if (forbiddenElsewhere || (report.isError && isSiteMonitorForbidden(report.error))) return <NoAccess />
-  if (!valid) return <ReportState kind="not-found" date={date ?? undefined} />
+  if (!valid) return <ReportState kind="not-found" />
 
   if (report.isError && !report.data) {
     if (date === null) {
@@ -113,7 +113,9 @@ export function SiteMonitorReport({ date }: SiteMonitorReportProps) {
           overview={overview}
           slots={{
             details: (cardId) => <ChangeCardDetails date={date} cardId={cardId} />,
-            state: ({ kind, date: day, onReset }) => <ReportState kind={kind} date={day} title="Изменений нет" onReset={onReset} />
+            state: ({ kind, date: day, filters, onReset, onRetry }) => (
+              <ReportState kind={kind} date={day} title="Изменений нет" filters={filters} onReset={onReset} onRetry={onRetry} />
+            )
           }}
         />
       )}

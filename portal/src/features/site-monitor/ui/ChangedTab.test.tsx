@@ -4,10 +4,11 @@ import userEvent from '@testing-library/user-event'
 import type { ReactNode } from 'react'
 import { MemoryRouter, useLocation } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { ApiError } from '@/lib/errors'
 import * as api from '../model/site-monitor.api'
 import { cardListItemFixture, cardsPageFixture, reportOverviewFixture } from '../model/site-monitor.fixtures'
 import { ChangeCardItem } from './ChangeCardItem'
-import { ChangedTab } from './ChangedTab'
+import { ChangedTab, type ChangedTabStateProps } from './ChangedTab'
 
 vi.mock('../model/site-monitor.api')
 
@@ -17,8 +18,9 @@ const items = (from: number, count: number) =>
 
 const slots = {
   details: (cardId: string) => <div data-testid="details">детали {cardId}</div>,
-  state: ({ kind, onReset }: { kind: 'empty' | 'filtered'; onReset: () => void }) => (
-    <div data-testid="state" data-kind={kind}>
+  state: ({ kind, onReset, onRetry, filters }: ChangedTabStateProps) => (
+    <div data-testid="state" data-kind={kind} data-filters={(filters ?? []).join('|')}>
+      {onRetry && <button onClick={onRetry}>retry-from-state</button>}
       <button onClick={onReset}>reset-from-state</button>
     </div>
   )
@@ -163,5 +165,28 @@ describe('ChangeCardItem', () => {
     rerender(<ChangeCardItem {...base} expanded onToggle={onToggle} item={cardListItemFixture()} />)
     expect(screen.getByTestId('d')).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Свернуть' }).getAttribute('aria-expanded')).toBe('true')
+  })
+})
+
+describe('ChangedTab: error and filters', () => {
+  it('shows the error state with retry instead of the empty one when cards fail to load', async () => {
+    vi.mocked(api.getCards).mockRejectedValue(new ApiError('not_found', 'нет', 404, 'SITE_MONITOR_RUN_NOT_FOUND'))
+    mount()
+    const state = await screen.findByTestId('state')
+    expect(state.getAttribute('data-kind')).toBe('error')
+    vi.mocked(api.getCards).mockResolvedValue(cardsPageFixture({ items: items(1, 1), total: 1, totalAll: 1 }))
+    await userEvent.click(screen.getByText('retry-from-state'))
+    expect(await screen.findByText('Карточка 1')).toBeTruthy()
+  })
+
+  it('lists active filters in the filtered state', async () => {
+    vi.mocked(api.getCards).mockResolvedValue(cardsPageFixture({ items: [], total: 0, totalAll: 5 }))
+    mount('/site-monitor/2026-11-26?tags=a&section=/school&q=стоимость')
+    const state = await screen.findByTestId('state')
+    expect(state.getAttribute('data-kind')).toBe('filtered')
+    const filters = state.getAttribute('data-filters') ?? ''
+    expect(filters).toContain('a')
+    expect(filters).toContain('/school')
+    expect(filters).toContain('стоимость')
   })
 })
