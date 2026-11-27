@@ -134,3 +134,50 @@ export const SHOT_CAPTIONS = { old: 'Было', new: 'Стало' } as const
 export const SHOTS_HINT = 'Снимок открывается в полном размере по клику.'
 export const LINK_REMOVED_PREFIX = 'Ссылка убрана: '
 export const LINK_ADDED_PREFIX = 'Ссылка добавлена: '
+
+export const showMorePagesLabel = (count: number): string => `Показать ещё ${pagesLabel(count)}`
+export const hidePagesLabel = 'Свернуть'
+export const OPEN_PAGE_LABEL = 'Открыть на synergy.ru'
+export const PAGE_SEARCH_PLACEHOLDER = 'Поиск по названию и адресу'
+export const REASON_ALL_LABEL = 'все'
+export const REASON_FILTER_LABEL = 'Причина'
+export const ADDED_EMPTY_TITLE = 'Новых страниц нет'
+export const REMOVED_EMPTY_TITLE = 'Удалённых страниц нет'
+export const ADDED_CAPTION = 'Адреса, которых не было в предыдущем снимке. Сгруппированы по разделу сайта.'
+export const REMOVED_CAPTION =
+  'Название — из предыдущего снимка. Страница, которая не скачалась из-за сбоя, сюда не попадает: она в «Надёжности».'
+
+export const filterSectionLabel = (section: string): string => `Раздел: ${section}`
+export const filterSearchLabel = (q: string): string => `Поиск: «${q}»`
+export const filterReasonLabel = (reason: string): string => `Причина: ${removalReasonLabel(reason)}`
+
+export function formatPercent(value: number): string {
+  return `${value.toLocaleString('ru-RU', { maximumFractionDigits: 1 })}%`
+}
+
+export const RELIABILITY_CAPTION =
+  'Что могло исказить сравнение: страницы, которые не скачались или выглядят неполными, отфильтрованные общие элементы и источник описаний.'
+export const NO_PAGES_LABEL = 'Таких страниц нет'
+export const NOT_DOWNLOADED_TITLE = 'Страницы, которые не удалось скачать'
+export const NOT_DOWNLOADED_HINT = 'Есть в sitemap, но загрузить не получилось. Они не считаются удалёнными, а их изменения не проверялись.'
+export const DOUBTFUL_TITLE = 'Страницы под сомнением'
+export const DOUBTFUL_HINT =
+  'Страница скачалась, но выглядит неполной. Её изменения не показаны в «Изменённых», чтобы не принять сбой загрузки за правку сайта.'
+export const SHARED_TITLE = 'Общие элементы страниц'
+export const sharedBody = (appeared: number, disappeared: number): string =>
+  `Отфильтровано изменений общих элементов (лента новостей, виджеты, счётчики): ${formatNumber(appeared + disappeared)} — появилось ${formatNumber(appeared)}, исчезло ${formatNumber(disappeared)}. Такие элементы сравниваются отдельно и в карточки не попадают.`
+export const ignoredHint = (count: number): string =>
+  `Ещё ${formatNumber(count)} ${pluralRu(count, ['изменение отброшено', 'изменения отброшено', 'изменений отброшено'])} правилами игнорирования (content_rules.json).`
+export const DESCRIPTIONS_TITLE = 'Откуда взяты описания'
+export const descriptionsHint = (templateShare: string): string =>
+  `Доля шаблонных: ${templateShare}. Шаблон используется, когда модель недоступна или ответила неверно. Источник описания указан на каждой карточке.`
+export const STAT_LABELS = {
+  notDownloaded: { label: 'не скачалась', note: 'не считается удалённой, не проверялась' },
+  doubtful: { label: 'под сомнением', note: 'изменения скрыты из «Изменённых»' },
+  shared: { label: 'изменений общих элементов', note: 'лента новостей, виджеты: отфильтрованы' },
+  ignored: { label: 'отброшено правилами', note: 'content_rules.json' },
+  model: { label: 'описаний написано моделью' }
+} as const
+export const descriptionsNote = (model: number, total: number, template: number): string =>
+  `${formatNumber(model)} из ${formatNumber(total)}, ${formatNumber(template)} по шаблону`
+export const DESCRIPTION_LEGEND = { model: 'модель', template: 'шаблон', none: 'не сформировано' } as const

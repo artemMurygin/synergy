@@ -39,3 +39,15 @@ export const Inbox = ({ size = 26 }: { size?: number }) => (
 export const Lock = ({ size = 26 }: { size?: number }) => (
   <Svg size={size}><rect width="18" height="11" x="3" y="11" rx="2" /><path d="M7 11V7a5 5 0 0 1 10 0v4" /></Svg>
 )
+export const Folder = ({ size = 16 }: { size?: number }) => (
+  <Svg size={size}><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z" /></Svg>
+)
+export const Plus = ({ size = 14 }: { size?: number }) => (
+  <Svg size={size}><path d="M5 12h14M12 5v14" /></Svg>
+)
+export const Minus = ({ size = 14 }: { size?: number }) => (
+  <Svg size={size}><path d="M5 12h14" /></Svg>
+)
+export const ExternalLink = ({ size = 16 }: { size?: number }) => (
+  <Svg size={size}><path d="M15 3h6v6M10 14 21 3" /><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" /></Svg>
+)
