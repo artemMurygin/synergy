@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { InvalidSkillTransitionError, SkillArchivedError } from './errors';
 import { Skill } from './skill';
 import { SkillName } from './skill-name';
+import { InvalidSkillDescriptionError } from './skill-description';
 
 const T0 = new Date('2026-01-01T10:00:00Z');
 const T1 = new Date('2026-01-02T10:00:00Z');
@@ -181,6 +182,21 @@ describe('Skill editing', () => {
         expect(skill.description).toBe('Другое');
         expect(skill.status).toBe('planned');
         expect(skill.describe('Другое')).toBe(false);
+    });
+
+    it('rejects a description longer than 10000 characters on create and describe', () => {
+        const long = 'x'.repeat(10001);
+        expect(() => newSkill().describe(long)).toThrow(InvalidSkillDescriptionError);
+        expect(() =>
+            Skill.create({
+                id: 's2',
+                agentId: 'a1',
+                name: SkillName.of('N'),
+                description: long,
+                now: T0,
+            }),
+        ).toThrow(InvalidSkillDescriptionError);
+        expect(newSkill().describe('x'.repeat(10000))).toBe(true);
     });
 
     it('rejects edits of an archived skill', () => {

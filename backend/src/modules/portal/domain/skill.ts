@@ -1,6 +1,7 @@
 import { AggregateRoot } from '../../../shared/ddd';
 import { InvalidSkillTransitionError, SkillArchivedError } from './errors';
 import { SkillStatus } from './skill-status';
+import { checkSkillDescription } from './skill-description';
 import type { SkillName } from './skill-name';
 
 export interface SkillProps {
@@ -37,7 +38,7 @@ export class Skill extends AggregateRoot<SkillProps> {
             props: {
                 agentId: input.agentId,
                 name: input.name,
-                description: input.description ?? '',
+                description: checkSkillDescription(input.description ?? ''),
                 status: 'planned',
                 statusChangedAt: input.now,
                 launchedAt: null,
@@ -122,6 +123,7 @@ export class Skill extends AggregateRoot<SkillProps> {
     /** Возвращает, изменилось ли состояние; архивный навык не меняется. */
     describe(text: string): boolean {
         this.ensureEditable();
+        checkSkillDescription(text);
         if (this.props.description === text) return false;
         this.props.description = text;
         this.touch();

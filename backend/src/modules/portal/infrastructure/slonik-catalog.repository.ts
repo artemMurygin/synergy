@@ -286,8 +286,16 @@ export class SlonikCatalogRepository extends CatalogRepository {
         id: string,
     ): Promise<Agent | null> {
         if (!UUID_PATTERN.test(id)) return null;
-        const row = await this.transactions.executor().maybeOne(sql.unsafe`
-            ${AGENT_SELECT} WHERE a.id = ${id} ${lock}`);
+        const executor = this.transactions.executor();
+        // Сначала блокировка отдельным запросом: подзапрос product_ids в одном SELECT ... FOR
+        // UPDATE видит снимок до ожидания блокировки (READ COMMITTED) и вернул бы устаревшие связи.
+        if (lock.sql !== '') {
+            const locked = await executor.maybeOne(sql.unsafe`
+                SELECT a.id FROM portal_agents a WHERE a.id = ${id} ${lock}`);
+            if (locked === null) return null;
+        }
+        const row = await executor.maybeOne(sql.unsafe`
+            ${AGENT_SELECT} WHERE a.id = ${id}`);
         return row === null ? null : toAgent(row);
     }
 
