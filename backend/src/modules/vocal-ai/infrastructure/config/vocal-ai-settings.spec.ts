@@ -21,14 +21,14 @@ describe('VocalAiSettings.fromConfig', () => {
         expect(settings.baseUrl).toBe('https://vocal.example');
         expect(settings.synergyLogin).toBe('login');
         expect(settings.synergyPassword).toBe('secret');
-        expect(settings.projectIds).toEqual(VOCAL_AI_CONFIG.base.projectIds);
+        expect(settings.projectIds).toEqual([]);
         expect(settings.syncIntervalMinutes).toBe(VOCAL_AI_CONFIG.base.syncIntervalMinutes);
         expect(settings.detailRatePerSecond).toBe(2);
         expect(settings.detailSweepBatch).toBe(500);
         expect(settings.referenceSyncCron).toBe('0 3 * * *');
         expect(settings.analyticsStatementTimeoutMs).toBe(5000);
         expect(settings.toolResponseMaxChars).toBe(12000);
-        expect(settings.backfillFromDate).toBe(VOCAL_AI_CONFIG.base.backfillFromDate);
+        expect(settings.backfillFromDate).toBeNull();
     });
 
     it('без логина и пароля отдаёт пустые строки, как прежний шлюз', () => {
@@ -48,7 +48,7 @@ describe('VocalAiSettings.fromConfig', () => {
                 VOCAL_AI_SYNC_ATTEMPTS: 99,
             }),
         );
-        expect(settings.projectIds).toEqual(VOCAL_AI_CONFIG.base.projectIds);
+        expect(settings.projectIds).toEqual([]);
         expect(settings.syncAttempts).toBe(3);
     });
 
