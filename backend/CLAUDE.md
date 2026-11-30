@@ -140,6 +140,7 @@ Change `site-monitor-reports`. Монитор synergy.ru присылает еж
 | Приём | `POST /site-monitor/ingest/reports` -> `PUT .../shots/...` -> `POST .../publish`, Bearer `SITE_MONITOR_INGEST_TOKEN` (без JWT) |
 | Чтение | `GET /site-monitor/runs/...` (JWT + право `site_monitor.read`), снимки `GET /site-monitor/shots/:token` |
 | Таблицы | `site_monitor_*` (runs, cards, card_pages, card_blocks, block_shots, pages_added, pages_removed, reliability_pages, digests), миграция `057_site_monitor.sql` |
+| Агент | Change `site-monitor-agent`: специалист `site-monitor` (`mode='fork'`, haiku-5.5) в профиле «приложение» ассистента, 7 инструментов `site_monitor_*` поверх use case'ов чтения (право `site_monitor.read` от имени собеседника), провайдер в `SiteMonitorReadModule`; без новых env и миграций. Подробности — `src/modules/site-monitor/README.md` |
 | Очередь | BullMQ `site-monitor`: ежедневная очистка черновиков, вытесненных прогонов и просроченных снимков |
 | Настройки | `site-monitor.config.ts`; env `SITE_MONITOR_INGEST_TOKEN`, `SITE_MONITOR_SHOT_URL_SECRET`, `SITE_MONITOR_TELEGRAM_CHAT_ID` (`.env.example`) |
 

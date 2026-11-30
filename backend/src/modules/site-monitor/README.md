@@ -61,6 +61,28 @@ JWT, право `site_monitor.read` (без области; проверяетс
 
 Ссылка на снимок — JWT HS256 (`SITE_MONITOR_SHOT_URL_SECRET`) на 1 час; ответ `Cache-Control: private, max-age=3600`. Для агента, без HTTP: `SearchChangesInPeriodUseCase`, `GetPageHistoryUseCase`.
 
+## Агент (ассистент)
+
+Change `site-monitor-agent`. Специалист `site-monitor` (`SiteMonitorAgentCapability`, `mode='fork'`, `anthropic/claude-haiku-5.5` через OpenRouter, `reasoningEffort` low) подключён в профиль «приложение» ассистента, в Telegram-профиль не входит. Провайдер объявлен в `SiteMonitorReadModule` (use case'ы чтения без `TelegramModule`, чтобы не было цикла с `AssistantModule`); `SiteMonitorModule` импортирует его.
+
+Инструменты (`interface/agent/site-monitor-tools.ts`), в схемах нет `userId`: пользователь берётся из `AgentRunContext`, право `site_monitor.read` проверяют use case'ы на каждый вызов.
+
+| Инструмент | Что делает |
+|---|---|
+| `site_monitor_list_days` | список дней (`before`, `limit` 1..100) |
+| `site_monitor_day_summary` | сводка дня (`date` или `latest`) |
+| `site_monitor_search_changes` | поиск карточек за день/период: `from`, `to`, `tags`, `substantive`, `section`, `q` (2..200, подстрока без учёта регистра, включая строки «было»/«стало»), `limit` 1..50 (20), `cursor`; в ответе `aggregates` и `reportDays` |
+| `site_monitor_get_card` | карточка: страницы, meta, блоки, ссылки, подписи картинок; без снимков |
+| `site_monitor_pages` | новые/удалённые страницы дня (`kind`, `section`, `q`, `reason`, `limit` 1..100, 30) |
+| `site_monitor_page_history` | история страницы (`https://synergy.ru/media`, `synergy.ru/media`, `/media`); чужой домен — `invalid_input` |
+| `site_monitor_reliability` | надёжность проверки дня |
+
+Ошибки возвращаются объектом: `{status:'access_denied'}` (без дат и чисел), `report_not_found`, `card_not_found`, `invalid_input` (с `message`); прочее пробрасывается. Ссылки в ответах — `<portalUrl>/site-monitor/<date>` (`?tab=`, `?card=`); без `portalUrl` поля `link` нет.
+
+Пределы: период поиска до 92 дней; ответ укладывается в `agentResponseMaxChars` (12000 символов, `ToolResponseBudget`); на блок по 12 строк «было» и «стало» (строка до 300 символов), 15 блоков, 20 страниц карточки, 20 ссылок каждого вида, 10 имён картинок, 20 разделов; рядом с усечёнными списками поле `<имя>Total`. Доступ — выдача `site_monitor.read` ролям; откат — убрать специалиста из профиля.
+
+Тесты: `site-monitor-tools.spec.ts`, на реальной БД — `PROGRAMS_ETL_TEST_ADMIN_URL=... npx vitest run src/modules/site-monitor/interface/agent/site-monitor-tools.integration.spec.ts`.
+
 ## Коды ошибок
 
 Формат — общий (`shared/http`).

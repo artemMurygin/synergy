@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/explicit-function-return-type, @typescript-eslint/restrict-template-expressions, @typescript-eslint/no-non-null-assertion, @typescript-eslint/strict-boolean-expressions -- inferred view shapes and test fixtures */
 import { describe, expect, it } from 'vitest';
 import type { ChangeCard } from '../../application/get-change-card.use-case';
 import type {
@@ -25,7 +26,10 @@ const noLink: LinkBuilder = () => null;
 
 const lines = (n: number, prefix = 'l') => Array.from({ length: n }, (_, i) => `${prefix}${i}`);
 
-function card(over: Partial<ChangeCard['blocks'][number]> = {}, cardOver: Partial<ChangeCard> = {}): ChangeCard {
+function card(
+    over: Partial<ChangeCard['blocks'][number]> = {},
+    cardOver: Partial<ChangeCard> = {},
+): ChangeCard {
     return {
         id: 'c1',
         title: 'T',
@@ -34,7 +38,7 @@ function card(over: Partial<ChangeCard['blocks'][number]> = {}, cardOver: Partia
         section: '/a',
         tag: 'text' as never,
         summary: 's',
-        summarySource: 'model' as never,
+        summarySource: 'model',
         changesCount: 1,
         shotsCount: 2,
         pages: [{ url: 'https://synergy.ru/a', title: 'A' }],
@@ -57,7 +61,7 @@ function card(over: Partial<ChangeCard['blocks'][number]> = {}, cardOver: Partia
             },
         ],
         ...cardOver,
-    } as ChangeCard;
+    };
 }
 
 describe('presentRunDay', () => {
@@ -175,7 +179,12 @@ describe('presentCard', () => {
     it('keeps only string items of unknown line arrays', () => {
         const r = presentCard(
             card({
-                text: { removedLines: 'oops', addedLines: ['a', 1, null, 'b'], removedTotal: 0, addedTotal: 2 },
+                text: {
+                    removedLines: 'oops',
+                    addedLines: ['a', 1, null, 'b'],
+                    removedTotal: 0,
+                    addedTotal: 2,
+                },
                 textLines: ['x', { a: 1 }, 'y'],
             } as never),
             'd',
@@ -209,7 +218,11 @@ describe('presentCard', () => {
         const r = presentCard(
             card({
                 links: {
-                    pairs: Array.from({ length: 22 }, (_, i) => ({ text: `t${i}`, old: 'o', new: 'n' })),
+                    pairs: Array.from({ length: 22 }, (_, i) => ({
+                        text: `t${i}`,
+                        old: 'o',
+                        new: 'n',
+                    })),
                     removed: mk(21, 'r'),
                     added: mk(3, 'a'),
                 },
@@ -234,7 +247,10 @@ describe('presentCard', () => {
                         { src: 'https://synergy.ru/img/a.png?v=1', alt: '' },
                         { src: '/x/b.jpg', alt: 'Баннер' },
                     ],
-                    added: Array.from({ length: 12 }, (_, i) => ({ src: `/i/${i}.png`, alt: null })),
+                    added: Array.from({ length: 12 }, (_, i) => ({
+                        src: `/i/${i}.png`,
+                        alt: null,
+                    })),
                 },
             }),
             'd',
@@ -307,7 +323,11 @@ describe('presentHistoryEvent', () => {
         expect(presentHistoryEvent(changed, link).link).toBe('L/2026-11-20?card=k');
         const added: PageHistoryItemView = { date: '2026-11-21', event: 'added' };
         expect(presentHistoryEvent(added, link).link).toBe('L/2026-11-21?tab=added');
-        const removed: PageHistoryItemView = { date: '2026-11-22', event: 'removed', reason: 'gone' };
+        const removed: PageHistoryItemView = {
+            date: '2026-11-22',
+            event: 'removed',
+            reason: 'gone',
+        };
         expect(presentHistoryEvent(removed, link).link).toBe('L/2026-11-22?tab=removed');
         expect('link' in presentHistoryEvent(removed, noLink)).toBe(false);
     });

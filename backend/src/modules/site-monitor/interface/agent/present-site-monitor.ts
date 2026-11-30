@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/explicit-function-return-type -- inferred view shapes and test fixtures */
 import type { ChangeCard } from '../../application/get-change-card.use-case';
 import type {
     AddedPagesView,

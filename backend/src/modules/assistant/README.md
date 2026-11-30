@@ -6,7 +6,7 @@
 
 Профиль определяет, какой агент собирается на запуск (`AgentProfileFactory`):
 
-- `app` — оркестратор (Deep Agent на лёгкой быстрой модели, `assistant.config.ts`). Он только маршрутизирует и делегирует подагентам-возможностям: сейчас это `catalog` (программы, курсы, цены и поступление), `tasks` (задачи) и `meetings` (записи встреч и их расшифровки). Промпт строится из имён и описаний возможностей.
+- `app` — оркестратор (Deep Agent на лёгкой быстрой модели, `assistant.config.ts`). Он только маршрутизирует и делегирует подагентам-возможностям: сейчас это `catalog` (программы, курсы, цены и поступление), `tasks` (задачи) и `meetings` (записи встреч и их расшифровки), `site-monitor` (изменения на synergy.ru по отчётам монитора). Промпт строится из имён и описаний возможностей.
 - `telegram` — один агент задач без подагентов и без ценовых инструментов, со своей историей диалога.
 
 Клиент (`ClientId`): `app` (нейтральный, когда заголовка нет), `manager-app`, `employee-app`, `telegram`. `ClientProfileRegistry` сопоставляет клиента профилю: все клиенты приложений получают `app`, Telegram получает `telegram`. Неизвестный клиент отклоняется до сборки любой возможности.
@@ -68,6 +68,7 @@ HTTP-клиент определяется только заголовком `X-
 
 - `assistant` импортирует `TasksModule` и `TranscriptionModule` и собирает их возможности в профили; эти модули про `assistant` не знают и зависят только от `shared/agent-capability`.
 - `assistant → files`: проверка вложений (`FindOwnedFilesUseCase`).
+- `assistant → site-monitor`: специалист `site-monitor` (`SITE_MONITOR_AGENT_CAPABILITY`, режим `fork`) приходит из `SiteMonitorReadModule` (импортируется только он, не `SiteMonitorModule`, иначе цикл через `TelegramModule`); подключён в профиль «приложение», в Telegram не входит. Оркестратор направляет к нему вопросы об изменениях synergy.ru; вопрос о программе или цене без слов об изменениях идёт в `catalog`. Доступ зависит от права `site_monitor.read` собеседника. Инструменты — `site-monitor/README.md`.
 - `assistant → agent-files`: подагент «специалист по файлам» (`FILES_AGENT_CAPABILITY`, режим `fork`) подключается в профиль «приложение» через `AgentProfileFactory`; в Telegram-профиль не входит. Оркестратор направляет к нему сообщения с изображениями и xlsx/docx, сборку таблиц и документов. Без `visionModel` в `agent-files.config.ts` специалист работает без `view_image`. `AgentRunner` вызывает `ctx.finish()` в `finally` (очистка рабочей папки). Подробности и параметры `visionModel`, `visionMaxSidePx`, `workspaceMax*` и `AGENT_WORKSPACE_ROOT` — `agent-files/README.md`.
 - Сообщение в чат о расшифровке идёт через отдельный `MeetingChatModule` (`transcription/meeting`), который импортирует и `TranscriptionModule`, и `AssistantModule`: так нет цикла `assistant ↔ transcription`.
 - `telegram` зависит от `assistant` через адаптер; обратной зависимости нет.
