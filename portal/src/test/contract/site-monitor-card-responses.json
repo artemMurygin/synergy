@@ -59,8 +59,22 @@
           "added": []
         },
         "images": {
-          "added": 1,
-          "removed": 0
+          "added": [
+            {
+              "alt": "Риелтор",
+              "src": "https://sys3.ru/synergy-api/uploads/articles/2026/11/Риелтор.webp"
+            },
+            {
+              "alt": "",
+              "src": "https://sys3.ru/a/b.webp?x=1"
+            }
+          ],
+          "removed": [
+            {
+              "alt": "Судебный пристав",
+              "src": "https://sys3.ru/synergy-api/uploads/articles/2026/11/Пристав.webp"
+            }
+          ]
         },
         "shots": {
           "old": {

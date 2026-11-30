@@ -69,8 +69,19 @@
                             ]
                         },
                         "images": {
-                            "removed": 0,
-                            "added": 1
+                            "removed": [
+                                {
+                                    "src": "https://sys3.ru/synergy-api/uploads/articles/2026/11/Пристав.webp",
+                                    "alt": "Судебный пристав"
+                                }
+                            ],
+                            "added": [
+                                {
+                                    "src": "https://sys3.ru/synergy-api/uploads/articles/2026/11/Риелтор.webp",
+                                    "alt": "Риелтор"
+                                },
+                                { "src": "https://sys3.ru/a/b.webp?x=1", "alt": "" }
+                            ]
                         }
                     }
                 ]
