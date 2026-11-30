@@ -87,6 +87,17 @@ describe('ChangeCardDetails', () => {
     expect(screen.getByText(/вне блоков/, { selector: 'dd, span, p' })).toBeTruthy()
   })
 
+  it('wraps long outside keys and values by words, not by letters', async () => {
+    renderDetails(changeCardFixture({ outside: { ['k'.repeat(80)]: 'слово '.repeat(30) } }))
+    await screen.findByText('ИЗМЕНЕНИЯ ВНЕ БЛОКОВ')
+    const dd = screen.getByText(/слово/).closest('dd')!
+    const dt = dd.previousElementSibling as HTMLElement
+    expect(dd.className).toContain('[overflow-wrap:anywhere]')
+    expect(dd.className).not.toContain('break-all')
+    expect(dt.className).toContain('[overflow-wrap:anywhere]')
+    expect(dt.className).not.toContain('shrink-0')
+  })
+
   it('shows "Карточка не найдена" on 404', async () => {
     renderDetails(new ApiError('not_found', 'x', 404, 'SITE_MONITOR_CARD_NOT_FOUND'))
     await waitFor(() => expect(screen.getByText('Карточка не найдена')).toBeTruthy())

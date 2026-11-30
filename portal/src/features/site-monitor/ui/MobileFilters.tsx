@@ -170,7 +170,7 @@ function ChangedFiltersSheet({ date, tags, sections, params, onApply, onClose }:
             />
           </div>
           <h3 className={headingClass}>{MOBILE_SECTION_HEADING}</h3>
-          <SectionFilter sections={sectionCounts} value={draft.section} onChange={(section) => setDraft((d) => ({ ...d, section }))} />
+          <SectionFilter inline sections={sectionCounts} value={draft.section} onChange={(section) => setDraft((d) => ({ ...d, section }))} />
         </>
       }
       footer={<ApplyButton label={count === undefined ? MOBILE_APPLY_LABEL : mobileApplyCardsLabel(count)} onClick={() => onApply(draft)} />}

@@ -188,6 +188,27 @@ describe('ChangedMobileFilters: the sheet', () => {
   })
 })
 
+describe('section tree placement in sheets', () => {
+  const isInline = () => {
+    const tree = screen.getByRole('tree')
+    return tree.closest('.relative.w-full') !== null && tree.closest('.absolute') === null
+  }
+
+  it('the changed sheet opens the tree in the flow', async () => {
+    setupChanged()
+    const dialog = await open()
+    await userEvent.click(within(dialog).getByRole('button', { name: /Раздел/ }))
+    expect(isInline()).toBe(true)
+  })
+
+  it('the page sheet opens the tree in the flow', async () => {
+    render(<PageMobileFilters sections={[{ section: '/about', count: 3 }]} section={null} q="" onChange={vi.fn()} searchLabel="Поиск" />)
+    const dialog = await open()
+    await userEvent.click(within(dialog).getByRole('button', { name: /Раздел/ }))
+    expect(isInline()).toBe(true)
+  })
+})
+
 describe('PageMobileFilters', () => {
   const setupPages = (extra = {}) => {
     const onChange = vi.fn()

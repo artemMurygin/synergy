@@ -78,8 +78,8 @@ export function ChangeCardDetails({ date, cardId }: ChangeCardDetailsProps) {
           <dl className="flex flex-col gap-1 text-sm text-ink-80">
             {outside.map(([key, value]) => (
               <div key={key} className="flex min-w-0 gap-2">
-                <dt className="shrink-0 font-semibold">{key}:</dt>
-                <dd className="min-w-0 break-all">
+                <dt className="min-w-0 max-w-[45%] font-semibold [overflow-wrap:anywhere]">{key}:</dt>
+                <dd className="min-w-0 flex-1 [overflow-wrap:anywhere]">
                   <span>{outsideText(value)}</span>
                 </dd>
               </div>
