@@ -4,7 +4,13 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { reportOverviewFixture } from '../model/site-monitor.fixtures'
 import { ReportTabs } from './ReportTabs'
 
-afterEach(cleanup)
+afterEach(() => {
+  cleanup()
+  vi.unstubAllGlobals()
+})
+
+const stubNarrow = () =>
+  vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener: () => {}, removeEventListener: () => {} }))
 
 const overview = (reliability = 7) =>
   reportOverviewFixture({ tabs: { changed: { pages: 446, cards: 300 }, added: 26, removed: 0, reliability } })
@@ -31,5 +37,14 @@ describe('ReportTabs', () => {
     render(<ReportTabs overview={overview()} tab="changed" onTab={onTab} />)
     await userEvent.click(screen.getByRole('tab', { name: /Новые/ }))
     expect(onTab).toHaveBeenCalledWith('added')
+  })
+
+  it('on a narrow screen shows pills with the number in the label, keeping the reliability warning', () => {
+    stubNarrow()
+    Element.prototype.scrollIntoView = vi.fn()
+    render(<ReportTabs overview={overview(7)} tab="added" onTab={() => {}} />)
+    expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual(['Изменённые 446', 'Новые 26', 'Удалённые 0', 'Надёжность 7'])
+    expect(screen.getByRole('tab', { name: 'Новые 26' }).getAttribute('aria-selected')).toBe('true')
+    expect(screen.getByRole('tab', { name: 'Надёжность 7' }).getAttribute('data-tone')).toBe('warning')
   })
 })

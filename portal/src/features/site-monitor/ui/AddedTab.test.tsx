@@ -39,7 +39,11 @@ function mount(entry = '/site-monitor/2026-11-26?tab=added', reportOffline = fal
 }
 
 beforeEach(() => vi.resetAllMocks())
-afterEach(cleanup)
+afterEach(() => {
+  cleanup()
+  vi.unstubAllGlobals()
+})
+const narrow = () => vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener: () => {}, removeEventListener: () => {} }))
 
 describe('AddedTab', () => {
   it('groups pages by section with counts and links to synergy.ru in a new tab', async () => {
@@ -151,5 +155,23 @@ describe('page without a title', () => {
     mount()
     const link = await screen.findByRole('link')
     expect(link.textContent).toBe('/a/p1')
+  })
+})
+
+describe('AddedTab: narrow screen', () => {
+  it('replaces the filter bar with the row and a sheet; the section applies with «Показать»', async () => {
+    narrow()
+    vi.mocked(api.getPagesAdded).mockResolvedValue(
+      addedPagesFixture({ items: [page('/a', 1)], sections: [{ section: '/a', count: 1 }] })
+    )
+    mount()
+    expect(await screen.findByText('Страница /a 1')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: /^Раздел/ })).toBeNull()
+    await userEvent.click(screen.getByRole('button', { name: 'Фильтры' }))
+    await userEvent.click(screen.getByRole('button', { name: /^Раздел/ }))
+    await userEvent.click(screen.getByRole('treeitem', { name: /\/a/ }))
+    expect(screen.getByTestId('loc').textContent).not.toContain('section=')
+    await userEvent.click(screen.getByRole('button', { name: 'Показать' }))
+    await waitFor(() => expect(screen.getByTestId('loc').textContent).toContain('section=%2Fa'))
   })
 })

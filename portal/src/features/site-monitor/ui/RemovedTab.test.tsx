@@ -47,7 +47,11 @@ const data = removedPagesFixture({
 })
 
 beforeEach(() => vi.resetAllMocks())
-afterEach(cleanup)
+afterEach(() => {
+  cleanup()
+  vi.unstubAllGlobals()
+})
+const narrow = () => vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener: () => {}, removeEventListener: () => {} }))
 
 describe('RemovedTab', () => {
   it('groups pages by section and shows the reason as text', async () => {
@@ -142,5 +146,20 @@ describe('RemovedTab: connection lost', () => {
     const link = await screen.findByRole('link')
     expect(link.textContent).toBe('/a/9')
     expect(screen.getAllByText('/a/9')).toHaveLength(1)
+  })
+})
+
+describe('RemovedTab: narrow screen', () => {
+  it('has the reason in the sheet and applies it with «Показать»', async () => {
+    narrow()
+    vi.mocked(api.getPagesRemoved).mockResolvedValue(data)
+    mount()
+    expect(await screen.findByText('Первая')).toBeTruthy()
+    expect(screen.queryByRole('radiogroup')).toBeNull()
+    await userEvent.click(screen.getByRole('button', { name: 'Фильтры' }))
+    await userEvent.click(screen.getByRole('radio', { name: /404|не найден/i }))
+    expect(screen.getByTestId('loc').textContent).not.toContain('reason=')
+    await userEvent.click(screen.getByRole('button', { name: 'Показать' }))
+    await waitFor(() => expect(screen.getByTestId('loc').textContent).toContain('reason=http_404'))
   })
 })

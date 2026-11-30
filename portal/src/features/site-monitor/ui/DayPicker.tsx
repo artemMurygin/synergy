@@ -51,7 +51,7 @@ export function DayPicker({ date, onSelect }: DayPickerProps) {
   }
 
   return (
-    <div ref={root} className="relative flex items-center gap-1 rounded-pill border border-border bg-surface p-1">
+    <div ref={root} className="relative flex w-full items-center gap-1 rounded-pill border border-border bg-surface p-1 max-sm:h-11 max-sm:border-0 sm:w-auto">
       <button type="button" aria-label="Предыдущий день" className={arrow} disabled={!earlier && !canLoadEarlier} onClick={() => void goPrevious()}>
         <ChevronLeft />
       </button>
@@ -60,7 +60,7 @@ export function DayPicker({ date, onSelect }: DayPickerProps) {
         aria-haspopup="listbox"
         aria-expanded={open}
         onClick={() => setOpen((value) => !value)}
-        className="flex h-9 cursor-pointer items-center gap-2 rounded-pill bg-surface-alt px-3 text-sm font-semibold text-ink outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        className="flex h-9 cursor-pointer items-center justify-center gap-2 rounded-pill bg-surface-alt px-3 text-sm max-sm:min-w-0 max-sm:flex-1 font-semibold text-ink outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
         <span className="text-ink-60"><Calendar /></span>
         {formatReportDate(date)}
@@ -70,7 +70,7 @@ export function DayPicker({ date, onSelect }: DayPickerProps) {
         <ChevronRight />
       </button>
       {open && (
-        <div role="listbox" aria-label="Дни отчётов" className="absolute top-full right-0 z-20 mt-2 flex max-h-80 w-64 flex-col overflow-y-auto rounded-md border border-border bg-surface p-1 shadow-lg">
+        <div role="listbox" aria-label="Дни отчётов" className="absolute top-full right-0 z-20 mt-2 flex max-h-80 w-64 max-w-[calc(100vw-32px)] max-sm:right-0 max-sm:left-0 max-sm:w-auto max-sm:max-w-none flex-col overflow-y-auto rounded-md border border-border bg-surface p-1 shadow-lg">
           {days.map((day) => (
             <button
               key={day}

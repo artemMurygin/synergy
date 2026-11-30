@@ -69,4 +69,46 @@ describe('Tabs', () => {
     expect(list.className).toContain('overflow-x-auto')
     expect(list.className).toContain('max-w-full')
   })
+
+  describe('pills variant', () => {
+    const scroll = vi.fn()
+
+    function setupPills(value = 'changed') {
+      scroll.mockClear()
+      Element.prototype.scrollIntoView = scroll
+      const onChange = vi.fn()
+      const view = render(<Tabs items={items} value={value} onChange={onChange} ariaLabel="Разделы отчёта" variant="pills" />)
+      return { onChange, ...view }
+    }
+
+    it('puts the number into the label', () => {
+      setupPills()
+      expect(screen.getByRole('tab', { name: 'Новые 26' })).toBeTruthy()
+      expect(screen.getByRole('tab', { name: 'Удалённые 0' })).toBeTruthy()
+    })
+
+    it('scrolls the active tab into view, again when it changes', () => {
+      const { rerender, onChange } = setupPills('added')
+      expect(scroll).toHaveBeenCalledTimes(1)
+      expect(scroll.mock.contexts[0]).toBe(screen.getByRole('tab', { name: /Новые/ }))
+      rerender(<Tabs items={items} value="reliability" onChange={onChange} ariaLabel="Разделы отчёта" variant="pills" />)
+      expect(scroll).toHaveBeenCalledTimes(2)
+      expect(scroll.mock.contexts[1]).toBe(screen.getByRole('tab', { name: /Надёжность/ }))
+    })
+
+    it('marks the active pill dark and keeps the warning tone', () => {
+      setupPills('changed')
+      expect(screen.getByRole('tab', { name: /Изменённые/ }).className).toContain('bg-ink')
+      expect(screen.getByRole('tab', { name: /Надёжность/ }).getAttribute('data-tone')).toBe('warning')
+      expect(screen.getByRole('tab', { name: /Новые/ }).getAttribute('data-tone')).toBe('default')
+    })
+
+    it('keeps the keyboard behaviour', async () => {
+      const { onChange } = setupPills()
+      screen.getByRole('tab', { name: /Изменённые/ }).focus()
+      await userEvent.keyboard('{ArrowLeft}')
+      expect(onChange).toHaveBeenLastCalledWith('reliability')
+      expect(screen.getByRole('tab', { name: /Новые/ }).getAttribute('tabindex')).toBe('-1')
+    })
+  })
 })

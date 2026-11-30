@@ -1,7 +1,7 @@
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { reportOverviewFixture } from '../model/site-monitor.fixtures'
-import { ChangeFilters } from './ChangeFilters'
+import { ChangeFilters, enabledTagList, toggleTagFilter } from './ChangeFilters'
 
 const overview = reportOverviewFixture({
   tags: [
@@ -139,5 +139,25 @@ describe('ChangeFilters: stat and reset', () => {
     const { onReset } = setup(params)
     fireEvent.click(screen.getByRole('button', { name: 'Сбросить фильтры' }))
     expect(onReset).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('tag filter rules (shared with MobileFilters)', () => {
+  const all = ['новый контент', 'удалён контент', 'изменён текст', 'исправление ссылок', 'техническое']
+
+  it('no filter means every tag is enabled; substantive means the three substantive ones', () => {
+    expect(enabledTagList({ tags: [], substantive: false }, all)).toEqual(all)
+    expect(enabledTagList({ tags: ['изменён текст'], substantive: false }, all)).toEqual(['изменён текст'])
+    expect(enabledTagList({ tags: [], substantive: true }, all)).toEqual(['новый контент', 'удалён контент', 'изменён текст'])
+  })
+
+  it('turning one tag off keeps the rest, turning the last back on clears the filter', () => {
+    const off = toggleTagFilter({ tags: [], substantive: false }, all, 'техническое')
+    expect(off).toEqual({ tags: ['новый контент', 'удалён контент', 'изменён текст', 'исправление ссылок'], substantive: false })
+    expect(toggleTagFilter(off, all, 'техническое')).toEqual({ tags: [], substantive: false })
+  })
+
+  it('toggling from the substantive preset leaves the substantive tags and drops the flag', () => {
+    expect(toggleTagFilter({ tags: [], substantive: true }, all, 'изменён текст')).toEqual({ tags: ['новый контент', 'удалён контент'], substantive: false })
   })
 })

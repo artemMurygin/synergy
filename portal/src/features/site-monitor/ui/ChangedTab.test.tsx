@@ -46,7 +46,11 @@ function mount(entry = '/site-monitor/2026-11-26', reportOffline = false) {
 }
 
 beforeEach(() => vi.resetAllMocks())
-afterEach(cleanup)
+afterEach(() => {
+  cleanup()
+  vi.unstubAllGlobals()
+})
+const narrow = () => vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener: () => {}, removeEventListener: () => {} }))
 
 const loc = () => screen.getByTestId('loc').textContent ?? ''
 
@@ -235,5 +239,22 @@ describe('ChangedTab: connection lost with cards on screen', () => {
     await act(() => new Promise((resolve) => setTimeout(resolve, 20)))
     expect(screen.getByText('Карточка 2')).toBeTruthy()
     expect(screen.queryByRole('alert')).toBeNull()
+  })
+})
+
+describe('ChangedTab: narrow screen', () => {
+  it('shows the mobile row instead of the filter bar and applies the sheet to the address', async () => {
+    narrow()
+    vi.mocked(api.getCards).mockResolvedValue(cardsPageFixture({ items: items(1, 2), total: 2, totalAll: 5 }))
+    mount()
+    expect(await screen.findByText('Карточка 1')).toBeTruthy()
+    expect(screen.queryByRole('group', { name: 'Метки' })).toBeNull()
+    expect(screen.getByText('Показано 2 из 5 карточек')).toBeTruthy()
+    await userEvent.click(screen.getByRole('button', { name: 'Фильтры' }))
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Только содержательные' }))
+    expect(loc()).not.toContain('substantive')
+    await userEvent.click(screen.getByRole('button', { name: /^Показать/ }))
+    await waitFor(() => expect(loc()).toContain('substantive=1'))
+    expect(screen.getByRole('button', { name: 'Фильтры · 1' })).toBeTruthy()
   })
 })

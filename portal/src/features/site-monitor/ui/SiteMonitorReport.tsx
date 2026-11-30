@@ -99,13 +99,13 @@ export function SiteMonitorReport({ date }: SiteMonitorReportProps) {
 
   const head = TAB_HEADS[params.tab]
   return (
-    <div className="flex flex-col gap-5">
+    <div className="flex flex-col gap-5 max-sm:gap-3">
       {report.isError && <ConnectionBanner loadedAt={new Date(report.dataUpdatedAt)} onRetry={() => void report.refetch()} />}
       <ReportHeader overview={overview} slots={{ dayPicker: <DayPicker date={date} onSelect={(day) => navigate(`/site-monitor/${day}`)} /> }} />
       <ReportTabs overview={overview} tab={params.tab} onTab={setTab} />
-      <div className="flex flex-col gap-1.5">
-        <h1 className="font-display text-[26px] font-bold leading-[33px] tracking-[-0.6px] text-ink lg:text-[32px] lg:leading-[41px]">{head.title}</h1>
-        <p className="text-[13px] leading-4 text-ink-60 lg:text-sm">{head.caption}</p>
+      <div className="flex flex-col gap-1.5 max-sm:gap-0">
+        <h1 className="max-sm:sr-only font-display text-[26px] font-bold leading-[33px] tracking-[-0.6px] text-ink lg:text-[32px] lg:leading-[41px]">{head.title}</h1>
+        <p className="hidden text-[13px] leading-4 text-ink-60 sm:block lg:text-sm">{head.caption}</p>
       </div>
       {params.tab === 'changed' && (
         <ChangedTab

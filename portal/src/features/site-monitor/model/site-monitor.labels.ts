@@ -83,6 +83,11 @@ export const cardsLabel = (count: number): string => counted(count, ['карто
 export const blocksLabel = (count: number): string => counted(count, ['блок', 'блока', 'блоков'])
 
 export const NO_SUMMARY_LABEL = 'Описание не сформировано'
+/** «8 стр.» on the phone card */
+export const pagesShortLabel = (count: number): string => `${formatNumber(count)} стр.`
+
+export const EXPAND_SHORT_LABEL = 'Что изменилось'
+
 export const COLLAPSE_LABEL = 'Свернуть'
 
 export const expandLabel = (changes: number): string => `Что изменилось · ${changesLabel(changes)}`
@@ -195,3 +200,12 @@ export const REPORT_NOT_FOUND_NO_DATE_TITLE = 'Отчёт не найден'
 export const reportNotReadyTitle = (day: string): string => `Отчёт за ${day} ещё не сформирован`
 export const REPORT_NOT_READY_HINT = 'Прогон этого дня ещё идёт или остановился до шага «Отчёт». Сравнение появится, когда шаг выполнится.'
 export const REPORT_BAD_DATE_HINT = 'В адресе указана неверная дата. Откройте последний отчёт или выберите день в календаре.'
+
+export const MOBILE_SEARCH_PLACEHOLDER = 'Поиск'
+export const MOBILE_FILTERS_TITLE = 'Фильтры'
+export const MOBILE_FILTERS_RESET = 'Сбросить'
+export const MOBILE_TAGS_HEADING = 'Метки'
+export const MOBILE_SECTION_HEADING = 'Раздел сайта'
+export const MOBILE_APPLY_LABEL = 'Показать'
+export const mobileFiltersButtonLabel = (count: number): string => (count > 0 ? `Фильтры · ${formatNumber(count)}` : 'Фильтры')
+export const mobileApplyCardsLabel = (count: number): string => `Показать ${cardsLabel(count)}`

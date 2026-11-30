@@ -31,6 +31,21 @@ interface ChangeFiltersProps {
 
 const linkClass = 'rounded-sm text-[13px] leading-[15px] font-semibold text-info hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none'
 
+type TagRuleParams = Pick<ReportParams, 'tags' | 'substantive'>
+
+/** Tags that are switched on: no filter = all of them, the substantive preset = the three substantive ones. */
+export function enabledTagList(params: TagRuleParams, allTags: readonly string[]): string[] {
+  return params.substantive ? [...SUBSTANTIVE_TAGS] : params.tags.length > 0 ? [...params.tags] : [...allTags]
+}
+
+/** The tag filter after a click on a tag; every tag on = no filter (empty list). */
+export function toggleTagFilter(params: TagRuleParams, allTags: readonly string[], tag: string): { tags: string[]; substantive: false } {
+  const base = params.substantive ? allTags.filter((t) => (SUBSTANTIVE_TAGS as readonly string[]).includes(t)) : enabledTagList(params, allTags)
+  const next = base.includes(tag) ? base.filter((t) => t !== tag) : [...base, tag]
+  const ordered = sortTags(next)
+  return { tags: ordered.length === allTags.length ? [] : ordered, substantive: false }
+}
+
 export const hasActiveFilters = (p: FilterParams): boolean => p.tags.length > 0 || p.substantive || p.section !== null || p.q !== ''
 
 /** Filter Bar of the "changed" tab (frame FtlMu). */
@@ -47,14 +62,9 @@ export function ChangeFilters({ tags, sections, params, shown, total, onChange, 
   }, [text, params.q, onChange])
 
   const allTags = sortTags(tags.map((t) => t.tag))
-  const enabled: readonly string[] = params.substantive ? SUBSTANTIVE_TAGS : params.tags.length > 0 ? params.tags : allTags
+  const enabled = enabledTagList(params, allTags)
 
-  const toggle = (tag: string) => {
-    const base = params.substantive ? allTags.filter((t) => (SUBSTANTIVE_TAGS as readonly string[]).includes(t)) : [...enabled]
-    const next = base.includes(tag) ? base.filter((t) => t !== tag) : [...base, tag]
-    const ordered = sortTags(next)
-    onChange({ tags: ordered.length === allTags.length ? [] : ordered, substantive: false })
-  }
+  const toggle = (tag: string) => onChange(toggleTagFilter(params, allTags, tag))
 
   const sectionCounts = sections.map((s) => ({ section: s.section, count: s.changedCards }))
 

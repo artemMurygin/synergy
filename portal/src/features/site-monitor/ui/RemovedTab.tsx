@@ -14,7 +14,9 @@ import {
   removalReasonLabel
 } from '../model/site-monitor.labels'
 import { pagesRemovedQuery } from '../model/site-monitor.queries'
+import { useIsNarrow } from '../model/use-is-narrow'
 import { useReportParams } from '../model/use-report-params'
+import { PageMobileFilters } from './MobileFilters'
 import { ConnectionBanner } from './ConnectionBanner'
 import { PageFilters } from './PageFilters'
 import { PageGroupList } from './PageGroupList'
@@ -25,6 +27,7 @@ const isHttpReason = (reason: string): boolean => reason.startsWith('http_')
 /** The "Удалённые" tab (frame slwQt): grouped like the new ones, with the reason as text and a reason filter. */
 export function RemovedTab({ date, reportOffline }: { date: string; reportOffline: boolean }) {
   const { params, setParams, resetFilters } = useReportParams()
+  const narrow = useIsNarrow()
   const filters = useMemo(() => ({ section: params.section, q: params.q, reason: params.reason }), [params.section, params.q, params.reason])
   const query = useQuery(pagesRemovedQuery(date, filters))
 
@@ -48,18 +51,29 @@ export function RemovedTab({ date, reportOffline }: { date: string; reportOfflin
     <div className="flex flex-col gap-5">
       {query.isError && !reportOffline && <ConnectionBanner loadedAt={new Date(query.dataUpdatedAt)} onRetry={() => void query.refetch()} />}
       <p className="text-sm leading-normal text-ink-60">{REMOVED_CAPTION}</p>
-      <PageFilters sections={sections} section={params.section} q={params.q} onChange={setParams}>
-        {reasons.length > 0 && (
-          <ChipRadioGroup
-            name="removal-reason"
-            label={REASON_FILTER_LABEL}
-            options={options}
-            value={params.reason ?? ''}
-            onChange={(value) => setParams({ reason: value === '' ? null : value })}
-            className="flex-wrap"
-          />
-        )}
-      </PageFilters>
+      {narrow ? (
+        <PageMobileFilters
+          sections={sections}
+          section={params.section}
+          q={params.q}
+          searchLabel="Поиск по страницам"
+          reason={{ value: params.reason, options }}
+          onChange={setParams}
+        />
+      ) : (
+              <PageFilters sections={sections} section={params.section} q={params.q} onChange={setParams}>
+          {reasons.length > 0 && (
+            <ChipRadioGroup
+              name="removal-reason"
+              label={REASON_FILTER_LABEL}
+              options={options}
+              value={params.reason ?? ''}
+              onChange={(value) => setParams({ reason: value === '' ? null : value })}
+              className="flex-wrap"
+            />
+          )}
+        </PageFilters>
+      )}
       {items.length === 0 ? (
         <ReportState kind={filtered ? 'filtered' : 'empty'} date={date} title={REMOVED_EMPTY_TITLE} filters={active} onReset={resetFilters} />
       ) : (

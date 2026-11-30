@@ -2,13 +2,16 @@ import type { ReactNode } from 'react'
 import { cn } from '@/lib/utils'
 import {
   COLLAPSE_LABEL,
+  EXPAND_SHORT_LABEL,
   NO_SUMMARY_LABEL,
   expandLabel,
   pagesLabel,
+  pagesShortLabel,
   shotsCountLabel,
   summarySourceLabel
 } from '../model/site-monitor.labels'
 import type { CardListItem } from '../model/site-monitor.schema'
+import { useIsNarrow } from '../model/use-is-narrow'
 import { tagTone } from './tag-tone'
 
 interface ChangeCardItemProps {
@@ -24,6 +27,34 @@ const pill = 'inline-flex items-center gap-[7px] rounded-pill px-3 py-1 text-xs 
 export function ChangeCardItem({ item, expanded, onToggle, slots }: ChangeCardItemProps) {
   const tone = tagTone(item.tag)
   const noSummary = item.summarySource === 'none' || (item.summary ?? '').trim() === ''
+  const narrow = useIsNarrow()
+  if (narrow) {
+    return (
+      <article className="flex flex-col gap-2 rounded-lg border border-border bg-surface p-3.5">
+        <div className="flex items-center gap-1.5">
+          <span className={cn(pill, tone.soft, tone.text)}>
+            <span aria-hidden="true" className={cn('size-[7px] rounded-full', tone.dot)} />
+            {item.tag}
+          </span>
+          {item.pagesCount > 1 && <span className={cn(pill, 'bg-info-soft text-info')}>{pagesShortLabel(item.pagesCount)}</span>}
+        </div>
+        <h3 className="line-clamp-2 text-base leading-[21px] font-semibold text-ink">{item.title}</h3>
+        <p className={cn('text-[13px] leading-[19px]', noSummary ? 'text-ink-60 italic' : 'text-ink-80')}>{noSummary ? NO_SUMMARY_LABEL : item.summary}</p>
+        <button
+          type="button"
+          aria-expanded={expanded}
+          onClick={onToggle}
+          className="inline-flex items-center gap-1.5 self-start rounded-sm text-[13px] leading-[15px] font-bold text-ink focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+        >
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className={cn('size-3.5 transition-transform', expanded && 'rotate-180')}>
+            <path d="m6 9 6 6 6-6" />
+          </svg>
+          {expanded ? COLLAPSE_LABEL : EXPAND_SHORT_LABEL}
+        </button>
+        {expanded && slots.details}
+      </article>
+    )
+  }
   return (
     <article className="flex flex-col gap-2.5 rounded-lg border border-border bg-surface px-[22px] py-[18px]">
       <div className="flex items-start justify-between gap-4">

@@ -1,4 +1,4 @@
-import { useRef, type KeyboardEvent } from 'react'
+import { useEffect, useRef, type KeyboardEvent } from 'react'
 import { cn } from '@/lib/utils'
 
 export interface TabItem<T extends string = string> {
@@ -15,11 +15,20 @@ export interface TabsProps<T extends string = string> {
   onChange: (value: T) => void
   ariaLabel: string
   className?: string
+  /** `pills` — the phone strip (oQ8fR): 34px pills, the number inside the label, the active one dark and scrolled into view */
+  variant?: 'underline' | 'pills'
 }
 
 /* Report Tabs (KoAhc): bottom border 1 border, tab padding 12/16 gap 8, active — 2px brand-red underline, label 15/700 red, count pill */
-export function Tabs<T extends string = string>({ items, value, onChange, ariaLabel, className }: TabsProps<T>) {
+export function Tabs<T extends string = string>({ items, value, onChange, ariaLabel, className, variant = 'underline' }: TabsProps<T>) {
   const refs = useRef<(HTMLButtonElement | null)[]>([])
+  const pills = variant === 'pills'
+
+  useEffect(() => {
+    if (!pills) return
+    const index = items.findIndex((item) => item.value === value)
+    refs.current[index]?.scrollIntoView?.({ inline: 'center', block: 'nearest' })
+  }, [pills, value])
 
   const move = (index: number) => {
     const next = (index + items.length) % items.length
@@ -42,13 +51,37 @@ export function Tabs<T extends string = string>({ items, value, onChange, ariaLa
       role="tablist"
       aria-label={ariaLabel}
       className={cn(
-        'flex max-w-full gap-1 overflow-x-auto overscroll-x-contain border-b border-border [scrollbar-width:none] [&::-webkit-scrollbar]:hidden',
+        'flex max-w-full overflow-x-auto overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden',
+        pills ? 'gap-1.5' : 'gap-1 border-b border-border',
         className
       )}
     >
       {items.map((item, index) => {
         const active = item.value === value
         const tone = item.tone ?? 'default'
+        if (pills) {
+          return (
+            <button
+              key={item.value}
+              ref={(el) => {
+                refs.current[index] = el
+              }}
+              type="button"
+              role="tab"
+              aria-selected={active}
+              data-tone={tone}
+              tabIndex={active ? 0 : -1}
+              onClick={() => onChange(item.value)}
+              onKeyDown={(event) => onKeyDown(event, index)}
+              className={cn(
+                'flex h-[34px] shrink-0 cursor-pointer items-center rounded-pill px-3.5 text-[13px] font-semibold whitespace-nowrap outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring',
+                active ? 'bg-ink text-surface' : tone === 'warning' ? 'bg-warning-soft text-warning' : 'bg-surface text-ink-80'
+              )}
+            >
+              {item.badge !== undefined ? `${item.label} ${item.badge}` : item.label}
+            </button>
+          )
+        }
         return (
           <button
             key={item.value}

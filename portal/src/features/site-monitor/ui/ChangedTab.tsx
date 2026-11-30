@@ -1,13 +1,16 @@
 import { useInfiniteQuery } from '@tanstack/react-query'
 import { useCallback, useMemo, type ReactNode } from 'react'
 import { Button } from '@/components/ui/button'
+import { cn } from '@/lib/utils'
 import { cardsInfiniteQuery, CARDS_PAGE_SIZE } from '../model/site-monitor.queries'
 import { FILTER_SUBSTANTIVE_LABEL, filterSearchLabel, filterSectionLabel, filterTagLabel, showMoreCardsLabel } from '../model/site-monitor.labels'
 import type { ReportOverview } from '../model/site-monitor.schema'
+import { useIsNarrow } from '../model/use-is-narrow'
 import { useReportParams } from '../model/use-report-params'
 import { ChangeCardItem } from './ChangeCardItem'
 import { ConnectionBanner } from './ConnectionBanner'
 import { ChangeFilters, hasActiveFilters, type ChangeFiltersPatch } from './ChangeFilters'
+import { ChangedMobileFilters } from './MobileFilters'
 
 export interface ChangedTabStateProps {
   kind: 'empty' | 'filtered' | 'error'
@@ -33,6 +36,7 @@ interface ChangedTabProps {
 /** The "Изменённые" tab: filters, portions of 50 cards, the open card kept in the address. */
 export function ChangedTab({ date, overview, reportOffline, slots }: ChangedTabProps) {
   const { params, setParams, resetFilters } = useReportParams()
+  const narrow = useIsNarrow()
   const filters = useMemo(
     () => ({ tags: params.tags, substantive: params.substantive, section: params.section ?? undefined, q: params.q }),
     [params.tags, params.substantive, params.section, params.q]
@@ -55,16 +59,29 @@ export function ChangedTab({ date, overview, reportOffline, slots }: ChangedTabP
   ]
 
   return (
-    <div className="flex flex-col gap-5">
-      <ChangeFilters
-        tags={overview.tags}
-        sections={overview.sections}
-        params={params}
-        shown={total}
-        total={totalAll}
-        onChange={onChange}
-        onReset={resetFilters}
-      />
+    <div className={cn('flex flex-col', narrow ? 'gap-3' : 'gap-5')}>
+      {narrow ? (
+        <ChangedMobileFilters
+          date={date}
+          tags={overview.tags}
+          sections={overview.sections}
+          params={params}
+          shown={total}
+          total={totalAll}
+          onChange={onChange}
+          onReset={resetFilters}
+        />
+      ) : (
+        <ChangeFilters
+          tags={overview.tags}
+          sections={overview.sections}
+          params={params}
+          shown={total}
+          total={totalAll}
+          onChange={onChange}
+          onReset={resetFilters}
+        />
+      )}
       {query.isError && cards.length === 0 ? (
         slots.state({ kind: 'error', date, onReset: resetFilters, onRetry: () => void query.refetch() })
       ) : query.isPending ? (
