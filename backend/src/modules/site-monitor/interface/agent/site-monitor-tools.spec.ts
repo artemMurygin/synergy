@@ -756,6 +756,48 @@ describe('createSiteMonitorTools', () => {
             expect(out.truncated).toBe(true);
         });
 
+        it('a large outside shrinks alone: block lines stay full when the blocks alone fit', async () => {
+            const { tools, query } = setup();
+            const wide = (key: string) =>
+                block({
+                    key,
+                    kind: 'changed',
+                    text: {
+                        removedLines: Array.from(
+                            { length: 5 },
+                            (_v, i) => `было ${key} ${String(i)} ${'я'.repeat(190)}`,
+                        ),
+                        addedLines: Array.from(
+                            { length: 5 },
+                            (_v, i) => `стало ${key} ${String(i)} ${'ю'.repeat(190)}`,
+                        ),
+                        removedTotal: 5,
+                        addedTotal: 5,
+                    },
+                });
+            query.detail = {
+                ...cardDetail(['a', 'b', 'c', 'd'].map(wide)),
+                outside: {
+                    removed_lines: Array.from(
+                        { length: 150 },
+                        (_v, i) => `внешняя ${String(i)} ${'э'.repeat(280)}`,
+                    ),
+                    added_lines: Array.from(
+                        { length: 150 },
+                        (_v, i) => `внешняя ${String(i)} ${'э'.repeat(280)}`,
+                    ),
+                },
+            };
+            const { raw, out } = await invoke(tools);
+            expect(raw.length).toBeLessThanOrEqual(12000);
+            expect(out.blocks).toHaveLength(4);
+            for (const shown of out.blocks) {
+                expect(shown.text.removedLines).toHaveLength(5);
+                expect(shown.text.removedLines[0].length).toBeGreaterThan(180);
+            }
+            expect(out.outside.removed_linesTotal).toBe(150);
+        });
+
         it('400 outside units and one block fit and keep the block lines', async () => {
             const { tools, query } = setup();
             query.detail = {

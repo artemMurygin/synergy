@@ -285,12 +285,15 @@ export function createSiteMonitorTools(deps: SiteMonitorToolsDeps, ctx: AgentRun
                     signShots: false,
                     includeTextLines: true,
                 });
-                // Карточка могла не влезть с пределами по умолчанию: берём первый уровень, который влезает.
+                // Сначала сокращается outside (самая объёмная и наименее важная часть), блоки — только если не помогло.
+                const fits = (view: unknown): boolean =>
+                    JSON.stringify(view).length + FIT_MARGIN <= deps.responseMaxChars;
                 let presented = presentCard(card, args.date, link, CARD_PRESENT_LEVELS[0]);
-                for (const level of CARD_PRESENT_LEVELS.slice(1)) {
-                    if (JSON.stringify(presented).length + FIT_MARGIN <= deps.responseMaxChars)
-                        break;
-                    presented = presentCard(card, args.date, link, level);
+                search: for (const blockLevel of CARD_PRESENT_LEVELS) {
+                    for (const outsideLevel of CARD_PRESENT_LEVELS) {
+                        presented = presentCard(card, args.date, link, blockLevel, outsideLevel);
+                        if (fits(presented)) break search;
+                    }
                 }
                 return presented;
             }),

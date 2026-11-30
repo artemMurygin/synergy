@@ -387,6 +387,7 @@ export function presentCard(
     date: string,
     link: LinkBuilder,
     limits: PresentLimits = PRESENT_LIMITS,
+    outsideLimits: PresentLimits = limits,
 ) {
     const {
         summarySource: _s,
@@ -415,7 +416,7 @@ export function presentCard(
             pagesTotal: pages.length,
             meta: presentMeta(meta, limits, cuts),
             metaTotal: meta.length,
-            outside: presentOutside(outside, limits, cuts),
+            outside: presentOutside(outside, outsideLimits, cuts),
             blocks: presentedBlocks,
             blocksTotal: blocks.length,
             ...truncatedFlag(cuts),
