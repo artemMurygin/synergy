@@ -1,6 +1,6 @@
 import { tool } from 'langchain';
 import { z } from 'zod';
-import type { AgentRunContext } from '../../../../shared/agent-capability';
+import { type AgentRunContext, ToolResponseBudget } from '../../../../shared/agent-capability';
 import type { AggregateCallsUseCase } from '../../application/analytics/aggregate-calls.use-case';
 import type { GetCallSectionsUseCase } from '../../application/analytics/get-call-sections.use-case';
 import type { LookupReferenceUseCase } from '../../application/analytics/lookup-reference.use-case';
@@ -21,7 +21,6 @@ import {
     toSearchSpec,
     toSectionsSpec,
 } from './analytics-tool-schemas';
-import { ToolResponseBudget } from './tool-response-budget';
 
 /**
  * Deps of the vocal-ai agent tools. There is no field for `VocalAiGatewayPort` here at all:

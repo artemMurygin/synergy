@@ -8,3 +8,5 @@ export const VOCAL_AI_AGENT_CAPABILITY = Symbol('VOCAL_AI_AGENT_CAPABILITY');
 export const CATALOG_AGENT_CAPABILITY = Symbol('CATALOG_AGENT_CAPABILITY');
 /** DI token of the agent file tools capability (workspace, images, xlsx, docx); provided by the files module. */
 export const FILES_AGENT_CAPABILITY = Symbol('FILES_AGENT_CAPABILITY');
+/** DI token of the site monitor capability; provided by the site-monitor module. */
+export const SITE_MONITOR_AGENT_CAPABILITY = Symbol('SITE_MONITOR_AGENT_CAPABILITY');

@@ -107,4 +107,10 @@ describe('ToolResponseBudget', () => {
         expect(parsed.sections).not.toHaveProperty('total');
         expect(parsed.sections.metricsTotal).toBe(120);
     });
+
+    it('необязательный hint заменяет текст подсказки при усечении', () => {
+        const rows = Array.from({ length: 3000 }, (_, i) => ({ i, t: 'текст' }));
+        const out = ToolResponseBudget.fit({ rows }, 2000, 'Сузьте период до 31 дня.');
+        expect(PARSED.parse(JSON.parse(out)).hint).toBe('Сузьте период до 31 дня.');
+    });
 });

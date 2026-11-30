@@ -1,4 +1,4 @@
-const TRUNCATION_HINT =
+const DEFAULT_TRUNCATION_HINT =
     'Ответ усечён по размеру: сузьте период или фильтр (сотрудник, проект, метрика) либо задайте top-N в пределах максимума limit.';
 
 function compact(value: unknown): unknown {
@@ -59,7 +59,7 @@ function withKept(
 
 /** Укладывает ответ тула в предел символов: компактный JSON, усечение целыми записями. */
 export const ToolResponseBudget = {
-    fit(payload: unknown, maxChars: number): string {
+    fit(payload: unknown, maxChars: number, hint: string = DEFAULT_TRUNCATION_HINT): string {
         const data = compact(payload);
         const full = JSON.stringify(data);
         if (full.length <= maxChars) return full;
@@ -82,7 +82,7 @@ export const ToolResponseBudget = {
                 ...(topTotal === undefined && firstTop !== undefined
                     ? { total: firstTop.len }
                     : {}),
-                hint: TRUNCATION_HINT,
+                hint,
             });
         };
         for (const { path, len } of paths) {
@@ -105,7 +105,7 @@ export const ToolResponseBudget = {
         const topArray = paths.find((p) => p.path.length === 1);
         const total = topArray?.len;
         for (const minimal of [
-            { truncated: true, total, hint: TRUNCATION_HINT },
+            { truncated: true, total, hint },
             { truncated: true, total },
             { truncated: true },
         ]) {
