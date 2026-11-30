@@ -6,19 +6,16 @@ import {
   linksLabel
 } from '../model/site-monitor.labels'
 import type { ChangeBlock } from '../model/site-monitor.schema'
+import { blockImages } from '../model/block-images'
 import { BlockShots } from './BlockShots'
 import { DiffLines } from './DiffLines'
+import { ImageChanges } from './ImageChanges'
 import { LinkChanges } from './LinkChanges'
 
 export interface BlockDiffProps {
   date: string
   cardId: string
   block: ChangeBlock
-}
-
-function imagesTotal(images: ChangeBlock['images']): number {
-  if (images === null) return 0
-  return typeof images === 'number' ? images : images.added + images.removed
 }
 
 function SubTitle({ children }: { children: string }) {
@@ -28,7 +25,7 @@ function SubTitle({ children }: { children: string }) {
 export function BlockDiff({ date, cardId, block }: BlockDiffProps) {
   const links = block.links
   const linksCount = links ? links.pairs.length + links.removed.length + links.added.length : 0
-  const images = imagesTotal(block.images)
+  const images = blockImages(block.images)
   const stat = [
     block.text ? `${linesLabel(block.text.removedTotal)} было · ${String(block.text.addedTotal)} стало` : null,
     linksCount > 0 ? linksLabel(linksCount) : null
@@ -53,7 +50,10 @@ export function BlockDiff({ date, cardId, block }: BlockDiffProps) {
             <LinkChanges links={links} />
           </>
         ) : null}
-        {images > 0 ? <p className="text-sm text-ink-80">{imagesLabel(images)}</p> : null}
+        {images && 'total' in images && images.total > 0 ? (
+          <p className="text-sm text-ink-80">{imagesLabel(images.total)}</p>
+        ) : null}
+        {images && 'removed' in images ? <ImageChanges images={images} /> : null}
         {hasShots ? (
           <>
             <SubTitle>{SECTION_TITLES.shots}</SubTitle>

@@ -39,10 +39,10 @@ describe('LinkChanges', () => {
         }}
       />
     )
-    expect(screen.getByText('Профессия:')).toBeTruthy()
+    expect(screen.getByText('«Профессия:»')).toBeTruthy()
     expect(screen.getByText('/old')).toBeTruthy()
     expect(screen.getByText('/new')).toBeTruthy()
-    expect(screen.getByText(/Ссылка убрана:/).parentElement?.textContent).toContain('Дизайнер')
-    expect(screen.getByText(/Ссылка добавлена:/).parentElement?.textContent).toContain('Колледж')
+    expect(screen.getByText(/Ссылка убрана:/).parentElement?.textContent).toContain('«Дизайнер»')
+    expect(screen.getByText(/Ссылка добавлена:/).parentElement?.textContent).toContain('«Колледж»')
   })
 })

@@ -71,6 +71,9 @@ export const blockShotSchema = z
   .nullable()
 export type BlockShot = z.infer<typeof blockShotSchema>
 
+const imageRefSchema = z.object({ src: z.string(), alt: z.string() })
+const imageSideSchema = z.union([z.array(imageRefSchema), countSchema])
+
 const linkRefSchema = z.object({ text: z.string(), href: z.string() })
 
 export const changeBlockSchema = z.object({
@@ -96,8 +99,9 @@ export const changeBlockSchema = z.object({
       added: z.array(linkRefSchema)
     })
     .nullable(),
-  // backend sends {added, removed} for changed blocks and a bare count for added/removed ones
-  images: z.union([z.object({ added: countSchema, removed: countSchema }), countSchema]).nullable(),
+  // changed blocks: {removed, added} with image lists (a bare count per side is tolerated);
+  // added/removed blocks: a bare count
+  images: z.union([z.object({ removed: imageSideSchema, added: imageSideSchema }), countSchema]).nullable(),
   shots: z.object({ old: blockShotSchema, new: blockShotSchema })
 })
 export type ChangeBlock = z.infer<typeof changeBlockSchema>

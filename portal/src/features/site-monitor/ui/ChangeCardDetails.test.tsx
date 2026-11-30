@@ -1,11 +1,12 @@
 import { QueryClient } from '@tanstack/react-query'
 import { cleanup, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import cardJson from '@/test/contract/site-monitor-card-responses.json'
 import { ApiError } from '@/lib/errors'
 import { queryWrapper } from '@/test/helpers'
 import * as api from '../model/site-monitor.api'
 import { changeCardFixture } from '../model/site-monitor.fixtures'
-import type { ChangeCard } from '../model/site-monitor.schema'
+import { changeCardSchema, type ChangeCard } from '../model/site-monitor.schema'
 import { ChangeCardDetails } from './ChangeCardDetails'
 
 vi.mock('../model/site-monitor.api')
@@ -43,7 +44,7 @@ describe('ChangeCardDetails', () => {
     const block = {
       ...base.blocks[0]!,
       links: { pairs: [{ text: 'Профессия:', old: '/old', new: '/new' }], removed: [], added: [] },
-      images: { added: 2, removed: 1 }
+      images: { added: [{ src: '/a.png', alt: 'Риелтор' }, { src: '/b/%D0%AF.webp?x=1', alt: '' }], removed: [{ src: '/c.png', alt: 'Пристав' }] }
     }
     renderDetails(changeCardFixture({ blocks: [block] }))
     await screen.findByText('Блок цен')
@@ -51,8 +52,25 @@ describe('ChangeCardDetails', () => {
     expect(screen.getByText('Было 100 000')).toBeTruthy()
     expect(screen.getByText('Стало 120 000')).toBeTruthy()
     expect(screen.getByText('/new')).toBeTruthy()
-    expect(screen.getByText(/3 изображения/)).toBeTruthy()
+    expect(screen.getByText('ИЗОБРАЖЕНИЯ')).toBeTruthy()
+    expect(screen.getByText('Пристав').closest('[data-kind]')?.getAttribute('data-kind')).toBe('removed')
+    expect(screen.getByText('Риелтор').closest('[data-kind]')?.getAttribute('data-kind')).toBe('added')
+    expect(screen.getByText('Я.webp')).toBeTruthy()
     expect(screen.getAllByRole('img').length).toBe(1)
+  })
+
+  it('expands a card from the contract fixture with image lists', async () => {
+    renderDetails(changeCardSchema.parse((cardJson as unknown[])[0]))
+    await screen.findByText('ИЗОБРАЖЕНИЯ')
+    expect(screen.getByText('Судебный пристав')).toBeTruthy()
+    expect(screen.queryByText('Не удалось загрузить карточку')).toBeNull()
+  })
+
+  it('shows «N изображений» for added and removed blocks', async () => {
+    const base = changeCardFixture()
+    renderDetails(changeCardFixture({ blocks: [{ ...base.blocks[0]!, kind: 'added', images: 2 }] }))
+    await screen.findByText(/2 изображения/)
+    expect(screen.queryByText('ИЗОБРАЖЕНИЯ')).toBeNull()
   })
 
   it('shows changes outside of blocks', async () => {

@@ -110,6 +110,11 @@ export const linesLabel = (count: number): string => counted(count, ['строк
 export const linksLabel = (count: number): string => counted(count, ['ссылка', 'ссылки', 'ссылок'])
 export const imagesLabel = (count: number): string => counted(count, ['изображение', 'изображения', 'изображений'])
 
+export const removedImagesLabel = (count: number): string => `убрано ${imagesLabel(count)}`
+export const addedImagesLabel = (count: number): string => `добавлено ${imagesLabel(count)}`
+/** «Показать остальное: ещё 3 изображения» */
+export const showRestImagesLabel = (count: number): string => `Показать остальное: ещё ${imagesLabel(count)}`
+
 export const BLOCK_KIND_LABELS = { changed: 'изменён', added: 'добавлен', removed: 'удалён' } as const
 
 /** «Показать остальное: ещё 18 строк» */
@@ -126,6 +131,7 @@ export const SECTION_TITLES = {
   blocks: 'ИЗМЕНЁННЫЕ БЛОКИ',
   outside: 'ИЗМЕНЕНИЯ ВНЕ БЛОКОВ',
   links: 'ССЫЛКИ',
+  images: 'ИЗОБРАЖЕНИЯ',
   shots: 'СНИМКИ БЛОКА'
 } as const
 
@@ -134,6 +140,11 @@ export const SHOT_CAPTIONS = { old: 'Было', new: 'Стало' } as const
 export const SHOTS_HINT = 'Снимок открывается в полном размере по клику.'
 export const LINK_REMOVED_PREFIX = 'Ссылка убрана: '
 export const LINK_ADDED_PREFIX = 'Ссылка добавлена: '
+export const LINK_NO_ADDRESS_LABEL = 'без адреса'
+export const LINK_HOME_LABEL = 'главная страница'
+export const quoteLinkText = (text: string): string => `«${text}»`
+/** `/`, `https://synergy.ru` and `https://synergy.ru/`, optionally followed by `?…` or `#…`. */
+export const isHomeHref = (href: string): boolean => /^(?:\/|https?:\/\/synergy\.ru\/?)(?:[?#].*)?$/.test(href)
 
 export const showMorePagesLabel = (count: number): string => `Показать ещё ${pagesLabel(count)}`
 export const hidePagesLabel = 'Свернуть'

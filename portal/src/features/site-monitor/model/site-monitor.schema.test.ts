@@ -10,6 +10,7 @@ import {
   addedPagesResponseSchema,
   blockShotSchema,
   cardsPageSchema,
+  changeBlockSchema,
   changeCardSchema,
   reliabilityReportSchema,
   removedPagesResponseSchema,
@@ -73,5 +74,30 @@ describe('backend nullable fields and link objects', () => {
     ).toBe(true)
     expect(addedPagesResponseSchema.safeParse({ items: [{ url: 'u', title: null, section: '/', lastmod: null, preview: null }], sections: [] }).success).toBe(true)
     expect(removedPagesResponseSchema.safeParse({ items: [{ url: 'u', title: null, section: '/', reason: 'r' }], sections: [], reasons: [] }).success).toBe(true)
+  })
+})
+
+describe('changeBlockSchema.images', () => {
+  const base = () => (cardJson as unknown as { blocks: Record<string, unknown>[] }[])[0]!.blocks[0]!
+  const withImages = (images: unknown) => changeBlockSchema.safeParse({ ...base(), images })
+
+  it('accepts lists of {src, alt} on either side, counts, a bare count and null', () => {
+    expect(withImages({ removed: [{ src: '/a.png', alt: '' }], added: [] }).success).toBe(true)
+    expect(withImages({ removed: 2, added: [{ src: '/a.png', alt: 'x' }] }).success).toBe(true)
+    expect(withImages({ removed: 1, added: 0 }).success).toBe(true)
+    expect(withImages(3).success).toBe(true)
+    expect(withImages(null).success).toBe(true)
+  })
+
+  it('parses the contract fixture block with image lists', () => {
+    const images = changeCardSchema.parse((cardJson as unknown[])[0]).blocks[0]?.images
+    expect(images).toMatchObject({ added: [{ alt: 'Риелтор' }, { alt: '' }], removed: [{ alt: 'Судебный пристав' }] })
+  })
+
+  it('rejects negative numbers and items without src', () => {
+    expect(withImages(-1).success).toBe(false)
+    expect(withImages({ removed: -1, added: 0 }).success).toBe(false)
+    expect(withImages({ removed: [{ alt: 'x' }], added: [] }).success).toBe(false)
+    expect(withImages({ removed: [], added: 1.5 }).success).toBe(false)
   })
 })
