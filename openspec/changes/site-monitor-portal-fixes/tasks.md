@@ -40,7 +40,7 @@
 
 ## 4. Проверка на реальных данных
 > track: integration
-> depends: 1, 2, 3, 6, 7, 8
+> depends: 1, 2, 3, 6, 7, 8, 9
 > specs: —
 > arch: —
 > files: —
@@ -50,7 +50,7 @@
 
 ## 5. Code review
 > track: review
-> depends: 1, 2, 3, 4
+> depends: 1, 2, 3, 4, 6, 7, 8, 9
 
 - [x] 5.1 Code review всех изменений change от base commit по измерениям: соответствие specs/design, стандарты проекта, корректность (выполняет фаза Review workflow `apply-openspec-change`)
 - [x] 5.2 Исправить blocking и major (дефекты поведения — через тест, воспроизводящий ошибку), не больше 2 раундов ревью; оставшиеся minor перечислить в итоге; регрессия зелёная
@@ -60,10 +60,11 @@
 > depends: 3
 > specs: —
 > arch: —
-> files: portal/src/features/site-monitor/ui/ReliabilityTab.tsx; portal/src/features/site-monitor/ui/ReliabilityTab.test.tsx; portal/src/features/site-monitor/model/site-monitor.labels.ts; portal/src/features/site-monitor/model/site-monitor.labels.test.ts
+> files: portal/src/features/site-monitor/ui/ReliabilityTab.tsx; portal/src/features/site-monitor/ui/ReliabilityTab.test.tsx; portal/src/features/site-monitor/model/site-monitor.labels.ts; portal/src/features/site-monitor/model/site-monitor.labels.test.ts; portal/src/features/site-monitor/model/page-groups.ts; portal/src/features/site-monitor/ui/PageGroupList.tsx; portal/src/features/site-monitor/ui/ChangeCardDetails.tsx; portal/src/features/site-monitor/ui/ChangeCardDetails.test.tsx
 > frames: —
 
 - [x] 6.1 TDD: во вкладке «Надёжность» блока «Откуда взяты описания» нет; блок «Общие элементы страниц» занимает всю ширину; сводка (включая долю описаний моделью) и списки не меняются. Ставшие ненужными тексты и функции (`DESCRIPTIONS_TITLE`, `descriptionsHint`, легенда) удалить; схема ответа API не меняется. Тесты: `sm/ui/ReliabilityTab.test.tsx` (блока нет). Реализация: `ReliabilityTab.tsx`, `site-monitor.labels.ts`
+- [x] 6.2 TDD: `pageTitle` и `pagePath` перенести из `sm/ui/PageGroupList.tsx` в `sm/model/page-groups.ts` и применить в `ChangeCardDetails` (название из пробелов — как пустое: показан адрес). В тесте «keeps the shown card when a background refresh fails» (`ChangeCardDetails.test.tsx`) поставить `retryDelay: 0`, чтобы он не ждал реальные повторы. Тесты: `sm/ui/ChangeCardDetails.test.tsx`. Реализация: `page-groups.ts`, `PageGroupList.tsx`, `ReliabilityTab.tsx`, `ChangeCardDetails.tsx`
 
 ## 7. portal: мобильная версия — шапка, вкладки, карточки списка, фильтры
 > track: portal
@@ -90,3 +91,14 @@
 
 - [x] 8.1 TDD: на узком экране (`useIsNarrow`) карточка из параметра `card` показывается отдельным видом вместо шапки отчёта, вкладок и списка: панель «назад» высотой 56 с подписью «Изменённые · 1 из 246» (номер среди загруженных карточек и `total`; карточки нет среди загруженных — «Изменённые»). Открытие карточки на узком экране добавляет запись в историю (системная «Назад» возвращает к списку), на широком — `replace`, как сейчас. «Назад» в панели: если карточка открыта из списка — `navigate(-1)`, по прямой ссылке — убрать `card` через `replace`. После возврата список на прежнем месте прокрутки. Прямая ссылка с `card` открывает карточку, фильтры и день сохраняются. Тесты: `sm/ui/ChangedTab.test.tsx`, `SiteMonitorReport.test.tsx`, `use-report-params.test.tsx`. Реализация: `ChangedTab.tsx`, `SiteMonitorReport.tsx`, `use-report-params.ts`
 - [x] 8.2 TDD: `MobileCard` по `Qimj8`: метка и «8 страниц», название 18, адрес страницы ссылкой (путь, перенос по символам), описание в карточке с подписью «описание: модель», затем содержимое `ChangeCardDetails` (страницы, мета-теги, вне блоков, блоки). Блок: отступ 12, строки ссылок, картинок и текста на всю ширину, снимки друг под другом на всю ширину блока, недоступный снимок — компактная плашка с причиной (96 px). Название и описание — из элемента списка; при прямой ссылке без загруженного элемента — из данных карточки. Подписи снимков остаются «Было» / «Стало» без даты. На 360 и 390 px нет горизонтальной прокрутки. Тесты: `sm/ui/MobileCard.test.tsx`. Реализация: `MobileCard.tsx`, `BlockDiff.tsx`, `ShotImage.tsx`, `BlockShots.tsx`
+
+## 9. portal: остаток ревью мобильной версии
+> track: portal
+> depends: 8
+> specs: —
+> arch: —
+> files: portal/src/features/site-monitor/ui/MobileFilters.tsx; portal/src/features/site-monitor/ui/MobileFilters.test.tsx; portal/src/features/site-monitor/ui/ChangeCardDetails.tsx; portal/src/features/site-monitor/ui/ChangeCardDetails.test.tsx
+> frames: —
+
+- [x] 9.1 TDD: в шторке фильтров вкладки «Изменённые» (`ChangedFiltersSheet` в `MobileFilters.tsx`) `SectionFilter` получает `inline`, как уже сделано в `PageFiltersSheet`: дерево разделов раскрывается в потоке на ширину тела шторки, а не абсолютным поповером. Тест в `sm/ui/MobileFilters.test.tsx` проверяет расположение дерева в обеих шторках («Изменённые» и «Новые»/«Удалённые») и падает без `inline`. Реализация: `MobileFilters.tsx`
+- [x] 9.2 TDD: «Изменения вне блоков» в `ChangeCardDetails` — значения переносятся по словам (`[overflow-wrap:anywhere]` вместо `break-all`), длинный ключ тоже переносится и не выходит за край на 360 px. Тест: `sm/ui/ChangeCardDetails.test.tsx`. Реализация: `ChangeCardDetails.tsx`
