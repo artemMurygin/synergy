@@ -77,6 +77,7 @@ function harness(saver: BaseCheckpointSaver & ThreadCheckpointer, threadId: stri
         meetings: specialist('meetings'),
         vocalAi: specialist('vocal-ai'),
         files: specialist('files'),
+        siteMonitor: specialist('site-monitor'),
         orchestratorModel: model,
         checkpointer: saver,
     });

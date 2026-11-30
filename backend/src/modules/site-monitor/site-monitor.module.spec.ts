@@ -6,13 +6,13 @@ import { AuthModule } from '../auth/auth.module';
 import { FilesModule } from '../files/files.module';
 import { TelegramModule } from '../telegram/telegram.module';
 import { ShotStoragePort } from './domain/ports/shot-storage.port';
-import { SiteMonitorAccessPort } from './domain/ports/site-monitor-access.port';
 import { RUN_PUBLISHED_EVENT_TYPE } from './contracts/run-published.event';
 import { SiteMonitorDigestSubscriber } from './infrastructure/outbox/site-monitor-digest.subscriber';
 import { SiteMonitorPurgeWorker } from './infrastructure/queue/site-monitor-purge.worker';
 import { SiteMonitorIngestController } from './interface/http/site-monitor-ingest.controller';
 import { SiteMonitorReportsController } from './interface/http/site-monitor-reports.controller';
 import { SiteMonitorShotsController } from './interface/http/site-monitor-shots.controller';
+import { SiteMonitorReadModule } from './site-monitor-read.module';
 import { SiteMonitorModule } from './site-monitor.module';
 import type { SendDailyDigestUseCase } from './application/send-daily-digest.use-case';
 
@@ -35,11 +35,16 @@ describe('SiteMonitorModule', () => {
 
     it('imports the modules that provide object storage, group chat and access scopes', () => {
         expect(meta(MODULE_METADATA.IMPORTS)).toEqual(
-            expect.arrayContaining([FilesModule, TelegramModule, AuthModule]),
+            expect.arrayContaining([
+                FilesModule,
+                TelegramModule,
+                AuthModule,
+                SiteMonitorReadModule,
+            ]),
         );
     });
 
-    it('provides the ports, the digest subscriber and the purge worker', () => {
+    it('provides the storage, the digest subscriber and the purge worker', () => {
         const providers = meta(MODULE_METADATA.PROVIDERS);
         const provided = providers.map((p) =>
             typeof p === 'function' ? p : (p as { provide: unknown }).provide,
@@ -48,7 +53,6 @@ describe('SiteMonitorModule', () => {
         expect(provided).toEqual(
             expect.arrayContaining([
                 ShotStoragePort,
-                SiteMonitorAccessPort,
                 SiteMonitorDigestSubscriber,
                 SiteMonitorPurgeWorker,
             ]),

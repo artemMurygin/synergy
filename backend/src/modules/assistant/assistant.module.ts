@@ -8,6 +8,7 @@ import {
     CATALOG_AGENT_CAPABILITY,
     FILES_AGENT_CAPABILITY,
     MEETINGS_AGENT_CAPABILITY,
+    SITE_MONITOR_AGENT_CAPABILITY,
     TASKS_AGENT_CAPABILITY,
     VOCAL_AI_AGENT_CAPABILITY,
     type AgentCapability,
@@ -18,6 +19,7 @@ import { DomainEventRegistry } from '../../shared/outbox/application/domain-even
 import { AgentFilesModule } from '../agent-files/agent-files.module';
 import { FilesModule } from '../files/files.module';
 import { PricePolicyRagModule } from '../price-policy-rag/price-policy-rag.module';
+import { SiteMonitorReadModule } from '../site-monitor/site-monitor-read.module';
 import { TasksModule } from '../tasks/tasks.module';
 import { TranscriptionModule } from '../transcription/transcription.module';
 import { VocalAiModule } from '../vocal-ai/vocal-ai.module';
@@ -70,6 +72,7 @@ import { ThreadsController } from './interface/http/threads.controller';
         TasksModule,
         TranscriptionModule,
         VocalAiModule,
+        SiteMonitorReadModule,
         SystemMessageQueueModule,
     ],
     controllers: [AgentController, ThreadsController],
@@ -119,6 +122,7 @@ import { ThreadsController } from './interface/http/threads.controller';
                 MEETINGS_AGENT_CAPABILITY,
                 VOCAL_AI_AGENT_CAPABILITY,
                 FILES_AGENT_CAPABILITY,
+                SITE_MONITOR_AGENT_CAPABILITY,
                 AGENT_CHECKPOINTER,
             ],
             useFactory: (
@@ -129,6 +133,7 @@ import { ThreadsController } from './interface/http/threads.controller';
                 meetings: AgentCapability,
                 vocalAi: AgentCapability,
                 files: AgentCapability,
+                siteMonitor: AgentCapability,
                 checkpointer: PostgresSaver,
             ): AgentProfileFactory =>
                 new AgentProfileFactory({
@@ -138,6 +143,7 @@ import { ThreadsController } from './interface/http/threads.controller';
                     meetings,
                     vocalAi,
                     files,
+                    siteMonitor,
                     orchestratorModel: createChatModel(config, ASSISTANT_CONFIG.base.model),
                     checkpointer,
                     specWidgets: ASSISTANT_CONFIG.forProfile(configProfile(config)).specWidgets,

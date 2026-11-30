@@ -20,6 +20,8 @@ export interface AgentProfileFactoryOptions {
     readonly vocalAi: AgentCapability;
     /** Files specialist: images, xlsx and docx in a run workspace; the app profile only. */
     readonly files: AgentCapability;
+    /** Site monitor specialist: changes on synergy.ru by published reports; the app profile only. */
+    readonly siteMonitor: AgentCapability;
     readonly orchestratorModel: BaseChatModel;
     /** Stores the chat history of the top-level agent of every profile. */
     readonly checkpointer: BaseCheckpointSaver;
@@ -72,7 +74,7 @@ export class AgentProfileFactory implements AgentContextWriterPort {
         }
     }
 
-    /** Orchestrator deep agent that delegates to the catalog, task, meeting, vocal-ai and files specialists. */
+    /** Orchestrator deep agent that delegates to the catalog, task, meeting, vocal-ai, files and site monitor specialists. */
     private buildApp(ctx: AgentRunContext): CapabilityAgent {
         const {
             catalog,
@@ -80,11 +82,12 @@ export class AgentProfileFactory implements AgentContextWriterPort {
             meetings,
             vocalAi,
             files,
+            siteMonitor,
             orchestratorModel,
             checkpointer,
             specWidgets,
         } = this.options;
-        const capabilities = [catalog, tasks, meetings, vocalAi, files];
+        const capabilities = [catalog, tasks, meetings, vocalAi, files, siteMonitor];
         const subagents = capabilities.map((capability): CompiledSubAgent => ({
             name: capability.name,
             description: capability.description,
