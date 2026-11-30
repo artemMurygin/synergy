@@ -62,7 +62,21 @@
 
 ## 6. Code review
 > track: review
-> depends: 1, 2, 3, 4, 5
+> depends: 1, 2, 3, 4, 5, 7
 
-- [ ] 6.1 Code review всех изменений change от base commit по измерениям: соответствие specs/design, стандарты проекта, корректность (выполняет фаза Review workflow `apply-openspec-change`)
-- [ ] 6.2 Исправить blocking и major (дефекты поведения — через тест, воспроизводящий ошибку), не больше 2 раундов ревью; оставшиеся minor перечислить в итоге; регрессия зелёная
+- [x] 6.1 Code review всех изменений change от base commit по измерениям: соответствие specs/design, стандарты проекта, корректность (выполняет фаза Review workflow `apply-openspec-change`)
+- [x] 6.2 Исправить blocking и major (дефекты поведения — через тест, воспроизводящий ошибку), не больше 2 раундов ревью; оставшиеся minor перечислить в итоге; регрессия зелёная
+
+## 7. site-monitor: остаток ревью
+> track: backend
+> depends: 5
+> specs: site-monitor-agent-tools → «Ограничение объёма»; site-monitor-agent-tools → «Карточка изменения»; site-monitor-agent-tools → «История страницы»; site-monitor-agent-tools → «Дни и сводка дня»
+> arch: —
+> files: backend/src/modules/site-monitor/interface/agent/**; backend/src/modules/site-monitor/application/get-change-card.use-case.ts; backend/src/modules/site-monitor/application/get-change-card.use-case.spec.ts; backend/src/modules/site-monitor/application/get-page-history.use-case.ts; backend/src/modules/site-monitor/application/get-page-history.use-case.spec.ts; backend/src/modules/site-monitor/application/ports/site-monitor-report-query.port.ts; backend/src/modules/site-monitor/infrastructure/persistence/slonik-site-monitor-report.query.ts; backend/src/modules/site-monitor/infrastructure/persistence/*.spec.ts; backend/src/modules/site-monitor/application/test-doubles.ts
+> frames: —
+
+- [x] 7.1 TDD: `presentCard` ограничивает на каждом уровне `CARD_PRESENT_LEVELS` также число строк `outside` (`removed_lines`, `added_lines`: 12 на сторону на первом уровне, дальше меньше, `…Total` рядом) и число записей `meta` (20 на первом уровне, дальше меньше, `metaTotal`). Форма `outside` — `unknown`: известные списки строк сокращаются, прочие массивы на любой глубине ограничиваются тем же числом элементов с признаком сокращения. При большом `outside` (по 150 строк на сторону) и 5 изменённых блоках по 5 строк, а также при `outside = { text_diff: { units: [400 объектов] } }` и одном блоке ответ укладывается в 12000 и сохраняет все блоки и их строки (сокращается то, что велико). Тесты: `present-site-monitor.spec.ts`, `site-monitor-tools.spec.ts`. Реализация: `present-site-monitor.ts`
+- [x] 7.2 TDD: адреса и идентификаторы не обрезаются ни на одном уровне: `id`, `key`, `url`, `pages[].url`, `links.*.old/new/href`, `section`, `link`; если не помещаются — уменьшается число элементов. Вместо обхода `clipDeep` по всем строкам — обрезка только перечисленных текстовых полей (`title`, `summary`, строки «было / стало», `textLines`, `preview`, `heading`, `label`, `meta.old/new`, тексты ссылок, имена картинок, строки `outside`), без приведений `as` (правило code-style). Пара «было / стало» (строки блока по порядку, `meta.old/new`) с общим началом длиннее предела обрезается так, чтобы различие осталось видно: общий префикс заменяется на «…». `summary` не короче 200 символов. Тесты: `present-site-monitor.spec.ts`. Реализация: `present-site-monitor.ts`
+- [x] 7.3 TDD: `GetPageHistoryUseCase` и порт запроса возвращают `total` — число событий страницы за период без учёта `limit`; инструмент `page_history` отдаёт `total` и `truncated` только при `total > items.length`; ровно `limit` событий — без `truncated`. Своя подсказка о более ранних событиях не теряется при сокращении по символам. Тесты: `get-page-history.use-case.spec.ts`, тест запроса на реальной БД, `site-monitor-tools.spec.ts`. Реализация: `get-page-history.use-case.ts`, `site-monitor-report-query.port.ts`, `slonik-site-monitor-report.query.ts`, `site-monitor-tools.ts`
+- [x] 7.4 TDD: в `GetChangeCardUseCase` флаги разделены: `signShots` (подпись ссылок) и `includeTextLines` (строки добавленных и удалённых блоков, по умолчанию нет); инструмент передаёт оба. HTTP-ответ не меняется (контрактный тест зелёный). Тесты: `get-change-card.use-case.spec.ts` (обе ветки каждого флага). Реализация: `get-change-card.use-case.ts`, `site-monitor-tools.ts`
+- [x] 7.5 TDD: закрепить тестами, которые падают без кода: разделы в `day_summary`, `pages`, `search_changes` отсортированы по величине (25 разделов с разными числами); `truncated` в `day_summary`, `pages`, `reliability`, `search_changes`; правило промпта про `unreliableDays`. Убрать лишний первый вызов `presentCard` в `get_card`; в тестах убрать `as unknown as PageHistoryItemView[]` и поля, которых нет в типе. Тесты: `present-site-monitor.spec.ts`, `site-monitor-tools.spec.ts`, `site-monitor-agent.capability.spec.ts`. Реализация: `site-monitor-tools.ts`

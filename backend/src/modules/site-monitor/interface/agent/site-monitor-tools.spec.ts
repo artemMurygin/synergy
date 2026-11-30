@@ -765,18 +765,18 @@ describe('createSiteMonitorTools', () => {
                     text: {
                         removedLines: Array.from(
                             { length: 5 },
-                            (_v, i) => `было ${key} ${String(i)} ${'я'.repeat(190)}`,
+                            (_v, i) => `было ${key} ${String(i)} ${'я'.repeat(250)}`,
                         ),
                         addedLines: Array.from(
                             { length: 5 },
-                            (_v, i) => `стало ${key} ${String(i)} ${'ю'.repeat(190)}`,
+                            (_v, i) => `стало ${key} ${String(i)} ${'ю'.repeat(250)}`,
                         ),
                         removedTotal: 5,
                         addedTotal: 5,
                     },
                 });
             query.detail = {
-                ...cardDetail(['a', 'b', 'c', 'd'].map(wide)),
+                ...cardDetail(['a', 'b', 'c'].map(wide)),
                 outside: {
                     removed_lines: Array.from(
                         { length: 150 },
@@ -790,10 +790,13 @@ describe('createSiteMonitorTools', () => {
             };
             const { raw, out } = await invoke(tools);
             expect(raw.length).toBeLessThanOrEqual(12000);
-            expect(out.blocks).toHaveLength(4);
+            expect(out.blocks).toHaveLength(3);
             for (const shown of out.blocks) {
                 expect(shown.text.removedLines).toHaveLength(5);
-                expect(shown.text.removedLines[0].length).toBeGreaterThan(180);
+                expect(shown.text.addedLines).toHaveLength(5);
+                for (const line of [...shown.text.removedLines, ...shown.text.addedLines]) {
+                    expect(line).toMatch(/^(было|стало) [abc] \d [яю]{250}$/);
+                }
             }
             expect(out.outside.removed_linesTotal).toBe(150);
         });

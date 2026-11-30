@@ -3,7 +3,7 @@ import type { z } from 'zod';
 import { type AgentRunContext, ToolResponseBudget } from '../../../../shared/agent-capability';
 import { ArgumentInvalidError } from '../../../../shared/errors';
 import { SiteMonitorAccessDeniedError } from '../../application/errors';
-import type { GetChangeCardUseCase } from '../../application/get-change-card.use-case';
+import type { ChangeCard, GetChangeCardUseCase } from '../../application/get-change-card.use-case';
 import type { GetPageHistoryUseCase } from '../../application/get-page-history.use-case';
 import type { GetReliabilityUseCase } from '../../application/get-reliability.use-case';
 import type { GetRunOverviewUseCase } from '../../application/get-run-overview.use-case';
@@ -15,6 +15,7 @@ import { CardNotFoundError, RunNotFoundError } from '../../domain/errors';
 import { portalReportLink, type PortalReportTarget } from './portal-report-link';
 import {
     CARD_PRESENT_LEVELS,
+    type LinkBuilder,
     PRESENT_LIMITS,
     presentAddedPages,
     presentCard,
@@ -124,6 +125,23 @@ function explain(error: unknown, date: string | undefined): Json {
         return { status: 'invalid_input', message: error.message };
     }
     throw error;
+}
+
+/** Сначала сокращается outside (самая объёмная и наименее важная часть), блоки — только если не помогло. */
+function fitCard(
+    card: ChangeCard,
+    date: string,
+    link: LinkBuilder,
+    maxChars: number,
+): ReturnType<typeof presentCard> {
+    for (const blockLevel of CARD_PRESENT_LEVELS) {
+        for (const outsideLevel of CARD_PRESENT_LEVELS) {
+            const presented = presentCard(card, date, link, blockLevel, outsideLevel);
+            if (JSON.stringify(presented).length + FIT_MARGIN <= maxChars) return presented;
+        }
+    }
+    const narrowest = CARD_PRESENT_LEVELS.at(-1);
+    return presentCard(card, date, link, narrowest, narrowest);
 }
 
 /**
@@ -285,17 +303,7 @@ export function createSiteMonitorTools(deps: SiteMonitorToolsDeps, ctx: AgentRun
                     signShots: false,
                     includeTextLines: true,
                 });
-                // Сначала сокращается outside (самая объёмная и наименее важная часть), блоки — только если не помогло.
-                const fits = (view: unknown): boolean =>
-                    JSON.stringify(view).length + FIT_MARGIN <= deps.responseMaxChars;
-                let presented = presentCard(card, args.date, link, CARD_PRESENT_LEVELS[0]);
-                search: for (const blockLevel of CARD_PRESENT_LEVELS) {
-                    for (const outsideLevel of CARD_PRESENT_LEVELS) {
-                        presented = presentCard(card, args.date, link, blockLevel, outsideLevel);
-                        if (fits(presented)) break search;
-                    }
-                }
-                return presented;
+                return fitCard(card, args.date, link, deps.responseMaxChars);
             }),
         {
             name: 'site_monitor_get_card',
