@@ -5,7 +5,7 @@ import type {
     CardDetailView,
     CardFilter,
     CardListView,
-    PageHistoryItemView,
+    PageHistoryView,
     PeriodCursor,
     PeriodSearchView,
     PublishedRunView,
@@ -61,11 +61,11 @@ export abstract class SiteMonitorReportQueryPort {
         cursor: PeriodCursor | null;
     }): Promise<PeriodSearchView>;
 
-    /** События страницы с точным `path` за период, по дням по убыванию. */
+    /** События страницы с точным `path` за период, по дням по убыванию; `total` — без учёта `limit`. */
     abstract pageHistory(input: {
         path: string;
         from: ReportDateString;
         to: ReportDateString;
         limit: number;
-    }): Promise<PageHistoryItemView[]>;
+    }): Promise<PageHistoryView>;
 }

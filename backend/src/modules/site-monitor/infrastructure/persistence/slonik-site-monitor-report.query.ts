@@ -13,6 +13,7 @@ import type {
     CardListItemView,
     CardListView,
     PageHistoryItemView,
+    PageHistoryView,
     PeriodCardItemView,
     PeriodCursor,
     PeriodSearchView,
@@ -425,9 +426,9 @@ export class SlonikSiteMonitorReportQuery extends SiteMonitorReportQueryPort {
         from: ReportDateString;
         to: ReportDateString;
         limit: number;
-    }): Promise<PageHistoryItemView[]> {
+    }): Promise<PageHistoryView> {
         const range = sql.fragment`r.run_date BETWEEN ${input.from}::date AND ${input.to}::date`;
-        const rows = await this.transactions.executor().any(sql.type(historyRow)`
+        const events = sql.fragment`
             SELECT run_date, event, card_key, tag, summary, reason
             FROM (
                 SELECT r.run_date, 'changed' AS event, 0 AS event_rank, c.card_key,
@@ -446,10 +447,15 @@ export class SlonikSiteMonitorReportQuery extends SiteMonitorReportQueryPort {
                 FROM site_monitor_pages_removed x
                 JOIN site_monitor_runs r ON r.id = x.run_id
                 WHERE x.path = ${input.path} AND ${PUBLISHED} AND ${range}
-            ) events
+            ) events`;
+        const executor = this.transactions.executor();
+        const rows = await executor.any(sql.type(historyRow)`
+            ${events}
             ORDER BY run_date DESC, event_rank, card_key
             LIMIT ${input.limit}`);
-        return rows.map((row): PageHistoryItemView => {
+        const counted = await executor.one(sql.type(z.object({ total: z.number() }))`
+            SELECT count(*)::int AS total FROM (${events}) history_events`);
+        const items = rows.map((row): PageHistoryItemView => {
             const date = row.run_date;
             if (row.event === 'added') return { date, event: 'added' };
             if (row.event === 'removed') {
@@ -463,6 +469,7 @@ export class SlonikSiteMonitorReportQuery extends SiteMonitorReportQueryPort {
                 summary: row.summary,
             };
         });
+        return { items, total: counted.total };
     }
 
     async getCard(runId: string, cardKey: string): Promise<CardDetailView | null> {

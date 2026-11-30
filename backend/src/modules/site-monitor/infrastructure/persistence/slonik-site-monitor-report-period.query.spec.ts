@@ -302,12 +302,13 @@ describe.skipIf(adminUrl === undefined)('SlonikSiteMonitorReportQuery (period)',
             await addAdded(d24, '/about/a');
             await addAdded(d24, '/about/other');
 
-            const items = await query.pageHistory({
+            const { items, total } = await query.pageHistory({
                 path: '/about/a',
                 from: '2026-11-20',
                 to: '2026-11-26',
                 limit: 50,
             });
+            expect(total).toBe(4);
             expect(items).toEqual([
                 {
                     date: '2026-11-26',
@@ -335,13 +336,14 @@ describe.skipIf(adminUrl === undefined)('SlonikSiteMonitorReportQuery (period)',
             await addCard(old, { key: 'o', position: 0, paths: ['/p'] });
             await addCard(d25, { key: 'a', position: 0, paths: ['/p'] });
             await addCard(d26, { key: 'b', position: 0, paths: ['/p'] });
-            const items = await query.pageHistory({
+            const { items, total } = await query.pageHistory({
                 path: '/p',
                 from: '2026-11-01',
                 to: '2026-11-30',
                 limit: 1,
             });
             expect(items.map((i) => i.cardKey)).toEqual(['b']);
+            expect(total).toBe(2);
         });
     });
 });

@@ -9,6 +9,7 @@ import type {
     RunOverviewView,
 } from '../../application/views/site-monitor-report.views';
 import {
+    CARD_PRESENT_LEVELS,
     presentAddedPages,
     presentCard,
     presentDaySummary,
@@ -106,6 +107,29 @@ describe('presentDaySummary', () => {
         })),
         descriptions: { model: 1, template: 0, none: 0 },
     } as unknown as RunOverviewView;
+
+    it('sorts sections by size, largest first, and flags the cut', () => {
+        const sized = {
+            ...view,
+            sections: Array.from({ length: 25 }, (_, i) => ({
+                section: `/s${i}`,
+                changedCards: i % 5,
+                added: i,
+                removed: 0,
+            })),
+        };
+        const r = presentDaySummary(sized, link);
+        const sizes = r.sections.map((x) => x.changedCards + x.added + x.removed);
+        expect(sizes).toEqual([...sizes].sort((a, b) => b - a));
+        expect(r.sections[0].section).toBe('/s24');
+        expect(r.sections.some((x) => x.section === '/s0')).toBe(false);
+        expect(r.truncated).toBe(true);
+    });
+
+    it('does not flag truncated when everything fits', () => {
+        const r = presentDaySummary({ ...view, sections: [] }, link);
+        expect('truncated' in r).toBe(false);
+    });
 
     it('limits sections to 20 with total, hides runId', () => {
         const r = presentDaySummary(view, link);
@@ -280,6 +304,174 @@ describe('presentCard', () => {
     });
 });
 
+describe('presentCard: outside and meta', () => {
+    const outsideLines = (n: number, prefix: string) =>
+        Array.from({ length: n }, (_, i) => `${prefix}${i}`);
+
+    it('limits removed_lines and added_lines of outside on every level', () => {
+        const outside = {
+            removed_lines: outsideLines(150, 'r'),
+            added_lines: outsideLines(150, 'a'),
+        };
+        const expected = [12, 4, 2, 1];
+        CARD_PRESENT_LEVELS.forEach((level, index) => {
+            const r = presentCard(card({}, { outside }), 'd', link, level);
+            const out = r.outside as Record<string, unknown>;
+            expect(out.removed_lines).toHaveLength(expected[index]);
+            expect(out.added_lines).toHaveLength(expected[index]);
+            expect(out.removed_linesTotal).toBe(150);
+            expect(out.added_linesTotal).toBe(150);
+            expect(r.truncated).toBe(true);
+        });
+    });
+
+    it('limits other arrays of outside at any depth with a total', () => {
+        const outside = { text_diff: { units: Array.from({ length: 400 }, (_, i) => ({ i })) } };
+        const r = presentCard(card({}, { outside }), 'd', link);
+        const diff = (r.outside as { text_diff: Record<string, unknown> }).text_diff;
+        expect(diff.units).toHaveLength(12);
+        expect(diff.unitsTotal).toBe(400);
+        expect(r.truncated).toBe(true);
+    });
+
+    it('keeps a short outside untouched and not flagged', () => {
+        const outside = { removed_lines: ['a'], other: { list: [1, 2] } };
+        const r = presentCard(card({}, { outside }), 'd', link);
+        expect(r.outside).toEqual({
+            removed_lines: ['a'],
+            removed_linesTotal: 1,
+            other: { list: [1, 2] },
+        });
+        expect('truncated' in r).toBe(false);
+    });
+
+    it('limits meta entries with metaTotal, fewer on deeper levels', () => {
+        const meta = Array.from({ length: 30 }, (_, i) => ({
+            field: `f${i}`,
+            old: 'a',
+            new: 'b',
+        }));
+        const r = presentCard(card({}, { meta }), 'd', link);
+        expect(r.meta).toHaveLength(20);
+        expect(r.metaTotal).toBe(30);
+        const deep = presentCard(card({}, { meta }), 'd', link, CARD_PRESENT_LEVELS[1]);
+        expect(deep.meta).toHaveLength(10);
+    });
+});
+
+describe('presentCard: addresses and identifiers are never clipped', () => {
+    it('keeps id, key, url, pages url, link hrefs, section whole', () => {
+        const long = `https://synergy.ru/${'p'.repeat(600)}`;
+        const r = presentCard(
+            card(
+                {
+                    key: `k${'k'.repeat(500)}`,
+                    links: {
+                        pairs: [{ text: 't', old: long, new: `${long}/new` }],
+                        removed: [{ text: 't', href: long }],
+                        added: [{ text: 't', href: long }],
+                    },
+                },
+                {
+                    id: `id${'i'.repeat(500)}`,
+                    url: long,
+                    section: `/${'s'.repeat(500)}`,
+                    pages: [{ url: long, title: 'T' }],
+                },
+            ),
+            'd',
+            link,
+        );
+        expect(r.id).toHaveLength(502);
+        expect(r.url).toBe(long);
+        expect(r.section).toHaveLength(501);
+        expect(r.pages[0].url).toBe(long);
+        expect(r.blocks[0].key).toHaveLength(501);
+        const links = r.blocks[0].links!;
+        expect(links.pairs[0].old).toBe(long);
+        expect(links.pairs[0].new).toBe(`${long}/new`);
+        expect(links.removed[0].href).toBe(long);
+        expect(links.added[0].href).toBe(long);
+        expect('truncated' in r).toBe(false);
+    });
+
+    it('clips listed text fields: title, summary, heading, label, preview, link text, names', () => {
+        const long = 'я'.repeat(500);
+        const r = presentCard(
+            card(
+                {
+                    title: long,
+                    heading: long,
+                    label: long,
+                    preview: long,
+                    links: { pairs: [], removed: [{ text: long, href: 'h' }], added: [] },
+                    images: { removed: [{ src: 'x', alt: long }], added: [] },
+                },
+                { title: long, summary: long, meta: [{ field: 'f', old: long, new: null }] },
+            ),
+            'd',
+            link,
+        );
+        expect(r.title).toHaveLength(300);
+        expect(r.summary).toHaveLength(300);
+        const block = r.blocks[0];
+        expect(block.title).toHaveLength(300);
+        expect(block.heading).toHaveLength(300);
+        expect(block.label).toHaveLength(300);
+        expect(block.preview).toHaveLength(300);
+        expect(block.links!.removed[0].text).toHaveLength(300);
+        expect(block.images).toEqual({
+            removed: { count: 1, names: [expect.stringMatching(/…$/)] },
+            added: { count: 0, names: [] },
+        });
+        expect(r.meta[0].old).toHaveLength(300);
+        expect(r.truncated).toBe(true);
+    });
+
+    it('keeps the summary at 200 chars or more on the deepest level', () => {
+        const long = 'я'.repeat(500);
+        const deepest = CARD_PRESENT_LEVELS[CARD_PRESENT_LEVELS.length - 1];
+        const r = presentCard(card({}, { summary: long }), 'd', link, deepest);
+        expect(r.summary!.length).toBeGreaterThanOrEqual(200);
+        expect(r.summary!.length).toBeLessThan(500);
+    });
+
+    it('keeps the difference visible for was/now lines with a long common start', () => {
+        const start = 'общее начало '.repeat(60);
+        const r = presentCard(
+            card({
+                text: {
+                    removedLines: [`${start}старое значение`, 'короткая'],
+                    addedLines: [`${start}новое значение`],
+                    removedTotal: 2,
+                    addedTotal: 1,
+                },
+            }),
+            'd',
+            link,
+        );
+        const text = r.blocks[0].text!;
+        expect(text.removedLines[0]).toContain('старое значение');
+        expect(text.addedLines[0]).toContain('новое значение');
+        expect(text.removedLines[0].startsWith('…')).toBe(true);
+        expect(text.addedLines[0].startsWith('…')).toBe(true);
+        expect(text.removedLines[0].length).toBeLessThanOrEqual(300);
+        expect(text.removedLines[1]).toBe('короткая');
+    });
+
+    it('keeps the difference visible in meta old/new with a long common start', () => {
+        const start = 'x'.repeat(400);
+        const r = presentCard(
+            card({}, { meta: [{ field: 'description', old: `${start}A`, new: `${start}B` }] }),
+            'd',
+            link,
+        );
+        expect(r.meta[0].old!.endsWith('A')).toBe(true);
+        expect(r.meta[0].new!.endsWith('B')).toBe(true);
+        expect(r.meta[0].old!.startsWith('…')).toBe(true);
+    });
+});
+
 describe('presentAddedPages / presentRemovedPages', () => {
     it('presents added pages with link and limited sections', () => {
         const r = presentAddedPages(
@@ -294,6 +486,23 @@ describe('presentAddedPages / presentRemovedPages', () => {
         expect(r.sections).toHaveLength(20);
         expect(r.sectionsTotal).toBe(22);
         expect(r.link).toBe('L/2026-11-30?tab=added');
+    });
+
+    it('sorts sections of added and removed pages by count and flags the cut', () => {
+        const sections = Array.from({ length: 25 }, (_, i) => ({
+            section: `/s${i}`,
+            count: i + 1,
+        }));
+        const added = presentAddedPages({ items: [], sections }, 'd', link);
+        expect(added.sections.map((x) => x.count)).toEqual(
+            Array.from({ length: 20 }, (_, i) => 25 - i),
+        );
+        expect(added.truncated).toBe(true);
+        const removed = presentRemovedPages({ items: [], sections, reasons: [] }, 'd', link);
+        expect(removed.sections[0].count).toBe(25);
+        expect(removed.truncated).toBe(true);
+        const small = presentAddedPages({ items: [], sections: sections.slice(0, 3) }, 'd', link);
+        expect('truncated' in small).toBe(false);
     });
 
     it('presents removed pages with reasons', () => {
@@ -358,5 +567,21 @@ describe('presentReliability', () => {
         expect(r.doubtfulTotal).toBe(21);
         expect(r.ignoredByRules).toBe(4);
         expect(r.link).toBe('L/2026-11-30?tab=reliability');
+        expect(r.truncated).toBe(true);
+    });
+
+    it('does not flag truncated for short lists', () => {
+        const r = presentReliability(
+            {
+                notDownloaded: [],
+                doubtful: [],
+                sharedFiltered: { appeared: 0, disappeared: 0, pagesTotal: 0 },
+                ignoredByRules: 0,
+                descriptions: { model: 0, template: 0, none: 0 },
+            },
+            '2026-11-30',
+            link,
+        );
+        expect('truncated' in r).toBe(false);
     });
 });

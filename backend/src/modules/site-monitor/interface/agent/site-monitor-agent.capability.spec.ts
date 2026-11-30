@@ -90,4 +90,12 @@ describe('buildSiteMonitorAgentPrompt', () => {
         expect(prompt).toMatch(/не проверялись|неполной проверке/i);
         expect(prompt).toMatch(/служебн/i);
     });
+
+    it('tells not to claim "no changes" for unreliableDays', () => {
+        const prompt = buildSiteMonitorAgentPrompt(new Date('2026-11-30T09:00:00Z'));
+        expect(prompt).toMatch(
+            /unreliableDays[^.]*не утверждай «изменений не было»[^.]*могла не проверяться/,
+        );
+        expect(prompt).toContain('site_monitor_reliability');
+    });
 });

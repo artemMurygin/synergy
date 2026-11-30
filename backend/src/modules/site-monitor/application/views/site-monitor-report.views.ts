@@ -210,3 +210,9 @@ export interface PageHistoryItemView {
     summary?: string | null;
     reason?: string;
 }
+
+export interface PageHistoryView {
+    items: PageHistoryItemView[];
+    /** Число событий страницы за период без учёта `limit`. */
+    total: number;
+}

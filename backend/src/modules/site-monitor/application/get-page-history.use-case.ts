@@ -5,7 +5,7 @@ import { loadReadableActor } from './load-readable-actor';
 import { SiteMonitorReportQueryPort } from './ports/site-monitor-report-query.port';
 import { SiteMonitorSettings } from './ports/site-monitor-settings.port';
 import { checkInt, checkPeriod } from './read-params';
-import type { PageHistoryItemView } from './views/site-monitor-report.views';
+import type { PageHistoryView } from './views/site-monitor-report.views';
 
 export interface GetPageHistoryCommand {
     userId: string;
@@ -25,7 +25,7 @@ export class GetPageHistoryUseCase {
         private readonly settings: SiteMonitorSettings,
     ) {}
 
-    async execute(command: GetPageHistoryCommand): Promise<{ items: PageHistoryItemView[] }> {
+    async execute(command: GetPageHistoryCommand): Promise<PageHistoryView> {
         await loadReadableActor(this.access, command.userId);
         const path = SitePath.from(command.path).value;
         const { from, to } = checkPeriod(command.from, command.to, this.settings.maxPeriodDays);
@@ -35,7 +35,6 @@ export class GetPageHistoryUseCase {
             1,
             this.settings.maxPageSize,
         );
-        const items = await this.query.pageHistory({ path, from, to, limit });
-        return { items };
+        return this.query.pageHistory({ path, from, to, limit });
     }
 }

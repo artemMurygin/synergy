@@ -218,3 +218,64 @@ describe('GetChangeCardUseCase without shot links', () => {
         expect(result.blocks[0].shots).toEqual({ old: null, new: null });
     });
 });
+
+describe('GetChangeCardUseCase flags are independent', () => {
+    const textBlock = (): ReturnType<typeof block> =>
+        block({
+            key: 'a:1',
+            kind: 'added',
+            textLines: ['x', 'y'],
+            shots: { old: null, new: { status: 'available' } },
+        });
+    const command = { userId: 'u', date: 'latest', cardId: 'card-key' };
+
+    it('signShots: true signs and keeps textLines out by default', async () => {
+        const { query, signer, useCase } = setup();
+        query.detail = card([textBlock()]);
+        const result = await useCase.execute({ ...command, signShots: true });
+        expect(signer.signed).toHaveLength(1);
+        expect(result.blocks[0].shots.new).not.toBeNull();
+        expect(result.blocks[0]).not.toHaveProperty('textLines');
+    });
+
+    it('signShots: true with includeTextLines: true signs and returns textLines', async () => {
+        const { query, signer, useCase } = setup();
+        query.detail = card([textBlock()]);
+        const result = await useCase.execute({
+            ...command,
+            signShots: true,
+            includeTextLines: true,
+        });
+        expect(signer.signed).toHaveLength(1);
+        expect(result.blocks[0].textLines).toEqual(['x', 'y']);
+    });
+
+    it('signShots: false alone does not return textLines', async () => {
+        const { query, signer, useCase } = setup();
+        query.detail = card([textBlock()]);
+        const result = await useCase.execute({ ...command, signShots: false });
+        expect(signer.signed).toEqual([]);
+        expect(result.blocks[0].shots).toEqual({ old: null, new: null });
+        expect(result.blocks[0]).not.toHaveProperty('textLines');
+    });
+
+    it('includeTextLines: true with signShots: false returns lines without signing', async () => {
+        const { query, signer, useCase } = setup();
+        query.detail = card([textBlock()]);
+        const result = await useCase.execute({
+            ...command,
+            signShots: false,
+            includeTextLines: true,
+        });
+        expect(signer.signed).toEqual([]);
+        expect(result.blocks[0].textLines).toEqual(['x', 'y']);
+    });
+
+    it('includeTextLines: false hides lines while signing', async () => {
+        const { query, useCase } = setup();
+        query.detail = card([textBlock()]);
+        const result = await useCase.execute({ ...command, includeTextLines: false });
+        expect(result.blocks[0]).not.toHaveProperty('textLines');
+        expect(result.blocks[0].shots.new).not.toBeNull();
+    });
+});

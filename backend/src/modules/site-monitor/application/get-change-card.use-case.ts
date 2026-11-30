@@ -24,7 +24,7 @@ export interface ChangeCardBlock {
     preview: string | null;
     links: LinkPairs | null;
     images: unknown;
-    /** Строки добавленного / удалённого блока; только при `signShots: false` (для агента). */
+    /** Строки добавленного / удалённого блока; только при `includeTextLines: true` (для агента). */
     textLines?: unknown;
     /** `null` — сторона не снимается (у added нет old, у removed нет new). */
     shots: { old: ShotLink | null; new: ShotLink | null };
@@ -51,6 +51,8 @@ export class GetChangeCardUseCase {
         date: string;
         cardId: string;
         signShots?: boolean;
+        /** Строки добавленных и удалённых блоков (`textLines`); по умолчанию нет. */
+        includeTextLines?: boolean;
     }): Promise<ChangeCard> {
         await loadReadableActor(this.access, command.userId);
         const run = await requirePublishedRun(this.query, command.date);
@@ -62,6 +64,7 @@ export class GetChangeCardUseCase {
         );
         const { rowId, blocks, ...rest } = card;
         const signShots = command.signShots !== false;
+        const includeTextLines = command.includeTextLines === true;
         return {
             ...rest,
             blocks: blocks.map((block) => ({
@@ -75,7 +78,7 @@ export class GetChangeCardUseCase {
                 preview: block.preview,
                 links: block.links,
                 images: block.images,
-                ...(signShots ? {} : { textLines: block.textLines }),
+                ...(includeTextLines ? { textLines: block.textLines } : {}),
                 shots: {
                     old: signShots
                         ? this.link(rowId, block.key, 'old', block.shots.old, expiresAt)

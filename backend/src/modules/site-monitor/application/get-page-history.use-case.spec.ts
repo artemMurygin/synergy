@@ -18,10 +18,11 @@ class FakeAccess extends SiteMonitorAccessPort {
 class FakeQuery {
     inputs: unknown[] = [];
     items: PageHistoryItemView[] = [{ date: '2026-11-26', event: 'added' }];
+    total = 7;
 
-    pageHistory(input: unknown): Promise<PageHistoryItemView[]> {
+    pageHistory(input: unknown): Promise<{ items: PageHistoryItemView[]; total: number }> {
         this.inputs.push(input);
-        return Promise.resolve(this.items);
+        return Promise.resolve({ items: this.items, total: this.total });
     }
 }
 
@@ -59,7 +60,7 @@ describe('GetPageHistoryUseCase', () => {
             ...RANGE,
         });
         expect(query.inputs).toEqual([{ path: '/about/team', ...RANGE, limit: 20 }]);
-        expect(result).toEqual({ items: [{ date: '2026-11-26', event: 'added' }] });
+        expect(result).toEqual({ items: [{ date: '2026-11-26', event: 'added' }], total: 7 });
     });
 
     it('rejects an invalid path, period or limit', async () => {

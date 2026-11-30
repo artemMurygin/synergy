@@ -64,6 +64,8 @@ export const SITE_MONITOR_TOOL_NAMES = [
     'site_monitor_reliability',
 ] as const;
 
+const PAGE_HISTORY_HINT = 'Показаны последние события, более ранние не вошли: сузьте период.';
+
 const DEFAULT_PAGES_LIMIT = 30;
 const REPORT_DAYS_LIMIT = 100;
 const MS_PER_DAY = 86_400_000;
@@ -281,13 +283,14 @@ export function createSiteMonitorTools(deps: SiteMonitorToolsDeps, ctx: AgentRun
                     userId,
                     ...args,
                     signShots: false,
+                    includeTextLines: true,
                 });
                 // Карточка могла не влезть с пределами по умолчанию: берём первый уровень, который влезает.
-                let presented = presentCard(card, args.date, link);
-                for (const level of CARD_PRESENT_LEVELS) {
-                    presented = presentCard(card, args.date, link, level);
+                let presented = presentCard(card, args.date, link, CARD_PRESENT_LEVELS[0]);
+                for (const level of CARD_PRESENT_LEVELS.slice(1)) {
                     if (JSON.stringify(presented).length + FIT_MARGIN <= deps.responseMaxChars)
                         break;
+                    presented = presentCard(card, args.date, link, level);
                 }
                 return presented;
             }),
@@ -334,7 +337,7 @@ export function createSiteMonitorTools(deps: SiteMonitorToolsDeps, ctx: AgentRun
 
     const pageHistory = tool(
         (raw: unknown) =>
-            run(raw, PageHistoryInput, HINT, async (args) => {
+            run(raw, PageHistoryInput, PAGE_HISTORY_HINT, async (args) => {
                 const path = normalizeSitePage(args.page);
                 const limit = args.limit ?? PAGE_HISTORY_LIMIT_DEFAULT;
                 const result = await deps.getPageHistory.execute({
@@ -345,8 +348,7 @@ export function createSiteMonitorTools(deps: SiteMonitorToolsDeps, ctx: AgentRun
                     limit,
                 });
                 const days = await periodDays(args.from, args.to);
-                // Событий ровно `limit` — могли быть и более ранние: признак неполноты.
-                const full = result.items.length >= limit;
+                const isPartial = result.total > result.items.length;
                 return {
                     page: path,
                     from: args.from,
@@ -355,11 +357,8 @@ export function createSiteMonitorTools(deps: SiteMonitorToolsDeps, ctx: AgentRun
                     limit,
                     reportDays: days.reportDays,
                     unreliableDays: days.unreliableDays,
-                    ...(full
-                        ? {
-                              truncated: true,
-                              hint: 'Показаны последние события, более ранние могли не войти: сузьте период.',
-                          }
+                    ...(isPartial
+                        ? { total: result.total, truncated: true, hint: PAGE_HISTORY_HINT }
                         : {}),
                 };
             }),

@@ -1,4 +1,4 @@
-/* eslint-disable @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-explicit-any, @typescript-eslint/explicit-function-return-type -- tool answers are parsed JSON */
+/* eslint-disable @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-return, @typescript-eslint/restrict-plus-operands, @typescript-eslint/explicit-function-return-type -- tool answers are parsed JSON */
 import { describe, expect, it } from 'vitest';
 import { AgentRunContext } from '../../../../shared/agent-capability';
 import { GetChangeCardUseCase } from '../../application/get-change-card.use-case';
@@ -114,6 +114,18 @@ class Query extends SiteMonitorReportQueryPort {
     runs: RunListItemView[] = [runItem('2026-11-30'), runItem('2026-11-27'), runItem('2026-10-01')];
     detail: CardDetailView | null = cardDetail([block({})]);
     history: PageHistoryItemView[] = [];
+    historyTotal: number | null = null;
+    overviewSections: { section: string; changedCards: number; added: number; removed: number }[] =
+        [];
+    addedSections = [{ section: '/p', count: 40 }];
+    removedSections = [{ section: '/old', count: 1 }];
+    bySection = Array.from({ length: 25 }, (_v, i) => ({ section: `/s${String(i)}`, cards: 1 }));
+    notDownloaded: {
+        url: string;
+        title: string | null;
+        result: string | null;
+        httpStatus: number | null;
+    }[] = [];
     searchCount = 1;
     addedItems = Array.from({ length: 40 }, (_v, i) => ({
         url: `https://synergy.ru/p${String(i)}`,
@@ -141,7 +153,7 @@ class Query extends SiteMonitorReportQueryPort {
             ...RUN,
             tabs: { changed: { pages: 1, cards: 1 }, added: 0, removed: 0, reliability: 0 },
             tags: [],
-            sections: [],
+            sections: this.overviewSections,
             descriptions: { model: 1, template: 0, none: 0 },
         });
     }
@@ -154,7 +166,7 @@ class Query extends SiteMonitorReportQueryPort {
     listAddedPages() {
         return this.rec('listAddedPages', [], {
             items: this.addedItems,
-            sections: [{ section: '/p', count: 40 }],
+            sections: this.addedSections,
         });
     }
     listRemovedPages(_runId: string, filter: unknown) {
@@ -167,13 +179,13 @@ class Query extends SiteMonitorReportQueryPort {
                     reason: 'http_404' as const,
                 },
             ],
-            sections: [{ section: '/old', count: 1 }],
+            sections: this.removedSections,
             reasons: [{ reason: 'http_404' as const, count: 1 }],
         });
     }
     reliability() {
         return this.rec('reliability', [], {
-            notDownloaded: [],
+            notDownloaded: this.notDownloaded,
             doubtful: [],
             sharedFiltered: { appeared: 0, disappeared: 0, pagesTotal: 0 },
             ignoredByRules: 0,
@@ -207,15 +219,15 @@ class Query extends SiteMonitorReportQueryPort {
             aggregates: {
                 byDate: [{ date: '2026-11-30', cards: 1 }],
                 byTag: [{ tag: 'изменён текст' as const, cards: 1 }],
-                bySection: Array.from({ length: 25 }, (_v, i) => ({
-                    section: `/s${String(i)}`,
-                    cards: 1,
-                })),
+                bySection: this.bySection,
             },
         });
     }
     pageHistory(input: unknown) {
-        return this.rec('pageHistory', [input], this.history);
+        return this.rec('pageHistory', [input], {
+            items: this.history,
+            total: this.historyTotal ?? this.history.length,
+        });
     }
 }
 
@@ -468,20 +480,46 @@ describe('createSiteMonitorTools', () => {
             expect(out.reportDays).toEqual(['2026-11-30', '2026-11-27']);
             expect(out.unreliableDays).toEqual(['2026-11-30']);
             expect(out.truncated).toBeUndefined();
-            const history = Array.from({ length: 100 }, (_v, i) => ({
-                date: '2026-11-30',
+            query.history = Array.from({ length: 100 }, (_v, i) => ({
+                date: `2026-11-${String(30 - (i % 30)).padStart(2, '0')}`,
                 event: 'added' as const,
-                url: `/p${String(i)}`,
-                title: null,
-            })) as unknown as PageHistoryItemView[];
-            query.history = history;
+            }));
+            const exact = await call(tools, 'siteMonitorPageHistory', {
+                page: '/media',
+                from: '2026-11-01',
+                to: '2026-11-30',
+            });
+            expect(exact.truncated).toBeUndefined();
+            expect(exact.total).toBeUndefined();
+            query.historyTotal = 140;
             const full = await call(tools, 'siteMonitorPageHistory', {
                 page: '/media',
                 from: '2026-11-01',
                 to: '2026-11-30',
             });
             expect(full.truncated).toBe(true);
+            expect(full.total).toBe(140);
             expect(full.limit).toBe(100);
+            expect(full.hint).toContain('более ранние');
+        });
+
+        it('page_history: the earlier-events hint survives a cut by characters', async () => {
+            const { tools, query } = setup({ max: 1500 });
+            query.history = Array.from({ length: 100 }, (_v, i) => ({
+                date: `2026-11-${String(30 - (i % 30)).padStart(2, '0')}`,
+                event: 'changed' as const,
+                summary: 'Поменяли цену на программу',
+            }));
+            query.historyTotal = 300;
+            const out = await call(tools, 'siteMonitorPageHistory', {
+                page: '/media',
+                from: '2026-11-01',
+                to: '2026-11-30',
+            });
+            expect(out.items.length).toBeLessThan(100);
+            expect(out.truncated).toBe(true);
+            expect(out.total).toBe(300);
+            expect(out.hint).toContain('более ранние');
         });
 
         it('get_card: a card with a huge block keeps the block, shortened and flagged', async () => {
@@ -581,6 +619,162 @@ describe('createSiteMonitorTools', () => {
                 reason: 'http_404',
             });
             expect(out.status).toBe('invalid_input');
+        });
+    });
+
+    describe('sorting and truncation of sections and examples', () => {
+        const sized = (n: number) =>
+            Array.from({ length: n }, (_v, i) => ({
+                section: `/s${String(i)}`,
+                changedCards: i % 7,
+                added: i,
+                removed: 0,
+            }));
+
+        it('day_summary sorts 25 sections by size and flags the cut', async () => {
+            const { tools, query } = setup();
+            query.overviewSections = sized(25);
+            const out = await call(tools, 'siteMonitorDaySummary', { date: '2026-11-30' });
+            const sizes: number[] = out.sections.map(
+                (x: any) => x.changedCards + x.added + x.removed,
+            );
+            expect(sizes).toEqual([...sizes].sort((a: number, b: number) => b - a));
+            expect(out.sections[0].section).toBe('/s24');
+            expect(out.sections).toHaveLength(20);
+            expect(out.sectionsTotal).toBe(25);
+            expect(out.truncated).toBe(true);
+        });
+
+        it('pages sorts 25 sections by count and flags the cut', async () => {
+            const { tools, query } = setup();
+            const sections = Array.from({ length: 25 }, (_v, i) => ({
+                section: `/s${String(i)}`,
+                count: i + 1,
+            }));
+            query.addedSections = sections;
+            query.removedSections = sections;
+            for (const kind of ['added', 'removed']) {
+                const out = await call(tools, 'siteMonitorPages', { date: '2026-11-30', kind });
+                expect(out.sections.map((x: any) => x.count)).toEqual(
+                    Array.from({ length: 20 }, (_v, i) => 25 - i),
+                );
+                expect(out.sectionsTotal).toBe(25);
+                expect(out.truncated).toBe(true);
+            }
+        });
+
+        it('search_changes sorts 25 sections by cards and flags the cut', async () => {
+            const { tools, query } = setup();
+            query.bySection = Array.from({ length: 25 }, (_v, i) => ({
+                section: `/s${String(i)}`,
+                cards: i + 1,
+            }));
+            const out = await call(tools, 'siteMonitorSearchChanges', {
+                from: '2026-11-01',
+                to: '2026-11-30',
+            });
+            expect(out.aggregates.bySection.map((x: any) => x.cards)).toEqual(
+                Array.from({ length: 20 }, (_v, i) => 25 - i),
+            );
+            expect(out.truncated).toBe(true);
+        });
+
+        it('search_changes does not flag a short list of sections', async () => {
+            const { tools, query } = setup();
+            query.bySection = query.bySection.slice(0, 3);
+            const out = await call(tools, 'siteMonitorSearchChanges', {
+                from: '2026-11-01',
+                to: '2026-11-30',
+            });
+            expect(out.truncated).toBeUndefined();
+        });
+
+        it('reliability flags a cut list of examples', async () => {
+            const { tools, query } = setup();
+            query.notDownloaded = Array.from({ length: 25 }, (_v, i) => ({
+                url: `https://synergy.ru/p${String(i)}`,
+                title: null,
+                result: null,
+                httpStatus: 500,
+            }));
+            const out = await call(tools, 'siteMonitorReliability', { date: '2026-11-30' });
+            expect(out.notDownloaded).toHaveLength(20);
+            expect(out.notDownloadedTotal).toBe(25);
+            expect(out.truncated).toBe(true);
+        });
+    });
+
+    describe('get_card with a large outside', () => {
+        const invoke = async (tools: ReturnType<typeof setup>['tools']) => {
+            const raw = await (
+                tools.siteMonitorGetCard as { invoke(i: unknown): Promise<string> }
+            ).invoke({ date: '2026-11-30', cardId: 'card-1' });
+            return { raw, out: JSON.parse(raw) };
+        };
+        const textBlock = (key: string) =>
+            block({
+                key,
+                kind: 'changed',
+                text: {
+                    removedLines: Array.from(
+                        { length: 5 },
+                        (_v, i) => `было ${key} ${String(i)} ${'я'.repeat(120)}`,
+                    ),
+                    addedLines: Array.from(
+                        { length: 5 },
+                        (_v, i) => `стало ${key} ${String(i)} ${'ю'.repeat(120)}`,
+                    ),
+                    removedTotal: 5,
+                    addedTotal: 5,
+                },
+            });
+
+        it('150 outside lines per side and 5 blocks of 5 lines fit and keep all blocks', async () => {
+            const { tools, query } = setup();
+            query.detail = {
+                ...cardDetail(['a', 'b', 'c', 'd', 'e'].map(textBlock)),
+                outside: {
+                    removed_lines: Array.from(
+                        { length: 150 },
+                        (_v, i) => `внешняя ${String(i)} ${'я'.repeat(200)}`,
+                    ),
+                    added_lines: Array.from(
+                        { length: 150 },
+                        (_v, i) => `внешняя ${String(i)} ${'ю'.repeat(200)}`,
+                    ),
+                },
+            };
+            const { raw, out } = await invoke(tools);
+            expect(raw.length).toBeLessThanOrEqual(12000);
+            expect(out.blocks).toHaveLength(5);
+            for (const shown of out.blocks) {
+                expect(shown.text.removedLines).toHaveLength(5);
+                expect(shown.text.addedLines).toHaveLength(5);
+            }
+            expect(out.outside.removed_lines.length).toBeLessThan(12);
+            expect(out.outside.removed_linesTotal).toBe(150);
+            expect(out.truncated).toBe(true);
+        });
+
+        it('400 outside units and one block fit and keep the block lines', async () => {
+            const { tools, query } = setup();
+            query.detail = {
+                ...cardDetail([textBlock('a')]),
+                outside: {
+                    text_diff: {
+                        units: Array.from({ length: 400 }, (_v, i) => ({
+                            index: i,
+                            before: 'я'.repeat(300),
+                            after: 'ю'.repeat(300),
+                        })),
+                    },
+                },
+            };
+            const { raw, out } = await invoke(tools);
+            expect(raw.length).toBeLessThanOrEqual(12000);
+            expect(out.blocks).toHaveLength(1);
+            expect(out.blocks[0].text.removedLines).toHaveLength(5);
+            expect(out.outside.text_diff.unitsTotal).toBe(400);
         });
     });
 
