@@ -15,6 +15,7 @@ describe('SITE_MONITOR_CONFIG', () => {
             defaultRunsLimit: 30,
             maxPeriodDays: 92,
             purgeCron: '30 3 * * *',
+            agentResponseMaxChars: 12000,
         });
     });
 });

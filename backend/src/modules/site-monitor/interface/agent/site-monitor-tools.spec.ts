@@ -1,0 +1,515 @@
+/* eslint-disable @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-explicit-any, @typescript-eslint/explicit-function-return-type -- tool answers are parsed JSON */
+import { describe, expect, it } from 'vitest';
+import { AgentRunContext } from '../../../../shared/agent-capability';
+import { GetChangeCardUseCase } from '../../application/get-change-card.use-case';
+import { GetPageHistoryUseCase } from '../../application/get-page-history.use-case';
+import { GetReliabilityUseCase } from '../../application/get-reliability.use-case';
+import { GetRunOverviewUseCase } from '../../application/get-run-overview.use-case';
+import { ListAddedPagesUseCase } from '../../application/list-added-pages.use-case';
+import { ListRemovedPagesUseCase } from '../../application/list-removed-pages.use-case';
+import { ListRunsUseCase } from '../../application/list-runs.use-case';
+import { SiteMonitorReportQueryPort } from '../../application/ports/site-monitor-report-query.port';
+import { SearchChangesInPeriodUseCase } from '../../application/search-changes-in-period.use-case';
+import { NOW, testSettings } from '../../application/test-doubles';
+import type {
+    BlockView,
+    CardDetailView,
+    PageHistoryItemView,
+    PublishedRunView,
+    RunListItemView,
+} from '../../application/views/site-monitor-report.views';
+import { Clock } from '../../domain/ports/clock.port';
+import { ShotUrlSignerPort } from '../../domain/ports/shot-url-signer.port';
+import { SiteMonitorAccessPort } from '../../domain/ports/site-monitor-access.port';
+import { JwtShotUrlSigner } from '../../infrastructure/jwt/jwt-shot-url-signer';
+import { createSiteMonitorTools, SITE_MONITOR_TOOL_NAMES } from './site-monitor-tools';
+
+class Access extends SiteMonitorAccessPort {
+    allowed = true;
+    readonly asked: string[] = [];
+    async canRead(userId: string): Promise<boolean> {
+        this.asked.push(userId);
+        return Promise.resolve(this.allowed);
+    }
+}
+
+class Clk extends Clock {
+    now(): Date {
+        return NOW;
+    }
+}
+
+class FakeSigner extends ShotUrlSignerPort {
+    sign(): string {
+        return 'tok';
+    }
+    verify(): null {
+        return null;
+    }
+}
+
+const RUN: PublishedRunView = {
+    runId: 'run-1',
+    date: '2026-11-30',
+    oldDate: '2026-11-28',
+    pagesChecked: 100,
+    publishedAt: NOW,
+};
+
+function runItem(date: string): RunListItemView {
+    return {
+        date,
+        oldDate: null,
+        pagesChecked: 100,
+        added: 1,
+        removed: 2,
+        changed: 3,
+        cards: 4,
+        reliabilityIssues: 0,
+        publishedAt: NOW,
+    };
+}
+
+function block(partial: Partial<BlockView>): BlockView {
+    return {
+        key: 'b1',
+        kind: 'changed',
+        title: 't',
+        heading: null,
+        label: null,
+        text: null,
+        lines: null,
+        preview: null,
+        textLines: null,
+        links: null,
+        images: null,
+        shots: { old: { status: 'available' }, new: { status: 'available' } },
+        ...partial,
+    };
+}
+
+function cardDetail(blocks: BlockView[]): CardDetailView {
+    return {
+        id: 'card-1',
+        rowId: 'row-1',
+        title: 'Карточка',
+        url: 'https://synergy.ru/media',
+        pagesCount: 1,
+        section: '/media',
+        tag: 'изменён текст',
+        summary: 'Описание',
+        summarySource: 'model',
+        changesCount: 1,
+        shotsCount: 2,
+        pages: [{ url: 'https://synergy.ru/media', title: 'Медиа' }],
+        meta: [],
+        blocks,
+        outside: null,
+    };
+}
+
+class Query extends SiteMonitorReportQueryPort {
+    calls: { method: string; args: unknown[] }[] = [];
+    run: PublishedRunView | null = RUN;
+    runs: RunListItemView[] = [runItem('2026-11-30'), runItem('2026-11-27'), runItem('2026-10-01')];
+    detail: CardDetailView | null = cardDetail([block({})]);
+    history: PageHistoryItemView[] = [];
+    addedItems = Array.from({ length: 40 }, (_v, i) => ({
+        url: `https://synergy.ru/p${String(i)}`,
+        title: `P${String(i)}`,
+        section: '/p',
+        lastmod: null,
+        preview: null,
+    }));
+
+    private rec<T>(method: string, args: unknown[], value: T): Promise<T> {
+        this.calls.push({ method, args });
+        return Promise.resolve(value);
+    }
+    listRuns(input: { limit: number; before: string | null }) {
+        const items = this.runs.filter((r) => input.before === null || r.date < input.before);
+        return this.rec('listRuns', [input], { items, nextBefore: null });
+    }
+    findPublishedRun(date: string) {
+        return this.rec('findPublishedRun', [date], this.run);
+    }
+    overview() {
+        return this.rec('overview', [], {
+            ...RUN,
+            tabs: { changed: { pages: 1, cards: 1 }, added: 0, removed: 0, reliability: 0 },
+            tags: [],
+            sections: [],
+            descriptions: { model: 1, template: 0, none: 0 },
+        });
+    }
+    listCards() {
+        return this.rec('listCards', [], { items: [], total: 0, totalAll: 0 });
+    }
+    getCard(runId: string, key: string) {
+        return this.rec('getCard', [runId, key], this.detail);
+    }
+    listAddedPages() {
+        return this.rec('listAddedPages', [], {
+            items: this.addedItems,
+            sections: [{ section: '/p', count: 40 }],
+        });
+    }
+    listRemovedPages(_runId: string, filter: unknown) {
+        return this.rec('listRemovedPages', [filter], {
+            items: [
+                {
+                    url: 'https://synergy.ru/old',
+                    title: null,
+                    section: '/old',
+                    reason: 'http_404' as const,
+                },
+            ],
+            sections: [{ section: '/old', count: 1 }],
+            reasons: [{ reason: 'http_404' as const, count: 1 }],
+        });
+    }
+    reliability() {
+        return this.rec('reliability', [], {
+            notDownloaded: [],
+            doubtful: [],
+            sharedFiltered: { appeared: 0, disappeared: 0, pagesTotal: 0 },
+            ignoredByRules: 0,
+            descriptions: { model: 1, template: 0, none: 0 },
+        });
+    }
+    findPublishedShot() {
+        return this.rec('findPublishedShot', [], null);
+    }
+    searchChangesInPeriod(input: unknown) {
+        return this.rec('searchChangesInPeriod', [input], {
+            items: [
+                {
+                    id: 'c1',
+                    title: 'T',
+                    url: 'https://synergy.ru/a',
+                    pagesCount: 1,
+                    section: '/a',
+                    tag: 'изменён текст' as const,
+                    summary: null,
+                    summarySource: 'none' as const,
+                    changesCount: 1,
+                    shotsCount: 1,
+                    date: '2026-11-30',
+                },
+            ],
+            next: null,
+            aggregates: {
+                byDate: [{ date: '2026-11-30', cards: 1 }],
+                byTag: [{ tag: 'изменён текст' as const, cards: 1 }],
+                bySection: Array.from({ length: 25 }, (_v, i) => ({
+                    section: `/s${String(i)}`,
+                    cards: 1,
+                })),
+            },
+        });
+    }
+    pageHistory(input: unknown) {
+        return this.rec('pageHistory', [input], this.history);
+    }
+}
+
+function setup(
+    options: { portalUrl?: string | null; signer?: ShotUrlSignerPort; max?: number } = {},
+) {
+    const access = new Access();
+    const query = new Query();
+    const signer = options.signer ?? new FakeSigner();
+    const tools = createSiteMonitorTools(
+        {
+            listRuns: new ListRunsUseCase(access, query, testSettings),
+            getRunOverview: new GetRunOverviewUseCase(access, query),
+            searchChanges: new SearchChangesInPeriodUseCase(access, query, testSettings),
+            getChangeCard: new GetChangeCardUseCase(access, query, signer, new Clk(), testSettings),
+            listAddedPages: new ListAddedPagesUseCase(access, query),
+            listRemovedPages: new ListRemovedPagesUseCase(access, query),
+            getPageHistory: new GetPageHistoryUseCase(access, query, testSettings),
+            getReliability: new GetReliabilityUseCase(access, query),
+            portalUrl: options.portalUrl === undefined ? 'https://portal.test' : options.portalUrl,
+            responseMaxChars: options.max ?? 12000,
+        },
+        AgentRunContext.create({ userId: 'user-ctx', threadId: 't-1' }),
+    );
+    return { access, query, tools };
+}
+
+type Tools = ReturnType<typeof setup>['tools'];
+
+async function call(tools: Tools, name: keyof Tools, input: unknown): Promise<any> {
+    const result = await (tools[name] as { invoke(i: unknown): Promise<unknown> }).invoke(input);
+    return JSON.parse(typeof result === 'string' ? result : JSON.stringify(result));
+}
+
+const CALLS: [keyof Tools, unknown][] = [
+    ['siteMonitorListDays', {}],
+    ['siteMonitorDaySummary', { date: 'latest' }],
+    ['siteMonitorSearchChanges', { from: '2026-11-01', to: '2026-11-30' }],
+    ['siteMonitorGetCard', { date: '2026-11-30', cardId: 'card-1' }],
+    ['siteMonitorPages', { date: '2026-11-30', kind: 'added' }],
+    ['siteMonitorPageHistory', { page: '/media', from: '2026-11-01', to: '2026-11-30' }],
+    ['siteMonitorReliability', { date: '2026-11-30' }],
+];
+
+describe('createSiteMonitorTools', () => {
+    it('exposes seven tools with the documented names', () => {
+        const { tools } = setup();
+        expect(Object.values(tools).map((t) => t.name)).toEqual([...SITE_MONITOR_TOOL_NAMES]);
+        expect(SITE_MONITOR_TOOL_NAMES).toHaveLength(7);
+    });
+
+    describe('access', () => {
+        it.each(CALLS)('%s without the right returns only access_denied', async (name, input) => {
+            const { access, tools } = setup();
+            access.allowed = false;
+            const out = await call(tools, name, input);
+            expect(out).toEqual({ status: 'access_denied' });
+        });
+
+        it.each(CALLS)(
+            '%s checks the right of the context user on each call',
+            async (name, input) => {
+                const { access, tools } = setup();
+                await call(tools, name, input);
+                await call(tools, name, input);
+                expect(access.asked.length).toBeGreaterThanOrEqual(2);
+                expect(new Set(access.asked)).toEqual(new Set(['user-ctx']));
+            },
+        );
+
+        it('ignores a userId smuggled into the input', async () => {
+            const { access, tools } = setup();
+            const out = await call(tools, 'siteMonitorListDays', { userId: 'other' });
+            expect(out.status).toBe('invalid_input');
+            expect(access.asked).toEqual([]);
+        });
+    });
+
+    describe('list_days and day_summary', () => {
+        it('lists days with links', async () => {
+            const { tools } = setup();
+            const out = await call(tools, 'siteMonitorListDays', { limit: 2 });
+            expect(out.items[0]).toMatchObject({
+                date: '2026-11-30',
+                link: 'https://portal.test/site-monitor/2026-11-30',
+            });
+        });
+
+        it('omits links when the portal url is not set', async () => {
+            const { tools } = setup({ portalUrl: null });
+            const out = await call(tools, 'siteMonitorListDays', {});
+            expect(JSON.stringify(out)).not.toContain('link');
+        });
+
+        it('returns the summary of the latest day', async () => {
+            const { tools } = setup();
+            const out = await call(tools, 'siteMonitorDaySummary', { date: 'latest' });
+            expect(out).toMatchObject({ date: '2026-11-30', oldDate: '2026-11-28' });
+        });
+
+        it('returns report_not_found with the date', async () => {
+            const { query, tools } = setup();
+            query.run = null;
+            const out = await call(tools, 'siteMonitorDaySummary', { date: '2026-11-29' });
+            expect(out).toEqual({ status: 'report_not_found', date: '2026-11-29' });
+        });
+    });
+
+    describe('search_changes', () => {
+        it('returns items, nextCursor, aggregates limited to 20 sections and reportDays', async () => {
+            const { query, tools } = setup();
+            const out = await call(tools, 'siteMonitorSearchChanges', {
+                from: '2026-11-01',
+                to: '2026-11-30',
+                q: 'цен',
+            });
+            expect(out.items).toHaveLength(1);
+            expect(out.nextCursor).toBeNull();
+            expect(out.aggregates.bySection).toHaveLength(20);
+            expect(out.aggregates.bySectionTotal).toBe(25);
+            expect(out.reportDays).toEqual(['2026-11-30', '2026-11-27']);
+            const runs = query.calls.find((c) => c.method === 'listRuns');
+            expect(runs?.args[0]).toEqual({ limit: 100, before: '2026-12-01' });
+        });
+
+        it('has no report days when no report exists in the period', async () => {
+            const { query, tools } = setup();
+            query.runs = [];
+            const out = await call(tools, 'siteMonitorSearchChanges', {
+                from: '2026-11-01',
+                to: '2026-11-30',
+            });
+            expect(out.reportDays).toEqual([]);
+        });
+
+        it('maps a too long period to invalid_input', async () => {
+            const { tools } = setup();
+            const out = await call(tools, 'siteMonitorSearchChanges', {
+                from: '2026-01-01',
+                to: '2026-11-30',
+            });
+            expect(out.status).toBe('invalid_input');
+            expect(out.message).toContain('92');
+        });
+
+        it('maps an unknown tag and a bad cursor to invalid_input', async () => {
+            const { tools } = setup();
+            const tag = await call(tools, 'siteMonitorSearchChanges', {
+                from: '2026-11-01',
+                to: '2026-11-02',
+                tags: ['нет такой'],
+            });
+            expect(tag.status).toBe('invalid_input');
+            const cursor = await call(tools, 'siteMonitorSearchChanges', {
+                from: '2026-11-01',
+                to: '2026-11-02',
+                cursor: '!!!',
+            });
+            expect(cursor.status).toBe('invalid_input');
+        });
+    });
+
+    describe('get_card', () => {
+        it('returns a presented card with a link and no shots', async () => {
+            const { tools } = setup();
+            const out = await call(tools, 'siteMonitorGetCard', {
+                date: '2026-11-30',
+                cardId: 'card-1',
+            });
+            expect(out.title).toBe('Карточка');
+            expect(out.link).toBe('https://portal.test/site-monitor/2026-11-30?card=card-1');
+            expect(JSON.stringify(out)).not.toContain('shots');
+            expect(JSON.stringify(out)).not.toContain('/site-monitor/shots/');
+        });
+
+        it('returns card_not_found', async () => {
+            const { query, tools } = setup();
+            query.detail = null;
+            const out = await call(tools, 'siteMonitorGetCard', {
+                date: '2026-11-30',
+                cardId: 'x',
+            });
+            expect(out).toEqual({ status: 'card_not_found' });
+        });
+
+        it('returns the card without SITE_MONITOR_SHOT_URL_SECRET (empty secret signer)', async () => {
+            const signer = new JwtShotUrlSigner({ secret: '', clock: new Clk() });
+            const { tools } = setup({ signer });
+            const out = await call(tools, 'siteMonitorGetCard', {
+                date: '2026-11-30',
+                cardId: 'card-1',
+            });
+            expect(out.title).toBe('Карточка');
+        });
+
+        it('fits a big answer into the limit with a truncation hint', async () => {
+            const { tools } = setup({ max: 1500 });
+            const raw = await (
+                tools.siteMonitorPages as { invoke(i: unknown): Promise<string> }
+            ).invoke({ date: '2026-11-30', kind: 'added', limit: 40 });
+            expect(raw.length).toBeLessThanOrEqual(1500);
+            const out = JSON.parse(raw);
+            expect(out.truncated).toBe(true);
+            expect(out.hint).toContain('сузьте период, раздел или текст');
+        });
+    });
+
+    describe('pages', () => {
+        it('returns added pages up to limit with the total', async () => {
+            const { tools } = setup();
+            const out = await call(tools, 'siteMonitorPages', {
+                date: '2026-11-30',
+                kind: 'added',
+                limit: 5,
+            });
+            expect(out.items).toHaveLength(5);
+            expect(out.total).toBe(40);
+            expect(out.sections).toEqual([{ section: '/p', count: 40 }]);
+            expect(out.link).toBe('https://portal.test/site-monitor/2026-11-30?tab=added');
+        });
+
+        it('defaults to 30 items', async () => {
+            const { tools } = setup();
+            const out = await call(tools, 'siteMonitorPages', {
+                date: '2026-11-30',
+                kind: 'added',
+            });
+            expect(out.items).toHaveLength(30);
+        });
+
+        it('returns removed pages with reasons and passes the reason filter', async () => {
+            const { query, tools } = setup();
+            const out = await call(tools, 'siteMonitorPages', {
+                date: '2026-11-30',
+                kind: 'removed',
+                reason: 'http_404',
+            });
+            expect(out.reasons).toEqual([{ reason: 'http_404', count: 1 }]);
+            expect(out.total).toBe(1);
+            expect(query.calls.find((c) => c.method === 'listRemovedPages')?.args[0]).toEqual({
+                reason: 'http_404',
+            });
+        });
+
+        it('rejects reason with kind=added', async () => {
+            const { tools } = setup();
+            const out = await call(tools, 'siteMonitorPages', {
+                date: '2026-11-30',
+                kind: 'added',
+                reason: 'http_404',
+            });
+            expect(out.status).toBe('invalid_input');
+        });
+    });
+
+    describe('page_history', () => {
+        it.each(['https://synergy.ru/media', 'synergy.ru/media', '/media'])(
+            'accepts %s',
+            async (page) => {
+                const { query, tools } = setup();
+                query.history = [{ date: '2026-11-27', event: 'added' }];
+                const out = await call(tools, 'siteMonitorPageHistory', {
+                    page,
+                    from: '2026-11-01',
+                    to: '2026-11-30',
+                });
+                expect(out.items).toHaveLength(1);
+                expect(out.items[0].link).toBe(
+                    'https://portal.test/site-monitor/2026-11-27?tab=added',
+                );
+                expect(query.calls.find((c) => c.method === 'pageHistory')?.args[0]).toMatchObject({
+                    path: '/media',
+                });
+            },
+        );
+
+        it('rejects a foreign domain with invalid_input', async () => {
+            const { query, tools } = setup();
+            const out = await call(tools, 'siteMonitorPageHistory', {
+                page: 'https://example.com/media',
+                from: '2026-11-01',
+                to: '2026-11-30',
+            });
+            expect(out.status).toBe('invalid_input');
+            expect(query.calls.find((c) => c.method === 'pageHistory')).toBeUndefined();
+        });
+    });
+
+    describe('reliability', () => {
+        it('returns the reliability of the day with a link', async () => {
+            const { tools } = setup();
+            const out = await call(tools, 'siteMonitorReliability', { date: '2026-11-30' });
+            expect(out.ignoredByRules).toBe(0);
+            expect(out.link).toBe('https://portal.test/site-monitor/2026-11-30?tab=reliability');
+        });
+    });
+
+    it('rethrows unknown errors', async () => {
+        const { query, tools } = setup();
+        query.listRuns = () => Promise.reject(new Error('db down'));
+        await expect(call(tools, 'siteMonitorListDays', {})).rejects.toThrow('db down');
+    });
+});

@@ -10,4 +10,5 @@ export abstract class SiteMonitorSettings {
     abstract readonly defaultRunsLimit: number;
     abstract readonly maxPeriodDays: number;
     abstract readonly purgeCron: string;
+    abstract readonly agentResponseMaxChars: number;
 }

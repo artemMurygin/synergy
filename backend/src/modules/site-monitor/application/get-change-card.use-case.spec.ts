@@ -197,3 +197,24 @@ describe('GetChangeCardUseCase', () => {
         expect(result.pages).toEqual([{ url: 'https://x/a', title: 'A' }]);
     });
 });
+
+describe('GetChangeCardUseCase without shot links', () => {
+    it('does not sign anything and returns null shots when signShots is false', async () => {
+        const { query, signer, useCase } = setup();
+        query.detail = card([
+            block({
+                key: 'b:1',
+                kind: 'changed',
+                shots: { old: { status: 'available' }, new: { status: 'available' } },
+            }),
+        ]);
+        const result = await useCase.execute({
+            userId: 'u',
+            date: 'latest',
+            cardId: 'card-key',
+            signShots: false,
+        });
+        expect(signer.signed).toEqual([]);
+        expect(result.blocks[0].shots).toEqual({ old: null, new: null });
+    });
+});

@@ -40,7 +40,16 @@ export class GetChangeCardUseCase {
         private readonly settings: SiteMonitorSettings,
     ) {}
 
-    async execute(command: { userId: string; date: string; cardId: string }): Promise<ChangeCard> {
+    /**
+     * `signShots: false` — карточка без подписанных ссылок на снимки (все `shots` = `null`):
+     * агенту ссылки не нужны, а без `SITE_MONITOR_SHOT_URL_SECRET` вне production подпись падает.
+     */
+    async execute(command: {
+        userId: string;
+        date: string;
+        cardId: string;
+        signShots?: boolean;
+    }): Promise<ChangeCard> {
         await loadReadableActor(this.access, command.userId);
         const run = await requirePublishedRun(this.query, command.date);
         const card = await this.query.getCard(run.runId, command.cardId);
@@ -50,6 +59,7 @@ export class GetChangeCardUseCase {
             this.clock.now().getTime() + this.settings.shotLinkTtlSec * 1000,
         );
         const { rowId, blocks, ...rest } = card;
+        const signShots = command.signShots !== false;
         return {
             ...rest,
             blocks: blocks.map((block) => ({
@@ -64,8 +74,12 @@ export class GetChangeCardUseCase {
                 links: block.links,
                 images: block.images,
                 shots: {
-                    old: this.link(rowId, block.key, 'old', block.shots.old, expiresAt),
-                    new: this.link(rowId, block.key, 'new', block.shots.new, expiresAt),
+                    old: signShots
+                        ? this.link(rowId, block.key, 'old', block.shots.old, expiresAt)
+                        : null,
+                    new: signShots
+                        ? this.link(rowId, block.key, 'new', block.shots.new, expiresAt)
+                        : null,
                 },
             })),
         };

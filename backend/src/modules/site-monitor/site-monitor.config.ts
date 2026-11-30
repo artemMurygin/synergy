@@ -18,6 +18,7 @@ export const SITE_MONITOR_CONFIG = defineModuleConfig({
         defaultRunsLimit: 30,
         maxPeriodDays: 92,
         purgeCron: '30 3 * * *',
+        agentResponseMaxChars: 12000,
     },
     development: {},
     production: {},
