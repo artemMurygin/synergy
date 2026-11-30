@@ -21,6 +21,8 @@ export interface TreeSelectProps {
   resetLabel?: string
   emptyLabel?: string
   className?: string
+  /** the popover takes part in the flow (inside a scrolling sheet) instead of floating over it */
+  inline?: boolean
 }
 
 interface Row {
@@ -87,7 +89,8 @@ export function TreeSelect({
   ariaLabel,
   resetLabel = 'Сбросить',
   emptyLabel = 'Ничего не найдено',
-  className
+  className,
+  inline = false
 }: TreeSelectProps) {
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
@@ -222,7 +225,11 @@ export function TreeSelect({
           role="dialog"
           aria-label={ariaLabel ?? allLabel}
           onKeyDown={onKeyDown}
-          className="absolute left-0 z-30 mt-1.5 flex w-[min(400px,calc(100vw-32px))] flex-col overflow-hidden rounded-md border border-border bg-surface shadow-[0_8px_24px_#0000001f]"
+          className={cn(
+            'z-30 mt-1.5 flex flex-col',
+            inline ? 'relative w-full' : 'absolute left-0 w-[min(400px,calc(100vw-32px))]',
+            'overflow-hidden rounded-md border border-border bg-surface shadow-[0_8px_24px_#0000001f]'
+          )}
         >
           <div className="px-2.5 pt-2.5 pb-1.5">
             <div className="flex h-9 items-center gap-2 rounded-pill bg-surface-alt px-3">

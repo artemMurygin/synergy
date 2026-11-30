@@ -77,9 +77,9 @@ export function ChangeCardDetails({ date, cardId }: ChangeCardDetailsProps) {
           <Title>{SECTION_TITLES.outside}</Title>
           <dl className="flex flex-col gap-1 text-sm text-ink-80">
             {outside.map(([key, value]) => (
-              <div key={key} className="flex gap-2">
-                <dt className="font-semibold">{key}:</dt>
-                <dd>
+              <div key={key} className="flex min-w-0 gap-2">
+                <dt className="shrink-0 font-semibold">{key}:</dt>
+                <dd className="min-w-0 break-all">
                   <span>{outsideText(value)}</span>
                 </dd>
               </div>

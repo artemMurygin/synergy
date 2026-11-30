@@ -134,3 +134,13 @@ describe('TreeSelect', () => {
     expect(screen.getByRole('treeitem', { name: /Блог/ }).getAttribute('aria-selected')).toBe('true')
   })
 })
+
+describe('TreeSelect inline', () => {
+  it('draws the popover in the flow, not absolute, so a scrolling sheet does not clip it', async () => {
+    render(<TreeSelect nodes={nodes} value={null} onChange={() => {}} searchPlaceholder="s" allLabel="Все разделы" ariaLabel="Раздел сайта" inline />)
+    await userEvent.click(screen.getByRole('button', { name: /Раздел сайта/ }))
+    const popover = screen.getByRole('dialog')
+    expect(popover.className).toContain('relative')
+    expect(popover.className).not.toContain('absolute')
+  })
+})

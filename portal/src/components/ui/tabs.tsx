@@ -27,7 +27,13 @@ export function Tabs<T extends string = string>({ items, value, onChange, ariaLa
   useEffect(() => {
     if (!pills) return
     const index = items.findIndex((item) => item.value === value)
-    refs.current[index]?.scrollIntoView?.({ inline: 'center', block: 'nearest' })
+    // only the strip itself scrolls: scrollIntoView would also move the window and break the restored list position
+    const tab = refs.current[index]
+    const strip = tab?.parentElement
+    if (!tab || !strip) return
+    const tabBox = tab.getBoundingClientRect()
+    const stripBox = strip.getBoundingClientRect()
+    strip.scrollLeft += tabBox.left - stripBox.left - (strip.clientWidth - tabBox.width) / 2
   }, [pills, value])
 
   const move = (index: number) => {

@@ -250,7 +250,7 @@ function PageFiltersSheet({ sections, section, reason, onApply, onClose }: Pick<
             </>
           )}
           <h3 className={headingClass}>{MOBILE_SECTION_HEADING}</h3>
-          <SectionFilter sections={sections} value={draft.section} onChange={(next) => setDraft((d) => ({ ...d, section: next }))} />
+          <SectionFilter inline sections={sections} value={draft.section} onChange={(next) => setDraft((d) => ({ ...d, section: next }))} />
         </>
       }
       footer={<ApplyButton label={MOBILE_APPLY_LABEL} onClick={() => onApply(draft)} />}

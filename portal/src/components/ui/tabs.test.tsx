@@ -87,13 +87,15 @@ describe('Tabs', () => {
       expect(screen.getByRole('tab', { name: 'Удалённые 0' })).toBeTruthy()
     })
 
-    it('scrolls the active tab into view, again when it changes', () => {
+    it('scrolls only the strip (scrollLeft), never the window via scrollIntoView', () => {
       const { rerender, onChange } = setupPills('added')
-      expect(scroll).toHaveBeenCalledTimes(1)
-      expect(scroll.mock.contexts[0]).toBe(screen.getByRole('tab', { name: /Новые/ }))
+      const strip = screen.getByRole('tablist')
+      Object.defineProperty(strip, 'clientWidth', { configurable: true, value: 100 })
+      screen.getByRole('tab', { name: /Надёжность/ }).getBoundingClientRect = () => ({ left: 300, width: 40 }) as DOMRect
+      strip.getBoundingClientRect = () => ({ left: 0, width: 100 }) as DOMRect
       rerender(<Tabs items={items} value="reliability" onChange={onChange} ariaLabel="Разделы отчёта" variant="pills" />)
-      expect(scroll).toHaveBeenCalledTimes(2)
-      expect(scroll.mock.contexts[1]).toBe(screen.getByRole('tab', { name: /Надёжность/ }))
+      expect(strip.scrollLeft).toBe(270)
+      expect(scroll).not.toHaveBeenCalled()
     })
 
     it('marks the active pill dark and keeps the warning tone', () => {
