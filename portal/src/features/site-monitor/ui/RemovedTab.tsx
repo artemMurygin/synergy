@@ -15,6 +15,7 @@ import {
 } from '../model/site-monitor.labels'
 import { pagesRemovedQuery } from '../model/site-monitor.queries'
 import { useReportParams } from '../model/use-report-params'
+import { ConnectionBanner } from './ConnectionBanner'
 import { PageFilters } from './PageFilters'
 import { PageGroupList } from './PageGroupList'
 import { ReportState } from './ReportState'
@@ -22,7 +23,7 @@ import { ReportState } from './ReportState'
 const isHttpReason = (reason: string): boolean => reason.startsWith('http_')
 
 /** The "Удалённые" tab (frame slwQt): grouped like the new ones, with the reason as text and a reason filter. */
-export function RemovedTab({ date }: { date: string }) {
+export function RemovedTab({ date, reportOffline }: { date: string; reportOffline: boolean }) {
   const { params, setParams, resetFilters } = useReportParams()
   const filters = useMemo(() => ({ section: params.section, q: params.q, reason: params.reason }), [params.section, params.q, params.reason])
   const query = useQuery(pagesRemovedQuery(date, filters))
@@ -45,6 +46,7 @@ export function RemovedTab({ date }: { date: string }) {
 
   return (
     <div className="flex flex-col gap-5">
+      {query.isError && !reportOffline && <ConnectionBanner loadedAt={new Date(query.dataUpdatedAt)} onRetry={() => void query.refetch()} />}
       <p className="text-sm leading-normal text-ink-60">{REMOVED_CAPTION}</p>
       <PageFilters sections={sections} section={params.section} q={params.q} onChange={setParams}>
         {reasons.length > 0 && (

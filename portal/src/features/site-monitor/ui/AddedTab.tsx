@@ -3,12 +3,13 @@ import { useMemo } from 'react'
 import { ADDED_CAPTION, ADDED_EMPTY_TITLE, filterSearchLabel, filterSectionLabel } from '../model/site-monitor.labels'
 import { pagesAddedQuery } from '../model/site-monitor.queries'
 import { useReportParams } from '../model/use-report-params'
+import { ConnectionBanner } from './ConnectionBanner'
 import { PageFilters } from './PageFilters'
 import { PageGroupList } from './PageGroupList'
 import { ReportState } from './ReportState'
 
 /** The "Новые" tab (frames Jtmo0, CxM0D): pages that were not in the previous snapshot, grouped by section. */
-export function AddedTab({ date }: { date: string }) {
+export function AddedTab({ date, reportOffline }: { date: string; reportOffline: boolean }) {
   const { params, setParams, resetFilters } = useReportParams()
   const filters = useMemo(() => ({ section: params.section, q: params.q }), [params.section, params.q])
   const query = useQuery(pagesAddedQuery(date, filters))
@@ -22,6 +23,7 @@ export function AddedTab({ date }: { date: string }) {
 
   return (
     <div className="flex flex-col gap-5">
+      {query.isError && !reportOffline && <ConnectionBanner loadedAt={new Date(query.dataUpdatedAt)} onRetry={() => void query.refetch()} />}
       <p className="text-sm leading-normal text-ink-60">{ADDED_CAPTION}</p>
       <PageFilters sections={sections} section={params.section} q={params.q} onChange={setParams} />
       {items.length === 0 ? (

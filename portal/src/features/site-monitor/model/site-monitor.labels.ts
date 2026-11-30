@@ -194,3 +194,8 @@ export const STAT_LABELS = {
 export const descriptionsNote = (model: number, total: number, template: number): string =>
   `${formatNumber(model)} из ${formatNumber(total)}, ${formatNumber(template)} по шаблону`
 export const DESCRIPTION_LEGEND = { model: 'модель', template: 'шаблон', none: 'не сформировано' } as const
+
+export const REPORT_NOT_FOUND_NO_DATE_TITLE = 'Отчёт не найден'
+export const reportNotReadyTitle = (day: string): string => `Отчёт за ${day} ещё не сформирован`
+export const REPORT_NOT_READY_HINT = 'Прогон этого дня ещё идёт или остановился до шага «Отчёт». Сравнение появится, когда шаг выполнится.'
+export const REPORT_BAD_DATE_HINT = 'В адресе указана неверная дата. Откройте последний отчёт или выберите день в календаре.'

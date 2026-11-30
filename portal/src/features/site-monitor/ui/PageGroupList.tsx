@@ -79,9 +79,9 @@ export function PageGroupList<T extends GroupPage>({ items, variant, limit = GRO
                 >
                   <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                     <span className={cn('truncate text-[15px] leading-[18px] font-semibold group-hover:underline', variant === 'added' ? 'text-info' : 'text-ink')}>
-                      {item.title ?? item.url}
+                      {item.title ?? pagePath(item.url)}
                     </span>
-                    <span className="truncate text-xs leading-[15px] text-ink-60">{pagePath(item.url)}</span>
+                    {item.title !== null && <span className="truncate text-xs leading-[15px] text-ink-60">{pagePath(item.url)}</span>}
                   </span>
                   <span className="shrink-0 text-ink-40"><ExternalLink /></span>
                 </a>

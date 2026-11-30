@@ -1,5 +1,5 @@
 import { QueryClient } from '@tanstack/react-query'
-import { cleanup, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import cardJson from '@/test/contract/site-monitor-card-responses.json'
 import { ApiError } from '@/lib/errors'
@@ -19,7 +19,8 @@ afterEach(() => {
 function renderDetails(card: ChangeCard | Error) {
   vi.mocked(api.getCard).mockImplementation(() => (card instanceof Error ? Promise.reject(card) : Promise.resolve(card)))
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  return render(<ChangeCardDetails date="2026-11-26" cardId="card-1" />, { wrapper: queryWrapper(client) })
+  const view = render(<ChangeCardDetails date="2026-11-26" cardId="card-1" />, { wrapper: queryWrapper(client) })
+  return { ...view, client }
 }
 
 describe('ChangeCardDetails', () => {
@@ -82,5 +83,23 @@ describe('ChangeCardDetails', () => {
   it('shows "Карточка не найдена" on 404', async () => {
     renderDetails(new ApiError('not_found', 'x', 404, 'SITE_MONITOR_CARD_NOT_FOUND'))
     await waitFor(() => expect(screen.getByText('Карточка не найдена')).toBeTruthy())
+  })
+
+  it('keeps the shown card when a background refresh fails', async () => {
+    const { client } = renderDetails(changeCardFixture())
+    await screen.findByRole('link', { name: /Стоимость/ })
+    vi.mocked(api.getCard).mockRejectedValue(new ApiError('not_found', 'нет связи', 404, null))
+    await act(async () => {
+      await client.invalidateQueries()
+    })
+    await act(() => new Promise((resolve) => setTimeout(resolve, 20)))
+    expect(api.getCard).toHaveBeenCalledTimes(2)
+    expect(screen.getByRole('link', { name: /Стоимость/ })).toBeTruthy()
+    expect(screen.queryByText('Не удалось загрузить карточку')).toBeNull()
+  })
+
+  it('shows "Не удалось загрузить карточку" when there is no data', async () => {
+    renderDetails(new ApiError('forbidden', 'нет', 403, null))
+    await waitFor(() => expect(screen.getByText('Не удалось загрузить карточку')).toBeTruthy())
   })
 })

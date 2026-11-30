@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { ReactNode } from 'react'
 import { MemoryRouter, useLocation } from 'react-router'
@@ -31,7 +31,7 @@ function Loc() {
   return <output data-testid="loc">{l.pathname + l.search}</output>
 }
 
-function mount(entry = '/site-monitor/2026-11-26') {
+function mount(entry = '/site-monitor/2026-11-26', reportOffline = false) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   const wrapper = ({ children }: { children: ReactNode }) => (
     <QueryClientProvider client={client}>
@@ -41,7 +41,8 @@ function mount(entry = '/site-monitor/2026-11-26') {
       </MemoryRouter>
     </QueryClientProvider>
   )
-  return render(<ChangedTab date="2026-11-26" overview={overview} slots={slots} />, { wrapper })
+  const view = render(<ChangedTab date="2026-11-26" overview={overview} slots={slots} reportOffline={reportOffline} />, { wrapper })
+  return { ...view, client }
 }
 
 beforeEach(() => vi.resetAllMocks())
@@ -184,9 +185,55 @@ describe('ChangedTab: error and filters', () => {
     mount('/site-monitor/2026-11-26?tags=a&section=/school&q=стоимость')
     const state = await screen.findByTestId('state')
     expect(state.getAttribute('data-kind')).toBe('filtered')
-    const filters = state.getAttribute('data-filters') ?? ''
-    expect(filters).toContain('a')
-    expect(filters).toContain('/school')
-    expect(filters).toContain('стоимость')
+    expect((state.getAttribute('data-filters') ?? '').split('|')).toEqual(['Метка: a', 'Раздел: /school', 'Поиск: «стоимость»'])
+  })
+})
+
+describe('ChangedTab: connection lost with cards on screen', () => {
+  const lost = () => new ApiError('not_found', 'нет связи', 404, null)
+
+  it('a failed next portion shows the banner above the cards; retry loads that portion', async () => {
+    vi.mocked(api.getCards).mockResolvedValueOnce(cardsPageFixture({ items: items(1, 50), total: 120, totalAll: 120, page: 1 }))
+    mount()
+    await screen.findByText('Карточка 1')
+    vi.mocked(api.getCards).mockRejectedValueOnce(lost())
+    await userEvent.click(screen.getByRole('button', { name: 'Показать ещё 50 карточек' }))
+    expect(await screen.findByRole('alert')).toBeTruthy()
+    expect(screen.getByText('Карточка 1')).toBeTruthy()
+    expect(screen.getByRole('button', { name: /Показать ещё/ })).toBeTruthy()
+    expect(screen.queryByTestId('state')).toBeNull()
+    vi.mocked(api.getCards).mockResolvedValueOnce(cardsPageFixture({ items: items(51, 50), total: 120, totalAll: 120, page: 2 }))
+    await userEvent.click(screen.getByRole('button', { name: 'Повторить' }))
+    expect(await screen.findByText('Карточка 51')).toBeTruthy()
+    await waitFor(() => expect(screen.queryByRole('alert')).toBeNull())
+    expect(api.getCards).toHaveBeenLastCalledWith('2026-11-26', expect.objectContaining({ page: 2 }))
+  })
+
+  it('a failed background refresh shows the banner; retry refetches', async () => {
+    vi.mocked(api.getCards).mockResolvedValue(cardsPageFixture({ items: items(1, 2), total: 2, totalAll: 2 }))
+    const { client } = mount()
+    await screen.findByText('Карточка 1')
+    vi.mocked(api.getCards).mockRejectedValueOnce(lost())
+    await act(async () => {
+      await client.invalidateQueries()
+    })
+    expect(await screen.findByRole('alert')).toBeTruthy()
+    expect(screen.getByText('Карточка 2')).toBeTruthy()
+    await userEvent.click(screen.getByRole('button', { name: 'Повторить' }))
+    await waitFor(() => expect(screen.queryByRole('alert')).toBeNull())
+    expect(screen.getByText('Карточка 1')).toBeTruthy()
+  })
+
+  it('reportOffline hides the tab banner', async () => {
+    vi.mocked(api.getCards).mockResolvedValue(cardsPageFixture({ items: items(1, 2), total: 2, totalAll: 2 }))
+    const { client } = mount('/site-monitor/2026-11-26', true)
+    await screen.findByText('Карточка 1')
+    vi.mocked(api.getCards).mockRejectedValueOnce(lost())
+    await act(async () => {
+      await client.invalidateQueries()
+    })
+    await act(() => new Promise((resolve) => setTimeout(resolve, 20)))
+    expect(screen.getByText('Карточка 2')).toBeTruthy()
+    expect(screen.queryByRole('alert')).toBeNull()
   })
 })

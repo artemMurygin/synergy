@@ -6,6 +6,7 @@ import { FILTER_SUBSTANTIVE_LABEL, filterSearchLabel, filterSectionLabel, filter
 import type { ReportOverview } from '../model/site-monitor.schema'
 import { useReportParams } from '../model/use-report-params'
 import { ChangeCardItem } from './ChangeCardItem'
+import { ConnectionBanner } from './ConnectionBanner'
 import { ChangeFilters, hasActiveFilters, type ChangeFiltersPatch } from './ChangeFilters'
 
 export interface ChangedTabStateProps {
@@ -19,6 +20,8 @@ export interface ChangedTabStateProps {
 interface ChangedTabProps {
   date: string
   overview: ReportOverview
+  /** the report request itself lost the connection: SiteMonitorReport already shows the banner */
+  reportOffline: boolean
   slots: {
     /** the expanded part of a card (ChangeCardDetails) */
     details: (cardId: string) => ReactNode
@@ -28,7 +31,7 @@ interface ChangedTabProps {
 }
 
 /** The "Изменённые" tab: filters, portions of 50 cards, the open card kept in the address. */
-export function ChangedTab({ date, overview, slots }: ChangedTabProps) {
+export function ChangedTab({ date, overview, reportOffline, slots }: ChangedTabProps) {
   const { params, setParams, resetFilters } = useReportParams()
   const filters = useMemo(
     () => ({ tags: params.tags, substantive: params.substantive, section: params.section ?? undefined, q: params.q }),
@@ -72,6 +75,12 @@ export function ChangedTab({ date, overview, slots }: ChangedTabProps) {
         slots.state({ kind: filtered ? 'filtered' : 'empty', date, filters: active, onReset: resetFilters })
       ) : (
         <>
+          {query.isError && !reportOffline && (
+            <ConnectionBanner
+              loadedAt={new Date(query.dataUpdatedAt)}
+              onRetry={() => void (query.isFetchNextPageError ? query.fetchNextPage() : query.refetch())}
+            />
+          )}
           <div className="flex flex-col gap-3">
             {cards.map((item) => {
               const expanded = params.card === item.id

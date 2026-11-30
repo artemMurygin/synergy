@@ -111,6 +111,7 @@ export function SiteMonitorReport({ date }: SiteMonitorReportProps) {
         <ChangedTab
           date={date}
           overview={overview}
+          reportOffline={report.isError}
           slots={{
             details: (cardId) => <ChangeCardDetails date={date} cardId={cardId} />,
             state: ({ kind, date: day, filters, onReset, onRetry }) => (
@@ -119,9 +120,9 @@ export function SiteMonitorReport({ date }: SiteMonitorReportProps) {
           }}
         />
       )}
-      {params.tab === 'added' && <AddedTab date={date} />}
-      {params.tab === 'removed' && <RemovedTab date={date} />}
-      {params.tab === 'reliability' && <ReliabilityTab date={date} />}
+      {params.tab === 'added' && <AddedTab date={date} reportOffline={report.isError} />}
+      {params.tab === 'removed' && <RemovedTab date={date} reportOffline={report.isError} />}
+      {params.tab === 'reliability' && <ReliabilityTab date={date} reportOffline={report.isError} />}
     </div>
   )
 }

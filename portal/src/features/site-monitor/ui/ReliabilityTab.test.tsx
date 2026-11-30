@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, render, screen, within } from '@testing-library/react'
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { ReactNode } from 'react'
 import { MemoryRouter } from 'react-router'
@@ -11,14 +11,15 @@ import { ReliabilityTab } from './ReliabilityTab'
 
 vi.mock('../model/site-monitor.api')
 
-function mount() {
+function mount(reportOffline = false) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   const wrapper = ({ children }: { children: ReactNode }) => (
     <QueryClientProvider client={client}>
       <MemoryRouter>{children}</MemoryRouter>
     </QueryClientProvider>
   )
-  return render(<ReliabilityTab date="2026-11-26" />, { wrapper })
+  const view = render(<ReliabilityTab date="2026-11-26" reportOffline={reportOffline} />, { wrapper })
+  return { ...view, client }
 }
 
 const full = reliabilityFixture({
@@ -112,5 +113,43 @@ describe('ReliabilityTab', () => {
     expect(await screen.findByText('Не удалось загрузить отчёт')).toBeTruthy()
     await userEvent.click(screen.getByRole('button', { name: 'Повторить' }))
     expect(await screen.findByRole('group', { name: 'Сводка' })).toBeTruthy()
+  })
+})
+
+describe('ReliabilityTab: connection lost and untitled pages', () => {
+  it('error with data shows the banner above the content; retry refetches', async () => {
+    vi.mocked(api.getReliability).mockResolvedValue(full)
+    const { client } = mount()
+    await screen.findByRole('group', { name: 'Сводка' })
+    vi.mocked(api.getReliability).mockRejectedValueOnce(new ApiError('not_found', 'нет связи', 404, null))
+    await act(async () => {
+      await client.invalidateQueries()
+    })
+    expect(await screen.findByRole('alert')).toBeTruthy()
+    expect(screen.getByRole('group', { name: 'Сводка' })).toBeTruthy()
+    await userEvent.click(screen.getByRole('button', { name: 'Повторить' }))
+    await waitFor(() => expect(screen.queryByRole('alert')).toBeNull())
+  })
+
+  it('reportOffline hides the tab banner', async () => {
+    vi.mocked(api.getReliability).mockResolvedValue(full)
+    const { client } = mount(true)
+    await screen.findByRole('group', { name: 'Сводка' })
+    vi.mocked(api.getReliability).mockRejectedValueOnce(new ApiError('not_found', 'нет связи', 404, null))
+    await act(async () => {
+      await client.invalidateQueries()
+    })
+    await act(() => new Promise((resolve) => setTimeout(resolve, 20)))
+    expect(screen.getByRole('group', { name: 'Сводка' })).toBeTruthy()
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+
+  it('a page without a title shows the path once', async () => {
+    vi.mocked(api.getReliability).mockResolvedValue(
+      reliabilityFixture({ notDownloaded: [{ url: 'https://synergy.ru/zz/q', title: null, result: 'unreachable', httpStatus: null }] })
+    )
+    mount()
+    await screen.findByRole('group', { name: 'Сводка' })
+    expect(screen.getAllByText('/zz/q')).toHaveLength(1)
   })
 })

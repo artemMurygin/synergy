@@ -1,7 +1,13 @@
 import type { ReactNode } from 'react'
 import { Link } from 'react-router'
 import { Button } from '@/components/ui/button'
-import { formatReportDate } from '../model/site-monitor.labels'
+import {
+  REPORT_BAD_DATE_HINT,
+  REPORT_NOT_FOUND_NO_DATE_TITLE,
+  REPORT_NOT_READY_HINT,
+  formatReportDate,
+  reportNotReadyTitle
+} from '../model/site-monitor.labels'
 import { AlertTriangle, FileClock, FilterX, Inbox } from './icons'
 
 export type ReportStateKind = 'loading' | 'not-found' | 'no-runs' | 'error' | 'empty' | 'filtered'
@@ -45,11 +51,9 @@ export function ReportState({ kind, date, latestDate, title, filters, onRetry, o
       )
     case 'not-found':
       return (
-        <Panel icon={<FileClock />} tone="bg-info-soft text-info" title={date ? `Отчёт за ${day} ещё не сформирован` : 'Отчёт не найден'}>
+        <Panel icon={<FileClock />} tone="bg-info-soft text-info" title={date ? reportNotReadyTitle(day) : REPORT_NOT_FOUND_NO_DATE_TITLE}>
           <p className={text}>
-            {date
-              ? 'Прогон этого дня ещё идёт или остановился до шага «Отчёт». Сравнение появится, когда шаг выполнится.'
-              : 'В адресе указана неверная дата. Откройте последний отчёт или выберите день в календаре.'}
+            {date ? REPORT_NOT_READY_HINT : REPORT_BAD_DATE_HINT}
           </p>
           <Button asChild className="mt-2 h-11">
             <Link to={latestDate ? `/site-monitor/${latestDate}` : '/site-monitor'}>К последнему отчёту</Link>

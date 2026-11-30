@@ -11,10 +11,10 @@ import { SITE_MONITOR_KEY } from '../model/site-monitor.queries'
 import { SITE_MONITOR_PERMISSION, SiteMonitorReport } from '../index'
 
 vi.mock('../model/site-monitor.api')
-vi.mock('./ChangedTab', () => ({ ChangedTab: () => <p>tab-changed</p> }))
-vi.mock('./AddedTab', () => ({ AddedTab: () => <p>tab-added</p> }))
-vi.mock('./RemovedTab', () => ({ RemovedTab: () => <p>tab-removed</p> }))
-vi.mock('./ReliabilityTab', () => ({ ReliabilityTab: () => <p>tab-reliability</p> }))
+vi.mock('./ChangedTab', () => ({ ChangedTab: ({ reportOffline }: { reportOffline: boolean }) => <p data-offline={String(reportOffline)}>tab-changed</p> }))
+vi.mock('./AddedTab', () => ({ AddedTab: ({ reportOffline }: { reportOffline: boolean }) => <p data-offline={String(reportOffline)}>tab-added</p> }))
+vi.mock('./RemovedTab', () => ({ RemovedTab: ({ reportOffline }: { reportOffline: boolean }) => <p data-offline={String(reportOffline)}>tab-removed</p> }))
+vi.mock('./ReliabilityTab', () => ({ ReliabilityTab: ({ reportOffline }: { reportOffline: boolean }) => <p data-offline={String(reportOffline)}>tab-reliability</p> }))
 
 afterEach(cleanup)
 beforeEach(() => {
@@ -112,7 +112,14 @@ describe('SiteMonitorReport', () => {
       await client.invalidateQueries({ queryKey: [...SITE_MONITOR_KEY, 'report'] })
     })
     expect(await screen.findByRole('alert')).toBeTruthy()
-    expect(screen.getByText('tab-changed')).toBeTruthy()
+    expect(screen.getAllByRole('alert')).toHaveLength(1)
+    expect(screen.getByText('tab-changed').getAttribute('data-offline')).toBe('true')
+  })
+
+  it('the tab is told the report is online while it loads fine', async () => {
+    vi.mocked(api.getReport).mockResolvedValue(reportOverviewFixture())
+    setup('/site-monitor/2026-11-26')
+    expect((await screen.findByText('tab-changed')).getAttribute('data-offline')).toBe('false')
   })
 
   it('mounts the tab from the address', async () => {

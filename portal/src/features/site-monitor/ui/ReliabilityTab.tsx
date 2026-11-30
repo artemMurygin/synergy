@@ -21,6 +21,7 @@ import {
   sharedBody
 } from '../model/site-monitor.labels'
 import { reliabilityQuery } from '../model/site-monitor.queries'
+import { ConnectionBanner } from './ConnectionBanner'
 import { AlertTriangle, ExternalLink } from './icons'
 import { pagePath } from './PageGroupList'
 import { ReportState } from './ReportState'
@@ -57,7 +58,7 @@ function PageRow({ url, title, tone, children }: { url: string; title: string | 
       >
         <span className="flex min-w-0 flex-1 flex-col gap-0.5">
           <span className="truncate text-[15px] leading-[18px] font-semibold text-info group-hover:underline">{title ?? pagePath(url)}</span>
-          <span className="truncate text-xs leading-[15px] text-ink-60">{pagePath(url)}</span>
+          {title !== null && <span className="truncate text-xs leading-[15px] text-ink-60">{pagePath(url)}</span>}
         </span>
         <span className="shrink-0 text-ink-40"><ExternalLink /></span>
       </a>
@@ -76,7 +77,7 @@ function Pill({ tone, children }: { tone: string; children: ReactNode }) {
 }
 
 /** The "Надёжность" tab (frame aK5ho): what could distort the comparison. */
-export function ReliabilityTab({ date }: { date: string }) {
+export function ReliabilityTab({ date, reportOffline }: { date: string; reportOffline: boolean }) {
   const query = useQuery(reliabilityQuery(date))
 
   if (query.isError && !query.data) return <ReportState kind="error" onRetry={() => void query.refetch()} />
@@ -89,6 +90,7 @@ export function ReliabilityTab({ date }: { date: string }) {
 
   return (
     <div className="flex flex-col gap-5">
+      {query.isError && !reportOffline && <ConnectionBanner loadedAt={new Date(query.dataUpdatedAt)} onRetry={() => void query.refetch()} />}
       <p className="text-sm leading-normal text-ink-60">{RELIABILITY_CAPTION}</p>
       <div role="group" aria-label="Сводка" className="flex flex-col gap-3 sm:flex-row sm:flex-wrap [&>*]:min-w-0">
         <Stat id="notDownloaded" value={formatNumber(notDownloaded.length)} tone="text-brand-red" {...STAT_LABELS.notDownloaded} />
