@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import type { ReactNode } from 'react'
 import { cn } from '@/lib/utils'
 import { pagePath } from '../model/page-groups'
-import { BACK_LABEL, NO_SUMMARY_LABEL, mobileCardBarLabel, pagesLabel, summarySourceLabel } from '../model/site-monitor.labels'
+import { BACK_LABEL, NO_SUMMARY_LABEL, mobileCardBarLabel, pagesLabel } from '../model/site-monitor.labels'
 import { cardQuery } from '../model/site-monitor.queries'
 import type { CardListItem } from '../model/site-monitor.schema'
 import { ChevronLeft } from './icons'
@@ -57,9 +57,8 @@ export function MobileCard({ date, cardId, item, position, total, onBack, detail
             <a href={head.url} target="_blank" rel="noopener noreferrer" className="text-[11px] leading-[13px] break-all text-info hover:underline">
               {pagePath(head.url)}
             </a>
-            <div className="flex flex-col gap-1 rounded-md bg-surface p-3">
+            <div className="rounded-md bg-surface p-3">
               <p className={cn('text-[13px] leading-[19px]', noSummary ? 'text-ink-60 italic' : 'text-ink-80')}>{noSummary ? NO_SUMMARY_LABEL : head.summary}</p>
-              <span className="text-[11px] leading-[13px] text-ink-60">{summarySourceLabel(head.summarySource)}</span>
             </div>
           </>
         ) : null}

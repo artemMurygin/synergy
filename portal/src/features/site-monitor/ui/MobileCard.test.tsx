@@ -49,7 +49,7 @@ describe('MobileCard (Qimj8)', () => {
     expect(onBack).toHaveBeenCalledTimes(1)
   })
 
-  it('shows tag, pages count, title, address link by path, and the description with its source', () => {
+  it('shows tag, pages count, title, address link by path, and the description without its source', () => {
     mount()
     expect(screen.getByText('изменён текст')).toBeTruthy()
     expect(screen.getByText('8 страниц')).toBeTruthy()
@@ -58,7 +58,7 @@ describe('MobileCard (Qimj8)', () => {
     expect(link.getAttribute('href')).toBe('https://synergy.ru/abiturientam/logistika')
     expect(link.className).toContain('break-all')
     expect(screen.getByText('Цена выросла')).toBeTruthy()
-    expect(screen.getByText('описание: модель')).toBeTruthy()
+    expect(screen.queryByText(/^описание:/)).toBeNull()
     expect(screen.getByTestId('details')).toBeTruthy()
   })
 

@@ -80,7 +80,6 @@ export const changesLabel = (count: number): string => counted(count, ['изме
 export const pagesLabel = (count: number): string => counted(count, ['страница', 'страницы', 'страниц'])
 export const cardsLabel = (count: number): string => counted(count, ['карточка', 'карточки', 'карточек'])
 
-export const blocksLabel = (count: number): string => counted(count, ['блок', 'блока', 'блоков'])
 
 export const NO_SUMMARY_LABEL = 'Описание не сформировано'
 /** «8 стр.» on the phone card */
@@ -93,14 +92,9 @@ export const mobileCardBarLabel = (position: number | null, total: number): stri
 
 export const EXPAND_SHORT_LABEL = 'Что изменилось'
 
-export const COLLAPSE_LABEL = 'Свернуть'
+export const CARD_DIALOG_FALLBACK_TITLE = 'Что изменилось'
 
 export const expandLabel = (changes: number): string => `Что изменилось · ${changesLabel(changes)}`
-
-const SUMMARY_SOURCES: Record<string, string> = { model: 'модель', template: 'шаблон', none: 'нет' }
-export const summarySourceLabel = (source: string): string => `описание: ${SUMMARY_SOURCES[source] ?? source}`
-
-export const shotsCountLabel = (count: number): string => (count > 0 ? `снимок: ${blocksLabel(count)}` : 'снимков нет')
 
 /** «Показано 246 из 309 карточек» */
 export const shownCardsLabel = (shown: number, all: number): string =>

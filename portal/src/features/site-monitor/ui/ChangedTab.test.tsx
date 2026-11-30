@@ -6,7 +6,7 @@ import { MemoryRouter, useLocation } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiError } from '@/lib/errors'
 import * as api from '../model/site-monitor.api'
-import { cardListItemFixture, cardsPageFixture, reportOverviewFixture } from '../model/site-monitor.fixtures'
+import { cardListItemFixture, cardsPageFixture, changeCardFixture, reportOverviewFixture } from '../model/site-monitor.fixtures'
 import { ChangeCardItem } from './ChangeCardItem'
 import { ChangedTab, type ChangedTabStateProps } from './ChangedTab'
 
@@ -92,22 +92,36 @@ describe('ChangedTab: list', () => {
 })
 
 describe('ChangedTab: open card', () => {
-  it('expanding writes card to the address and shows the details slot', async () => {
+  it('opening a card writes it to the address and shows the details in a popup', async () => {
     vi.mocked(api.getCards).mockResolvedValue(cardsPageFixture({ items: items(1, 2), total: 2, totalAll: 2 }))
     mount()
     await screen.findByText('Карточка 2')
     await userEvent.click(screen.getAllByRole('button', { name: /Что изменилось/ })[1]!)
     expect(loc()).toContain('card=c2')
-    expect(screen.getByTestId('details').textContent).toBe('детали c2')
+    const dialog = screen.getByRole('dialog', { name: 'Карточка 2' })
+    expect(within(dialog).getByTestId('details').textContent).toBe('детали c2')
+    expect(screen.getByRole('heading', { name: 'Карточка 1' })).toBeTruthy()
   })
 
-  it('opens the card named in the address and collapses it', async () => {
+  it('opens the card named in the address; the close button and Esc remove it from the address', async () => {
     vi.mocked(api.getCards).mockResolvedValue(cardsPageFixture({ items: items(1, 2), total: 2, totalAll: 2 }))
     mount('/site-monitor/2026-11-26?card=c1')
     expect(await screen.findByTestId('details')).toBeTruthy()
-    await userEvent.click(screen.getByRole('button', { name: 'Свернуть' }))
-    expect(screen.queryByTestId('details')).toBeNull()
+    await userEvent.click(screen.getByRole('button', { name: 'Закрыть' }))
+    expect(screen.queryByRole('dialog')).toBeNull()
     expect(loc()).not.toContain('card=')
+    await userEvent.click(screen.getAllByRole('button', { name: /Что изменилось/ })[0]!)
+    await userEvent.keyboard('{Escape}')
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(loc()).not.toContain('card=')
+  })
+
+  it('a direct link to a card outside the loaded list opens the popup with the card data', async () => {
+    vi.mocked(api.getCards).mockResolvedValue(cardsPageFixture({ items: items(1, 2), total: 2, totalAll: 2 }))
+    vi.mocked(api.getCard).mockResolvedValue(changeCardFixture({ id: 'c99', title: 'Дальняя карточка' }))
+    mount('/site-monitor/2026-11-26?card=c99')
+    expect(await screen.findByRole('dialog', { name: 'Дальняя карточка' })).toBeTruthy()
+    expect(screen.getByTestId('details').textContent).toBe('детали c99')
   })
 })
 
@@ -129,7 +143,7 @@ describe('ChangedTab: empty states', () => {
 })
 
 describe('ChangeCardItem', () => {
-  const base = { expanded: false, onToggle: () => undefined, slots: { details: <div data-testid="d" /> } }
+  const base = { onOpen: () => undefined }
 
   it('shows title, tag, pages count, first url, section, summary and flags', () => {
     render(
@@ -144,32 +158,21 @@ describe('ChangeCardItem', () => {
     expect(screen.getByText('https://synergy.ru/a/')).toBeTruthy()
     expect(screen.getByText('раздел /a')).toBeTruthy()
     expect(screen.getByText('Цена выросла')).toBeTruthy()
-    expect(screen.getByRole('button', { name: 'Что изменилось · 2 изменения' }).getAttribute('aria-expanded')).toBe('false')
-    expect(screen.getByText('описание: модель')).toBeTruthy()
-    expect(screen.getByText('снимок: 1 блок')).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Что изменилось · 2 изменения' }).getAttribute('aria-haspopup')).toBe('dialog')
+    expect(screen.queryByText(/^описание:/)).toBeNull()
+    expect(screen.queryByText(/^снимок:|^снимков нет/)).toBeNull()
   })
 
-  it('summarySource none shows the placeholder and "снимков нет"', () => {
+  it('summarySource none shows the placeholder', () => {
     render(<ChangeCardItem {...base} item={cardListItemFixture({ summary: '', summarySource: 'none', shotsCount: 0 })} />)
     expect(screen.getByText('Описание не сформировано')).toBeTruthy()
-    expect(screen.getByText('описание: нет')).toBeTruthy()
-    expect(screen.getByText('снимков нет')).toBeTruthy()
   })
 
-  it('template source flag', () => {
-    render(<ChangeCardItem {...base} item={cardListItemFixture({ summarySource: 'template' })} />)
-    expect(screen.getByText('описание: шаблон')).toBeTruthy()
-  })
-
-  it('details slot only when expanded; toggle calls onToggle', async () => {
-    const onToggle = vi.fn()
-    const { rerender } = render(<ChangeCardItem {...base} onToggle={onToggle} item={cardListItemFixture()} />)
-    expect(screen.queryByTestId('d')).toBeNull()
+  it('the button calls onOpen', async () => {
+    const onOpen = vi.fn()
+    render(<ChangeCardItem onOpen={onOpen} item={cardListItemFixture()} />)
     await userEvent.click(screen.getByRole('button', { name: /Что изменилось/ }))
-    expect(onToggle).toHaveBeenCalledTimes(1)
-    rerender(<ChangeCardItem {...base} expanded onToggle={onToggle} item={cardListItemFixture()} />)
-    expect(screen.getByTestId('d')).toBeTruthy()
-    expect(screen.getByRole('button', { name: 'Свернуть' }).getAttribute('aria-expanded')).toBe('true')
+    expect(onOpen).toHaveBeenCalledTimes(1)
   })
 })
 
@@ -322,10 +325,11 @@ describe('ChangedTab: full-screen card on a narrow screen', () => {
     expect(scrollTo).toHaveBeenLastCalledWith(0, 640)
   })
 
-  it('on a wide screen the card stays in the list and opening replaces the entry', async () => {
+  it('on a wide screen the card opens in a popup over the list', async () => {
     vi.mocked(api.getCards).mockResolvedValue(cardsPageFixture({ items: items(1, 2), total: 2, totalAll: 2 }))
     mount('/site-monitor/2026-11-26?card=c1')
     expect(await screen.findByText('Карточка 2')).toBeTruthy()
+    expect(screen.getByRole('dialog')).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'Назад' })).toBeNull()
   })
 })

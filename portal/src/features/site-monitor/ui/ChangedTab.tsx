@@ -7,6 +7,7 @@ import { FILTER_SUBSTANTIVE_LABEL, filterSearchLabel, filterSectionLabel, filter
 import type { ReportOverview } from '../model/site-monitor.schema'
 import { useIsNarrow } from '../model/use-is-narrow'
 import { useReportParams } from '../model/use-report-params'
+import { CardDialog } from './CardDialog'
 import { ChangeCardItem } from './ChangeCardItem'
 import { ConnectionBanner } from './ConnectionBanner'
 import { ChangeFilters, hasActiveFilters, type ChangeFiltersPatch } from './ChangeFilters'
@@ -27,7 +28,7 @@ interface ChangedTabProps {
   /** the report request itself lost the connection: SiteMonitorReport already shows the banner */
   reportOffline: boolean
   slots: {
-    /** the expanded part of a card (ChangeCardDetails) */
+    /** the contents of the open card (ChangeCardDetails) */
     details: (cardId: string) => ReactNode
     /** the empty list (ReportState) */
     state: (props: ChangedTabStateProps) => ReactNode
@@ -129,19 +130,13 @@ export function ChangedTab({ date, overview, reportOffline, slots }: ChangedTabP
               onRetry={() => void (query.isFetchNextPageError ? query.fetchNextPage() : query.refetch())}
             />
           )}
-          <div className="flex flex-col gap-3">
-            {cards.map((item) => {
-              const expanded = params.card === item.id
-              return (
-                <ChangeCardItem
-                  key={item.id}
-                  item={item}
-                  expanded={expanded}
-                  onToggle={() => (expanded ? setParams({ card: null }) : openCard(item.id))}
-                  slots={{ details: slots.details(item.id) }}
-                />
-              )
-            })}
+          {/* two columns when the content is wide enough */}
+          <div className="@container">
+            <div data-testid="cards-grid" className="grid grid-cols-1 gap-3 @4xl:grid-cols-2">
+              {cards.map((item) => (
+                <ChangeCardItem key={item.id} item={item} onOpen={() => openCard(item.id)} />
+              ))}
+            </div>
           </div>
           {query.hasNextPage && (
             <div className="flex justify-center py-1">
@@ -151,6 +146,16 @@ export function ChangedTab({ date, overview, reportOffline, slots }: ChangedTabP
             </div>
           )}
         </>
+      )}
+      {params.card !== null && (
+        <CardDialog
+          key={params.card}
+          date={date}
+          cardId={params.card}
+          item={cards.find((card) => card.id === params.card)}
+          onClose={closeCard}
+          details={slots.details(params.card)}
+        />
       )}
     </div>
   )

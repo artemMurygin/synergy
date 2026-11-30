@@ -11,22 +11,21 @@ afterEach(() => {
 
 const narrow = () => vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener: () => {}, removeEventListener: () => {} }))
 
-const mount = (overrides = {}, expanded = false) =>
+const mount = (overrides = {}) =>
   render(
     <ChangeCardItem
       item={cardListItemFixture({ pagesCount: 8, changesCount: 3, shotsCount: 2, ...overrides })}
-      expanded={expanded}
-      onToggle={() => {}}
-      slots={{ details: <div>детали</div> }}
+      onOpen={() => {}}
     />
   )
 
 describe('ChangeCardItem: desktop', () => {
-  it('shows the address, the section and the service line', () => {
+  it('shows the address and the section, without the description source and the shots count', () => {
     mount()
     expect(screen.getByText('https://synergy.ru/about/price/')).toBeTruthy()
     expect(screen.getByText('раздел /about/price')).toBeTruthy()
-    expect(screen.getByText('описание: модель')).toBeTruthy()
+    expect(screen.queryByText(/^описание:/)).toBeNull()
+    expect(screen.queryByText(/^снимок:|^снимков нет/)).toBeNull()
     expect(screen.getByText('8 страниц')).toBeTruthy()
   })
 })
@@ -48,28 +47,21 @@ describe('ChangeCardItem: narrow screen (oQ8fR)', () => {
     expect(screen.queryByText(/стр\./)).toBeNull()
   })
 
-  it('hides the address, the section and the service line in the list', () => {
+  it('hides the address and the section in the list', () => {
     narrow()
     mount()
     expect(screen.queryByText('https://synergy.ru/about/price/')).toBeNull()
     expect(screen.queryByText(/раздел/)).toBeNull()
-    expect(screen.queryByText('описание: модель')).toBeNull()
+    expect(screen.queryByText(/^описание:/)).toBeNull()
     expect(screen.queryByText(/снимк/)).toBeNull()
   })
 
-  it('clamps the title to two lines and toggles', async () => {
+  it('clamps the title to two lines and opens the card', async () => {
     narrow()
-    const onToggle = vi.fn()
-    render(<ChangeCardItem item={cardListItemFixture()} expanded={false} onToggle={onToggle} slots={{ details: null }} />)
+    const onOpen = vi.fn()
+    render(<ChangeCardItem item={cardListItemFixture()} onOpen={onOpen} />)
     expect(screen.getByRole('heading').className).toContain('line-clamp-2')
     await userEvent.click(screen.getByRole('button', { name: 'Что изменилось' }))
-    expect(onToggle).toHaveBeenCalled()
-  })
-
-  it('shows the details when expanded', () => {
-    narrow()
-    mount({}, true)
-    expect(screen.getByText('детали')).toBeTruthy()
-    expect(screen.getByRole('button', { name: 'Свернуть' }).getAttribute('aria-expanded')).toBe('true')
+    expect(onOpen).toHaveBeenCalled()
   })
 })
