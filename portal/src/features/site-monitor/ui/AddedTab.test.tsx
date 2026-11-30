@@ -143,4 +143,13 @@ describe('page without a title', () => {
     expect(link.textContent).toBe('/a/p1')
     expect(screen.getAllByText('/a/p1')).toHaveLength(1)
   })
+
+  it('treats an empty title as missing', async () => {
+    vi.mocked(api.getPagesAdded).mockResolvedValue(
+      addedPagesFixture({ items: [{ ...page('/a', 1), title: '' }], sections: [{ section: '/a', count: 1 }] })
+    )
+    mount()
+    const link = await screen.findByRole('link')
+    expect(link.textContent).toBe('/a/p1')
+  })
 })

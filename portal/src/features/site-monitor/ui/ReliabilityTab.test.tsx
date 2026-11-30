@@ -152,4 +152,13 @@ describe('ReliabilityTab: connection lost and untitled pages', () => {
     await screen.findByRole('group', { name: 'Сводка' })
     expect(screen.getAllByText('/zz/q')).toHaveLength(1)
   })
+
+  it('treats an empty title as missing', async () => {
+    vi.mocked(api.getReliability).mockResolvedValue(
+      reliabilityFixture({ notDownloaded: [{ url: 'https://synergy.ru/zz/q', title: '', result: 'unreachable', httpStatus: null }] })
+    )
+    mount()
+    await screen.findByRole('group', { name: 'Сводка' })
+    expect(screen.getAllByText('/zz/q')).toHaveLength(1)
+  })
 })

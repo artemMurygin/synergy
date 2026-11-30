@@ -88,14 +88,24 @@ describe('ChangeCardDetails', () => {
   it('keeps the shown card when a background refresh fails', async () => {
     const { client } = renderDetails(changeCardFixture())
     await screen.findByRole('link', { name: /Стоимость/ })
-    vi.mocked(api.getCard).mockRejectedValue(new ApiError('not_found', 'нет связи', 404, null))
+    vi.mocked(api.getCard).mockRejectedValue(new ApiError('conflict', 'сбой', 409, null))
     await act(async () => {
       await client.invalidateQueries()
     })
     await act(() => new Promise((resolve) => setTimeout(resolve, 20)))
-    expect(api.getCard).toHaveBeenCalledTimes(2)
+    expect(api.getCard).toHaveBeenCalledTimes(4) // first load + refetch + 2 retries (shouldRetrySiteMonitor)
     expect(screen.getByRole('link', { name: /Стоимость/ })).toBeTruthy()
     expect(screen.queryByText('Не удалось загрузить карточку')).toBeNull()
+  })
+
+  it('shows "Карточка не найдена" when a background refresh returns 404 though data is cached', async () => {
+    const { client } = renderDetails(changeCardFixture())
+    await screen.findByRole('link', { name: /Стоимость/ })
+    vi.mocked(api.getCard).mockRejectedValue(new ApiError('not_found', 'x', 404, 'SITE_MONITOR_CARD_NOT_FOUND'))
+    await act(async () => {
+      await client.invalidateQueries()
+    })
+    await waitFor(() => expect(screen.getByText('Карточка не найдена')).toBeTruthy())
   })
 
   it('shows "Не удалось загрузить карточку" when there is no data', async () => {

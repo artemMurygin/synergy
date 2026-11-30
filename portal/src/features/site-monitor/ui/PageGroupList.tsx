@@ -21,6 +21,11 @@ interface PageGroupListProps<T extends GroupPage> {
   renderTrailing?: (item: T) => ReactNode
 }
 
+/** the page title, or null when it is missing or blank */
+export function pageTitle(title: string | null): string | null {
+  return title === null || title.trim() === '' ? null : title
+}
+
 /** the path of a page address: `/about/blog/post` */
 export function pagePath(url: string): string {
   try {
@@ -79,9 +84,9 @@ export function PageGroupList<T extends GroupPage>({ items, variant, limit = GRO
                 >
                   <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                     <span className={cn('truncate text-[15px] leading-[18px] font-semibold group-hover:underline', variant === 'added' ? 'text-info' : 'text-ink')}>
-                      {item.title ?? pagePath(item.url)}
+                      {pageTitle(item.title) ?? pagePath(item.url)}
                     </span>
-                    {item.title !== null && <span className="truncate text-xs leading-[15px] text-ink-60">{pagePath(item.url)}</span>}
+                    {pageTitle(item.title) !== null && <span className="truncate text-xs leading-[15px] text-ink-60">{pagePath(item.url)}</span>}
                   </span>
                   <span className="shrink-0 text-ink-40"><ExternalLink /></span>
                 </a>

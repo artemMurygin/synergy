@@ -23,7 +23,7 @@ import {
 import { reliabilityQuery } from '../model/site-monitor.queries'
 import { ConnectionBanner } from './ConnectionBanner'
 import { AlertTriangle, ExternalLink } from './icons'
-import { pagePath } from './PageGroupList'
+import { pagePath, pageTitle } from './PageGroupList'
 import { ReportState } from './ReportState'
 
 function Stat({ id, value, label, note, tone }: { id: string; value: string; label: string; note: string; tone: string }) {
@@ -57,8 +57,8 @@ function PageRow({ url, title, tone, children }: { url: string; title: string | 
         className="group flex min-w-0 flex-1 items-center gap-3 rounded-sm focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
       >
         <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <span className="truncate text-[15px] leading-[18px] font-semibold text-info group-hover:underline">{title ?? pagePath(url)}</span>
-          {title !== null && <span className="truncate text-xs leading-[15px] text-ink-60">{pagePath(url)}</span>}
+          <span className="truncate text-[15px] leading-[18px] font-semibold text-info group-hover:underline">{pageTitle(title) ?? pagePath(url)}</span>
+          {pageTitle(title) !== null && <span className="truncate text-xs leading-[15px] text-ink-60">{pagePath(url)}</span>}
         </span>
         <span className="shrink-0 text-ink-40"><ExternalLink /></span>
       </a>

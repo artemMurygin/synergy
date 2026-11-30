@@ -13,7 +13,7 @@ function Address({ href, tone }: { href: string; tone?: string }) {
   if (href === '') return <span className="text-xs text-ink-60">{LINK_NO_ADDRESS_LABEL}</span>
   return (
     <>
-      <span className={`break-all font-mono text-xs ${tone ?? ''}`}>{href}</span>
+      <span className={`min-w-0 max-w-full break-all font-mono text-xs ${tone ?? ''}`}>{href}</span>
       {isHomeHref(href) ? <span className="text-xs text-ink-60">{LINK_HOME_LABEL}</span> : null}
     </>
   )
@@ -24,7 +24,7 @@ function LinkRow({ kind, prefix, link }: { kind: 'removed' | 'added'; prefix: st
     <DiffLine kind={kind}>
       <span className="flex min-w-0 flex-wrap items-baseline gap-x-1.5 gap-y-0.5">
         <span>{prefix}</span>
-        {link.text ? <span className="break-words">{quoteLinkText(link.text)}</span> : null}
+        {link.text ? <span className="min-w-0 max-w-full break-words [overflow-wrap:anywhere]">{quoteLinkText(link.text)}</span> : null}
         <Address href={link.href} />
       </span>
     </DiffLine>
@@ -39,7 +39,7 @@ export function LinkChanges({ links }: { links: NonNullable<ChangeBlock['links']
           key={`${pair.text}${String(index)}`}
           className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1 rounded-sm bg-surface-alt px-3 py-[7px]"
         >
-          <span className="break-words text-sm font-semibold text-ink">{quoteLinkText(pair.text)}</span>
+          <span className="min-w-0 max-w-full break-words text-sm font-semibold text-ink [overflow-wrap:anywhere]">{quoteLinkText(pair.text)}</span>
           <Address href={pair.old} tone="text-brand-red-hover" />
           <span aria-hidden="true" className="text-ink-60">→</span>
           <Address href={pair.new} tone="font-semibold text-success" />

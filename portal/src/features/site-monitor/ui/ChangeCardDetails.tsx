@@ -22,7 +22,7 @@ function outsideText(value: unknown): string {
 export function ChangeCardDetails({ date, cardId }: ChangeCardDetailsProps) {
   const query = useQuery(cardQuery(date, cardId))
 
-  if (query.isError && !query.data) {
+  if (query.isError && (!query.data || isSiteMonitorNotFound(query.error))) {
     return (
       <p role="status" className="py-3 text-sm text-ink-60">
         {isSiteMonitorNotFound(query.error) ? CARD_NOT_FOUND_LABEL : CARD_ERROR_LABEL}
