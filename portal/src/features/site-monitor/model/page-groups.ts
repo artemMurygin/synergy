@@ -22,3 +22,18 @@ export function groupPagesBySection<T extends { section: string }>(items: readon
     hiddenCount: Math.max(0, list.length - limit)
   }))
 }
+
+/** the page title, or null when it is missing or blank */
+export function pageTitle(title: string | null): string | null {
+  return title === null || title.trim() === '' ? null : title
+}
+
+/** the path of a page address: `/about/blog/post` */
+export function pagePath(url: string): string {
+  try {
+    const { pathname, search } = new URL(url)
+    return pathname + search
+  } catch {
+    return url
+  }
+}

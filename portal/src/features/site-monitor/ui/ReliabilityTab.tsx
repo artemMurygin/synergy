@@ -2,8 +2,6 @@ import { useQuery } from '@tanstack/react-query'
 import type { ReactNode } from 'react'
 import { cn } from '@/lib/utils'
 import {
-  DESCRIPTIONS_TITLE,
-  DESCRIPTION_LEGEND,
   DOUBTFUL_HINT,
   DOUBTFUL_TITLE,
   NOT_DOWNLOADED_HINT,
@@ -12,7 +10,6 @@ import {
   RELIABILITY_CAPTION,
   SHARED_TITLE,
   STAT_LABELS,
-  descriptionsHint,
   descriptionsNote,
   formatNumber,
   formatPercent,
@@ -20,10 +17,10 @@ import {
   notDownloadedResultLabel,
   sharedBody
 } from '../model/site-monitor.labels'
+import { pagePath, pageTitle } from '../model/page-groups'
 import { reliabilityQuery } from '../model/site-monitor.queries'
 import { ConnectionBanner } from './ConnectionBanner'
 import { AlertTriangle, ExternalLink } from './icons'
-import { pagePath, pageTitle } from './PageGroupList'
 import { ReportState } from './ReportState'
 
 function Stat({ id, value, label, note, tone }: { id: string; value: string; label: string; note: string; tone: string }) {
@@ -132,32 +129,11 @@ export function ReliabilityTab({ date, reportOffline }: { date: string; reportOf
         )}
       </Section>
 
-      <div className="flex flex-col items-stretch gap-4 md:flex-row md:items-start">
-        <section aria-label={SHARED_TITLE} className="flex flex-1 flex-col gap-3 rounded-lg bg-surface p-5">
-          <h3 className="text-base font-bold text-ink">{SHARED_TITLE}</h3>
-          <p className="text-sm leading-normal text-ink-80">{sharedBody(sharedFiltered.appeared, sharedFiltered.disappeared)}</p>
-          <p className="text-xs leading-normal text-ink-60">{ignoredHint(ignoredByRules)}</p>
-        </section>
-        <section aria-label={DESCRIPTIONS_TITLE} className="flex flex-1 flex-col gap-3 rounded-lg bg-surface p-5">
-          <h3 className="text-base font-bold text-ink">{DESCRIPTIONS_TITLE}</h3>
-          <div className="flex h-2.5 overflow-hidden rounded-pill bg-surface-sunken" aria-hidden="true">
-            <div className="bg-info" style={{ width: `${String(share(descriptions.model))}%` }} />
-            <div className="bg-warning" style={{ width: `${String(share(descriptions.template))}%` }} />
-          </div>
-          <ul className="flex flex-wrap gap-x-[18px] gap-y-1 text-xs leading-3.5 text-ink-80">
-            {(['model', 'template', 'none'] as const).map((key) => (
-              <li key={key} className="flex items-center gap-1.5">
-                <span
-                  aria-hidden="true"
-                  className={cn('size-2.5 rounded-[3px]', key === 'model' ? 'bg-info' : key === 'template' ? 'bg-warning' : 'bg-surface-sunken')}
-                />
-                {`${DESCRIPTION_LEGEND[key]} · ${formatNumber(descriptions[key])}`}
-              </li>
-            ))}
-          </ul>
-          <p className="text-xs leading-normal text-ink-60">{descriptionsHint(formatPercent(share(descriptions.template)))}</p>
-        </section>
-      </div>
+      <section aria-label={SHARED_TITLE} className="flex flex-col gap-3 rounded-lg bg-surface p-5">
+        <h3 className="text-base font-bold text-ink">{SHARED_TITLE}</h3>
+        <p className="text-sm leading-normal text-ink-80">{sharedBody(sharedFiltered.appeared, sharedFiltered.disappeared)}</p>
+        <p className="text-xs leading-normal text-ink-60">{ignoredHint(ignoredByRules)}</p>
+      </section>
     </div>
   )
 }

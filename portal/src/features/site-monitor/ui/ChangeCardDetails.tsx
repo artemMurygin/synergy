@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
+import { pageTitle } from '../model/page-groups'
 import { isSiteMonitorNotFound } from '../model/site-monitor.errors'
 import { CARD_ERROR_LABEL, CARD_LOADING_LABEL, CARD_NOT_FOUND_LABEL, SECTION_TITLES } from '../model/site-monitor.labels'
 import { cardQuery } from '../model/site-monitor.queries'
@@ -49,9 +50,9 @@ export function ChangeCardDetails({ date, cardId }: ChangeCardDetailsProps) {
             {card.pages.map((page) => (
               <li key={page.url} className="min-w-0 text-xs">
                 <a href={page.url} target="_blank" rel="noopener noreferrer" className="break-all text-info hover:underline">
-                  {page.title || page.url}
+                  {pageTitle(page.title) ?? page.url}
                 </a>
-                {page.title ? <span className="ml-2 break-all font-mono text-ink-60">{page.url.replace(/^https?:\/\//, '')}</span> : null}
+                {pageTitle(page.title) !== null ? <span className="ml-2 break-all font-mono text-ink-60">{page.url.replace(/^https?:\/\//, '')}</span> : null}
               </li>
             ))}
           </ul>

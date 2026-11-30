@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react'
 import { cn } from '@/lib/utils'
-import { groupPagesBySection } from '../model/page-groups'
+import { groupPagesBySection, pagePath, pageTitle } from '../model/page-groups'
 import { OPEN_PAGE_LABEL, formatNumber, hidePagesLabel, showMorePagesLabel } from '../model/site-monitor.labels'
 import { ChevronDown, ExternalLink, Folder, Minus, Plus } from './icons'
 
@@ -19,21 +19,6 @@ interface PageGroupListProps<T extends GroupPage> {
   limit?: number
   /** the right part of a row (the removal reason) */
   renderTrailing?: (item: T) => ReactNode
-}
-
-/** the page title, or null when it is missing or blank */
-export function pageTitle(title: string | null): string | null {
-  return title === null || title.trim() === '' ? null : title
-}
-
-/** the path of a page address: `/about/blog/post` */
-export function pagePath(url: string): string {
-  try {
-    const { pathname, search } = new URL(url)
-    return pathname + search
-  } catch {
-    return url
-  }
 }
 
 /** Pages grouped by site section (frames Jtmo0, slwQt): the first rows of a group, the rest behind a "show more" link. */

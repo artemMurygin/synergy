@@ -18,7 +18,7 @@ afterEach(() => {
 
 function renderDetails(card: ChangeCard | Error) {
   vi.mocked(api.getCard).mockImplementation(() => (card instanceof Error ? Promise.reject(card) : Promise.resolve(card)))
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, retryDelay: 0 } } })
   const view = render(<ChangeCardDetails date="2026-11-26" cardId="card-1" />, { wrapper: queryWrapper(client) })
   return { ...view, client }
 }
@@ -31,6 +31,13 @@ describe('ChangeCardDetails', () => {
     expect(link.getAttribute('target')).toBe('_blank')
     expect(link.getAttribute('rel')).toContain('noopener')
     expect(api.getCard).toHaveBeenCalledWith('2026-11-26', 'card-1')
+  })
+
+  it('shows the address when the page title is only spaces', async () => {
+    const base = changeCardFixture()
+    renderDetails({ ...base, pages: [{ ...base.pages[0], title: '   ', url: 'https://synergy.ru/about/price/' }] })
+    const link = await screen.findByRole('link', { name: 'https://synergy.ru/about/price/' })
+    expect(link.parentElement?.textContent).toBe('https://synergy.ru/about/price/')
   })
 
   it('shows the meta table with field, old and new values', async () => {

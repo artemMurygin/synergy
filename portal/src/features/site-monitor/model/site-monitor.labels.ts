@@ -181,9 +181,6 @@ export const sharedBody = (appeared: number, disappeared: number): string =>
   `Отфильтровано изменений общих элементов (лента новостей, виджеты, счётчики): ${formatNumber(appeared + disappeared)} — появилось ${formatNumber(appeared)}, исчезло ${formatNumber(disappeared)}. Такие элементы сравниваются отдельно и в карточки не попадают.`
 export const ignoredHint = (count: number): string =>
   `Ещё ${formatNumber(count)} ${pluralRu(count, ['изменение отброшено', 'изменения отброшено', 'изменений отброшено'])} правилами игнорирования (content_rules.json).`
-export const DESCRIPTIONS_TITLE = 'Откуда взяты описания'
-export const descriptionsHint = (templateShare: string): string =>
-  `Доля шаблонных: ${templateShare}. Шаблон используется, когда модель недоступна или ответила неверно. Источник описания указан на каждой карточке.`
 export const STAT_LABELS = {
   notDownloaded: { label: 'не скачалась', note: 'не считается удалённой, не проверялась' },
   doubtful: { label: 'под сомнением', note: 'изменения скрыты из «Изменённых»' },
@@ -193,7 +190,6 @@ export const STAT_LABELS = {
 } as const
 export const descriptionsNote = (model: number, total: number, template: number): string =>
   `${formatNumber(model)} из ${formatNumber(total)}, ${formatNumber(template)} по шаблону`
-export const DESCRIPTION_LEGEND = { model: 'модель', template: 'шаблон', none: 'не сформировано' } as const
 
 export const REPORT_NOT_FOUND_NO_DATE_TITLE = 'Отчёт не найден'
 export const reportNotReadyTitle = (day: string): string => `Отчёт за ${day} ещё не сформирован`

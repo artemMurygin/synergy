@@ -80,17 +80,15 @@ describe('ReliabilityTab', () => {
     expect(within(section).getByText('нет заголовка')).toBeTruthy()
   })
 
-  it('shows the shared-elements and descriptions blocks', async () => {
+  it('shows the shared-elements block without the descriptions block', async () => {
     vi.mocked(api.getReliability).mockResolvedValue(full)
     mount()
     const shared = await screen.findByRole('region', { name: 'Общие элементы страниц' })
     expect(shared.textContent).toContain('207 — появилось 99, исчезло 108')
     expect((shared.textContent ?? '').replace(/\u00a0/g, ' ')).toContain('28 060')
-    const desc = screen.getByRole('region', { name: 'Откуда взяты описания' })
-    expect(desc.textContent).toContain('модель · 308')
-    expect(desc.textContent).toContain('шаблон · 1')
-    expect(desc.textContent).toContain('не сформировано · 0')
-    expect(desc.textContent).toContain('Доля шаблонных: 0,3%')
+    expect(screen.queryByRole('region', { name: 'Откуда взяты описания' })).toBeNull()
+    expect(screen.queryByText(/Доля шаблонных/)).toBeNull()
+    expect(shared.className).not.toContain('flex-1')
   })
 
   it('says "Таких страниц нет" for empty lists', async () => {
