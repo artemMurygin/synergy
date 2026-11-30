@@ -142,9 +142,12 @@ export function TreeSelect({
     const onPointerDown = (event: MouseEvent) => {
       if (!rootRef.current?.contains(event.target as Node)) close(false)
     }
-    document.addEventListener('mousedown', onPointerDown)
-    return () => document.removeEventListener('mousedown', onPointerDown)
-  }, [open, close])
+    // inline-дерево занимает место в потоке шторки: закрытие на mousedown меняет высоту до click,
+    // и click уходит не в ту цель. Поэтому inline закрывается по click.
+    const eventName = inline ? 'click' : 'mousedown'
+    document.addEventListener(eventName, onPointerDown)
+    return () => document.removeEventListener(eventName, onPointerDown)
+  }, [open, close, inline])
 
   const apply = (next: string | null) => {
     onChange(next)

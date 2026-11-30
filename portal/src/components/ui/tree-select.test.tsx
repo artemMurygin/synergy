@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { TreeSelect, type TreeSelectNode } from './tree-select'
@@ -142,5 +142,20 @@ describe('TreeSelect inline', () => {
     const popover = screen.getByRole('dialog')
     expect(popover.className).toContain('relative')
     expect(popover.className).not.toContain('absolute')
+  })
+
+  it('does not close on mousedown outside (layout would shift before click), closes on click outside', async () => {
+    render(
+      <div>
+        <button type="button">снаружи</button>
+        <TreeSelect nodes={nodes} value={null} onChange={() => {}} searchPlaceholder="s" allLabel="Все разделы" ariaLabel="Раздел сайта" inline />
+      </div>
+    )
+    await userEvent.click(screen.getByRole('button', { name: /Раздел сайта/ }))
+    const outside = screen.getByRole('button', { name: 'снаружи' })
+    fireEvent.mouseDown(outside)
+    expect(screen.queryByRole('dialog')).not.toBeNull()
+    await userEvent.click(outside)
+    expect(screen.queryByRole('dialog')).toBeNull()
   })
 })
