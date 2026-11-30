@@ -1,6 +1,6 @@
 import { act, cleanup, render, screen } from '@testing-library/react'
 import { MemoryRouter, useLocation, useNavigate } from 'react-router'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { useReportParams } from './use-report-params'
 
 let hook: ReturnType<typeof useReportParams>
@@ -23,7 +23,11 @@ function mount(entry: string) {
 const loc = () => screen.getByTestId('loc').textContent ?? ''
 const search = () => new URLSearchParams(loc().split('?')[1] ?? '')
 
-afterEach(cleanup)
+afterEach(() => {
+  cleanup()
+  vi.unstubAllGlobals()
+})
+const narrow = () => vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener: () => {}, removeEventListener: () => {} }))
 
 describe('useReportParams: reading', () => {
   it('defaults', () => {
@@ -118,5 +122,54 @@ describe('useReportParams: setTab and resetFilters', () => {
     mount('/site-monitor/2026-11-26?tab=removed&reason=http_404&section=/a&q=цена&card=c1')
     act(() => hook.resetFilters())
     expect(loc()).toBe('/site-monitor/2026-11-26?tab=removed')
+  })
+})
+
+describe('useReportParams: card on a narrow screen', () => {
+  it('opens the card with a new history entry, so the system Back returns to the list', () => {
+    narrow()
+    mount('/site-monitor/2026-11-26?q=цена')
+    act(() => hook.setParams({ card: 'c7' }))
+    expect(search().get('card')).toBe('c7')
+    expect(search().get('q')).toBe('цена')
+    act(() => void nav(-1))
+    expect(search().get('card')).toBeNull()
+    expect(search().get('q')).toBe('цена')
+  })
+
+  it('closeCard goes back when the card was opened from the list', () => {
+    narrow()
+    mount('/site-monitor/2026-11-26')
+    act(() => hook.setParams({ card: 'c7' }))
+    act(() => hook.closeCard())
+    expect(search().get('card')).toBeNull()
+    expect(hook.params.card).toBeNull()
+  })
+
+  it('closeCard on a direct link removes only card, keeping filters and day, by replace', () => {
+    narrow()
+    mount('/site-monitor/2026-11-26?card=c7&tags=a&substantive=1')
+    act(() => hook.closeCard())
+    expect(loc()).toContain('/site-monitor/2026-11-26')
+    expect(search().get('card')).toBeNull()
+    expect(search().get('tags')).toBe('a')
+    expect(search().get('substantive')).toBe('1')
+    act(() => void nav(-1))
+    expect(loc()).toContain('/site-monitor/2026-11-26')
+  })
+
+  it('a direct link keeps the card with filters', () => {
+    narrow()
+    mount('/site-monitor/2026-11-26?card=c7&tags=a')
+    expect(hook.params.card).toBe('c7')
+    expect(hook.params.tags).toEqual(['a'])
+  })
+
+  it('on a wide screen opening the card replaces the entry', () => {
+    mount('/site-monitor/2026-11-26')
+    act(() => hook.setParams({ card: 'c7' }))
+    expect(search().get('card')).toBe('c7')
+    act(() => void nav(-1))
+    expect(search().get('card')).toBe('c7')
   })
 })

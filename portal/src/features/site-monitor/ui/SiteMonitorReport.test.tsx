@@ -138,3 +138,24 @@ describe('SiteMonitorReport', () => {
     expect(where()).toBe('/site-monitor/2026-11-24')
   })
 })
+
+describe('SiteMonitorReport: full-screen card on a narrow screen', () => {
+  const narrow = () => vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener: () => {}, removeEventListener: () => {} }))
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('hides the header, tabs and title when card is in the address', async () => {
+    narrow()
+    vi.mocked(api.getReport).mockResolvedValue(reportOverviewFixture())
+    setup('/site-monitor/2026-11-26?card=c1')
+    expect(await screen.findByText('tab-changed')).toBeTruthy()
+    expect(screen.queryByRole('tablist')).toBeNull()
+    expect(screen.queryByRole('heading', { level: 1 })).toBeNull()
+  })
+
+  it('keeps the header and tabs without card and on a wide screen', async () => {
+    vi.mocked(api.getReport).mockResolvedValue(reportOverviewFixture())
+    setup('/site-monitor/2026-11-26?card=c1')
+    expect(await screen.findByText('tab-changed')).toBeTruthy()
+    expect(screen.getByRole('tablist')).toBeTruthy()
+  })
+})

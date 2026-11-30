@@ -86,6 +86,11 @@ export const NO_SUMMARY_LABEL = 'Описание не сформировано'
 /** «8 стр.» on the phone card */
 export const pagesShortLabel = (count: number): string => `${formatNumber(count)} стр.`
 
+export const BACK_LABEL = 'Назад'
+/** back bar of the full-screen card: «Изменённые · 1 из 246»; no position when the card is not among the loaded ones */
+export const mobileCardBarLabel = (position: number | null, total: number): string =>
+  position === null ? 'Изменённые' : `Изменённые · ${formatNumber(position)} из ${formatNumber(total)}`
+
 export const EXPAND_SHORT_LABEL = 'Что изменилось'
 
 export const COLLAPSE_LABEL = 'Свернуть'

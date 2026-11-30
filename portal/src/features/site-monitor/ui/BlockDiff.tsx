@@ -33,15 +33,15 @@ export function BlockDiff({ date, cardId, block }: BlockDiffProps) {
   const hasShots = block.shots.old !== null || block.shots.new !== null
 
   return (
-    <section className="overflow-hidden rounded-md border border-border" aria-label={block.title}>
-      <header className="flex flex-wrap items-center gap-x-2.5 gap-y-1 bg-surface-alt px-3.5 py-2.5">
+    <section className="overflow-hidden min-w-0 rounded-md border border-border" aria-label={block.title}>
+      <header className="flex flex-wrap items-center gap-x-2.5 gap-y-1 bg-surface-alt px-3.5 py-2.5 max-sm:px-3">
         <h3 className="text-[15px] font-bold text-ink">{block.title}</h3>
         <span className="rounded-pill bg-surface-sunken px-2 py-0.5 text-xs text-ink-80">{BLOCK_KIND_LABELS[block.kind]}</span>
         {block.label ? <span className="text-xs text-ink-60">{block.label}</span> : null}
         {block.heading && block.heading !== block.title ? <span className="text-xs text-ink-60">{block.heading}</span> : null}
         <span className="ml-auto text-xs text-ink-60">{stat.join(' · ')}</span>
       </header>
-      <div className="flex flex-col gap-1.5 p-3.5">
+      <div className="flex min-w-0 flex-col gap-1.5 p-3.5 max-sm:p-3">
         {block.text ? <DiffLines text={block.text} /> : null}
         {block.text === null && block.preview ? <p className="text-sm text-ink-80">{block.preview}</p> : null}
         {links && linksCount > 0 ? (

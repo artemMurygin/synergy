@@ -22,7 +22,7 @@ export function ShotImage({ shot, alt, onOpen, onExpired, onLoaded }: ShotImageP
   if (!shot) return null
   if ('unavailable' in shot) {
     return (
-      <div className="flex min-h-[180px] flex-col items-center justify-center gap-2 bg-surface-alt p-5 text-center">
+      <div className="flex min-h-[180px] flex-col items-center justify-center gap-2 bg-surface-alt p-5 text-center max-sm:min-h-24 max-sm:p-3">
         <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="size-[22px] text-ink-40">
           <rect x="3" y="3" width="18" height="18" rx="2" />
           <circle cx="9" cy="9" r="1.5" />

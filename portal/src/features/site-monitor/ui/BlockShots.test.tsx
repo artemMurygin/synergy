@@ -49,6 +49,13 @@ describe('BlockShots', () => {
     expect(screen.getByText('удалён по сроку хранения (90 дней)')).toBeTruthy()
   })
 
+  it('on a phone stacks the shots and makes an unavailable shot a compact 96 px plaque', () => {
+    renderShots({ old: { unavailable: 'expired' }, new: NEW_SHOT })
+    const reason = screen.getByText('удалён по сроку хранения (90 дней)')
+    expect(reason.parentElement?.className).toContain('max-sm:min-h-24')
+    expect(reason.closest('figure')?.parentElement?.className).toMatch(/flex-col[^"]*sm:flex-row/)
+  })
+
   it('opens the full size in a dialog after ensuring the link is fresh', async () => {
     renderShots({ old: null, new: NEW_SHOT })
     fireEvent.click(screen.getByRole('button', { name: /Стало/ }))

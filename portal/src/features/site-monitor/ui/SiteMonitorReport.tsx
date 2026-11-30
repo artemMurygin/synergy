@@ -4,6 +4,7 @@ import { useLocation, useNavigate } from 'react-router'
 import { isSiteMonitorForbidden, isSiteMonitorNotFound } from '../model/site-monitor.errors'
 import { reportQuery, SITE_MONITOR_KEY } from '../model/site-monitor.queries'
 import type { ReportTab } from '../model/site-monitor.schema'
+import { useIsNarrow } from '../model/use-is-narrow'
 import { useReportParams } from '../model/use-report-params'
 import { AddedTab } from './AddedTab'
 import { ChangeCardDetails } from './ChangeCardDetails'
@@ -63,6 +64,7 @@ export function SiteMonitorReport({ date }: SiteMonitorReportProps) {
   const navigate = useNavigate()
   const location = useLocation()
   const { params, setTab } = useReportParams()
+  const narrow = useIsNarrow()
   const valid = date === null || isValidDate(date)
   const report = useQuery({ ...reportQuery(date ?? 'latest'), enabled: valid })
   const missing = date !== null && report.isError && isSiteMonitorNotFound(report.error)
@@ -98,15 +100,21 @@ export function SiteMonitorReport({ date }: SiteMonitorReportProps) {
   if (!overview || date === null) return <ReportState kind="loading" />
 
   const head = TAB_HEADS[params.tab]
+  /* a phone shows the opened card on the whole screen instead of the header, tabs and list (Qimj8) */
+  const cardView = narrow && params.tab === 'changed' && params.card !== null
   return (
     <div className="flex flex-col gap-5 max-sm:gap-3">
       {report.isError && <ConnectionBanner loadedAt={new Date(report.dataUpdatedAt)} onRetry={() => void report.refetch()} />}
-      <ReportHeader overview={overview} slots={{ dayPicker: <DayPicker date={date} onSelect={(day) => navigate(`/site-monitor/${day}`)} /> }} />
-      <ReportTabs overview={overview} tab={params.tab} onTab={setTab} />
-      <div className="flex flex-col gap-1.5 max-sm:gap-0">
-        <h1 className="max-sm:sr-only font-display text-[26px] font-bold leading-[33px] tracking-[-0.6px] text-ink lg:text-[32px] lg:leading-[41px]">{head.title}</h1>
-        <p className="hidden text-[13px] leading-4 text-ink-60 sm:block lg:text-sm">{head.caption}</p>
-      </div>
+      {!cardView && (
+        <>
+          <ReportHeader overview={overview} slots={{ dayPicker: <DayPicker date={date} onSelect={(day) => navigate(`/site-monitor/${day}`)} /> }} />
+          <ReportTabs overview={overview} tab={params.tab} onTab={setTab} />
+          <div className="flex flex-col gap-1.5 max-sm:gap-0">
+            <h1 className="max-sm:sr-only font-display text-[26px] font-bold leading-[33px] tracking-[-0.6px] text-ink lg:text-[32px] lg:leading-[41px]">{head.title}</h1>
+            <p className="hidden text-[13px] leading-4 text-ink-60 sm:block lg:text-sm">{head.caption}</p>
+          </div>
+        </>
+      )}
       {params.tab === 'changed' && (
         <ChangedTab
           date={date}

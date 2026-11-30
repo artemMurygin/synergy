@@ -258,3 +258,74 @@ describe('ChangedTab: narrow screen', () => {
     expect(screen.getByRole('button', { name: 'Фильтры · 1' })).toBeTruthy()
   })
 })
+
+describe('ChangedTab: full-screen card on a narrow screen', () => {
+  beforeEach(() => {
+    vi.stubGlobal('scrollTo', vi.fn())
+  })
+
+  it('shows the card instead of the list and filters, with the position in the bar', async () => {
+    narrow()
+    vi.mocked(api.getCards).mockResolvedValue(cardsPageFixture({ items: items(1, 3), total: 246, totalAll: 246 }))
+    mount('/site-monitor/2026-11-26?card=c2&tags=a')
+    expect(await screen.findByText('Изменённые · 2 из 246')).toBeTruthy()
+    expect(screen.getByRole('heading', { name: 'Карточка 2' })).toBeTruthy()
+    expect(screen.getByTestId('details').textContent).toBe('детали c2')
+    expect(screen.queryByText('Карточка 1')).toBeNull()
+    expect(screen.queryByRole('button', { name: /^Фильтры/ })).toBeNull()
+    expect(loc()).toContain('tags=a')
+  })
+
+  it('the bar says just "Изменённые" when the card is not among the loaded ones', async () => {
+    narrow()
+    vi.mocked(api.getCards).mockResolvedValue(cardsPageFixture({ items: items(1, 3), total: 246, totalAll: 246 }))
+    mount('/site-monitor/2026-11-26?card=zzz')
+    expect(await screen.findByText('Изменённые')).toBeTruthy()
+    expect(screen.getByTestId('details').textContent).toBe('детали zzz')
+  })
+
+  it('opening a card from the list adds a history entry and Back returns to the list', async () => {
+    narrow()
+    vi.mocked(api.getCards).mockResolvedValue(cardsPageFixture({ items: items(1, 2), total: 2, totalAll: 2 }))
+    mount()
+    await screen.findByText('Карточка 1')
+    await userEvent.click(screen.getAllByRole('button', { name: 'Что изменилось' })[1]!)
+    expect(loc()).toContain('card=c2')
+    expect(await screen.findByText('Изменённые · 2 из 2')).toBeTruthy()
+    await userEvent.click(screen.getByRole('button', { name: 'Назад' }))
+    await waitFor(() => expect(loc()).not.toContain('card='))
+    expect(await screen.findByText('Карточка 1')).toBeTruthy()
+  })
+
+  it('Back on a direct link drops only card by replace', async () => {
+    narrow()
+    vi.mocked(api.getCards).mockResolvedValue(cardsPageFixture({ items: items(1, 2), total: 2, totalAll: 2 }))
+    mount('/site-monitor/2026-11-26?card=c1&substantive=1')
+    await userEvent.click(await screen.findByRole('button', { name: 'Назад' }))
+    await waitFor(() => expect(loc()).not.toContain('card='))
+    expect(loc()).toContain('substantive=1')
+    expect(await screen.findByText('Карточка 2')).toBeTruthy()
+  })
+
+  it('restores the scroll position of the list after Back', async () => {
+    narrow()
+    const scrollTo = vi.fn()
+    vi.stubGlobal('scrollTo', scrollTo)
+    vi.stubGlobal('scrollY', 640)
+    vi.mocked(api.getCards).mockResolvedValue(cardsPageFixture({ items: items(1, 2), total: 2, totalAll: 2 }))
+    mount()
+    await screen.findByText('Карточка 1')
+    await userEvent.click(screen.getAllByRole('button', { name: 'Что изменилось' })[0]!)
+    await screen.findByRole('button', { name: 'Назад' })
+    await userEvent.click(screen.getByRole('button', { name: 'Назад' }))
+    await screen.findByText('Карточка 1')
+    expect(scrollTo).toHaveBeenLastCalledWith(0, 640)
+  })
+
+  it('on a wide screen the card stays in the list and opening replaces the entry', async () => {
+    vi.mocked(api.getCards).mockResolvedValue(cardsPageFixture({ items: items(1, 2), total: 2, totalAll: 2 }))
+    mount('/site-monitor/2026-11-26?card=c1')
+    expect(await screen.findByText('Карточка 2')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Назад' })).toBeNull()
+  })
+})
