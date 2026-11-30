@@ -24,6 +24,8 @@ export interface ChangeCardBlock {
     preview: string | null;
     links: LinkPairs | null;
     images: unknown;
+    /** Строки добавленного / удалённого блока; только при `signShots: false` (для агента). */
+    textLines?: unknown;
     /** `null` — сторона не снимается (у added нет old, у removed нет new). */
     shots: { old: ShotLink | null; new: ShotLink | null };
 }
@@ -73,6 +75,7 @@ export class GetChangeCardUseCase {
                 preview: block.preview,
                 links: block.links,
                 images: block.images,
+                ...(signShots ? {} : { textLines: block.textLines }),
                 shots: {
                     old: signShots
                         ? this.link(rowId, block.key, 'old', block.shots.old, expiresAt)

@@ -186,7 +186,7 @@ describe('presentCard', () => {
                     addedTotal: 2,
                 },
                 textLines: ['x', { a: 1 }, 'y'],
-            } as never),
+            }),
             'd',
             link,
         );
@@ -196,7 +196,7 @@ describe('presentCard', () => {
     });
 
     it('limits textLines to 12 with total', () => {
-        const r = presentCard(card({ textLines: lines(30) } as never), 'd', link);
+        const r = presentCard(card({ textLines: lines(30) }), 'd', link);
         expect(r.blocks[0].textLines).toHaveLength(12);
         expect(r.blocks[0].textLinesTotal).toBe(30);
     });

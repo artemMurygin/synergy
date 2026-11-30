@@ -114,6 +114,7 @@ class Query extends SiteMonitorReportQueryPort {
     runs: RunListItemView[] = [runItem('2026-11-30'), runItem('2026-11-27'), runItem('2026-10-01')];
     detail: CardDetailView | null = cardDetail([block({})]);
     history: PageHistoryItemView[] = [];
+    searchCount = 1;
     addedItems = Array.from({ length: 40 }, (_v, i) => ({
         url: `https://synergy.ru/p${String(i)}`,
         title: `P${String(i)}`,
@@ -127,8 +128,10 @@ class Query extends SiteMonitorReportQueryPort {
         return Promise.resolve(value);
     }
     listRuns(input: { limit: number; before: string | null }) {
-        const items = this.runs.filter((r) => input.before === null || r.date < input.before);
-        return this.rec('listRuns', [input], { items, nextBefore: null });
+        const all = this.runs.filter((r) => input.before === null || r.date < input.before);
+        const items = all.slice(0, input.limit);
+        const nextBefore = all.length > items.length ? items[items.length - 1].date : null;
+        return this.rec('listRuns', [input], { items, nextBefore });
     }
     findPublishedRun(date: string) {
         return this.rec('findPublishedRun', [date], this.run);
@@ -180,24 +183,27 @@ class Query extends SiteMonitorReportQueryPort {
     findPublishedShot() {
         return this.rec('findPublishedShot', [], null);
     }
-    searchChangesInPeriod(input: unknown) {
+    searchChangesInPeriod(input: { limit: number }) {
+        const all = Array.from({ length: this.searchCount }, (_v, i) => ({
+            id: `c${String(i + 1)}`,
+            title: 'T',
+            url: 'https://synergy.ru/a',
+            pagesCount: 1,
+            section: '/a',
+            tag: 'изменён текст' as const,
+            summary: 'Описание изменения '.repeat(10),
+            summarySource: 'none' as const,
+            changesCount: 1,
+            shotsCount: 1,
+            date: '2026-11-30',
+        }));
+        const items = all.slice(0, input.limit);
         return this.rec('searchChangesInPeriod', [input], {
-            items: [
-                {
-                    id: 'c1',
-                    title: 'T',
-                    url: 'https://synergy.ru/a',
-                    pagesCount: 1,
-                    section: '/a',
-                    tag: 'изменён текст' as const,
-                    summary: null,
-                    summarySource: 'none' as const,
-                    changesCount: 1,
-                    shotsCount: 1,
-                    date: '2026-11-30',
-                },
-            ],
-            next: null,
+            items,
+            next:
+                all.length > items.length
+                    ? { date: '2026-11-30', tagRank: 0, position: items.length, cardKey: 'k' }
+                    : null,
             aggregates: {
                 byDate: [{ date: '2026-11-30', cards: 1 }],
                 byTag: [{ tag: 'изменён текст' as const, cards: 1 }],
@@ -414,6 +420,119 @@ describe('createSiteMonitorTools', () => {
             const out = JSON.parse(raw);
             expect(out.truncated).toBe(true);
             expect(out.hint).toContain('сузьте период, раздел или текст');
+        });
+    });
+
+    describe('pagination and limits', () => {
+        it('search_changes: nextCursor points right after the last shown card', async () => {
+            const { tools, query } = setup({ max: 3000 });
+            query.searchCount = 50;
+            const out = await call(tools, 'siteMonitorSearchChanges', {
+                from: '2026-11-01',
+                to: '2026-11-30',
+                limit: 50,
+            });
+            expect(out.truncated).toBe(true);
+            expect(out.items.length).toBeLessThan(50);
+            expect(out.items.length).toBeGreaterThan(0);
+            const last = query.calls.filter((c) => c.method === 'searchChangesInPeriod').at(-1);
+            expect((last?.args[0] as { limit: number }).limit).toBe(out.items.length);
+            const cursor = JSON.parse(
+                Buffer.from(String(out.nextCursor), 'base64url').toString(),
+            ) as { position: number };
+            expect(cursor.position).toBe(out.items.length);
+            expect(out).not.toHaveProperty('total');
+        });
+
+        it('list_days: nextBefore follows the last shown day', async () => {
+            const { tools, query } = setup({ max: 1500 });
+            query.runs = Array.from({ length: 60 }, (_v, i) =>
+                runItem(`2026-10-${String(30 - (i % 30)).padStart(2, '0')}`),
+            ).map((r, i) => ({ ...r, date: `2026-${i < 30 ? '10' : '09'}-${r.date.slice(8)}` }));
+            const out = await call(tools, 'siteMonitorListDays', { limit: 60 });
+            expect(out.truncated).toBe(true);
+            expect(out.nextBefore).toBe(out.items[out.items.length - 1].date);
+        });
+
+        it('page_history: reportDays, unreliableDays and a flag for a full list', async () => {
+            const { tools, query } = setup();
+            query.runs = [
+                { ...runItem('2026-11-30'), reliabilityIssues: 3 },
+                runItem('2026-11-27'),
+            ];
+            const out = await call(tools, 'siteMonitorPageHistory', {
+                page: '/media',
+                from: '2026-11-01',
+                to: '2026-11-30',
+            });
+            expect(out.reportDays).toEqual(['2026-11-30', '2026-11-27']);
+            expect(out.unreliableDays).toEqual(['2026-11-30']);
+            expect(out.truncated).toBeUndefined();
+            const history = Array.from({ length: 100 }, (_v, i) => ({
+                date: '2026-11-30',
+                event: 'added' as const,
+                url: `/p${String(i)}`,
+                title: null,
+            })) as unknown as PageHistoryItemView[];
+            query.history = history;
+            const full = await call(tools, 'siteMonitorPageHistory', {
+                page: '/media',
+                from: '2026-11-01',
+                to: '2026-11-30',
+            });
+            expect(full.truncated).toBe(true);
+            expect(full.limit).toBe(100);
+        });
+
+        it('get_card: a card with a huge block keeps the block, shortened and flagged', async () => {
+            const { tools, query } = setup();
+            const long = 'ж'.repeat(300);
+            const lines = Array.from({ length: 12 }, () => long);
+            const pairs = Array.from({ length: 20 }, (_v, i) => ({
+                text: long,
+                old: `/old/${String(i)}/${long}`,
+                new: `/new/${String(i)}/${long}`,
+            }));
+            query.detail = cardDetail([
+                block({
+                    text: {
+                        removedLines: lines,
+                        addedLines: lines,
+                        removedTotal: 12,
+                        addedTotal: 12,
+                    },
+                    links: {
+                        pairs,
+                        removed: pairs.map((p) => ({ text: p.text, href: p.old })),
+                        added: pairs.map((p) => ({ text: p.text, href: p.new })),
+                    },
+                }),
+            ]);
+            const raw = await (
+                tools.siteMonitorGetCard as { invoke(i: unknown): Promise<string> }
+            ).invoke({ date: '2026-11-30', cardId: 'card-1' });
+            expect(raw.length).toBeLessThanOrEqual(12000);
+            const out = JSON.parse(raw);
+            expect(out.blocks).toHaveLength(1);
+            expect(out.blocks[0].text.removedLines.length).toBeGreaterThan(0);
+            expect(out.truncated).toBe(true);
+        });
+
+        it('get_card: 400 added lines come with lines, total and the truncation flag', async () => {
+            const { tools, query } = setup();
+            query.detail = cardDetail([
+                block({
+                    kind: 'added',
+                    textLines: Array.from({ length: 400 }, (_v, i) => `строка ${String(i)}`),
+                }),
+            ]);
+            const out = await call(tools, 'siteMonitorGetCard', {
+                date: '2026-11-30',
+                cardId: 'card-1',
+            });
+            expect(out.blocks[0].textLines).toHaveLength(12);
+            expect(out.blocks[0].textLinesTotal).toBe(400);
+            expect(out.truncated).toBe(true);
         });
     });
 

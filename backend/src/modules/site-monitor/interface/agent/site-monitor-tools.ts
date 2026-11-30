@@ -14,6 +14,7 @@ import type { SearchChangesInPeriodUseCase } from '../../application/search-chan
 import { CardNotFoundError, RunNotFoundError } from '../../domain/errors';
 import { portalReportLink, type PortalReportTarget } from './portal-report-link';
 import {
+    CARD_PRESENT_LEVELS,
     PRESENT_LIMITS,
     presentAddedPages,
     presentCard,
@@ -75,17 +76,35 @@ const DESCRIPTIONS = {
     day_summary:
         'Сводка одного дня монитора synergy.ru: числа по вкладкам, карточки по меткам, крупнейшие разделы, дата снимка для сравнения. Вход: date (YYYY-MM-DD или latest). Если отчёта нет, статус report_not_found.',
     search_changes:
-        'Поиск карточек изменений synergy.ru за день или период (до 92 дней; один день: from = to). Вход: from, to, tags[], substantive, section, q (подстрока без учёта регистра, 2..200: название, адреса, описание, строки было/стало; используй основу слова), limit (1..50, по умолчанию 20), cursor. Ответ: items, nextCursor, aggregates (итоги по всем найденным: по дням, меткам, разделам), reportDays (даты отчётов периода). Количества бери из aggregates.',
+        'Поиск карточек изменений synergy.ru за день или период (до 92 дней; один день: from = to). Вход: from, to, tags[], substantive, section, q (подстрока без учёта регистра, 2..200: название, адреса, описание, строки было/стало; используй основу слова), limit (1..50, по умолчанию 20), cursor. Ответ: items, nextCursor, aggregates (итоги по всем найденным: по дням, меткам, разделам), reportDays (даты отчётов периода), unreliableDays (дни с замечаниями надёжности). Количества бери из aggregates.',
     get_card:
         'Карточка изменения: страницы, мета-теги, блоки со строками было/стало, ссылки, подписи изображений. Вход: date (YYYY-MM-DD), cardId (из search_changes). Снимков нет. Если карточки нет, статус card_not_found.',
     pages: 'Новые или удалённые страницы дня. Вход: date, kind (added|removed), section, q (название или адрес), reason (только removed: removed_from_sitemap, http_404, http_410, absent_in_new_snapshot), limit (1..100, по умолчанию 30). Ответ: items, total, sections, у удалённых reasons.',
     page_history:
-        'История одной страницы synergy.ru за период (до 92 дней): дата, событие (изменена, появилась, удалена), метка, описание, причина удаления. Вход: page (https://synergy.ru/media, synergy.ru/media или /media), from, to, limit. Чужие домены не принимаются.',
+        'История одной страницы synergy.ru за период (до 92 дней): дата, событие (изменена, появилась, удалена), метка, описание, причина удаления. Вход: page (https://synergy.ru/media, synergy.ru/media или /media), from, to, limit (1..100, по умолчанию 100; показываются последние события). Ответ: items, reportDays (даты отчётов периода), unreliableDays (дни с замечаниями надёжности), при усечении truncated. Чужие домены не принимаются.',
     reliability:
         'Надёжность проверки дня: не скачанные страницы и страницы под сомнением с причинами, число отфильтрованных изменений. Вход: date (YYYY-MM-DD).',
 } as const;
 
 type Json = Record<string, unknown>;
+
+/** Запас на `truncated`, `hint` и служебные поля при подсчёте размера порции. */
+const FIT_MARGIN = 400;
+const PAGE_HISTORY_LIMIT_DEFAULT = 100;
+
+const PAGINATION_HINT = 'Показана часть: следующая порция — по nextCursor / nextBefore.';
+
+/** Наибольшее число элементов (не меньше 1), при котором ответ укладывается в предел. */
+function fitCount(total: number, sizeOf: (count: number) => number, maxChars: number): number {
+    let lo = Math.min(1, total);
+    let hi = total;
+    while (lo < hi) {
+        const mid = Math.ceil((lo + hi) / 2);
+        if (sizeOf(mid) + FIT_MARGIN <= maxChars) lo = mid;
+        else hi = mid - 1;
+    }
+    return lo;
+}
 
 /** Начало следующих суток для даты `YYYY-MM-DD`. */
 function nextDay(date: string): string {
@@ -114,6 +133,23 @@ export function createSiteMonitorTools(deps: SiteMonitorToolsDeps, ctx: AgentRun
     const userId = ctx.userId;
     const link = (target: PortalReportTarget): string | null =>
         portalReportLink(deps.portalUrl, target);
+
+    /** Даты отчётов периода и дни, где проверка была ненадёжной (есть замечания надёжности). */
+    async function periodDays(
+        from: string,
+        to: string,
+    ): Promise<{ reportDays: string[]; unreliableDays: string[] }> {
+        const days = await deps.listRuns.execute({
+            userId,
+            before: nextDay(to),
+            limit: REPORT_DAYS_LIMIT,
+        });
+        const inPeriod = days.items.filter((d) => d.date >= from);
+        return {
+            reportDays: inPeriod.map((d) => d.date),
+            unreliableDays: inPeriod.filter((d) => d.reliabilityIssues > 0).map((d) => d.date),
+        };
+    }
 
     /** Разбор входа, выполнение, перевод ошибок и укладка в предел объёма. */
     async function run<S extends z.ZodType>(
@@ -145,10 +181,27 @@ export function createSiteMonitorTools(deps: SiteMonitorToolsDeps, ctx: AgentRun
     const listDays = tool(
         (raw: unknown) =>
             run(raw, ListDaysInput, HINT, async (args) => {
-                const result = await deps.listRuns.execute({ userId, ...args });
+                let result = await deps.listRuns.execute({ userId, ...args });
+                const presented = result.items.map((item) => presentRunDay(item, link));
+                const keep = fitCount(
+                    presented.length,
+                    (k) =>
+                        JSON.stringify({
+                            items: presented.slice(0, k),
+                            nextBefore: result.nextBefore ?? '0000-00-00',
+                        }).length,
+                    deps.responseMaxChars,
+                );
+                if (keep >= presented.length) {
+                    return { items: presented, nextBefore: result.nextBefore };
+                }
+                // Порция не влезла: курсор должен стоять после последнего показанного дня.
+                result = await deps.listRuns.execute({ userId, ...args, limit: keep });
                 return {
                     items: result.items.map((item) => presentRunDay(item, link)),
                     nextBefore: result.nextBefore,
+                    truncated: true,
+                    hint: PAGINATION_HINT,
                 };
             }),
         {
@@ -173,25 +226,45 @@ export function createSiteMonitorTools(deps: SiteMonitorToolsDeps, ctx: AgentRun
     const searchChanges = tool(
         (raw: unknown) =>
             run(raw, SearchChangesInput, HINT, async (args) => {
-                const result = await deps.searchChanges.execute({ userId, ...args });
-                const days = await deps.listRuns.execute({
-                    userId,
-                    before: nextDay(args.to),
-                    limit: REPORT_DAYS_LIMIT,
-                });
+                let result = await deps.searchChanges.execute({ userId, ...args });
+                const days = await periodDays(args.from, args.to);
                 const { aggregates } = result;
-                return {
+                const bySection = [...aggregates.bySection].sort((a, b) => b.cards - a.cards);
+                const head = {
                     from: args.from,
                     to: args.to,
-                    items: result.items.map((item) => presentSearchItem(item, link)),
-                    nextCursor: result.nextCursor,
                     aggregates: {
                         byDate: aggregates.byDate,
                         byTag: aggregates.byTag,
-                        bySection: aggregates.bySection.slice(0, PRESENT_LIMITS.sections),
-                        bySectionTotal: aggregates.bySection.length,
+                        bySection: bySection.slice(0, PRESENT_LIMITS.sections),
+                        bySectionTotal: bySection.length,
                     },
-                    reportDays: days.items.map((d) => d.date).filter((d) => d >= args.from),
+                    reportDays: days.reportDays,
+                    unreliableDays: days.unreliableDays,
+                    ...(bySection.length > PRESENT_LIMITS.sections ? { truncated: true } : {}),
+                };
+                const presented = result.items.map((item) => presentSearchItem(item, link));
+                const keep = fitCount(
+                    presented.length,
+                    (k) =>
+                        JSON.stringify({
+                            ...head,
+                            items: presented.slice(0, k),
+                            nextCursor: result.nextCursor ?? 'x'.repeat(120),
+                        }).length,
+                    deps.responseMaxChars,
+                );
+                if (keep >= presented.length) {
+                    return { ...head, items: presented, nextCursor: result.nextCursor };
+                }
+                // Порция не влезла: курсор должен стоять после последней показанной карточки.
+                result = await deps.searchChanges.execute({ userId, ...args, limit: keep });
+                return {
+                    ...head,
+                    items: result.items.map((item) => presentSearchItem(item, link)),
+                    nextCursor: result.nextCursor,
+                    truncated: true,
+                    hint: PAGINATION_HINT,
                 };
             }),
         {
@@ -203,13 +276,21 @@ export function createSiteMonitorTools(deps: SiteMonitorToolsDeps, ctx: AgentRun
 
     const getCard = tool(
         (raw: unknown) =>
-            run(raw, GetCardInput, HINT, async (args) =>
-                presentCard(
-                    await deps.getChangeCard.execute({ userId, ...args, signShots: false }),
-                    args.date,
-                    link,
-                ),
-            ),
+            run(raw, GetCardInput, HINT, async (args) => {
+                const card = await deps.getChangeCard.execute({
+                    userId,
+                    ...args,
+                    signShots: false,
+                });
+                // Карточка могла не влезть с пределами по умолчанию: берём первый уровень, который влезает.
+                let presented = presentCard(card, args.date, link);
+                for (const level of CARD_PRESENT_LEVELS) {
+                    presented = presentCard(card, args.date, link, level);
+                    if (JSON.stringify(presented).length + FIT_MARGIN <= deps.responseMaxChars)
+                        break;
+                }
+                return presented;
+            }),
         {
             name: 'site_monitor_get_card',
             description: DESCRIPTIONS.get_card,
@@ -231,6 +312,7 @@ export function createSiteMonitorTools(deps: SiteMonitorToolsDeps, ctx: AgentRun
                         kind,
                         items: presented.items.slice(0, max),
                         total: view.items.length,
+                        ...(view.items.length > max ? { truncated: true } : {}),
                     };
                 }
                 const view = await deps.listRemovedPages.execute({ userId, ...filter });
@@ -240,6 +322,7 @@ export function createSiteMonitorTools(deps: SiteMonitorToolsDeps, ctx: AgentRun
                     kind,
                     items: presented.items.slice(0, max),
                     total: view.items.length,
+                    ...(view.items.length > max ? { truncated: true } : {}),
                 };
             }),
         {
@@ -253,18 +336,31 @@ export function createSiteMonitorTools(deps: SiteMonitorToolsDeps, ctx: AgentRun
         (raw: unknown) =>
             run(raw, PageHistoryInput, HINT, async (args) => {
                 const path = normalizeSitePage(args.page);
+                const limit = args.limit ?? PAGE_HISTORY_LIMIT_DEFAULT;
                 const result = await deps.getPageHistory.execute({
                     userId,
                     path,
                     from: args.from,
                     to: args.to,
-                    ...(args.limit === undefined ? {} : { limit: args.limit }),
+                    limit,
                 });
+                const days = await periodDays(args.from, args.to);
+                // Событий ровно `limit` — могли быть и более ранние: признак неполноты.
+                const full = result.items.length >= limit;
                 return {
                     page: path,
                     from: args.from,
                     to: args.to,
                     items: result.items.map((item) => presentHistoryEvent(item, link)),
+                    limit,
+                    reportDays: days.reportDays,
+                    unreliableDays: days.unreliableDays,
+                    ...(full
+                        ? {
+                              truncated: true,
+                              hint: 'Показаны последние события, более ранние могли не войти: сузьте период.',
+                          }
+                        : {}),
                 };
             }),
         {

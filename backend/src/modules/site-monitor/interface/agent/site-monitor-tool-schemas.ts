@@ -78,7 +78,13 @@ export const PageHistoryInput = z
         page: z.string().min(1).describe('Адрес страницы: https://synergy.ru/media или /media'),
         from: date.describe('Начало периода YYYY-MM-DD'),
         to: date.describe('Конец периода YYYY-MM-DD, не более 92 дней от from'),
-        limit: z.number().int().min(1).max(100).optional().describe('1..100'),
+        limit: z
+            .number()
+            .int()
+            .min(1)
+            .max(100)
+            .optional()
+            .describe('1..100, по умолчанию 100; показываются последние события'),
     })
     .strict();
 
