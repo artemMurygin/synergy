@@ -21,6 +21,15 @@ HTTP-клиент определяется только заголовком `X-
 - `mode: 'fork'` — подагент видит форк контекста вызывающего (задачи, встречи): историю чата с блоками `[Вложения]` и сообщениями системы.
 - `options.checkpointer` передаётся, когда возможность выступает агентом верхнего уровня (профиль `telegram`); вложенная возможность его не использует.
 
+## Оргструктура у роутера
+
+Инструменты `get_my_org_structure` и `list_org_employees` (`interface/agent/org-structure-tools.ts`, `createOrgStructureTools(port, ctx)`) принадлежат роутеру профиля «приложение» (`AgentProfileFactory.buildApp` передаёт их в `createDeepAgent` как `tools`; Telegram их не получает). Порт `OrgStructurePort`, адаптер `OrgStructure` (над use case'ами `auth`) переводит доменные ошибки в `OrgDepartment*`/`OrgEmployeeNotFoundError`. Пользователь берётся только из `AgentRunContext`, email не возвращается, ответы - JSON с `error` текстом для модели.
+
+- Роутер вызывает инструмент на каждый запрос об отделе, начальнике или подчинённых (ответы не переиспользуются между запросами: структура меняется) и передаёт в поручении специалисту готовые `departmentIds` или id сотрудников; id пользователю не показываются. При нескольких вариантах отдела роутер уточняет у пользователя.
+- Специалисты `fork` видят результат в истории, но id всё равно дублируются в поручении; `general-purpose` наследует инструменты (только чтение).
+- Дальше: `tasks` `search_tasks` с `departmentIds`/`assigneeIds`, `vocal-ai` `vocal_ai_aggregate`/`vocal_ai_search_calls` с `employeeIds`/`excludeMe`; `get_current_time` в `vocal-ai` для относительных периодов.
+- Сквозной сценарий без модели (DB): `org-structure-flow.e2e.spec.ts`.
+
 ## Чаты
 
 Чат (`ChatSession`) принадлежит владельцу (`ownerId`, id аутентифицированного пользователя) и живёт в канале `app` или `telegram` (`ChatChannel`).

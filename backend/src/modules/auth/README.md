@@ -74,6 +74,16 @@
 - Сквозной сценарий для `subordinates` (роль с `tasks.read=subordinates`, руководитель отдела видит задачи своего и вложенного отдела; после смены руководителя отдела или увольнения не видит, без нового токена) — там же. Сквозной сценарий (админ создаёт «Руководитель отдела» с `tasks.read=department`, назначает, сотрудник видит задачи отдела в `GET /tasks` и через агента, после снятия роли только свои): `access-flow.e2e.spec.ts`.
 - Контракт с порталом: `interface/http/roles-contract.spec.ts` (`UPDATE_CONTRACT=1` перезаписывает фикстуры в `portal/src/test/contract/`).
 
+### Оргструктура для агента
+
+Чтение оргструктуры для инструментов агента, без HTTP: порт `OrgStructureReaderPort` (`domain/ports`), адаптер `OrgStructureReader` (`infrastructure/org-structure-reader.ts`), общий SQL поддерева отделов `infrastructure/department-subtree.sql.ts` (его же использует `SlonikHierarchyQuery.subordinatesOf`; глубина ограничена `MAX_HIERARCHY_DEPTH`, циклы отсекаются). Email не читается.
+
+- `GetOrgPositionUseCase.execute(userId)`: отдел, начальник, `isHead`, варианты «моего отдела» `myDepartments[]` с готовыми `departmentIds` и число подчинённых. Варианты считает `MyDepartmentOptions` (`domain/org`): корни возглавляемых отделов, не вложенные в другой возглавляемый; у рядового - его отдел без вложенных; без отдела пусто.
+- `ListOrgEmployeesUseCase.execute(userId, {scope, departmentId?, query?, limit, page})`: `subordinates` (объединение вариантов минус сам пользователь) или `department`; `query` по ФИО и логину, по словам. Недоступный отдел - `DepartmentNotFoundError`, как несуществующий; без `departmentId` единственный вариант берётся сам, при нескольких - `DepartmentChoiceRequiredError`.
+- `ListDepartmentMembersUseCase.execute(departmentIds)`: активные сотрудники ровно переданных отделов и `unknownDepartmentIds`; нужен `tasks` для поиска задач отдела.
+- Все три use case'а экспортирует `AuthModule`; любая заглушка `AuthModule` в e2e обязана их подставлять.
+- Проверки: `infrastructure/postgres-org-structure-reader.spec.ts` (DB, согласованность с `subordinatesOf`); сквозной сценарий вместе с задачами - `../assistant/org-structure-flow.e2e.spec.ts`.
+
 ### Замер на 10k сотрудников
 
 Скрипт: `PROGRAMS_ETL_TEST_ADMIN_URL=postgresql://user:pass@host:5433/postgres node --import tsx scripts/access-bench/cli.ts [--users=10000] [--tasks=50000] [--runs=20]`. Создаёт временную базу, засевает дерево (ветвление 4, у корня поддерево на всю компанию, срезается лимитом 5000) и 50 000 задач, измеряет на боевых классах и удаляет базу. Каждый сотрудник в своём отделе (`d<n>`, родитель `d<(n-1)/4>`), у корневого отдела руководитель — корень. Локальный PostgreSQL, 20 прогонов после прогрева (замер после перехода на отделы; запрос `subordinatesOf` теперь идёт по `auth_departments`, значения шумят от прогона к прогону: контрольная операция `own` дрейфует 53–76 мс):

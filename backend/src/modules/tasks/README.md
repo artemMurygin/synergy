@@ -47,6 +47,15 @@ npm run tasks:attachments-to-s3 -- [--dir=./storage/tasks]
 | 404 | `TASK_NOT_FOUND`, `TASK_ATTACHMENT_NOT_FOUND` | задачи нет, вложение не из этой задачи, вложение или файл удалены |
 | 503 | `TASK_ATTACHMENT_LINKS_UNAVAILABLE` | не задан `FILES_DOWNLOAD_TOKEN_SECRET` |
 
+## Задачи людей и отделов (агент)
+
+`search_tasks` принимает `departmentIds` (до 100), `assigneeIds` (до 50) и `excludeMe`; HTTP-список не меняется. `SearchPeopleTasksUseCase` раскрывает отделы через `DepartmentMembersPort` (адаптер `DepartmentMembers` над `ListDepartmentMembersUseCase` из `auth`), пересекает с `assigneeIds`, вычитает пользователя и зовёт `ListTasksUseCase` с `TaskFilter.assigneeIds`.
+
+- Задача отдела - задача, где ответственный (assignee) - активный сотрудник этого отдела; постановщик, инициатор, наблюдатель и задачи без ответственного не входят.
+- Неизвестный отдел - `TaskDepartmentNotFoundError`, поиск не выполняется. Пустые отделы дают пустой результат, условие по людям не отбрасывается.
+- Видимость только по `tasks.read` (`readScope`). Если область не покрывает всех найденных ответственных, ответ содержит `partial: true` (без чисел, чтобы не раскрывать скрытое); в ответе участники по `fullName`, иначе по логину.
+- Идентификаторы агент берёт из инструментов оргструктуры роутера (`get_my_org_structure`, `list_org_employees`), см. `../assistant/README.md`. Сквозная проверка: `../assistant/org-structure-flow.e2e.spec.ts`.
+
 ## Доступ
 
 Политика `TaskAccessPolicy` (порт, async) реализована как `RoleBasedTaskAccessPolicy`. Область доступа берётся из фасада `AccessScopeResolver` модуля `auth` через свой порт `TaskAccessScopes` и адаптер `AuthTaskAccessScopes`; домен `auth` модуль не импортирует. Права считаются на каждый запрос, в токене их нет.
