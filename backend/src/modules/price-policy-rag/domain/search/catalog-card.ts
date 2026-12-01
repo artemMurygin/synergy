@@ -12,6 +12,10 @@ export interface CardData {
     readonly organisation: string | null;
     /** Названия форм подходящих вариантов. */
     readonly formats: readonly string[];
+    /** Формы с кодами (для коротких подписей); нет в данных без кодов. */
+    readonly formatItems?: readonly { readonly code: string; readonly name: string }[];
+    /** Код уровня программы (БАК, СПО...); у курса null. */
+    readonly levelCode?: string | null;
     readonly priceMin: number | null;
     readonly priceMax: number | null;
     readonly summary: string;
@@ -27,6 +31,8 @@ export interface CatalogCard {
     readonly subtitle: string;
     readonly organisation: string | null;
     readonly formats: readonly string[];
+    /** Короткие подписи форм (D6). */
+    readonly formatsShort: readonly string[];
     readonly price: string | null;
     readonly why: string;
     /** Поля первичного подбора; только у программ, пустое отсутствует. */

@@ -81,6 +81,8 @@ export function matchedCte(flags: VariantFlags): Fragment {
         SELECT v.kind, v.owner_id,
                min(v.price) AS min_price, max(v.price) AS max_price, min(v.hours) AS min_hours,
                array_agg(DISTINCT v.format_name) FILTER (WHERE v.format_name IS NOT NULL) AS formats,
+               jsonb_agg(DISTINCT jsonb_build_object('code', v.format_code, 'name', v.format_name))
+                   FILTER (WHERE v.format_name IS NOT NULL) AS format_items,
                array_agg(DISTINCT nullif(btrim(v.duration), '')) AS durations,
                array_agg(DISTINCT nullif(btrim(v.base_name), '')) AS base_names,
                array_agg(DISTINCT nullif(btrim(v.offer_notes), '')) AS offer_notes_list

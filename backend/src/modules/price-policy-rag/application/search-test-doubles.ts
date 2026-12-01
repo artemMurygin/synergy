@@ -22,6 +22,8 @@ const EMPTY_FACETS: FacetsResult = {
 
 export interface InMemoryCatalogSearchData {
     readonly candidates?: readonly RankedCandidate[];
+    /** Кандидаты запроса с filter.kind = 'course' (подходящие курсы); иначе берутся `candidates`. */
+    readonly courseCandidates?: readonly RankedCandidate[];
     readonly filtered?: readonly CandidateRef[];
     readonly facets?: FacetsResult;
     readonly cards?: readonly CardData[];
@@ -57,7 +59,11 @@ export class InMemoryCatalogSearchQuery extends CatalogSearchQueryPort {
         limit: number,
     ): Promise<RankedCandidate[]> {
         this.findCandidatesCalls.push({ filter, query, queryVector, embeddingModel, limit });
-        return Promise.resolve((this.data.candidates ?? []).slice(0, limit));
+        const source =
+            filter.kind === 'course' && this.data.courseCandidates !== undefined
+                ? this.data.courseCandidates
+                : (this.data.candidates ?? []);
+        return Promise.resolve(source.slice(0, limit));
     }
 
     findFiltered(

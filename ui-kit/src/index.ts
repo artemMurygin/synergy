@@ -163,6 +163,21 @@ export { AssistantMessage, SYSTEM_MESSAGE_LABEL } from './chat/AssistantMessage'
 export { UserMessage } from './chat/UserMessage'
 export { MarkdownText } from './chat/MarkdownText'
 export { buildSpecWidgetsPrompt } from './chat/spec/catalog'
+export { CatalogOffersProvider } from './chat/spec/offers/use-catalog-offers'
+export { CatalogOffersError } from './chat/spec/offers/types'
+export type {
+  CatalogDocument,
+  CatalogOffers,
+  CatalogOffersPort,
+  CourseOffer,
+  CourseOffers,
+  CoursePrice,
+  OffersTab,
+  PriceRange,
+  ProgramOffer,
+  ProgramOffers,
+  ProgramPrice,
+} from './chat/spec/offers/types'
 export { ToolGroup, ToolGroupParts, ToolCallRow, ToolFallback } from './chat/ToolGroup'
 export { callStatus, formatArgs, groupSummary, pluralizeCalls, statusLabel, toolDurationMs } from './chat/tool-status'
 export { formatDuration } from './chat/format-duration'

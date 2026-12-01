@@ -27,6 +27,12 @@ export const PRICE_POLICY_RAG_CONFIG = defineModuleConfig({
         maxDetailsAllResponseChars: 20_000,
         /** Предел длины notes и offer_notes в карточке выдачи, символов. */
         cardNotesMaxChars: 200,
+        /** Сколько подходящих курсов к высшему образованию возвращает поиск. */
+        relatedCoursesLimit: 5,
+        /** Порог близости реранкера для подходящих курсов (предварительно, подбор - задача 11.4). */
+        relatedCoursesMinScore: 0.3,
+        /** Тайм-аут подбора подходящих курсов; сбой не влияет на основную выдачу. */
+        relatedCoursesTimeoutMs: 3000,
     },
     development: {},
     production: {},

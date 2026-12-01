@@ -8,6 +8,7 @@ import { CATALOG_AGENT_CAPABILITY } from '../../shared/agent-capability';
 import type { Env } from '../../shared/config/env.schema';
 import { createChatModel } from '../../shared/llm';
 import { GetCatalogDetailsUseCase } from './application/use-cases/get-catalog-details.use-case';
+import { RelatedCoursesFinder } from './application/related-courses-finder';
 import { SearchCatalogUseCase } from './application/use-cases/search-catalog.use-case';
 import { SeedCatalogSnapshotUseCase } from './application/use-cases/seed-catalog-snapshot.use-case';
 import { CatalogDetailsQueryPort } from './domain/ports/catalog-details-query.port';
@@ -76,20 +77,50 @@ import { CATALOG_AGENT_CONFIG, PRICE_POLICY_RAG_CONFIG } from './price-policy-ra
             },
         },
         {
+            provide: RelatedCoursesFinder,
+            inject: [CatalogSearchQueryPort, RerankerPort, PinoLogger],
+            useFactory: (
+                search: CatalogSearchQueryPort,
+                reranker: RerankerPort | null,
+                logger: PinoLogger,
+            ): RelatedCoursesFinder =>
+                new RelatedCoursesFinder(search, reranker, logger, {
+                    embeddingModel: PRICE_POLICY_RAG_CONFIG.base.embeddingModel,
+                    limit: PRICE_POLICY_RAG_CONFIG.base.relatedCoursesLimit,
+                    minScore: PRICE_POLICY_RAG_CONFIG.base.relatedCoursesMinScore,
+                    timeoutMs: PRICE_POLICY_RAG_CONFIG.base.relatedCoursesTimeoutMs,
+                    candidates: PRICE_POLICY_RAG_CONFIG.base.rerankCandidates,
+                }),
+        },
+        {
             provide: SearchCatalogUseCase,
-            inject: [CatalogSearchQueryPort, EmbeddingClientPort, RerankerPort, PinoLogger],
+            inject: [
+                CatalogSearchQueryPort,
+                EmbeddingClientPort,
+                RerankerPort,
+                PinoLogger,
+                RelatedCoursesFinder,
+            ],
             useFactory: (
                 search: CatalogSearchQueryPort,
                 embeddings: EmbeddingClientPort | null,
                 reranker: RerankerPort | null,
                 logger: PinoLogger,
+                related: RelatedCoursesFinder,
             ): SearchCatalogUseCase =>
-                new SearchCatalogUseCase(search, embeddings, reranker, logger, {
-                    embeddingModel: PRICE_POLICY_RAG_CONFIG.base.embeddingModel,
-                    embeddingTimeoutMs: PRICE_POLICY_RAG_CONFIG.base.embeddingTimeoutMs,
-                    rerankTimeoutMs: PRICE_POLICY_RAG_CONFIG.base.rerankTimeoutMs,
-                    rerankCandidates: PRICE_POLICY_RAG_CONFIG.base.rerankCandidates,
-                }),
+                new SearchCatalogUseCase(
+                    search,
+                    embeddings,
+                    reranker,
+                    logger,
+                    {
+                        embeddingModel: PRICE_POLICY_RAG_CONFIG.base.embeddingModel,
+                        embeddingTimeoutMs: PRICE_POLICY_RAG_CONFIG.base.embeddingTimeoutMs,
+                        rerankTimeoutMs: PRICE_POLICY_RAG_CONFIG.base.rerankTimeoutMs,
+                        rerankCandidates: PRICE_POLICY_RAG_CONFIG.base.rerankCandidates,
+                    },
+                    related,
+                ),
         },
         {
             provide: GetCatalogDetailsUseCase,

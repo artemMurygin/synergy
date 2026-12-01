@@ -44,6 +44,8 @@ const cardRow = z.object({
     subtitle: z.string().nullable(),
     organisation: z.string().nullable(),
     formats: z.array(z.string()).nullable(),
+    format_items: z.array(z.object({ code: z.string().nullable(), name: z.string() })).nullable(),
+    level_code: z.string().nullable(),
     min_price: z.coerce.number().nullable(),
     max_price: z.coerce.number().nullable(),
     summary: z.string().nullable(),
@@ -232,7 +234,7 @@ export class CatalogSearchQuery extends CatalogSearchQueryPort {
         const rows = await this.pool.any(sql.unsafe`
             ${withFiltered(filter)}
             SELECT r.kind, r.id, x.source_id, x.title, x.subtitle, x.organisation,
-                   m.formats, m.min_price, m.max_price, d.summary,
+                   m.formats, m.format_items, x.level_code, m.min_price, m.max_price, d.summary,
                    x.level_name, x.has_government_support, x.direction, x.direction_code,
                    x.specialization, x.profile, x.qualification_diploma, x.program_notes,
                    m.durations, m.base_names, m.offer_notes_list
@@ -248,7 +250,7 @@ export class CatalogSearchQuery extends CatalogSearchQueryPort {
                        concat_ws(' — ', nullif(btrim(p.direction), ''), nullif(btrim(p.profile), '')) AS title,
                        concat_ws(' · ', pl.name, nullif(btrim(p.direction_code), '')) AS subtitle,
                        o.name AS organisation, NULL::int AS hours_hint,
-                       pl.name AS level_name, p.has_government_support, p.direction, p.direction_code,
+                       pl.name AS level_name, pl.code AS level_code, p.has_government_support, p.direction, p.direction_code,
                        p.specialization, p.profile, p.qualification_diploma, p.notes AS program_notes
                 FROM programs p
                 LEFT JOIN organisation o ON o.id = p.organization_id
@@ -258,7 +260,7 @@ export class CatalogSearchQuery extends CatalogSearchQueryPort {
                        concat_ws(' · ', ck.name, (SELECT min(mm.min_hours)::text || ' ч' FROM matched mm
                                                    WHERE mm.kind = 'course' AND mm.owner_id = c.id)),
                        o.name, NULL::int,
-                       NULL::text, NULL::boolean, NULL::text, NULL::text,
+                       NULL::text, NULL::text, NULL::boolean, NULL::text, NULL::text,
                        NULL::text, NULL::text, NULL::text, NULL::text
                 FROM courses c
                 LEFT JOIN organisation o ON o.id = c.organization_id
@@ -283,6 +285,11 @@ export class CatalogSearchQuery extends CatalogSearchQueryPort {
                 subtitle: row.subtitle ?? '',
                 organisation: row.organisation,
                 formats: row.formats ?? [],
+                formatItems: (row.format_items ?? []).map((item) => ({
+                    code: item.code ?? '',
+                    name: item.name,
+                })),
+                levelCode: row.level_code,
                 priceMin: row.min_price,
                 priceMax: row.max_price,
                 summary: row.summary ?? '',

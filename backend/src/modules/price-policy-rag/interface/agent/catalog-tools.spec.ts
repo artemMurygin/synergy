@@ -55,6 +55,7 @@ describe('createCatalogTools', () => {
             subtitle: 'Бакалавриат · 38.03.01',
             organisation: 'Синергия',
             formats: ['Дистанционная', 'Очная'],
+            formatsShort: ['Дистанционно', 'Очно'],
             price: '180 000–240 000 ₽ в год, первый год',
             why: 'о программе '.repeat(7).trim(),
             details: {
