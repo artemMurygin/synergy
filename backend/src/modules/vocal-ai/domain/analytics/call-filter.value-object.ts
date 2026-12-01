@@ -80,6 +80,28 @@ function checkRange(name: string, range: NumberRange | undefined): void {
     }
 }
 
+const PHONE_MIN_DIGITS = 7;
+const DATE_NEIGHBOR_SEPARATOR = '[\\-.]';
+const DATE_BOUND_BEFORE = `(?<!\\d)(?<!\\d${DATE_NEIGHBOR_SEPARATOR})`;
+const DATE_BOUND_AFTER = `(?!\\d)(?!${DATE_NEIGHBOR_SEPARATOR}\\d)`;
+const DATE =
+    '(?:(?:19|20)\\d{2}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\\d|3[01])|(?:0[1-9]|[12]\\d|3[01])\\.(?:0[1-9]|1[0-2])\\.(?:19|20)\\d{2})';
+/** Календарные даты ГГГГ-ММ-ДД и ДД.ММ.ГГГГ и их диапазон через дефис, не слитые с другими цифрами через - или . */
+const DATE_PATTERN = new RegExp(
+    `${DATE_BOUND_BEFORE}${DATE}(?:-${DATE})?${DATE_BOUND_AFTER}`,
+    'gu',
+);
+/** Разделители между цифрами: пробелы, любые дефисы/тире (\\p{Pd}), минус U+2212, невидимые (\\p{Cf}), точка, скобки, кавычки. */
+const PHONE_PATTERN = new RegExp(
+    `\\d(?:[\\s\\p{Pd}\\u2212\\p{Cf}.()"'«»“”„‘’]*\\d){${String(PHONE_MIN_DIGITS - 1)},}`,
+    'u',
+);
+
+/** Похоже ли значение на номер телефона: 7+ цифр подряд (даты не считаются). */
+function looksLikePhone(query: string): boolean {
+    return PHONE_PATTERN.test(query.replace(DATE_PATTERN, ' # '));
+}
+
 /** Разрешённый фильтр звонков (id, не имена). Условия — И, перечисления внутри — ИЛИ. */
 export class CallFilter {
     readonly projectIds: readonly string[];
@@ -190,6 +212,9 @@ export class CallFilter {
             }
             if (props.text.in.length === 0) {
                 throw new ArgumentInvalidError('text.in не должен быть пустым');
+            }
+            if (looksLikePhone(props.text.query)) {
+                throw new ArgumentInvalidError('поиск по номеру телефона не поддерживается');
             }
             checkArray('text.summaryTypeIds', props.text.summaryTypeIds);
         }

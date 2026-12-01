@@ -45,7 +45,6 @@ describeWithAnalyticsDb('getSections', (getDb) => {
         );
         expect(result?.callId).toBe('1');
         expect(Object.keys(result?.sections ?? {})).toEqual(['metrics']);
-        expect(result?.transcript).toBeUndefined();
         expect(result?.sections.metrics).toEqual([
             expect.objectContaining({
                 metricId: '10',
@@ -86,25 +85,31 @@ describeWithAnalyticsDb('getSections', (getDb) => {
         expect(result).toBeNull();
     });
 
-    it('транскрипция: детализация ещё не загружена -> not_loaded', async () => {
-        const result = await getSections(
-            getDb().pool,
-            2,
-            CallSectionsSpec.create({ sections: ['transcript'] }),
-        );
-        expect(result?.transcript).toBe('not_loaded');
-    });
+    it('projectId и spaceId вне разделов при любом наборе разделов', async () => {
+        const db = getDb();
+        await db.space(11);
+        await db.space(22);
+        await db.project({ projectId: 'p2', spaceId: 11 });
+        await db.project({ projectId: 'p3' });
+        await db.call({ callId: 10, projectId: 'p2', spaceId: 22 });
+        await db.call({ callId: 11, projectId: 'p3', spaceId: 22 });
+        await db.call({ callId: 12, projectId: 'p3' });
 
-    it('транскрипция full для загруженного звонка', async () => {
-        const result = await getSections(
-            getDb().pool,
-            1,
-            CallSectionsSpec.create({ sections: ['transcript'] }),
-        );
-        expect(result?.transcript).toEqual({
-            lines: [expect.objectContaining({ index: 0, text: 'Здравствуйте' })],
-            truncated: false,
-            totalLines: 1,
-        });
+        for (const sections of [['metrics'], ['main'], ['tags', 'summaries']] as const) {
+            const r = await getSections(
+                db.pool,
+                10,
+                CallSectionsSpec.create({ sections: [...sections] }),
+            );
+            expect(r).toMatchObject({ projectId: 'p2', spaceId: '11' });
+            expect(r?.sections).not.toHaveProperty('spaceId');
+        }
+        const none = await getSections(db.pool, 1, CallSectionsSpec.create({}));
+        expect(none).toMatchObject({ projectId: 'p1', spaceId: null });
+        // пространство проекта важнее пространства звонка; иначе берётся пространство звонка
+        const fromCall = await getSections(db.pool, 11, CallSectionsSpec.create({}));
+        expect(fromCall?.spaceId).toBe('22');
+        const nothing = await getSections(db.pool, 12, CallSectionsSpec.create({}));
+        expect(nothing?.spaceId).toBeNull();
     });
 });

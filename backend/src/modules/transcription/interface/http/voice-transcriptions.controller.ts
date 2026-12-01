@@ -199,6 +199,9 @@ export class VoiceTranscriptionsController {
                 found = true;
                 const chunks: Buffer[] = [];
                 stream.on('data', (chunk: Buffer) => chunks.push(chunk));
+                // busboy destroys the file stream with an error on a truncated body
+                // (client abort, parser.destroy()); the parser 'error'/'close' handlers report it.
+                stream.on('error', () => undefined);
                 stream.on('limit', () => {
                     fail(
                         voiceError(

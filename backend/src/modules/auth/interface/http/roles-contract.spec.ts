@@ -160,6 +160,10 @@ describe('roles contract fixtures', () => {
             scopes: [],
         });
         expect(catalog.find((entry) => entry.permission === 'tasks.read')?.scopes).toContain('all');
+        expect(catalog.find((entry) => entry.permission === 'site_monitor.read')).toMatchObject({
+            scoped: false,
+            scopes: [],
+        });
     });
 
     it('the employee card carries roles {id, name}, managerId and the manager name', () => {

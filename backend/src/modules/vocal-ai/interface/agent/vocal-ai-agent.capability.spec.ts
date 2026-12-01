@@ -50,4 +50,24 @@ describe('VocalAiAgentCapability prompt and description', () => {
     it('mentions the new tools in the description', () => {
         for (const name of TOOL_NAMES) expect(capability.description).toContain(name);
     });
+
+    it.each([
+        ['prompt', VOCAL_AI_AGENT_SYSTEM_PROMPT],
+        ['description', capability.description],
+    ])('не обещает транскрипцию как данные в %s', (_label, text) => {
+        expect(text).not.toMatch(/транскрипц/i);
+    });
+
+    it('предписывает ответ на просьбу показать расшифровку, запись или номер', () => {
+        const p = VOCAL_AI_AGENT_SYSTEM_PROMPT;
+        expect(p).toMatch(/расшифровк/i);
+        expect(p).toMatch(/запис/i);
+        expect(p).toMatch(/номер клиента/i);
+        expect(p).toMatch(/недоступн/i);
+        expect(p).toContain('callUrl');
+        expect(p).toMatch(/доступ к проекту/i);
+        expect(p).toContain('callUrl: null');
+        expect(p).toMatch(/id звонка/i);
+        expect(p).toMatch(/дословн/i);
+    });
 });

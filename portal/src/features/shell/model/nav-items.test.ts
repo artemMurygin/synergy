@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { isItemActive, roleLabel, visibleGroups, type NavItem } from "./nav-items";
 
-const keys = (roles: string[]) => visibleGroups(roles).map((g) => g.key);
+const noRight = () => false;
+const monitorRight = (p: string) => p === "site_monitor.read";
+const keys = (roles: string[], can: (p: string) => boolean = noRight) => visibleGroups(roles, can).map((g) => g.key);
 
 describe("visibleGroups", () => {
   it("сотрудник видит только основную группу", () => {
@@ -13,8 +15,19 @@ describe("visibleGroups", () => {
     expect(keys(["admin"])).toEqual(["main", "admin"]);
     expect(keys(["developer", "admin"])).toEqual(["main", "developer", "admin"]);
   });
+  it("группа Сайт — только при праве site_monitor.read, между Основным и Разработкой", () => {
+    expect(keys([], monitorRight)).toEqual(["main", "monitoring"]);
+    expect(keys(["developer"], monitorRight)).toEqual(["main", "monitoring", "developer"]);
+    expect(keys(["developer"])).toEqual(["main", "developer"]);
+    expect(keys(["admin"])).toEqual(["main", "admin"]);
+    expect(keys(["developer", "admin"], monitorRight)).toEqual(["main", "monitoring", "developer", "admin"]);
+    const monitoring = visibleGroups([], monitorRight)[1];
+    expect(monitoring.ariaLabel).toBe("Сайт");
+    expect(monitoring.caption).toBe("Сайт");
+    expect(monitoring.items).toEqual([{ to: "/site-monitor", label: "Монитор сайта", icon: "scan-search" }]);
+  });
   it("подписи, aria-label и адреса групп", () => {
-    const [main, dev, admin] = visibleGroups(["developer", "admin"]);
+    const [main, dev, admin] = visibleGroups(["developer", "admin"], noRight);
     expect(main.caption).toBeNull();
     expect(main.ariaLabel).toBe("Основное");
     expect(main.items.map((i) => [i.to, i.label])).toEqual([
@@ -41,7 +54,7 @@ describe("visibleGroups", () => {
     expect(admin.items[2].icon).toBe("shield-check");
   });
   it("у каждого пункта есть строковый ключ иконки", () => {
-    for (const g of visibleGroups(["developer", "admin"]))
+    for (const g of visibleGroups(["developer", "admin"], noRight))
       for (const i of g.items) expect(typeof i.icon).toBe("string");
   });
 });
@@ -56,6 +69,13 @@ describe("roleLabel", () => {
 });
 
 describe("isItemActive", () => {
+  const monitor: NavItem = { to: "/site-monitor", label: "Монитор сайта", icon: "scan-search" };
+  it("пункт Монитор сайта активен по префиксу /site-monitor", () => {
+    expect(isItemActive(monitor, "/site-monitor")).toBe(true);
+    expect(isItemActive(monitor, "/site-monitor/2026-11-26")).toBe(true);
+    expect(isItemActive(monitor, "/site-monitorX")).toBe(false);
+  });
+
   const requests: NavItem = { to: "/requests", label: "Мои заявки", icon: "list-checks" };
   const support: NavItem = { to: "/bugs", label: "Поддержка", icon: "life-buoy", excludePath: "/bugs/queue" };
   const bugs: NavItem = { to: "/bugs/queue", label: "Баги", icon: "bug" };

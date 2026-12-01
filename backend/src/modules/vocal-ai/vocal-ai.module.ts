@@ -175,6 +175,7 @@ function createVocalAiHttpClient(baseUrl: string): VocalAiHttpClient {
                         searchCalls: new SearchCallsUseCase(query, org),
                         getCallSections: new GetCallSectionsUseCase(query),
                         responseMaxChars: settings.toolResponseMaxChars,
+                        webBaseUrl: settings.baseUrl,
                     },
                     createChatModel(config, VOCAL_AI_AGENT_MODEL),
                 ),

@@ -5,6 +5,14 @@ const TELEGRAM_WEBHOOK_SECRET_PATTERN = /^[A-Za-z0-9_-]{32,256}$/;
 // Заводские ключи MinIO из compose: допустимы только вне production.
 const DEV_S3_CREDENTIAL = 'minioadmin';
 const PRODUCTION_S3_CREDENTIALS = ['S3_ACCESS_KEY', 'S3_SECRET_KEY'] as const;
+// Секреты, обязательные в production (помимо ключей S3)
+const PRODUCTION_REQUIRED = ['SITE_MONITOR_SHOT_URL_SECRET'] as const;
+
+// Целое со знаком (id групп Telegram отрицательные), хранится как bigint
+const signedInteger = z
+    .string()
+    .regex(/^-?\d+$/, { message: 'must be a signed integer' })
+    .transform((v) => BigInt(v));
 
 const bool = (fallback: 'true' | 'false'): z.ZodType<boolean, 'true' | 'false' | undefined> =>
     z
@@ -109,6 +117,11 @@ export const envSchema = z
         // Секрет ссылок скачивания; без него выдача ссылок недоступна
         FILES_DOWNLOAD_TOKEN_SECRET: z.string().min(32).optional(),
         // Корень рабочих папок запусков; по умолчанию os.tmpdir() (решается в agent-files.config)
+        // Монитор сайта: токен приёма (без него приём отвечает 503), секрет ссылок на снимки,
+        // чат Telegram для сводки (без него сводка пропускается)
+        SITE_MONITOR_INGEST_TOKEN: z.string().min(32).optional(),
+        SITE_MONITOR_SHOT_URL_SECRET: z.string().min(32).optional(),
+        SITE_MONITOR_TELEGRAM_CHAT_ID: signedInteger.optional(),
         AGENT_WORKSPACE_ROOT: z.string().min(1).optional(),
         LOKI_URL: z.string().optional(),
     })
@@ -128,7 +141,7 @@ export const envSchema = z
     })
     .superRefine((env, ctx) => {
         if (env.NODE_ENV !== 'production') return;
-        for (const name of PRODUCTION_S3_CREDENTIALS) {
+        for (const name of [...PRODUCTION_S3_CREDENTIALS, ...PRODUCTION_REQUIRED]) {
             if (env[name] !== undefined) continue;
             ctx.addIssue({
                 code: 'custom',

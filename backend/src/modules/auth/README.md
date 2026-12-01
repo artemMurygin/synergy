@@ -8,7 +8,7 @@
 
 ### Каталог и области
 
-Каталог закрытый (`domain/access/permission-catalog.ts`): `tasks.read`, `tasks.update`, `tasks.delete`, `tasks.create`, `transcripts.read`, `transcripts.update`. Область есть у всех, кроме `tasks.create`.
+Каталог закрытый (`domain/access/permission-catalog.ts`): `tasks.read`, `tasks.update`, `tasks.delete`, `tasks.create`, `transcripts.read`, `transcripts.update`, `site_monitor.read`. Область есть у всех, кроме `tasks.create` и `site_monitor.read`.
 
 | Область | Чьи объекты доступны |
 |---|---|
@@ -21,7 +21,7 @@
 
 `department` и `subordinates` независимы и объединяются по ИЛИ; `all` шире обеих, `own` уже. Право без роли = отказ.
 
-Системные роли (фиксированные UUID, нельзя удалить и переименовать): `admin` (весь каталог с `all`, неизменяем), `developer` и `employee` (одинаковый стартовый состав: `tasks.create`; `tasks.read/update/delete` и `transcripts.read/update` с областью `own`).
+Системные роли (фиксированные UUID, нельзя удалить и переименовать): `admin` (весь каталог с `all`, неизменяем), `developer` и `employee` (право `site_monitor.read` по умолчанию не имеют; одинаковый стартовый состав: `tasks.create`; `tasks.read/update/delete` и `transcripts.read/update` с областью `own`).
 
 ### Фасад
 
@@ -60,7 +60,7 @@
 | `ROLE_IN_USE` | 409 | роль назначена (в ответе число назначений) |
 | `ROLE_SYSTEM_PROTECTED` | 409 | изменение или удаление системной роли |
 | `ROLE_NAME_TAKEN` | 409 | имя занято (сравнение по trim + lower) |
-| `PERMISSION_UNKNOWN` и недопустимая область | 400 | право вне каталога, область у `tasks.create` |
+| `PERMISSION_UNKNOWN` и недопустимая область | 400 | право вне каталога, область у `tasks.create` или `site_monitor.read` |
 | `DEPARTMENT_HEAD_INACTIVE` | 409 | руководителем отдела назначают уволенного (`POST`/`PATCH /admin/departments`); строка пользователя блокируется, как при увольнении |
 
 Снять `admin` с последнего активного администратора и с самого себя нельзя (409). Коды `MANAGER_CYCLE` и `MANAGER_INVALID` и поле `managerId` в запросах удалены вместе с персональной связью «начальник».

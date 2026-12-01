@@ -10,6 +10,7 @@ import { FakeOrgStructure } from './application/analytics/analytics-test-doubles
 import { GetCallSectionsUseCase } from './application/analytics/get-call-sections.use-case';
 import { LookupReferenceUseCase } from './application/analytics/lookup-reference.use-case';
 import { SearchCallsUseCase } from './application/analytics/search-calls.use-case';
+import { buildCallUrl } from './interface/agent/call-url';
 import { describeWithAnalyticsDb } from './infrastructure/persistence/analytics/analytics-test-db';
 import { SlonikCallAnalyticsRepository } from './infrastructure/persistence/analytics/slonik-call-analytics.repository';
 
@@ -125,23 +126,43 @@ describeWithAnalyticsDb('VocalAI analytics: сквозной сценарий', 
         if (found.kind !== 'ok') return;
         expect(found.total).toBe(1);
         expect(found.calls[0].id).toBe('1');
+        // Расшифровка отдаётся только признаком совпадения; фрагменты - из саммари и обоснований.
+        expect(found.calls[0].transcriptMatch).toBe(true);
         const snippets = found.calls[0].snippets ?? [];
         expect(snippets.length).toBeGreaterThan(0);
         expect(snippets.length).toBeLessThanOrEqual(3);
-        for (const s of snippets) expect(s.text.length).toBeLessThanOrEqual(160);
+        for (const s of snippets) {
+            expect(s.text.length).toBeLessThanOrEqual(160);
+            expect(['summary', 'metric_reason']).toContain(s.source);
+            expect(s.text).not.toContain('Предлагаем');
+        }
+
+        const transcriptOnly = await search.execute(
+            { text: { query: 'рассрочка', in: ['transcript'] } },
+            SearchSpec.create({}),
+        );
+        expect(transcriptOnly.kind).toBe('ok');
+        if (transcriptOnly.kind !== 'ok') return;
+        expect(transcriptOnly.calls[0].transcriptMatch).toBe(true);
+        expect(transcriptOnly.calls[0].snippets).toBeUndefined();
 
         const sections = await new GetCallSectionsUseCase(query).execute(
             new CallId(Number(found.calls[0].id)),
             CallSectionsSpec.create({
-                sections: ['main', 'metrics', 'transcript'],
-                transcript: { mode: 'around_metric', metricId: '10', window: 1 },
+                sections: ['main', 'metrics'],
             }),
         );
-        const transcript = sections.transcript;
-        expect(transcript).not.toBe('not_loaded');
-        if (transcript === undefined || transcript === 'not_loaded') return;
-        expect(transcript.lines.map((l) => l.index)).toEqual([4, 5, 6]);
-        expect(transcript.totalLines).toBe(12);
+        expect(sections).not.toHaveProperty('transcript');
+        expect(sections.projectId).toBe('p1');
+        expect(sections.spaceId).toBeNull();
+        expect(
+            buildCallUrl(
+                'https://vocal.example.test/',
+                sections.spaceId,
+                sections.projectId,
+                sections.callId,
+            ),
+        ).toBeNull();
     });
 
     it('ambiguous для тёзок: запрос не выполняется', async () => {

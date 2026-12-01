@@ -1,0 +1,16 @@
+{
+  "items": [
+    {
+      "date": "2026-11-26",
+      "oldDate": "2026-11-24",
+      "pagesChecked": 13346,
+      "added": 2,
+      "removed": 1,
+      "changed": 4,
+      "cards": 3,
+      "reliabilityIssues": 2,
+      "publishedAt": "2026-11-26T12:00:00.000Z"
+    }
+  ],
+  "nextBefore": null
+}

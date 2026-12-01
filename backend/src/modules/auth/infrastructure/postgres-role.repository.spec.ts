@@ -127,9 +127,10 @@ describe.skipIf(adminUrl === undefined)('Slonik role repository and query', () =
 
         it('gives admin the whole catalog with scope all', async () => {
             const admin = await roles.findById(ADMIN_ID);
-            expect(admin?.grants).toHaveLength(6);
+            expect(admin?.grants).toHaveLength(7);
             for (const grant of admin?.grants ?? []) {
-                if (grant.permission === 'tasks.create') expect(grant.scope).toBeUndefined();
+                if (grant.permission === 'tasks.create' || grant.permission === 'site_monitor.read')
+                    expect(grant.scope).toBeUndefined();
                 else expect(grant.scope).toBe('all');
             }
         });

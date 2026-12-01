@@ -3,8 +3,10 @@ import { pipeline } from 'node:stream/promises';
 import {
     CreateBucketCommand,
     DeleteObjectCommand,
+    DeleteObjectsCommand,
     GetObjectCommand,
     HeadBucketCommand,
+    ListObjectsV2Command,
     S3Client,
     S3ServiceException,
 } from '@aws-sdk/client-s3';
@@ -150,5 +152,30 @@ export class ObjectStorage extends ObjectStoragePort {
         } catch (error) {
             if (!isNotFound(error)) throw error;
         }
+    }
+
+    async deleteByPrefix(prefix: string): Promise<void> {
+        let continuationToken: string | undefined;
+        do {
+            const page = await this.client.send(
+                new ListObjectsV2Command({
+                    Bucket: this.bucket,
+                    Prefix: prefix,
+                    ContinuationToken: continuationToken,
+                }),
+            );
+            const keys = (page.Contents ?? []).flatMap((object) =>
+                object.Key === undefined ? [] : [{ Key: object.Key }],
+            );
+            if (keys.length > 0) {
+                await this.client.send(
+                    new DeleteObjectsCommand({
+                        Bucket: this.bucket,
+                        Delete: { Objects: keys, Quiet: true },
+                    }),
+                );
+            }
+            continuationToken = page.IsTruncated === true ? page.NextContinuationToken : undefined;
+        } while (continuationToken !== undefined);
     }
 }

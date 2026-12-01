@@ -25,6 +25,31 @@ describe('buildOrchestratorPrompt', () => {
         expect(prompt).toContain('Описание tasks');
     });
 
+    describe('site monitor', () => {
+        const prompt = buildOrchestratorPrompt([
+            capability('catalog', 'isolated'),
+            capability('site-monitor', 'fork'),
+        ]);
+
+        it('routes questions about site changes to the site monitor', () => {
+            expect(prompt).toMatch(/изменени\S* (на )?сайт\S* synergy\.ru/i);
+            expect(prompt).toContain('site-monitor');
+        });
+
+        it('sends a program or price question without change words to the catalog', () => {
+            expect(prompt).toMatch(/без слов об изменениях/i);
+        });
+
+        it('bans answering site changes from own knowledge and mentions the monitor in the fallback', () => {
+            expect(prompt).toMatch(/из собственных знаний, а также по изменениям на сайте/);
+            expect(prompt).toMatch(/ни к монитору сайта/);
+        });
+
+        it('keeps the links of the specialist answer', () => {
+            expect(prompt).toMatch(/ссылки[^.\n]*сохран/i);
+        });
+    });
+
     it('routes recordings and transcripts to meetings', () => {
         const prompt = buildOrchestratorPrompt([
             capability('catalog', 'isolated'),

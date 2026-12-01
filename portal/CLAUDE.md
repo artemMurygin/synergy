@@ -21,6 +21,15 @@
 - `features/employees` получает список ролей пропсом (страница берёт `rolesListQuery` из `features/roles`: фичи друг друга не импортируют); поле «Начальник» — `ManagerSelect`, ошибка `MANAGER_CYCLE`.
 - Контракт с бэкендом — фикстуры `src/test/contract/*.json` (`me-response`, `roles-responses`, `permissions-catalog-response`, `employee-roles-manager-response`); обновляются на бэкенде командой `UPDATE_CONTRACT=1 npx vitest run <contract.spec>`.
 
+## Фича `site-monitor` (отчёты монитора сайта)
+
+- Маршруты: `/site-monitor` (replace на последний день) и `/site-monitor/:date` — страница `SiteMonitorPage`, под `RequireAuth` -> `RequirePermission` (право `site_monitor.read`, fallback — экран `NoAccess`; страница без права не монтируется и не делает запросов; 403 API на любом запросе — тот же экран). Пункт меню «Монитор сайта» в группе `monitoring` («Сайт»), показ по `can`.
+- Состояние в адресе (`useReportParams`, Zod, неизвестное значение отбрасывается): `tab=changed|added|removed|reliability`, `tags` (повтор), `substantive=1`, `section`, `q` (от 2 символов, debounce 300 мс), `reason`, `card`. Фильтры — replace, день и вкладка — push.
+- Структура: `model/` (`site-monitor.api/queries/schema/errors/labels/fixtures`, `use-report-params`, `use-fresh-shot`, `site-tree`, `page-groups`), `ui/` (`SiteMonitorReport` — медиатор, вкладки, карточки «было / стало», снимки). Все тексты и склонения — только в `site-monitor.labels.ts`. Публичный API: `SiteMonitorReport`, `SiteMonitorNoAccess`, `SITE_MONITOR_PERMISSION`.
+- Контракт с бэкендом: фикстуры `src/test/contract/site-monitor-*.json` (runs, overview, cards, card-responses, pages-added, pages-removed, reliability); схемы Zod сверяются с ними. Снимки — подписанные ссылки на 1 час (`useFreshShot` обновляет карточку при <60 с до истечения).
+- Общие компоненты UI Kit, добавленные для фичи: `components/ui/tabs.tsx` и `components/ui/tree-select.tsx`.
+- Сквозной сценарий: `features/site-monitor/site-monitor.flow.test.tsx`.
+
 ## Тесты и проверка
 
 - Vitest + Testing Library, `*.test.ts(x)` рядом с кодом. Один файл: `npx vitest run src/features/employees/ui/EmployeeForm.test.tsx`.

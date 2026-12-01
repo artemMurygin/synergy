@@ -1,6 +1,6 @@
 import { useId } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { useSession } from "@/features/auth";
+import { usePermissions, useSession } from "@/features/auth";
 import { queueQuery } from "@/features/decision";
 import { initials as initialsFor } from "@/lib/initials";
 import { roleLabel, visibleGroups } from "../model/nav-items";
@@ -23,7 +23,8 @@ export function NavMenu({ collapsed, onToggleCollapsed, employeesCount }: NavMen
   const queue = useQuery({ ...queueQuery(0), enabled: isDeveloper });
   const queueCount = queue.isError ? 0 : (queue.data?.total ?? 0);
   const counts = { "/queue": queueCount, "/admin/employees": employeesCount ?? 0 };
-  const groups = visibleGroups(roles);
+  const { can } = usePermissions();
+  const groups = visibleGroups(roles, can);
   const fullName = profile?.fullName || profile?.login || "";
   const user = { fullName, role: roleLabel(roles), initials: initialsFor(fullName) };
   const { open, openDrawer, closeDrawer, menuButtonRef } = useNavDrawer();

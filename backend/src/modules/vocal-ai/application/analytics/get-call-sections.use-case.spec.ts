@@ -16,18 +16,19 @@ describe('GetCallSectionsUseCase', () => {
         ).rejects.toBeInstanceOf(CallNotFoundError);
     });
 
-    it('возвращает карточку с transcript not_loaded', async () => {
+    it('возвращает карточку', async () => {
         const query = new FakeCallAnalyticsQuery();
         const sections: CallSections = {
             callId: '5',
+            projectId: 'p1',
+            spaceId: null,
             sections: { main: {} },
-            transcript: 'not_loaded',
         };
         query.getSections.mockResolvedValue(sections);
         const useCase = new GetCallSectionsUseCase(query);
-        const spec = CallSectionsSpec.create({ sections: ['main', 'transcript'] });
+        const spec = CallSectionsSpec.create({ sections: ['main'] });
         const res = await useCase.execute(new CallId(5), spec);
-        expect(res.transcript).toBe('not_loaded');
+        expect(res).toBe(sections);
         expect(query.getSections).toHaveBeenCalledWith(new CallId(5), spec);
     });
 });

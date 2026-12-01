@@ -478,6 +478,12 @@ describe('AgentRunner: userId reaches a subagent tool (design D4)', () => {
             mode: 'fork',
             buildAgent: () => createAgent({ model: fakeModel(), tools: [] }),
         };
+        const siteMonitor: AgentCapability = {
+            name: 'site-monitor',
+            description: 'Монитор сайта',
+            mode: 'fork',
+            buildAgent: () => createAgent({ model: fakeModel(), tools: [] }),
+        };
         const orchestratorModel = fakeModel()
             .respond(
                 new AIMessage({
@@ -505,6 +511,7 @@ describe('AgentRunner: userId reaches a subagent tool (design D4)', () => {
                 mode: 'fork',
                 buildAgent: () => createAgent({ model: fakeModel(), tools: [] }),
             },
+            siteMonitor,
             orchestratorModel,
             checkpointer: new MemorySaver(),
         });

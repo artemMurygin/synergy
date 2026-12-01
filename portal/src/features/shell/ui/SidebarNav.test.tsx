@@ -20,7 +20,7 @@ function setup(opts: { roles?: string[]; collapsed?: boolean; queueCount?: numbe
     <MemoryRouter initialEntries={[path]}>
       <SidebarNav
         id="sidebar"
-        groups={visibleGroups(roles)}
+        groups={visibleGroups(roles, () => false)}
         collapsed={collapsed}
         onToggleCollapsed={onToggle}
         counts={{ "/queue": queueCount }}

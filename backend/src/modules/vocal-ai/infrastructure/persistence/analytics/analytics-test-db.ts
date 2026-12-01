@@ -26,6 +26,7 @@ export interface ProjectSeed {
     problemCallMode?: string | null;
     problemCallThreshold?: number | null;
     problemCallUnit?: string | null;
+    spaceId?: number | null;
 }
 
 export interface MetricSeed {
@@ -60,6 +61,8 @@ export interface CallSeed {
     callId: number;
     projectId: string;
     manager?: string | null;
+    /** Контактное поле клиента (vocal_ai_calls.client); аналитика его не выбирает. */
+    client?: string | null;
     managerExternalId?: string | null;
     callType?: string | null;
     callCreatedAt?: Date | null;
@@ -73,6 +76,7 @@ export interface CallSeed {
     fieldAi?: string | null;
     /** По умолчанию true (деталь выгружена); false - транскрипция «не загружена». */
     detailSynced?: boolean;
+    spaceId?: number | null;
 }
 
 export interface MetricScoreSeed {
@@ -149,7 +153,9 @@ export class AnalyticsTestDb {
              DELETE FROM vocal_ai_tag_values;
              DELETE FROM vocal_ai_tags;
              DELETE FROM vocal_ai_summary_types;
-             DELETE FROM vocal_ai_projects`,
+             DELETE FROM vocal_ai_projects;
+             DELETE FROM vocal_ai_spaces;
+             DELETE FROM vocal_ai_campaigns`,
         );
     }
 
@@ -166,8 +172,8 @@ export class AnalyticsTestDb {
         await this.exec(
             `INSERT INTO vocal_ai_projects
                 (project_id, title, min_metric_score, max_metric_score,
-                 problem_call_mode, problem_call_threshold, problem_call_unit)
-             VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+                 problem_call_mode, problem_call_threshold, problem_call_unit, space_id)
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
             [
                 seed.projectId,
                 seed.title ?? `Проект ${seed.projectId}`,
@@ -176,7 +182,19 @@ export class AnalyticsTestDb {
                 hasMode ? seed.problemCallMode : 'SCORE_BELOW',
                 hasMode ? (seed.problemCallThreshold ?? null) : (seed.problemCallThreshold ?? 50),
                 hasMode ? (seed.problemCallUnit ?? null) : (seed.problemCallUnit ?? 'PERCENT'),
+                seed.spaceId ?? null,
             ],
+        );
+    }
+
+    /** Пространство (вместе с кампанией-заглушкой); идемпотентно. */
+    async space(spaceId: number): Promise<void> {
+        await this.exec(
+            `INSERT INTO vocal_ai_campaigns (campaign_id, title) VALUES (1, 'Кампания')
+             ON CONFLICT DO NOTHING;
+             INSERT INTO vocal_ai_spaces (space_id, campaign_id, title)
+             VALUES (${String(Math.trunc(spaceId))}, 1, 'Пространство')
+             ON CONFLICT DO NOTHING`,
         );
     }
 
@@ -231,10 +249,10 @@ export class AnalyticsTestDb {
         const created = seed.callCreatedAt ?? new Date('2026-03-10T09:00:00Z');
         await this.exec(
             `INSERT INTO vocal_ai_calls
-                (call_id, project_id, manager, manager_external_id, call_type,
+                (call_id, project_id, manager, client, manager_external_id, call_type,
                  call_created_at, call_completed_at, scored_at, duration_seconds,
-                 total_score, max_score, field1, field2, field_ai, detail_synced_at)
-             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)`,
+                 total_score, max_score, field1, field2, field_ai, detail_synced_at, space_id)
+             VALUES ($1, $2, $3, $17, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)`,
             [
                 seed.callId,
                 seed.projectId,
@@ -253,6 +271,8 @@ export class AnalyticsTestDb {
                 seed.field2 ?? null,
                 seed.fieldAi ?? null,
                 seed.detailSynced === false ? null : new Date(),
+                seed.spaceId ?? null,
+                seed.client ?? null,
             ],
         );
     }

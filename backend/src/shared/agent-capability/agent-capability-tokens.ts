@@ -10,3 +10,5 @@ export const CATALOG_AGENT_CAPABILITY = Symbol('CATALOG_AGENT_CAPABILITY');
 export const FILES_AGENT_CAPABILITY = Symbol('FILES_AGENT_CAPABILITY');
 /** DI token of the portal capability; provided by the portal module. */
 export const PORTAL_AGENT_CAPABILITY = Symbol('PORTAL_AGENT_CAPABILITY');
+/** DI token of the site monitor capability; provided by the site-monitor module. */
+export const SITE_MONITOR_AGENT_CAPABILITY = Symbol('SITE_MONITOR_AGENT_CAPABILITY');

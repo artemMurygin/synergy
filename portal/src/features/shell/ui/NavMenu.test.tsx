@@ -22,6 +22,7 @@ const employee: Profile = {
 const developer: Profile = { ...employee, login: "dev", roles: ["developer"] };
 const admin: Profile = { ...employee, login: "adm", roles: ["admin"] };
 const both: Profile = { ...employee, login: "both", roles: ["developer", "admin"] };
+const withMonitor = (p: Profile): Profile => ({ ...p, permissions: [{ permission: "site_monitor.read" }] });
 const named = (p: Profile): Profile => ({
   ...p,
   lastName: "Котова",
@@ -95,6 +96,24 @@ describe("NavMenu", () => {
     expect(linkNames()).toHaveLength(12);
     expect(screen.getByRole("list", { name: "Разработка" })).toBeTruthy();
     expect(screen.getByRole("list", { name: "Администрирование" })).toBeTruthy();
+  });
+
+  it("shows the «Сайт» group between common and developer groups only with site_monitor.read", () => {
+    stubFetch(() => json(queuePage));
+    renderMenu(withMonitor(developer));
+    expect(linkNames()).toEqual([
+      "Новая идея", "Мои заявки", "Каталог", "Роадмап", "Поддержка", "Монитор сайта", "Очередь", "Навыки", "Баги", "Архив",
+    ]);
+    expect(screen.getByRole("list", { name: "Сайт" })).toBeTruthy();
+    cleanup();
+    renderMenu(developer);
+    expect(screen.queryByRole("list", { name: "Сайт" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Монитор сайта" })).toBeNull();
+  });
+
+  it("marks «Монитор сайта» active on a report address", () => {
+    renderMenu(withMonitor(employee), { path: "/site-monitor/2026-11-26" });
+    expect(screen.getByRole("link", { name: "Монитор сайта" }).getAttribute("aria-current")).toBe("page");
   });
 
   it("marks the current section with aria-current", () => {

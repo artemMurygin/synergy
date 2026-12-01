@@ -1,0 +1,44 @@
+{
+  "items": [
+    {
+      "id": "d022eae1f8eebd4164ef0f87f731c28d8c46b246b79f74d741f6c9d9cbad623f",
+      "title": "Стоимость обучения",
+      "url": "https://synergy.ru/about/price/",
+      "pagesCount": 2,
+      "section": "/about/price",
+      "tag": "изменён текст",
+      "summary": "Цена выросла со 100 до 120 тысяч",
+      "summarySource": "model",
+      "changesCount": 2,
+      "shotsCount": 2
+    },
+    {
+      "id": "82be18d985fd1aee2e6ba4f338e1507bf91f4b66c12dc888d8ed7416f6c62db7",
+      "title": "Новая программа",
+      "url": "https://synergy.ru/programs/new",
+      "pagesCount": 1,
+      "section": "/programs/new",
+      "tag": "новый контент",
+      "summary": "Добавлена программа",
+      "summarySource": "template",
+      "changesCount": 1,
+      "shotsCount": 1
+    },
+    {
+      "id": "df1cb9049c441dd18a852a0a01e479a79012f5656dde8236975ab0bcef3819e0",
+      "title": "Футер",
+      "url": "https://synergy.ru/",
+      "pagesCount": 1,
+      "section": "/",
+      "tag": "техническое",
+      "summary": null,
+      "summarySource": "none",
+      "changesCount": 1,
+      "shotsCount": 0
+    }
+  ],
+  "total": 3,
+  "totalAll": 3,
+  "page": 1,
+  "pageSize": 20
+}

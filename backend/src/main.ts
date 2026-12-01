@@ -7,6 +7,8 @@ import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { apiReference } from '@scalar/nestjs-api-reference';
 import { Logger, PinoLogger } from 'nestjs-pino';
 import { AppModule } from './app.module';
+import { siteMonitorIngestLimits } from './modules/site-monitor/contracts/ingest-limits';
+import { configProfile } from './shared/config/config-profile';
 import type { Env } from './shared/config/env.schema';
 import { configureHttp } from './shared/http/configure-http';
 import { RealtimeSettings, realtimeRedisOptions } from './shared/realtime/realtime-settings';
@@ -23,6 +25,7 @@ async function bootstrap(): Promise<void> {
     configureHttp(app, {
         allowedOrigins: config.get('AUTH_ALLOWED_ORIGINS', { infer: true }),
         trustProxy: config.get('TRUST_PROXY', { infer: true }),
+        ...siteMonitorIngestLimits(configProfile(config)),
     });
     const realtimeAdapter = ClusteredIoAdapter.forApplication(
         app,

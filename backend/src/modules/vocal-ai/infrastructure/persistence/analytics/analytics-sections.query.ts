@@ -5,7 +5,6 @@ import type {
     CallSection,
     CallSectionsSpec,
 } from '../../../domain/analytics/call-sections-spec.value-object';
-import { getTranscriptFragment } from './analytics-transcript.query';
 
 const id = z.union([z.bigint(), z.number(), z.string()]);
 
@@ -52,7 +51,7 @@ const TAG_ROW = z.object({
     value: z.string(),
 });
 const SUMMARY_ROW = z.object({ type_id: id, type: z.string(), text: z.string() });
-const EXISTS_ROW = z.object({ call_id: z.unknown() });
+const IDENTITY_ROW = z.object({ project_id: z.string(), space_id: z.string().nullable() });
 
 const pct = (score: number | null, max: number | null): number | null =>
     score === null || max === null || max === 0 ? null : Math.round((score / max) * 1000) / 10;
@@ -63,10 +62,15 @@ export async function getSections(
     callId: number,
     spec: CallSectionsSpec,
 ): Promise<CallSections | null> {
-    const exists = await connection.maybeOne(
-        sql.type(EXISTS_ROW)`SELECT call_id FROM vocal_ai_calls WHERE call_id = ${callId}`,
+    // Пространство проекта важнее пространства звонка.
+    const identity = await connection.maybeOne(
+        sql.type(IDENTITY_ROW)`
+            SELECT c.project_id, COALESCE(p.space_id, c.space_id)::text AS space_id
+            FROM vocal_ai_calls c
+            LEFT JOIN vocal_ai_projects p ON p.project_id = c.project_id
+            WHERE c.call_id = ${callId}`,
     );
-    if (exists === null) return null;
+    if (identity === null) return null;
 
     const wanted = new Set<CallSection>(spec.sections);
     const sections: CallSections['sections'] = {};
@@ -186,9 +190,10 @@ export async function getSections(
         }));
     }
 
-    const result: CallSections = { callId: String(callId), sections };
-    if (wanted.has('transcript')) {
-        result.transcript = await getTranscriptFragment(connection, callId, spec.transcript);
-    }
-    return result;
+    return {
+        callId: String(callId),
+        projectId: identity.project_id,
+        spaceId: identity.space_id,
+        sections,
+    };
 }

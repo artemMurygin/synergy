@@ -114,4 +114,55 @@ describeWithAnalyticsDb('searchCalls', (getDb) => {
         expect(total).toBe(1);
         expect(calls[0]?.snippets?.[0]?.source).toBe('summary');
     });
+
+    it('transcriptMatch: boolean только при поиске по расшифровке, без текста реплик', async () => {
+        const db = getDb();
+        await db.transcriptLine({ callId: 3, lineIndex: 0, text: 'СИНТЕТИЧЕСКАЯ_МЕТКА оплата' });
+        await db.summary({ callId: 4, summaryTypeId: 1, summaryText: 'Звонок про оплату' });
+        const both = await searchCalls(
+            db.pool,
+            CallFilter.create({ text: { query: 'оплата', in: ['summaries', 'transcript'] } }),
+            SearchSpec.create({}),
+        );
+        const byId = new Map(both.calls.map((c) => [c.id, c]));
+        expect(byId.get('3')?.transcriptMatch).toBe(true);
+        expect(byId.get('4')?.transcriptMatch).toBe(false);
+        expect(byId.get('4')?.snippets?.map((s) => s.source)).toEqual(['summary']);
+        expect(byId.get('3')?.snippets ?? []).toEqual([]);
+        expect(JSON.stringify(both.calls)).not.toContain('СИНТЕТИЧЕСКАЯ_МЕТКА');
+
+        const onlyTranscript = await searchCalls(
+            db.pool,
+            CallFilter.create({ text: { query: 'оплата', in: ['transcript'] } }),
+            SearchSpec.create({}),
+        );
+        expect(onlyTranscript.calls).toHaveLength(1);
+        expect(onlyTranscript.calls[0]?.transcriptMatch).toBe(true);
+        expect(onlyTranscript.calls[0]?.snippets).toBeUndefined();
+
+        const noTranscript = await searchCalls(
+            db.pool,
+            CallFilter.create({ text: { query: 'оплата', in: ['summaries'] } }),
+            SearchSpec.create({}),
+        );
+        expect(noTranscript.calls[0]).not.toHaveProperty('transcriptMatch');
+    });
+
+    it('spaceId: проект важнее звонка, иначе пространство звонка, иначе null', async () => {
+        const db = getDb();
+        await db.space(7);
+        await db.space(8);
+        await db.project({ projectId: 'p2', title: 'Проект два', spaceId: 7 });
+        await db.call({ callId: 11, projectId: 'p2', spaceId: 8 });
+        await db.call({ callId: 12, projectId: 'p1', spaceId: 8 });
+        const { calls } = await searchCalls(
+            db.pool,
+            CallFilter.create({}),
+            SearchSpec.create({ limit: 50 }),
+        );
+        const byId = new Map(calls.map((c) => [c.id, c]));
+        expect(byId.get('11')?.spaceId).toBe('7');
+        expect(byId.get('12')?.spaceId).toBe('8');
+        expect(byId.get('1')?.spaceId).toBeNull();
+    });
 });

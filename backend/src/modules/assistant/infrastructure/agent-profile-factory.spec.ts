@@ -56,6 +56,7 @@ describe('AgentProfileFactory', () => {
     const vocalAi = capability('vocal-ai', 'fork');
     const files = capability('files', 'fork');
     const portal = capability('portal', 'fork');
+    const siteMonitor = capability('site-monitor', 'fork');
     const topLevelAgent = { name: 'orchestrator-agent' };
 
     function create(
@@ -71,6 +72,7 @@ describe('AgentProfileFactory', () => {
             vocalAi,
             files,
             portal,
+            siteMonitor,
             orchestratorModel,
             checkpointer,
         });
@@ -85,6 +87,7 @@ describe('AgentProfileFactory', () => {
         vocalAi.buildAgent.mockClear();
         files.buildAgent.mockClear();
         portal.buildAgent.mockClear();
+        siteMonitor.buildAgent.mockClear();
     });
 
     describe.each<ClientId>(['manager-app', 'employee-app'])(
@@ -99,7 +102,15 @@ describe('AgentProfileFactory', () => {
                 expect(options.model).toBe(orchestratorModel);
                 expect(options.checkpointer).toBe(checkpointer);
                 expect(options.systemPrompt).toBe(
-                    buildOrchestratorPrompt([catalog, tasks, meetings, vocalAi, files, portal]),
+                    buildOrchestratorPrompt([
+                        catalog,
+                        tasks,
+                        meetings,
+                        vocalAi,
+                        files,
+                        portal,
+                        siteMonitor,
+                    ]),
                 );
                 expect(options.tools ?? []).toEqual([]);
             });
@@ -145,6 +156,12 @@ describe('AgentProfileFactory', () => {
                         runnable: portal.built,
                         mode: 'fork',
                     },
+                    {
+                        name: 'site-monitor',
+                        description: siteMonitor.description,
+                        runnable: siteMonitor.built,
+                        mode: 'fork',
+                    },
                 ]);
             });
 
@@ -159,6 +176,7 @@ describe('AgentProfileFactory', () => {
                     'vocal-ai',
                     'files',
                     'portal',
+                    'site-monitor',
                 ]);
                 expect(subagents.map((s) => s.name)).not.toContain('sheets_qa');
             });
@@ -172,6 +190,7 @@ describe('AgentProfileFactory', () => {
                 expect(vocalAi.buildAgent).toHaveBeenCalledWith(ctx);
                 expect(files.buildAgent).toHaveBeenCalledWith(ctx);
                 expect(portal.buildAgent).toHaveBeenCalledWith(ctx);
+                expect(siteMonitor.buildAgent).toHaveBeenCalledWith(ctx);
             });
         },
     );
@@ -193,7 +212,15 @@ describe('AgentProfileFactory', () => {
             create(new ClientProfileRegistry(), false).build('manager-app', ctx);
 
             expect(promptOf()).toBe(
-                buildOrchestratorPrompt([catalog, tasks, meetings, vocalAi, files, portal]),
+                buildOrchestratorPrompt([
+                    catalog,
+                    tasks,
+                    meetings,
+                    vocalAi,
+                    files,
+                    portal,
+                    siteMonitor,
+                ]),
             );
         });
 
@@ -202,6 +229,7 @@ describe('AgentProfileFactory', () => {
 
             expect(createDeepAgent).not.toHaveBeenCalled();
             expect(tasks.buildAgent).toHaveBeenCalledWith(ctx, { checkpointer });
+            expect(siteMonitor.buildAgent).not.toHaveBeenCalled();
         });
     });
 

@@ -19,6 +19,7 @@ import { FilesModule } from './modules/files/files.module';
 import { TelegramModule } from './modules/telegram/telegram.module';
 import { MeetingChatModule } from './modules/transcription/meeting/meeting-chat.module';
 import { EssayCheckModule } from './modules/essay-check/essay-check.module';
+import { SiteMonitorModule } from './modules/site-monitor/site-monitor.module';
 
 @Module({
     imports: [
@@ -39,6 +40,7 @@ import { EssayCheckModule } from './modules/essay-check/essay-check.module';
         TelegramModule,
         MeetingChatModule,
         EssayCheckModule,
+        SiteMonitorModule,
     ],
     providers: [{ provide: APP_FILTER, useClass: HttpExceptionFilter }],
 })

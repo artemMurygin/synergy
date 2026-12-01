@@ -21,7 +21,7 @@ function Harness({ onLogout = () => {}, initialOpen = false, fullName = user.ful
       <NavDrawer
         open={open}
         onClose={() => setOpen(false)}
-        groups={visibleGroups(["developer", "admin"])}
+        groups={visibleGroups(["developer", "admin"], () => false)}
         counts={{ "/queue": 3, "/admin/employees": 2 }}
         user={{ ...user, fullName }}
         onLogout={onLogout}

@@ -62,6 +62,7 @@ describe.skipIf(adminUrl === undefined)('AgentProfileFactory.appendAssistantMess
             vocalAi: capability('vocal-ai'),
             files: capability('files'),
             portal: capability('portal'),
+            siteMonitor: capability('site-monitor'),
             orchestratorModel: model,
             checkpointer: saver,
         });

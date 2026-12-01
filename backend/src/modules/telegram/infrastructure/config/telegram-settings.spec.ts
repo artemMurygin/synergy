@@ -89,6 +89,7 @@ describe('TelegramSettings', () => {
         const settings = TelegramSettings.fromConfig(
             configFrom({
                 NODE_ENV: 'production',
+                SITE_MONITOR_SHOT_URL_SECRET: 'x'.repeat(32),
                 S3_ACCESS_KEY: 'key',
                 S3_SECRET_KEY: 'secret',
                 TELEGRAM_BOT_TOKEN: BOT_TOKEN,
@@ -117,6 +118,7 @@ describe('TelegramSettings', () => {
         (missing) => {
             const full: Record<string, string> = {
                 NODE_ENV: 'production',
+                SITE_MONITOR_SHOT_URL_SECRET: 'x'.repeat(32),
                 S3_ACCESS_KEY: 'key',
                 S3_SECRET_KEY: 'secret',
                 TELEGRAM_WEBHOOK_URL: 'https://api.example.com/telegram/webhook',

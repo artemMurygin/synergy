@@ -4,7 +4,7 @@ import type { CallSearchItem } from '../../../domain/analytics/analytics-results
 import type { CallFilter } from '../../../domain/analytics/call-filter.value-object';
 import type { SearchSpec } from '../../../domain/analytics/search-spec.value-object';
 import { CALL_SCORE_PCT_SQL, PROBLEM_CALL_SQL } from './analytics-sql-catalog';
-import { loadSnippets } from './analytics-snippets.query';
+import { loadSnippets, loadTranscriptMatches } from './analytics-snippets.query';
 import { CallFilterSqlBuilder } from './call-filter-sql';
 
 const id = z.union([z.number(), z.bigint(), z.string()]);
@@ -15,6 +15,7 @@ const CALL_ROW = z.object({
     call_created_at: z.union([z.date(), z.number(), z.string()]).nullable(),
     employee: z.string().nullable(),
     project_id: z.string().nullable(),
+    space_id: z.string().nullable(),
     project_title: z.string().nullable(),
     duration_seconds: num,
     score_percent: num,
@@ -69,7 +70,7 @@ function orderBy(spec: SearchSpec): FragmentSqlToken {
 /**
  * Поиск звонков: компактные карточки (без номеров клиентов) + `total` по всему фильтру.
  * `include` добавляет теги/метрики/группы/саммари только по запросу, при `filter.text` -
- * фрагменты `ts_headline` для звонков страницы.
+ * фрагменты `ts_headline` (саммари/причины) и `transcriptMatch` (boolean) для звонков страницы.
  */
 export async function searchCalls(
     connection: CommonQueryMethods,
@@ -86,7 +87,8 @@ export async function searchCalls(
     const rows = await connection.any(
         sql.type(CALL_ROW)`
             SELECT c.call_id, c.call_created_at, c.manager AS employee,
-                   c.project_id, p.title AS project_title, c.duration_seconds,
+                   c.project_id, COALESCE(p.space_id, c.space_id)::text AS space_id,
+                   p.title AS project_title, c.duration_seconds,
                    ${CALL_SCORE_PCT_SQL} AS score_percent,
                    ${PROBLEM_CALL_SQL} AS problem
             FROM vocal_ai_calls c
@@ -101,6 +103,7 @@ export async function searchCalls(
         callCreatedAt: toIso(r.call_created_at),
         employee: r.employee,
         projectId: r.project_id,
+        spaceId: r.space_id,
         projectTitle: r.project_title,
         durationSeconds: r.duration_seconds === null ? null : Number(r.duration_seconds),
         scorePercent: toNumber(r.score_percent),
@@ -198,7 +201,14 @@ export async function searchCalls(
             calls.map((c) => Number(c.id)),
             filter.text,
         );
-        for (const c of calls) c.snippets = snippets.get(Number(c.id)) ?? [];
+        const pageIds = calls.map((c) => Number(c.id));
+        if (filter.text.in.some((s) => s !== 'transcript')) {
+            for (const c of calls) c.snippets = snippets.get(Number(c.id)) ?? [];
+        }
+        if (filter.text.in.includes('transcript')) {
+            const matched = await loadTranscriptMatches(connection, pageIds, filter.text);
+            for (const c of calls) c.transcriptMatch = matched.has(Number(c.id));
+        }
     }
     return { calls, total };
 }

@@ -1,6 +1,6 @@
 import { tool } from 'langchain';
 import { z } from 'zod';
-import type { AgentRunContext } from '../../../../shared/agent-capability';
+import { type AgentRunContext, ToolResponseBudget } from '../../../../shared/agent-capability';
 import type { AggregateCallsUseCase } from '../../application/analytics/aggregate-calls.use-case';
 import type { GetCallSectionsUseCase } from '../../application/analytics/get-call-sections.use-case';
 import type { LookupReferenceUseCase } from '../../application/analytics/lookup-reference.use-case';
@@ -21,7 +21,7 @@ import {
     toSearchSpec,
     toSectionsSpec,
 } from './analytics-tool-schemas';
-import { ToolResponseBudget } from './tool-response-budget';
+import { buildCallUrl } from './call-url';
 
 /**
  * Deps of the vocal-ai agent tools. There is no field for `VocalAiGatewayPort` here at all:
@@ -34,6 +34,8 @@ export interface VocalAiToolsDeps {
     readonly getCallSections: GetCallSectionsUseCase;
     /** `VocalAiSettings.toolResponseMaxChars`. */
     readonly responseMaxChars: number;
+    /** `VocalAiSettings.baseUrl`: основа ссылок на карточку звонка (без обращения к API). */
+    readonly webBaseUrl: string;
 }
 
 export const VOCAL_AI_TOOL_NAMES = [
@@ -73,15 +75,15 @@ const AGGREGATE_DESCRIPTION =
 const SEARCH_DESCRIPTION =
     'Поиск звонков по фильтру с выбором полей и страницей. По умолчанию: id, дата, сотрудник, проект, балл %. ' +
     'Вход: filter, include[] (tags|metrics|groups|summaries), sort {by: date|score, dir}, limit (по умолчанию 20, максимум 100), offset. ' +
-    'Ответ: calls, total, echo; при filter.text — фрагменты (snippets) для звонков страницы. Номера клиентов не возвращаются. ' +
+    'Ответ: calls, total, echo. У каждого звонка callUrl: ссылка на карточку звонка в VocalAI (null, если ссылку построить нельзя), её и давай пользователю. ' +
+    'При filter.text — фрагменты (snippets) из саммари и обоснований метрик; при поиске по transcript у звонка transcriptMatch: true|false (есть ли совпадение в разговоре, без текста). Номера клиентов и текст разговоров не возвращаются; поиск по номеру телефона не поддерживается. ' +
     `${FILTER_DESCRIPTION} ` +
     'Пример: {"filter":{"scorePercent":{"max":50},"text":{"query":"скидка","in":["transcript"]}},"include":["metrics"],"limit":20}. Внешний VocalAI API не вызывается.';
 
 const GET_CALL_DESCRIPTION =
-    'Карточка одного звонка по разделам. Вход: callId, sections[] (main|metrics|groups|tags|summaries|transcript; по умолчанию main), ' +
-    'transcript {mode: full|around_metric|around_query, metricId (для around_metric), query (для around_query), window 0..10 (по умолчанию 2)}. ' +
-    'around_* возвращают до 60 реплик вокруг места, full до 400 реплик с усечением. Если транскрипция ещё не загружена, вернётся not_loaded. ' +
-    'Пример: {"callId":12345,"sections":["metrics","transcript"],"transcript":{"mode":"around_metric","metricId":"101","window":2}}. Внешний VocalAI API не вызывается.';
+    'Карточка одного звонка по разделам. Вход: callId, sections[] (main|metrics|groups|tags|summaries; по умолчанию main). ' +
+    'Ответ содержит callUrl (ссылка на звонок в VocalAI, null, если её нет). Текст разговора в карточку не входит. ' +
+    'Пример: {"callId":12345,"sections":["metrics","summaries"]}. Внешний VocalAI API не вызывается.';
 
 type Json = Record<string, unknown>;
 
@@ -139,7 +141,7 @@ function presentRow(row: AggregateRow): Json {
     };
 }
 
-function presentCall(item: CallSearchItem): Json {
+function presentCall(item: CallSearchItem, webBaseUrl: string): Json {
     return Object.fromEntries(
         Object.entries({
             id: item.id,
@@ -149,6 +151,11 @@ function presentCall(item: CallSearchItem): Json {
             scorePct: item.scorePercent,
             durationSec: item.durationSeconds,
             problem: item.problem,
+            callUrl:
+                item.projectId === null
+                    ? null
+                    : buildCallUrl(webBaseUrl, item.spaceId, item.projectId, item.id),
+            transcriptMatch: item.transcriptMatch,
             tags: item.tags,
             metrics: item.metrics,
             groups: item.groups,
@@ -279,7 +286,7 @@ export function createVocalAiTools(deps: VocalAiToolsDeps, _ctx: AgentRunContext
                 );
                 if (result.kind !== 'ok') return fit(presentResolveFailure(result));
                 return fit({
-                    calls: result.calls.map(presentCall),
+                    calls: result.calls.map((c) => presentCall(c, deps.webBaseUrl)),
                     total: result.total,
                     echo: result.echo.toJSON(),
                 });
@@ -308,10 +315,13 @@ export function createVocalAiTools(deps: VocalAiToolsDeps, _ctx: AgentRunContext
                 return fit({
                     found: true,
                     callId: sections.callId,
+                    callUrl: buildCallUrl(
+                        deps.webBaseUrl,
+                        sections.spaceId,
+                        sections.projectId,
+                        sections.callId,
+                    ),
                     sections: sections.sections,
-                    ...(sections.transcript === undefined
-                        ? {}
-                        : { transcript: sections.transcript }),
                 });
             } catch (error) {
                 return fit({ found: false, ...explain(error) });

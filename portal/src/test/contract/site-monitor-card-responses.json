@@ -1,0 +1,198 @@
+[
+  {
+    "id": "d022eae1f8eebd4164ef0f87f731c28d8c46b246b79f74d741f6c9d9cbad623f",
+    "title": "Стоимость обучения",
+    "url": "https://synergy.ru/about/price/",
+    "pagesCount": 2,
+    "section": "/about/price",
+    "tag": "изменён текст",
+    "summary": "Цена выросла со 100 до 120 тысяч",
+    "summarySource": "model",
+    "changesCount": 2,
+    "shotsCount": 2,
+    "pages": [
+      {
+        "url": "https://synergy.ru/about/price/",
+        "title": "Стоимость"
+      },
+      {
+        "url": "https://synergy.ru/about/price-spo",
+        "title": "Стоимость СПО"
+      }
+    ],
+    "meta": [
+      {
+        "field": "title",
+        "old": "Цены",
+        "new": "Стоимость"
+      }
+    ],
+    "outside": null,
+    "blocks": [
+      {
+        "key": "changed:0",
+        "kind": "changed",
+        "title": "Блок цен",
+        "heading": "Цены 2026",
+        "label": "Таблица",
+        "text": {
+          "removedLines": [
+            "Было 100 000"
+          ],
+          "addedLines": [
+            "Стало 120 000"
+          ],
+          "removedTotal": 1,
+          "addedTotal": 1
+        },
+        "lines": 2,
+        "preview": null,
+        "links": {
+          "pairs": [
+            {
+              "text": "Заявка",
+              "old": "/old",
+              "new": "/new"
+            }
+          ],
+          "removed": [],
+          "added": []
+        },
+        "images": {
+          "added": [
+            {
+              "alt": "Риелтор",
+              "src": "https://sys3.ru/synergy-api/uploads/articles/2026/11/Риелтор.webp"
+            },
+            {
+              "alt": "",
+              "src": "https://sys3.ru/a/b.webp?x=1"
+            }
+          ],
+          "removed": [
+            {
+              "alt": "Судебный пристав",
+              "src": "https://sys3.ru/synergy-api/uploads/articles/2026/11/Пристав.webp"
+            }
+          ]
+        },
+        "shots": {
+          "old": {
+            "url": "/site-monitor/shots/token-changed-0-old",
+            "expiresAt": "2026-11-26T13:00:00.000Z"
+          },
+          "new": {
+            "url": "/site-monitor/shots/token-changed-0-new",
+            "expiresAt": "2026-11-26T13:00:00.000Z"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "id": "82be18d985fd1aee2e6ba4f338e1507bf91f4b66c12dc888d8ed7416f6c62db7",
+    "title": "Новая программа",
+    "url": "https://synergy.ru/programs/new",
+    "pagesCount": 1,
+    "section": "/programs/new",
+    "tag": "новый контент",
+    "summary": "Добавлена программа",
+    "summarySource": "template",
+    "changesCount": 1,
+    "shotsCount": 1,
+    "pages": [
+      {
+        "url": "https://synergy.ru/programs/new",
+        "title": "Новая программа"
+      }
+    ],
+    "meta": [],
+    "outside": {
+      "note": "вне блоков"
+    },
+    "blocks": [
+      {
+        "key": "added:0",
+        "kind": "added",
+        "title": "Описание программы",
+        "heading": "О программе",
+        "label": "Текст",
+        "text": null,
+        "lines": 3,
+        "preview": "Программа",
+        "links": null,
+        "images": 2,
+        "shots": {
+          "old": null,
+          "new": {
+            "url": "/site-monitor/shots/token-added-0-new",
+            "expiresAt": "2026-11-26T13:00:00.000Z"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "id": "df1cb9049c441dd18a852a0a01e479a79012f5656dde8236975ab0bcef3819e0",
+    "title": "Футер",
+    "url": "https://synergy.ru/",
+    "pagesCount": 1,
+    "section": "/",
+    "tag": "техническое",
+    "summary": null,
+    "summarySource": "none",
+    "changesCount": 1,
+    "shotsCount": 0,
+    "pages": [
+      {
+        "url": "https://synergy.ru/",
+        "title": "Главная"
+      }
+    ],
+    "meta": [],
+    "outside": null,
+    "blocks": [
+      {
+        "key": "changed:0",
+        "kind": "changed",
+        "title": "Футер",
+        "heading": "",
+        "label": "Подвал",
+        "text": {
+          "removedLines": [],
+          "addedLines": [],
+          "removedTotal": 0,
+          "addedTotal": 0
+        },
+        "lines": 0,
+        "preview": null,
+        "links": null,
+        "images": null,
+        "shots": {
+          "old": {
+            "unavailable": "no_old_html"
+          },
+          "new": {
+            "unavailable": "render_error"
+          }
+        }
+      },
+      {
+        "key": "removed:1",
+        "kind": "removed",
+        "title": "Баннер",
+        "heading": "Акция",
+        "label": "Баннер",
+        "text": null,
+        "lines": 1,
+        "preview": null,
+        "links": null,
+        "images": 0,
+        "shots": {
+          "old": null,
+          "new": null
+        }
+      }
+    ]
+  }
+]

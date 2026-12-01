@@ -8,9 +8,11 @@ export const SNIPPET_MAX_CHARS = 160;
 
 const ROW = z.object({
     call_id: z.union([z.number(), z.bigint(), z.string()]),
-    source: z.enum(['summary', 'metric_reason', 'transcript']),
+    source: z.enum(['summary', 'metric_reason']),
     snippet: z.string(),
 });
+
+const MATCH_ROW = z.object({ call_id: z.union([z.number(), z.bigint(), z.string()]) });
 
 const HEADLINE_OPTIONS = 'StartSel=«, StopSel=», MaxFragments=1, MinWords=3, MaxWords=18';
 
@@ -24,7 +26,8 @@ function clip(text: string): string {
 
 /**
  * Фрагменты `ts_headline` для звонков текущей страницы: до 3 на звонок, <= 160 символов,
- * с источником (саммари / причина метрики / транскрипция). Подсветка только для отобранных строк.
+ * с источником (саммари / причина метрики). Реплики расшифровки не выбираются никогда.
+ * Подсветка только для отобранных строк.
  */
 export async function loadSnippets(
     connection: CommonQueryMethods,
@@ -56,13 +59,6 @@ export async function loadSnippets(
             FROM vocal_ai_call_metric_scores r
             WHERE r.call_id = ANY(${ids}) AND r.reason_tsv @@ ${query}`);
     }
-    if (text.in.includes('transcript')) {
-        parts.push(sql.fragment`
-            SELECT t.call_id, 3 AS rank, t.line_index::bigint AS ord, 'transcript'::text AS source,
-                   t.text AS body
-            FROM vocal_ai_call_transcript_lines t
-            WHERE t.call_id = ANY(${ids}) AND t.text_tsv @@ ${query}`);
-    }
     if (parts.length === 0) {
         return result;
     }
@@ -89,4 +85,29 @@ export async function loadSnippets(
         result.set(id, list);
     }
     return result;
+}
+
+/**
+ * Совпадение расшифровки с запросом для звонков страницы: один запрос `EXISTS` по `text_tsv`
+ * (GIN), без выборки текста реплик. Возвращает id звонков, где совпадение есть.
+ */
+export async function loadTranscriptMatches(
+    connection: CommonQueryMethods,
+    callIds: readonly number[],
+    text: TextCondition,
+): Promise<Set<number>> {
+    if (callIds.length === 0) {
+        return new Set();
+    }
+    const rows = await connection.any(
+        sql.type(MATCH_ROW)`
+            SELECT c.call_id
+            FROM unnest(${sql.array([...callIds], 'int8')}) AS c(call_id)
+            WHERE EXISTS (
+                SELECT 1 FROM vocal_ai_call_transcript_lines t
+                WHERE t.call_id = c.call_id
+                  AND t.text_tsv @@ websearch_to_tsquery('russian', ${text.query})
+            )`,
+    );
+    return new Set(rows.map((r) => Number(r.call_id)));
 }

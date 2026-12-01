@@ -1,0 +1,33 @@
+{
+  "notDownloaded": [
+    {
+      "url": "https://synergy.ru/x",
+      "title": "X",
+      "result": "unreachable",
+      "httpStatus": null
+    }
+  ],
+  "doubtful": [
+    {
+      "url": "https://synergy.ru/y",
+      "title": "Y",
+      "reasons": [
+        {
+          "code": "shared",
+          "text": "Общий блок"
+        }
+      ]
+    }
+  ],
+  "sharedFiltered": {
+    "appeared": 3,
+    "disappeared": 1,
+    "pagesTotal": 40
+  },
+  "ignoredByRules": 5,
+  "descriptions": {
+    "model": 1,
+    "template": 1,
+    "none": 1
+  }
+}

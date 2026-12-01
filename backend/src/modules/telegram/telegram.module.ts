@@ -30,6 +30,7 @@ import { UserDirectoryPort } from './application/ports/user-directory.port';
 import { SetTelegramNotificationsUseCase } from './application/set-telegram-notifications.use-case';
 import { UnlinkAccountUseCase } from './application/unlink-account.use-case';
 import { VoiceMessageHandler } from './application/voice-message-handler';
+import { GroupChatMessengerPort } from './contracts/group-chat-messenger';
 import { ClockPort } from './domain/ports/clock.port';
 import { LinkTokenStorePort } from './domain/ports/link-token-store.port';
 import { TelegramDeliveryLogPort } from './domain/ports/telegram-delivery-log.port';
@@ -49,6 +50,7 @@ import { TelegramLinkRepository } from './infrastructure/persistence/telegram-li
 import { BotApiClient } from './infrastructure/telegram/bot-api-client';
 import { BotFiles } from './infrastructure/telegram/bot-files';
 import { BotMessenger } from './infrastructure/telegram/bot-messenger';
+import { TelegramGroupChatMessenger } from './infrastructure/telegram/group-chat-messenger';
 import { MessengerChannelRegistration } from './infrastructure/telegram/messenger-channel-registration';
 import { MessengerChannel } from './infrastructure/telegram/messenger.channel';
 import {
@@ -101,6 +103,7 @@ import { registerTelegramErrorStatuses } from './interface/telegram-error-status
         },
         BotApiClient,
         { provide: BotMessengerPort, useClass: BotMessenger },
+        { provide: GroupChatMessengerPort, useClass: TelegramGroupChatMessenger },
         { provide: BotFilesPort, useClass: BotFiles },
         { provide: FreeTextHandlerPort, useClass: AssistantFreeTextHandler },
         { provide: DialogResetPort, useClass: AssistantDialogReset },
@@ -125,6 +128,7 @@ import { registerTelegramErrorStatuses } from './interface/telegram-error-status
         MessengerChannel,
         MessengerChannelRegistration,
     ],
+    exports: [GroupChatMessengerPort],
 })
 export class TelegramModule implements OnModuleInit {
     onModuleInit(): void {

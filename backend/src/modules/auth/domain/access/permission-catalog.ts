@@ -17,6 +17,7 @@ const DESCRIPTIONS: Record<Permission, string> = {
     'tasks.create': 'Создание задач',
     'transcripts.read': 'Просмотр расшифровок',
     'transcripts.update': 'Изменение расшифровок и повторный запуск',
+    'site_monitor.read': 'Просмотр отчётов мониторинга сайта',
 };
 
 /** Closed catalog of permissions and the scopes each of them allows. */
