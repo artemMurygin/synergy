@@ -97,6 +97,11 @@ function toSummaries(card: CallCard): VocalAiCallSummaryItemDto[] {
     );
 }
 
+/** API отдаёт дробные секунды (367.85), колонка `duration_seconds` целочисленная. */
+function toWholeSeconds(value: number | null | undefined): number | null {
+    return value === null || value === undefined ? null : Math.round(value);
+}
+
 export function toCallCardDto(card: CallCard, projectId: string): VocalAiCallCardDto {
     const file = card.fileInfo ?? null;
     const speech = CallSpeechStats.fromApi(card);
@@ -121,7 +126,7 @@ export function toCallCardDto(card: CallCard, projectId: string): VocalAiCallCar
             name: file?.name ?? null,
             extension: file?.extension ?? null,
             sizeKb: file?.size_kb ?? null,
-            durationSeconds: file?.duration_seconds ?? null,
+            durationSeconds: toWholeSeconds(file?.duration_seconds),
             isDeleted: file?.is_deleted ?? false,
         },
         speech: {

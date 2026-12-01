@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { toMetric } from './vocal-ai-response.mappers';
-import { metricsSchema } from './vocal-ai-response.schemas';
+import { callListItemFixture } from './fixtures/vocal-ai-api.fixtures';
+import { toCallCardDto, toMetric } from './vocal-ai-response.mappers';
+import { callCardSchema, metricsSchema } from './vocal-ai-response.schemas';
 
 describe('toMetric', () => {
     it('склеивает описания градаций с одинаковым баллом, а не отклоняет метрику', () => {
@@ -24,5 +25,24 @@ describe('toMetric', () => {
             [0, 'Рекомендация запрошена\n\nКлиент был в негативе'],
             [-3, 'Рекомендация не запрошена'],
         ]);
+    });
+});
+
+describe('toCallCardDto: длительность', () => {
+    const durationOf = (duration: unknown): number | null => {
+        const card = callCardSchema.parse(
+            callListItemFixture({ fileInfo: { id: 9001, duration_seconds: duration } }),
+        );
+        return toCallCardDto(card, '515').file.durationSeconds;
+    };
+
+    it.each([
+        [367.85, 368],
+        [871.49, 871],
+        [300, 300],
+        [0, 0],
+        [null, null],
+    ])('%s сек -> %s', (duration, expected) => {
+        expect(durationOf(duration)).toBe(expected);
     });
 });
