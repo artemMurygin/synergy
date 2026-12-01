@@ -65,7 +65,8 @@ function LoginScreen({ login, retryAfterSec, warning }: {
   const text = hasLimit ? undefined : loginErrorText(error, undefined, warning)
   return (
     <LoginForm
-      title="Вход в Control Center"
+      title="Вход в Центр Управления"
+      subtitle=""
       pending={login.isPending}
       disabled={limited}
       error={text}

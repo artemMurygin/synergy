@@ -11,7 +11,7 @@ describe('getBackendUrl', () => {
 
   it('returns the default when CC_BACKEND_URL is not set', () => {
     delete process.env['CC_BACKEND_URL']
-    expect(getBackendUrl()).toBe('http://localhost:3000')
+    expect(getBackendUrl()).toBe('https://develop-6398.c14.syndev.ru')
   })
 
   it('reads CC_BACKEND_URL', () => {

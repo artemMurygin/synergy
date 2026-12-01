@@ -1,4 +1,4 @@
-const DEFAULT_BACKEND_URL = 'http://localhost:3000'
+const DEFAULT_BACKEND_URL = 'https://develop-6398.c14.syndev.ru'
 
 // Backend base URL from CC_BACKEND_URL, without trailing slashes
 export function getBackendUrl(): string {
