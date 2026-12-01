@@ -9,7 +9,11 @@ import { AgentRunContext } from '../../shared/agent-capability';
 import { GetOrgPositionUseCase } from '../auth/application/get-org-position.use-case';
 import { ListDepartmentMembersUseCase } from '../auth/application/list-department-members.use-case';
 import { ListOrgEmployeesUseCase } from '../auth/application/list-org-employees.use-case';
+import { AccessScopeResolver } from '../auth/application/access-scope-resolver';
 import { OrgStructureReader } from '../auth/infrastructure/org-structure-reader';
+import { SlonikHierarchyQuery } from '../auth/infrastructure/slonik-hierarchy.query';
+import { SlonikRoleRepository } from '../auth/infrastructure/slonik-role.repository';
+import { SlonikUserRepository } from '../auth/infrastructure/slonik-user.repository';
 import { SlonikEmployeeQuery } from '../auth/infrastructure/slonik-employee.query';
 import { silentLogger } from '../files/application/test-doubles';
 import { CreateTasksFromDraftUseCase } from '../tasks/application/create-tasks-from-draft.use-case';
@@ -32,7 +36,14 @@ import {
 } from '../tasks/application/test-doubles';
 import { Actor } from '../tasks/domain/actor';
 import { OwnerScope } from '../tasks/domain/owner-scope';
+import { AuthTaskAccessScopes } from '../tasks/infrastructure/auth-task-access-scopes';
 import { DepartmentMembers } from '../tasks/infrastructure/department-members';
+import { RoleBasedTaskAccessPolicy } from '../tasks/infrastructure/role-based-task-access-policy';
+import { SlonikTaskAttachmentRepository } from '../tasks/infrastructure/slonik-task-attachment.repository';
+import { SlonikTaskRepository } from '../tasks/infrastructure/slonik-task.repository';
+import { SlonikUserDirectory } from '../tasks/infrastructure/slonik-user-directory';
+import { Task } from '../tasks/domain/task';
+import { TaskTitle } from '../tasks/domain/task-title';
 import { createTaskTools } from '../tasks/interface/agent/task-tools';
 import { OrgStructure } from './infrastructure/org-structure/org-structure';
 import { createOrgStructureTools } from './interface/agent/org-structure-tools';
@@ -65,6 +76,8 @@ describe.skipIf(adminUrl === undefined)('org structure flow: router tools -> sea
     let createTask: CreateTaskUseCase;
     let search: SearchPeopleTasksUseCase;
     let ids: Record<string, string>;
+    let realTasks: SlonikTaskRepository;
+    let realSearch: SearchPeopleTasksUseCase;
 
     async function addUser(login: string, department: string, last: string): Promise<string> {
         const id = randomUUID();
@@ -101,7 +114,10 @@ describe.skipIf(adminUrl === undefined)('org structure flow: router tools -> sea
         );
     }
 
-    function taskTools(userId: string): ReturnType<typeof createTaskTools> {
+    function taskTools(
+        userId: string,
+        searchPeopleTasks: SearchPeopleTasksUseCase = search,
+    ): ReturnType<typeof createTaskTools> {
         const transactions = new SnapshotTransactionRunner([tasks, drafts]);
         const attachments = new InMemoryAttachmentRepository();
         return createTaskTools(
@@ -120,7 +136,7 @@ describe.skipIf(adminUrl === undefined)('org structure flow: router tools -> sea
                     Object.create(null) as TasksReportDocument,
                     silentLogger(),
                 ),
-                searchPeopleTasks: search,
+                searchPeopleTasks,
                 updateTask: new UpdateTaskUseCase(tasks, attachments, directory, policy, fakeClock),
                 users: directory,
             },
@@ -171,6 +187,26 @@ describe.skipIf(adminUrl === undefined)('org structure flow: router tools -> sea
             new ListOrgEmployeesUseCase(employees, reader),
         );
         members = new DepartmentMembers(new ListDepartmentMembersUseCase(reader));
+        const realPolicy = new RoleBasedTaskAccessPolicy(
+            new AuthTaskAccessScopes(
+                new AccessScopeResolver(
+                    new SlonikUserRepository(pool, tx),
+                    new SlonikRoleRepository(tx),
+                    new SlonikHierarchyQuery(tx),
+                ),
+            ),
+        );
+        realTasks = new SlonikTaskRepository(tx);
+        realSearch = new SearchPeopleTasksUseCase(
+            members,
+            new ListTasksUseCase(
+                realTasks,
+                new SlonikTaskAttachmentRepository(tx),
+                new SlonikUserDirectory(pool),
+                realPolicy,
+            ),
+            realPolicy,
+        );
     }, 60_000);
 
     afterAll(async () => {
@@ -183,6 +219,9 @@ describe.skipIf(adminUrl === undefined)('org structure flow: router tools -> sea
     });
 
     beforeEach(async () => {
+        await client.query('DELETE FROM task');
+        await client.query('DELETE FROM auth_user_roles');
+        await client.query('DELETE FROM auth_roles WHERE system_key IS NULL');
         await client.query('DELETE FROM auth_user_profiles');
         await client.query('UPDATE auth_departments SET parent_id = NULL, head_user_id = NULL');
         await client.query('DELETE FROM auth_departments');
@@ -227,7 +266,7 @@ describe.skipIf(adminUrl === undefined)('org structure flow: router tools -> sea
         await seedTask(ids.mid, 'Без ответственного', null);
     });
 
-    it('own scope: departmentIds of "my department" cover nested departments and the head himself', async () => {
+    it('departmentIds of "my department" cover nested departments and the head himself', async () => {
         const position = await call(routerTools(ids.boss).getMyOrgStructure, {});
         const options = position.myDepartments as { departmentIds: string[] }[];
         expect(options).toHaveLength(1);
@@ -241,7 +280,7 @@ describe.skipIf(adminUrl === undefined)('org structure flow: router tools -> sea
         expect(result.partial).toBe(false);
     });
 
-    it('subordinates scope: employees ids from list_org_employees without the head', async () => {
+    it('employee ids from list_org_employees without the head', async () => {
         const listed = await call(routerTools(ids.boss).listOrgEmployees, {
             scope: 'subordinates',
         });
@@ -295,5 +334,99 @@ describe.skipIf(adminUrl === undefined)('org structure flow: router tools -> sea
         expect((listed.employees as { id: string }[]).map((e) => e.id).sort()).toEqual(
             [ids.boss, ids.low].sort(),
         );
+    });
+
+    describe('real access policy and SQL repository', () => {
+        const DEPARTMENTS = ['sales', 'east', 'east-1'];
+
+        async function seedOwnTask(userId: string, title: string): Promise<void> {
+            await realTasks.save(
+                Task.create({
+                    id: randomUUID(),
+                    title: TaskTitle.of(title),
+                    creatorId: userId,
+                    assigneeId: userId,
+                    now: new Date('2026-01-01T00:00:00.000Z'),
+                }),
+            );
+        }
+
+        async function grantSubordinatesRead(userId: string): Promise<void> {
+            const roleId = randomUUID();
+            await client.query(
+                `INSERT INTO auth_roles (id, name, name_key) VALUES ($1, 'Руководитель', 'руководитель')`,
+                [roleId],
+            );
+            await client.query(
+                `INSERT INTO auth_role_permissions (role_id, permission, scope)
+                 VALUES ($1, 'tasks.read', 'subordinates')`,
+                [roleId],
+            );
+            await client.query(`INSERT INTO auth_user_roles (user_id, role_id) VALUES ($1, $2)`, [
+                userId,
+                roleId,
+            ]);
+        }
+
+        beforeEach(async () => {
+            await seedOwnTask(ids.boss, 'Своя задача');
+            await seedOwnTask(ids.mid, 'Задача среднего');
+            await seedOwnTask(ids.low, 'Задача нижнего');
+            await seedOwnTask(ids.outsider, 'Задача чужого');
+        });
+
+        it('tasks.read own: only own tasks are found and the result is partial', async () => {
+            const position = await call(routerTools(ids.boss).getMyOrgStructure, {});
+            const options = position.myDepartments as { departmentIds: string[] }[];
+
+            const { result, assignees } = await assigned(
+                taskTools(ids.boss, realSearch).searchTasks,
+                { departmentIds: options[0].departmentIds },
+            );
+
+            expect(assignees).toEqual(['Начальников Тест']);
+            expect(result.partial).toBe(true);
+        });
+
+        it('tasks.read subordinates: departmentIds from the tool cover everyone, partial is false', async () => {
+            await grantSubordinatesRead(ids.boss);
+            const position = await call(routerTools(ids.boss).getMyOrgStructure, {});
+            const options = position.myDepartments as { departmentIds: string[] }[];
+
+            const all = await assigned(taskTools(ids.boss, realSearch).searchTasks, {
+                departmentIds: options[0].departmentIds,
+            });
+            expect(all.assignees).toEqual(['Начальников Тест', 'Нижний Тест', 'Средний Тест']);
+            expect(all.result.partial).toBe(false);
+
+            const listed = await call(routerTools(ids.boss).listOrgEmployees, {
+                scope: 'subordinates',
+            });
+            const subordinates = (listed.employees as { id: string }[]).map((e) => e.id);
+            const byIds = await assigned(taskTools(ids.boss, realSearch).searchTasks, {
+                assigneeIds: subordinates,
+            });
+            expect(byIds.assignees).toEqual(['Нижний Тест', 'Средний Тест']);
+            expect(byIds.result.partial).toBe(false);
+        });
+
+        it('removing the head changes both the org tools and search_tasks', async () => {
+            await grantSubordinatesRead(ids.boss);
+            const before = await assigned(taskTools(ids.boss, realSearch).searchTasks, {
+                departmentIds: DEPARTMENTS,
+            });
+            expect(before.assignees).toEqual(['Начальников Тест', 'Нижний Тест', 'Средний Тест']);
+            expect(before.result.partial).toBe(false);
+
+            await setHead('sales', null);
+
+            const org = await call(routerTools(ids.boss).getMyOrgStructure, {});
+            expect(org.isHead).toBe(false);
+            const after = await assigned(taskTools(ids.boss, realSearch).searchTasks, {
+                departmentIds: DEPARTMENTS,
+            });
+            expect(after.assignees).toEqual(['Начальников Тест']);
+            expect(after.result.partial).toBe(true);
+        });
     });
 });

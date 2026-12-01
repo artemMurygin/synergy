@@ -69,6 +69,34 @@ describe('buildOrchestratorPrompt', () => {
             expect(prompt).toMatch(/id[^.\n]*в (тексте )?поручени/i);
         });
 
+        it('answers org structure questions itself, without a specialist', () => {
+            expect(prompt).toMatch(/кто мой начальник[^.\n]*отвечай сам/i);
+            expect(prompt).toMatch(/специалисту их не передавай/i);
+        });
+
+        it('names the org structure among the topics of the refusal rule', () => {
+            expect(prompt).toMatch(/ни к оргструктуре[^.\n]*коротко скажи/i);
+        });
+
+        it('passes departmentIds, not employee lists, and excludes the user for subordinates', () => {
+            expect(prompt).toMatch(
+                /departmentIds[^.\n]*с вложенными[^.\n]*а не список сотрудников/i,
+            );
+            expect(prompt).toMatch(/departmentIds всех вариантов[^.\n]*исключить/i);
+        });
+
+        it('does not present a part of the list as the whole one', () => {
+            expect(prompt).toMatch(/hasMore: true[^.\n]*не выдавай[^.\n]*total/i);
+        });
+
+        it('does not pass a task when there is no department', () => {
+            expect(prompt).toMatch(/нет отдела[^.\n]*поручение специалисту не передавай/i);
+        });
+
+        it('reports a tool error without inventing data', () => {
+            expect(prompt).toMatch(/вернул error[^.\n]*ничего не придумывай/i);
+        });
+
         it('asks to clarify when several variants exist', () => {
             expect(prompt).toMatch(/нескольк\S* (вариант|отдел)[^.\n]*уточни/i);
         });

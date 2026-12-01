@@ -49,6 +49,8 @@ const MAX_ASSIGNEE_IDS = 50;
 /** A value the tool shows to the model as an error: plain text, never a stack trace. */
 class ToolInputError extends Error {}
 
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 function json(value: unknown): string {
     return JSON.stringify(value);
 }
@@ -317,6 +319,11 @@ export function createTaskTools(deps: TaskToolsDeps, ctx: AgentRunContext) {
     const searchTasks = tool(
         async (input) => {
             try {
+                if (input.assigneeIds?.some((id) => !UUID_PATTERN.test(id)) === true) {
+                    throw new ToolInputError(
+                        'Некорректный идентификатор сотрудника в assigneeIds: нужны id из истории или поручения, не логин и не ФИО',
+                    );
+                }
                 const filter = {
                     ...(input.query === undefined ? {} : { titleContains: input.query }),
                     ...(input.status === undefined ? {} : { status: input.status }),

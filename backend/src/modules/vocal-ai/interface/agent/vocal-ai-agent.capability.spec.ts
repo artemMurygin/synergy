@@ -88,6 +88,21 @@ describe('VocalAiAgentCapability prompt and description', () => {
         expect(p).toContain('excludeMe');
     });
 
+    it('период без года: последний начавшийся, текущая дата не из знаний, точные даты без изменений', () => {
+        const p = VOCAL_AI_AGENT_SYSTEM_PROMPT;
+        expect(p).toMatch(/если год не назван/i);
+        expect(p).toMatch(/последн\S* (такой )?период.*уже начал/i);
+        expect(p).toMatch(/не бери из своих знаний/i);
+        expect(p).toMatch(/точные даты.*без изменений/i);
+        expect(p).toMatch(/название месяца/i);
+    });
+
+    it('не подменяет несвязанного сотрудника найденным по ФИО и не утверждает, что звонков нет', () => {
+        const p = VOCAL_AI_AGENT_SYSTEM_PROMPT;
+        expect(p).toMatch(/не повторяй поиск по ФИО/i);
+        expect(p).toMatch(/не утверждай, что звонков нет/i);
+    });
+
     it('описание capability упоминает get_current_time', () => {
         expect(capability.description).toContain('get_current_time');
     });

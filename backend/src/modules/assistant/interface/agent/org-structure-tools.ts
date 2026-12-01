@@ -10,6 +10,13 @@ import type { OrgStructurePort } from '../../domain/ports/org-structure.port';
 
 const MAX_LIMIT = 50;
 
+const UNAVAILABLE =
+    'Сведения об оргструктуре сейчас недоступны. Сообщи об этом пользователю и не придумывай отделы, начальников и сотрудников';
+
+export interface OrgStructureErrorLogger {
+    error(fields: { err: unknown; userId: string; tool: string }, message: string): void;
+}
+
 const ListEmployeesInput = z.object({
     scope: z.enum(['subordinates', 'department']),
     departmentId: z.string().min(1).optional(),
@@ -22,8 +29,13 @@ function json(value: unknown): string {
     return JSON.stringify(value);
 }
 
-/** Domain failures become text for the model; unknown failures are not swallowed. */
-function explain(error: unknown): string {
+/** Domain failures become text for the model; an unknown failure is logged and reported as unavailability. */
+function explain(
+    error: unknown,
+    tool: string,
+    ctx: AgentRunContext,
+    logger: OrgStructureErrorLogger | undefined,
+): string {
     if (error instanceof OrgDepartmentNotFoundError) return 'Отдел не найден или недоступен';
     if (error instanceof OrgDepartmentChoiceRequiredError) {
         return `Доступно несколько отделов: ${error.departmentNames.join(', ')}. Уточни у пользователя, какой отдел имеется в виду, и повтори с departmentId из get_my_org_structure`;
@@ -31,7 +43,8 @@ function explain(error: unknown): string {
     if (error instanceof OrgEmployeeNotFoundError) {
         return 'Сотрудник не найден: сведения об оргструктуре недоступны';
     }
-    throw error;
+    logger?.error({ err: error, userId: ctx.userId, tool }, 'Org structure tool failed');
+    return UNAVAILABLE;
 }
 
 /**
@@ -39,13 +52,17 @@ function explain(error: unknown): string {
  * no tool argument can name another one; no email is returned.
  */
 // eslint-disable-next-line @typescript-eslint/explicit-function-return-type -- tool() generics are inferred per tool
-export function createOrgStructureTools(port: OrgStructurePort, ctx: AgentRunContext) {
+export function createOrgStructureTools(
+    port: OrgStructurePort,
+    ctx: AgentRunContext,
+    logger?: OrgStructureErrorLogger,
+) {
     const getMyOrgStructure = tool(
         async () => {
             try {
                 return json(await port.position(ctx.userId));
             } catch (error) {
-                return json({ error: explain(error) });
+                return json({ error: explain(error, 'get_my_org_structure', ctx, logger) });
             }
         },
         {
@@ -67,7 +84,7 @@ export function createOrgStructureTools(port: OrgStructurePort, ctx: AgentRunCon
             try {
                 return json(await port.employees(ctx.userId, parsed.data));
             } catch (error) {
-                return json({ error: explain(error) });
+                return json({ error: explain(error, 'list_org_employees', ctx, logger) });
             }
         },
         {

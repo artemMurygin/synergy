@@ -159,15 +159,41 @@ describe('createOrgStructureTools', () => {
         expect(typeof result.error).toBe('string');
     });
 
-    it('does not swallow an unknown failure', async () => {
+    it('turns an unknown failure into an unavailability answer and logs it', async () => {
         const port = new FakePort();
         port.position.mockRejectedValue(new Error('db down'));
         port.employees.mockRejectedValue(new Error('db down'));
-        const tools = createOrgStructureTools(port, ctx);
+        const logger = { error: vi.fn() };
+        const tools = createOrgStructureTools(port, ctx, logger);
 
-        await expect(tools.getMyOrgStructure.invoke({} as never)).rejects.toThrow('db down');
-        await expect(
-            tools.listOrgEmployees.invoke({ scope: 'subordinates' } as never),
-        ).rejects.toThrow('db down');
+        const position = errorOf(await tools.getMyOrgStructure.invoke({} as never));
+        const employees = errorOf(
+            await tools.listOrgEmployees.invoke({ scope: 'subordinates' } as never),
+        );
+
+        for (const error of [position, employees]) {
+            expect(error).toMatch(/недоступн/i);
+            expect(error).not.toContain('db down');
+        }
+        expect(logger.error).toHaveBeenCalledTimes(2);
+        expect(logger.error).toHaveBeenCalledWith(
+            expect.objectContaining({ userId: ctx.userId, err: new Error('db down') }),
+            expect.any(String),
+        );
+    });
+
+    it('answers about unavailability without a logger too', async () => {
+        const port = new FakePort();
+        port.position.mockRejectedValue(new Error('db down'));
+        const tools = createOrgStructureTools(port, ctx);
+        expect(errorOf(await tools.getMyOrgStructure.invoke({} as never))).toMatch(/недоступн/i);
     });
 });
+
+function errorOf(raw: unknown): string {
+    const parsed: unknown = JSON.parse(String(raw));
+    if (typeof parsed === 'object' && parsed !== null && 'error' in parsed) {
+        return String(parsed.error);
+    }
+    return '';
+}

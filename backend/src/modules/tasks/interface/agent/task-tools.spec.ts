@@ -27,8 +27,13 @@ import { Actor } from '../../domain/actor';
 import { OwnerScope } from '../../domain/owner-scope';
 import { createTaskTools, type TaskTools } from './task-tools';
 
+const UUID_A = '5b9c1a52-3f0e-4a57-9d3a-0c2f4b7e1a01';
+const UUID_B = '5b9c1a52-3f0e-4a57-9d3a-0c2f4b7e1a02';
+
 const users = [
     { id: 'me', login: 'me' },
+    { id: UUID_A, login: 'uuid.a' },
+    { id: UUID_B, login: 'uuid.b' },
     { id: 'petr-1', login: 'petr.ivanov' },
     { id: 'petr-2', login: 'petr.sidorov' },
     { id: 'anna', login: 'anna' },
@@ -542,15 +547,23 @@ describe('search_tasks', () => {
         expect(result.partial).toBe(false);
     });
 
-    it('filters by assignee ids and excludes the run user', async () => {
+    it('filters by assignee ids', async () => {
+        await seed('me', { title: 'Для А', assigneeId: UUID_A });
+        await seed('me', { title: 'Для Б', assigneeId: UUID_B });
+
         const result = await call(tools.searchTasks, {
-            assigneeIds: ['me', 'petr-1'],
+            assigneeIds: [UUID_A],
             excludeMe: true,
         });
 
-        expect((result.tasks as { title: string }[]).map((t) => t.title)).toEqual([
-            'Отчёт для Пети',
-        ]);
+        expect((result.tasks as { title: string }[]).map((t) => t.title)).toEqual(['Для А']);
+    });
+
+    it('rejects an assignee id that is not a uuid and does not search', async () => {
+        const result = await call(tools.searchTasks, { assigneeIds: ['ivanov'] });
+
+        expect(String(result.error)).toMatch(/идентификатор/i);
+        expect(result.tasks).toBeUndefined();
     });
 
     it('returns an empty result for an empty department', async () => {

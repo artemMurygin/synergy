@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { ArgumentInvalidError } from '../../../../shared/errors';
 import type { EmployeeCandidate } from '../../domain/analytics/analytics-results';
+import { NO_MATCH_EMPLOYEE_KEY } from '../../domain/analytics/employee-key.value-object';
 import { OrgSnapshot } from '../../domain/analytics/org-snapshot';
 import { FakeCallAnalyticsQuery, FakeOrgStructure } from './analytics-test-doubles';
 import { ResolveCallFilterUseCase } from './resolve-call-filter.use-case';
@@ -334,7 +335,7 @@ describe('ResolveCallFilterUseCase: employeeIds', () => {
         const inter = await run.execute({ employeeIds: ['anna', 'iv1'], departments: ['d1'] });
         expect(keysOf(inter)).toEqual(['anna@example.test']);
         const empty = await run.execute({ employeeIds: ['iv1'], departments: ['d1'] });
-        expect(keysOf(empty)).toEqual(['name:\u0000no-match']);
+        expect(keysOf(empty)).toEqual([NO_MATCH_EMPLOYEE_KEY]);
     });
 });
 
@@ -563,6 +564,24 @@ describe('ResolveCallFilterUseCase: несвязанные', () => {
         if (res.kind === 'no_linked_employees') {
             expect(res.unlinked.departmentsWithoutEmailCount).toBe(1);
         }
+    });
+
+    it('no_linked_employees: отдел без связанных, даже если задан employees', async () => {
+        const org = OrgSnapshot.create({
+            departments: [{ id: 'empty', name: 'Без почты' }],
+            employees: [
+                person({ userId: 'x', fullName: 'X', email: null, departmentId: 'empty' }),
+                person({
+                    userId: 'y',
+                    fullName: 'Y',
+                    email: 'anna@example.test',
+                    departmentId: 'other',
+                }),
+            ],
+        });
+        const { run } = peopleSetup(org);
+        const res = await run.execute({ departments: ['empty'], employees: ['Коллега'] });
+        expect(res.kind).toBe('no_linked_employees');
     });
 
     it('org_structure_missing проверяется раньше no_linked_employees', async () => {

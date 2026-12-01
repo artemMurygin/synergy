@@ -1,7 +1,10 @@
 import { CallFilter } from '../../domain/analytics/call-filter.value-object';
 import type { CallFilterProps } from '../../domain/analytics/call-filter.value-object';
 import type { EmployeeCandidate, LookupItem } from '../../domain/analytics/analytics-results';
-import { EmployeeKey } from '../../domain/analytics/employee-key.value-object';
+import {
+    EmployeeKey,
+    NO_MATCH_EMPLOYEE_KEY,
+} from '../../domain/analytics/employee-key.value-object';
 import { FilterEcho } from '../../domain/analytics/filter-echo';
 import type { CallAnalyticsQueryPort } from '../../domain/ports/call-analytics-query.port';
 import type { OrgStructurePort } from '../../domain/ports/org-structure.port';
@@ -29,8 +32,6 @@ export type ResolveCallFilterResult =
 
 const CANDIDATES_LIMIT = 10;
 const LOOKUP_LIMIT = 20;
-/** Ключ, который не совпадает ни с одним сотрудником: пустое пересечение условий. */
-const NO_MATCH_KEY = 'name:\u0000no-match';
 
 type ReferenceKind = 'metric' | 'tag' | 'summary_type';
 type Failure = Exclude<ResolveCallFilterResult, { kind: 'ok' }>;
@@ -75,7 +76,7 @@ export class ResolveCallFilterUseCase {
         const nobodyLinked =
             idStep.keys.length === 0 &&
             (departmentStep.keys?.length ?? 0) === 0 &&
-            nameStep.keys === null;
+            ((departments?.length ?? 0) > 0 || nameStep.keys === null);
         if (askedByIdOrDepartment && nobodyLinked) return { kind: 'no_linked_employees', unlinked };
 
         const metricNames = await this.resolveReference(
@@ -268,7 +269,7 @@ function combineKeys(byEmployee: string[] | null, byDepartment: string[] | null)
         const allowed = new Set(byDepartment.map((k) => k.toLowerCase()));
         keys = byEmployee.filter((k) => allowed.has(k.toLowerCase()));
     }
-    return keys.length > 0 ? [...new Set(keys)] : [NO_MATCH_KEY];
+    return keys.length > 0 ? [...new Set(keys)] : [NO_MATCH_EMPLOYEE_KEY];
 }
 
 /** Email пользователя запуска; пусто, если он не найден или без email. */

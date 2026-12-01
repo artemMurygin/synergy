@@ -133,6 +133,7 @@ import { ThreadsController } from './interface/http/threads.controller';
                 PORTAL_AGENT_CAPABILITY,
                 SITE_MONITOR_AGENT_CAPABILITY,
                 OrgStructurePort,
+                PinoLogger,
                 AGENT_CHECKPOINTER,
             ],
             useFactory: (
@@ -146,6 +147,7 @@ import { ThreadsController } from './interface/http/threads.controller';
                 portal: AgentCapability,
                 siteMonitor: AgentCapability,
                 orgStructure: OrgStructurePort,
+                logger: PinoLogger,
                 checkpointer: PostgresSaver,
             ): AgentProfileFactory =>
                 new AgentProfileFactory({
@@ -158,6 +160,7 @@ import { ThreadsController } from './interface/http/threads.controller';
                     portal,
                     siteMonitor,
                     orgStructure,
+                    logger,
                     orchestratorModel: createChatModel(config, ASSISTANT_CONFIG.base.model),
                     checkpointer,
                     specWidgets: ASSISTANT_CONFIG.forProfile(configProfile(config)).specWidgets,
