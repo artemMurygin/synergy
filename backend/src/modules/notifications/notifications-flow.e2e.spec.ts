@@ -16,6 +16,7 @@ import { RealtimeBrokerStatus } from '../../shared/realtime/realtime-broker-stat
 import { HttpExceptionFilter } from '../../shared/http/http-exception.filter';
 import { OutboxModule } from '../../shared/outbox/outbox.module';
 import { AuthModule } from '../auth/auth.module';
+import { ListDepartmentMembersUseCase } from '../auth/application/list-department-members.use-case';
 import { ACCESS_SCOPE_RESOLVER } from '../auth/auth.tokens';
 import { OwnerScope } from '../auth/domain/access/owner-scope';
 import { AccessTokenService } from '../auth/domain/ports/access-token-service.port';
@@ -77,8 +78,12 @@ const tokens = new JwtAccessTokenService({
             provide: ACCESS_SCOPE_RESOLVER,
             useValue: { resolve: (userId: string) => Promise.resolve(OwnerScope.of([userId])) },
         },
+        {
+            provide: ListDepartmentMembersUseCase,
+            useValue: { execute: () => Promise.resolve({ members: [], unknownDepartmentIds: [] }) },
+        },
     ],
-    exports: [AccessTokenService, ACCESS_SCOPE_RESOLVER],
+    exports: [AccessTokenService, ACCESS_SCOPE_RESOLVER, ListDepartmentMembersUseCase],
 })
 class AuthStubModule {}
 
