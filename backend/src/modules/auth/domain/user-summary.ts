@@ -2,4 +2,6 @@
 export interface UserSummary {
     id: string;
     login: string;
+    /** The login for a user without a name in the profile. */
+    fullName: string;
 }

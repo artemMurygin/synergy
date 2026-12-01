@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { PinoLogger } from 'nestjs-pino';
 import { Client } from 'pg';
-import { createPool, type DatabasePool } from 'slonik';
+import { createPool, sql, type DatabasePool } from 'slonik';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { migrate } from '../../../database/postgres/migrator';
 import { TransactionRunner } from '../../../database/postgres/transaction-runner';
@@ -336,10 +336,9 @@ describe.skipIf(adminUrl === undefined)('Slonik auth repositories', () => {
             const result = await users.searchActive(UserSearch.of(undefined), 10, 0);
             expect(result.total).toBe(2);
             expect(result.items).toEqual([
-                { id: anna.id, login: 'anna' },
-                { id: result.items[1]?.id, login: 'yuri' },
+                { id: anna.id, login: 'anna', fullName: 'anna' },
+                { id: result.items[1]?.id, login: 'yuri', fullName: 'yuri' },
             ]);
-            expect(Object.keys(result.items[0] ?? {}).sort()).toEqual(['id', 'login']);
         });
 
         it('searches case-insensitively by substring', async () => {
@@ -349,6 +348,22 @@ describe.skipIf(adminUrl === undefined)('Slonik auth repositories', () => {
             const result = await users.searchActive(UserSearch.of('AN'), 10, 0);
             expect(result.items.map((u) => u.login)).toEqual(['anna', 'ivan', 'joanne']);
             expect((await users.searchActive(UserSearch.of('zzz'), 10, 0)).total).toBe(0);
+        });
+
+        it('returns, searches and sorts by the full name', async () => {
+            const setName = async (user: User, last: string, first: string): Promise<void> => {
+                await pool.query(sql.unsafe`
+                    INSERT INTO auth_user_profiles (user_id, last_name, first_name)
+                    VALUES (${user.id}, ${last}, ${first})`);
+            };
+            await setName(await save('a1'), 'Яковлев', 'Пётр');
+            await setName(await save('z1'), 'Антонов', 'Иван');
+            const names = async (text?: string): Promise<string[]> =>
+                (await users.searchActive(UserSearch.of(text), 10, 0)).items.map((u) => u.fullName);
+            expect(await names()).toEqual(['Антонов Иван', 'Яковлев Пётр']);
+            expect(await names('нтонов ив')).toEqual(['Антонов Иван']);
+            expect(await names('Пётр Як')).toEqual(['Яковлев Пётр']);
+            expect(await names('z1')).toEqual(['Антонов Иван']);
         });
 
         it('treats % and _ literally', async () => {

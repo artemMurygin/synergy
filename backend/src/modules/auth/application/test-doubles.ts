@@ -86,7 +86,7 @@ export class FakeUsers implements UserRepository {
         const needle = search.text?.toLowerCase() ?? '';
         const matched = [...this.byId.values()]
             .filter((u) => u.isActive && u.login.value.includes(needle))
-            .map((u) => ({ id: u.id, login: u.login.value }))
+            .map((u) => ({ id: u.id, login: u.login.value, fullName: u.login.value }))
             .sort((a, b) => (a.login < b.login ? -1 : a.login > b.login ? 1 : 0));
         return Promise.resolve({
             items: matched.slice(offset, offset + limit),

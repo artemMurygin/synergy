@@ -259,8 +259,8 @@ describe('tasks flow (TasksModule wired end to end)', () => {
         });
         expect(created.status).toBe(201);
         const taskId = created.body.id;
-        expect(created.body.assignee).toEqual({ id: BORIS, login: 'boris' });
-        expect(created.body.watchers).toEqual([{ id: VERA, login: 'vera' }]);
+        expect(created.body.assignee).toEqual({ id: BORIS, login: 'boris', fullName: 'boris' });
+        expect(created.body.watchers).toEqual([{ id: VERA, login: 'vera', fullName: 'vera' }]);
         const recorded = [...outbox.events.values()].filter(
             (event) => event.aggregateId === taskId,
         );

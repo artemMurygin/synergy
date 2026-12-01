@@ -39,10 +39,10 @@ describe('ListActiveUsersUseCase', () => {
         const result = await useCase.execute(UserSearch.of(undefined), { limit: 20, page: 0 });
         expect(result).toEqual({
             items: [
-                { id: 'u4', login: 'andrey' },
-                { id: 'u1', login: 'anna' },
-                { id: 'u2', login: 'ivan' },
-                { id: 'u3', login: 'yuri' },
+                { id: 'u4', login: 'andrey', fullName: 'andrey' },
+                { id: 'u1', login: 'anna', fullName: 'anna' },
+                { id: 'u2', login: 'ivan', fullName: 'ivan' },
+                { id: 'u3', login: 'yuri', fullName: 'yuri' },
             ],
             total: 4,
             limit: 20,

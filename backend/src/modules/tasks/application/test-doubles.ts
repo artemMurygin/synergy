@@ -17,6 +17,7 @@ import type {
     TaskPageRequest,
 } from '../domain/ports/task-repository.port';
 import type { UserDirectory } from '../domain/ports/user-directory.port';
+import { foldYo, userSearchWords } from '../domain/user-search-words';
 import { MeetingRecordingsPort } from '../domain/ports/meeting-recordings.port';
 import { AttachmentTooLargeError } from '../domain/errors';
 import type { FileStorage } from '../domain/ports/file-storage.port';
@@ -210,8 +211,11 @@ export class FakeUserDirectory implements UserDirectory {
     readonly users = new Map<string, DirectoryUser>();
     private readonly inactiveIds = new Set<string>();
 
-    constructor(users: readonly DirectoryUser[] = []) {
-        for (const user of users) this.users.set(user.id, user);
+    /** A user without `fullName` has an empty profile: the login is the name. */
+    constructor(users: readonly (Omit<DirectoryUser, 'fullName'> & { fullName?: string })[] = []) {
+        for (const user of users) {
+            this.users.set(user.id, { ...user, fullName: user.fullName ?? user.login });
+        }
     }
 
     deactivate(id: string): void {
@@ -237,12 +241,15 @@ export class FakeUserDirectory implements UserDirectory {
     );
 
     searchActive = vi.fn((query: string, limit: number) => {
-        const needle = query.trim().toLowerCase();
-        if (needle === '') return Promise.resolve([]);
+        const words = userSearchWords(query).map((word) => word.toLowerCase());
+        if (words.length === 0) return Promise.resolve([]);
         return Promise.resolve(
             [...this.users.values()]
                 .filter((user) => !this.inactiveIds.has(user.id))
-                .filter((user) => user.login.toLowerCase().includes(needle))
+                .filter((user) => {
+                    const text = foldYo(`${user.login} ${user.fullName}`).toLowerCase();
+                    return words.every((word) => text.includes(word));
+                })
                 .slice(0, limit),
         );
     });

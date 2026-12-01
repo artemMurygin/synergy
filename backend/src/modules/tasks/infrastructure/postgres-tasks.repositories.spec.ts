@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { PinoLogger } from 'nestjs-pino';
 import { Client } from 'pg';
-import { createPool, type DatabasePool } from 'slonik';
+import { createPool, sql, type DatabasePool } from 'slonik';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { migrate } from '../../../database/postgres/migrator';
 import { TransactionRunner } from '../../../database/postgres/transaction-runner';
@@ -766,6 +766,20 @@ describe.skipIf(adminUrl === undefined)('Slonik tasks repositories', () => {
             expect(result.find((u) => u.login === 'alice')?.id).toBe(alice);
         });
 
+        it('findActiveByIds returns the full name, the login without a profile', async () => {
+            const named = await addUser('named');
+            await pool.query(sql.unsafe`
+                INSERT INTO auth_user_profiles (user_id, last_name, first_name)
+                VALUES (${named}, 'Петрова', 'Анна')`);
+            const result = await directory.findActiveByIds([alice, named]);
+            expect(new Map(result.map((u) => [u.login, u.fullName]))).toEqual(
+                new Map([
+                    ['alice', 'alice'],
+                    ['named', 'Петрова Анна'],
+                ]),
+            );
+        });
+
         it('findActiveByIds with no ids returns an empty list', async () => {
             expect(await directory.findActiveByIds([])).toEqual([]);
         });
@@ -789,6 +803,35 @@ describe.skipIf(adminUrl === undefined)('Slonik tasks repositories', () => {
                     'carol',
                 ]);
                 expect(await directory.searchActive('nobody', 10)).toEqual([]);
+            });
+
+            it('finds a user by the words of the full name in any order and case', async () => {
+                const artem = await addUser('amurygin');
+                const other = await addUser('smurygin');
+                await pool.query(sql.unsafe`
+                    INSERT INTO auth_user_profiles (user_id, last_name, first_name, middle_name)
+                    VALUES (${artem}, 'Мурыгин', 'Артём', 'Олегович'),
+                           (${other}, 'Мурыгин', 'Семён', NULL)`);
+                const ids = async (query: string): Promise<string[]> =>
+                    (await directory.searchActive(query, 10)).map((u) => u.id);
+
+                for (const query of [
+                    'Мурыгин Артем',
+                    'артём  МУРЫГИН',
+                    'Артем Олегович',
+                    'amurygin',
+                ]) {
+                    expect(await ids(query), query).toEqual([artem]);
+                }
+                expect(await ids('Мурыгин')).toEqual([artem, other]);
+                expect(await ids('Мурыгин Иван')).toEqual([]);
+            });
+
+            it('does not find a disabled user by the full name', async () => {
+                await pool.query(sql.unsafe`
+                    INSERT INTO auth_user_profiles (user_id, last_name, first_name)
+                    VALUES (${inactive}, 'Уволенный', 'Пётр')`);
+                expect(await directory.searchActive('Уволенный', 10)).toEqual([]);
             });
 
             it('treats LIKE wildcards in the query literally', async () => {

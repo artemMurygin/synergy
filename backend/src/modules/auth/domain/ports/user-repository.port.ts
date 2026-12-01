@@ -25,7 +25,7 @@ export abstract class UserRepository {
     abstract countActiveAdmins(): Promise<number>;
     abstract hasAny(): Promise<boolean>;
     abstract existsByLogin(login: Login): Promise<boolean>;
-    /** Active users whose login contains the search text, ordered by login, with the overall total. */
+    /** Active users whose login or name contains the search text, ordered by name, with the total. */
     abstract searchActive(
         search: UserSearch,
         limit: number,

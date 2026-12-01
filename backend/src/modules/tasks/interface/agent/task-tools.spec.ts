@@ -532,8 +532,22 @@ describe('find_users', () => {
     it('returns a single match', async () => {
         const result = await call(tools.findUsers, { query: 'anna' });
 
-        expect(result.users).toEqual([{ id: 'anna', login: 'anna' }]);
+        expect(result.users).toEqual([{ id: 'anna', login: 'anna', fullName: 'anna' }]);
         expect(result.ambiguous).toBe(false);
+    });
+
+    it('finds a user by the full name and returns it', async () => {
+        directory.users.set('artem', {
+            id: 'artem',
+            login: 'amurygin',
+            fullName: 'Мурыгин Артём',
+        });
+
+        const result = await call(tools.findUsers, { query: 'Артем Мурыгин' });
+
+        expect(result.users).toEqual([
+            { id: 'artem', login: 'amurygin', fullName: 'Мурыгин Артём' },
+        ]);
     });
 
     it('returns an ambiguous name as a list and marks it ambiguous', async () => {

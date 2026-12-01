@@ -2,7 +2,7 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import type { AttachmentDownloadLink } from '../../application/create-attachment-download-link.use-case';
 import type { AttachmentView } from '../../application/attachment-view';
 import type { TaskListResult } from '../../application/list-tasks.use-case';
-import type { TaskDetailsView, TaskUserRef, TaskView } from '../../application/task-view';
+import type { TaskDetailsView, TaskParticipantRef, TaskView } from '../../application/task-view';
 import { TASK_STATUSES, type TaskStatus } from '../../domain/task-status';
 
 const UUID_EXAMPLE = '2cdc8ab1-6d50-49cc-ba14-54e4ac7ec231';
@@ -19,9 +19,18 @@ export class TaskUserResponse {
     })
     readonly login: string | null;
 
-    constructor(user: TaskUserRef) {
+    @ApiProperty({
+        type: String,
+        nullable: true,
+        example: 'Петрова Анна Сергеевна',
+        description: 'The login when the profile has no name; null when deactivated',
+    })
+    readonly fullName: string | null;
+
+    constructor(user: TaskParticipantRef) {
         this.id = user.id;
         this.login = user.login;
+        this.fullName = user.fullName;
     }
 }
 

@@ -14,11 +14,11 @@ export class UsersController {
     constructor(private readonly listActiveUsers: ListActiveUsersUseCase) {}
 
     @Get()
-    @ApiOperation({ summary: 'List active users (id and login) for pickers' })
+    @ApiOperation({ summary: 'List active users (id, login and full name) for pickers' })
     @ApiQuery({
         name: 'search',
         required: false,
-        description: 'Login substring, case-insensitive, up to 200 characters',
+        description: 'Login or full name substring, case-insensitive, up to 200 characters',
     })
     @ApiQuery({ name: 'limit', required: false, description: 'Page size, 1..100 (default 20)' })
     @ApiQuery({ name: 'page', required: false, description: 'Zero-based page number (default 0)' })
