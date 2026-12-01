@@ -18,6 +18,7 @@ import type { Env } from '../../shared/config/env.schema';
 import { createChatModel } from '../../shared/llm';
 import { DomainEventRegistry } from '../../shared/outbox/application/domain-event-registry';
 import { AgentFilesModule } from '../agent-files/agent-files.module';
+import { AuthModule } from '../auth/auth.module';
 import { FilesModule } from '../files/files.module';
 import { PortalModule } from '../portal/portal.module';
 import { PricePolicyRagModule } from '../price-policy-rag/price-policy-rag.module';
@@ -53,6 +54,8 @@ import { AgentRunner } from './infrastructure/agent-runner';
 import { ActiveRunRegistry } from './infrastructure/active-run-registry';
 import { ChatSessionRepository } from './infrastructure/chat-session-repository';
 import { ChatThread } from './infrastructure/chat-thread';
+import { OrgStructure } from './infrastructure/org-structure/org-structure';
+import { OrgStructurePort } from './domain/ports/org-structure.port';
 import { FilesAttachmentLookup } from './infrastructure/files-attachment-lookup';
 import { SystemMessageQueueModule } from './infrastructure/queue/system-message-queue.module';
 import { SystemMessageProcessor } from './infrastructure/queue/system-message.processor';
@@ -68,6 +71,7 @@ import { ThreadsController } from './interface/http/threads.controller';
 @Module({
     imports: [
         PostgresModule,
+        AuthModule,
         FilesModule,
         AgentFilesModule,
         PricePolicyRagModule,
@@ -96,6 +100,7 @@ import { ThreadsController } from './interface/http/threads.controller';
         { provide: ActiveRunRegistryPort, useClass: ActiveRunRegistry },
         { provide: ChatSessionRepositoryPort, useClass: ChatSessionRepository },
         { provide: AttachmentFilesPort, useClass: FilesAttachmentLookup },
+        { provide: OrgStructurePort, useClass: OrgStructure },
         {
             provide: AGENT_CHECKPOINTER,
             // PG_POOL is injected only to run after migrate(); setup() creates the library tables.
@@ -127,6 +132,7 @@ import { ThreadsController } from './interface/http/threads.controller';
                 FILES_AGENT_CAPABILITY,
                 PORTAL_AGENT_CAPABILITY,
                 SITE_MONITOR_AGENT_CAPABILITY,
+                OrgStructurePort,
                 AGENT_CHECKPOINTER,
             ],
             useFactory: (
@@ -139,6 +145,7 @@ import { ThreadsController } from './interface/http/threads.controller';
                 files: AgentCapability,
                 portal: AgentCapability,
                 siteMonitor: AgentCapability,
+                orgStructure: OrgStructurePort,
                 checkpointer: PostgresSaver,
             ): AgentProfileFactory =>
                 new AgentProfileFactory({
@@ -150,6 +157,7 @@ import { ThreadsController } from './interface/http/threads.controller';
                     files,
                     portal,
                     siteMonitor,
+                    orgStructure,
                     orchestratorModel: createChatModel(config, ASSISTANT_CONFIG.base.model),
                     checkpointer,
                     specWidgets: ASSISTANT_CONFIG.forProfile(configProfile(config)).specWidgets,

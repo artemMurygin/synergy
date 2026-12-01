@@ -27,6 +27,8 @@ import {
     CALL_ANALYTICS_QUERY_PORT,
     type CallAnalyticsQueryPort,
 } from './domain/ports/call-analytics-query.port';
+import { ClockPort } from './domain/ports/clock.port';
+import { SystemClock } from './infrastructure/system-clock';
 import { ORG_STRUCTURE_PORT, type OrgStructurePort } from './domain/ports/org-structure.port';
 import { CallDetailQueuePort } from './domain/ports/call-detail-queue.port';
 import { CallRepositoryPort } from './domain/ports/call-repository.port';
@@ -159,14 +161,22 @@ function createVocalAiHttpClient(baseUrl: string): VocalAiHttpClient {
         VocalAiReferenceProcessor,
         { provide: CALL_ANALYTICS_QUERY_PORT, useClass: SlonikCallAnalyticsRepository },
         { provide: ORG_STRUCTURE_PORT, useClass: AuthOrgStructureAdapter },
+        { provide: ClockPort, useClass: SystemClock },
         {
             provide: VOCAL_AI_AGENT_CAPABILITY,
-            inject: [ConfigService, VocalAiSettings, CALL_ANALYTICS_QUERY_PORT, ORG_STRUCTURE_PORT],
+            inject: [
+                ConfigService,
+                VocalAiSettings,
+                CALL_ANALYTICS_QUERY_PORT,
+                ORG_STRUCTURE_PORT,
+                ClockPort,
+            ],
             useFactory: (
                 config: ConfigService<Env, true>,
                 settings: VocalAiSettings,
                 query: CallAnalyticsQueryPort,
                 org: OrgStructurePort,
+                clock: ClockPort,
             ): VocalAiAgentCapability =>
                 new VocalAiAgentCapability(
                     {
@@ -176,6 +186,7 @@ function createVocalAiHttpClient(baseUrl: string): VocalAiHttpClient {
                         getCallSections: new GetCallSectionsUseCase(query),
                         responseMaxChars: settings.toolResponseMaxChars,
                         webBaseUrl: settings.baseUrl,
+                        clock,
                     },
                     createChatModel(config, VOCAL_AI_AGENT_MODEL),
                 ),

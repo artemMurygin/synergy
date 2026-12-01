@@ -18,8 +18,15 @@ vi.mock('deepagents', async (importOriginal) => ({
 }));
 
 import { AgentProfileFactory } from './agent-profile-factory';
+import type { OrgStructurePort } from '../domain/ports/org-structure.port';
 import { buildOrchestratorPrompt } from './orchestrator-prompt';
 import { SPEC_WIDGETS_PROMPT } from './spec-widgets-prompt';
+
+function toolNames(options: DeepAgentOptions): string[] {
+    return (options.tools ?? []).map((entry) =>
+        typeof entry === 'object' && entry !== null && 'name' in entry ? String(entry.name) : '',
+    );
+}
 
 interface DeepAgentOptions {
     model: unknown;
@@ -31,6 +38,10 @@ interface DeepAgentOptions {
 
 const ctx = AgentRunContext.create({ userId: 'u-1', threadId: 't-1' });
 const checkpointer = {} as BaseCheckpointSaver;
+const orgStructure: OrgStructurePort = {
+    position: () => Promise.reject(new Error('unused')),
+    employees: () => Promise.reject(new Error('unused')),
+};
 const orchestratorModel = { name: 'orchestrator' } as unknown as BaseChatModel;
 
 interface FakeCapability extends AgentCapability {
@@ -73,6 +84,7 @@ describe('AgentProfileFactory', () => {
             files,
             portal,
             siteMonitor,
+            orgStructure,
             orchestratorModel,
             checkpointer,
         });
@@ -112,7 +124,7 @@ describe('AgentProfileFactory', () => {
                         siteMonitor,
                     ]),
                 );
-                expect(options.tools ?? []).toEqual([]);
+                expect(toolNames(options)).toEqual(['get_my_org_structure', 'list_org_employees']);
             });
 
             it('wires catalog as isolated, tasks and meetings as fork subagents', () => {
@@ -244,6 +256,8 @@ describe('AgentProfileFactory', () => {
         it('has no subagents, no price and no meeting tools', () => {
             create().build('telegram', ctx);
 
+            expect(tasks.buildAgent).toHaveBeenCalledWith(ctx, { checkpointer });
+
             expect(createDeepAgent).not.toHaveBeenCalled();
             expect(catalog.buildAgent).not.toHaveBeenCalled();
             expect(meetings.buildAgent).not.toHaveBeenCalled();
@@ -251,6 +265,12 @@ describe('AgentProfileFactory', () => {
             expect(files.buildAgent).not.toHaveBeenCalled();
             expect(portal.buildAgent).not.toHaveBeenCalled();
         });
+    });
+
+    it('gives the org structure tools to the app profile only', () => {
+        create().build('telegram', ctx);
+
+        expect(createDeepAgent).not.toHaveBeenCalled();
     });
 
     it('uses the same tasks capability in both profiles', () => {

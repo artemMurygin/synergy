@@ -6,7 +6,7 @@ import type {
     CreateTasksFromDraftUseCase,
     DraftTaskOutcomeView,
 } from '../../application/create-tasks-from-draft.use-case';
-import type { ListTasksUseCase } from '../../application/list-tasks.use-case';
+import type { SearchPeopleTasksUseCase } from '../../application/search-people-tasks.use-case';
 import type {
     DraftCardView,
     ProposeTasksUseCase,
@@ -29,14 +29,13 @@ import {
     UnknownDraftUserError,
     type DraftUserField,
 } from '../../domain/task-batch-errors';
-import { TaskFilter } from '../../domain/task-filter';
 import { TaskSort } from '../../domain/task-sort';
 import { TASK_STATUSES } from '../../domain/task-status';
 
 export interface TaskToolsDeps {
     readonly proposeTasks: ProposeTasksUseCase;
     readonly createTasksFromDraft: CreateTasksFromDraftUseCase;
-    readonly listTasks: ListTasksUseCase;
+    readonly searchPeopleTasks: SearchPeopleTasksUseCase;
     readonly updateTask: UpdateTaskUseCase;
     readonly users: UserDirectory;
 }
@@ -44,6 +43,8 @@ export interface TaskToolsDeps {
 const DEFAULT_SEARCH_LIMIT = 10;
 const MAX_SEARCH_LIMIT = 20;
 const USER_SEARCH_LIMIT = 10;
+const MAX_DEPARTMENT_IDS = 100;
+const MAX_ASSIGNEE_IDS = 50;
 
 /** A value the tool shows to the model as an error: plain text, never a stack trace. */
 class ToolInputError extends Error {}
@@ -104,6 +105,8 @@ function explain(error: unknown): string {
         switch (error.code) {
             case TaskErrorCode.TaskNotFound:
                 return 'Задача не найдена или недоступна пользователю';
+            case TaskErrorCode.DepartmentNotFound:
+                return 'Отдел не найден или недоступен: проверь идентификатор, полученный из оргструктуры';
             case TaskErrorCode.UserNotFound:
                 return 'Пользователь не найден или неактивен: проверь идентификатор через find_users';
             case TASK_ACCESS_DENIED:
@@ -115,6 +118,19 @@ function explain(error: unknown): string {
         }
     }
     throw error;
+}
+
+function participant(ref: { id: string; login: string | null; fullName: string | null }): string {
+    return ref.fullName ?? login(ref);
+}
+
+function presentFound(task: TaskView): Record<string, unknown> {
+    return {
+        ...present(task),
+        creator: participant(task.creator),
+        assignee: task.assignee === null ? null : participant(task.assignee),
+        watchers: task.watchers.map(participant),
+    };
 }
 
 function present(task: TaskView): Record<string, unknown> {
@@ -301,23 +317,41 @@ export function createTaskTools(deps: TaskToolsDeps, ctx: AgentRunContext) {
     const searchTasks = tool(
         async (input) => {
             try {
-                const filter = TaskFilter.of({
+                const filter = {
                     ...(input.query === undefined ? {} : { titleContains: input.query }),
                     ...(input.status === undefined ? {} : { status: input.status }),
                     ...(input.assigneeId === undefined ? {} : { assigneeId: input.assigneeId }),
                     ...(input.assignedToMe === true ? { assigneeId: actor.userId } : {}),
                     ...(input.createdByMe === true ? { creatorId: actor.userId } : {}),
                     ...(input.overdue === undefined ? {} : { overdue: input.overdue }),
-                });
+                };
                 const limit = Math.min(input.limit ?? DEFAULT_SEARCH_LIMIT, MAX_SEARCH_LIMIT);
-                const result = await deps.listTasks.execute(actor, filter, TaskSort.default(), {
-                    limit,
-                    page: 0,
-                });
+                const byPeople =
+                    input.departmentIds !== undefined || input.assigneeIds !== undefined;
+                const result = await deps.searchPeopleTasks.execute(
+                    actor,
+                    {
+                        filter,
+                        ...(input.departmentIds === undefined
+                            ? {}
+                            : { departmentIds: input.departmentIds }),
+                        ...(input.assigneeIds === undefined
+                            ? {}
+                            : { assigneeIds: input.assigneeIds }),
+                        excludeMe: input.excludeMe === true,
+                    },
+                    TaskSort.default(),
+                    { limit, page: 0 },
+                );
+                const partial = byPeople ? { partial: result.partial } : {};
                 if (result.total === 0) {
-                    return json({ total: 0, tasks: [], message: 'Задач не найдено' });
+                    return json({ total: 0, tasks: [], message: 'Задач не найдено', ...partial });
                 }
-                return json({ total: result.total, tasks: result.items.map(present) });
+                return json({
+                    total: result.total,
+                    tasks: result.items.map(presentFound),
+                    ...partial,
+                });
             } catch (error) {
                 return json({ error: explain(error) });
             }
@@ -325,7 +359,7 @@ export function createTaskTools(deps: TaskToolsDeps, ctx: AgentRunContext) {
         {
             name: 'search_tasks',
             description:
-                'Search the tasks the current user may see. All filters are optional and combined with AND. Each result has an "id": use it as taskId in update_task. If several tasks match a request to change one, ask the user which one instead of choosing.',
+                'Search the tasks the current user may see. All filters are optional and combined with AND. Each result has an "id": use it as taskId in update_task. departmentIds and assigneeIds search the tasks of people; "partial": true means the user sees only a part of the tasks of those people. If several tasks match a request to change one, ask the user which one instead of choosing.',
             schema: z.object({
                 query: z.string().optional().describe('Fragment of the task title'),
                 status: statusSchema.optional(),
@@ -333,6 +367,26 @@ export function createTaskTools(deps: TaskToolsDeps, ctx: AgentRunContext) {
                 assignedToMe: z.boolean().optional().describe('Only tasks assigned to the user'),
                 createdByMe: z.boolean().optional().describe('Only tasks created by the user'),
                 overdue: z.boolean().optional().describe('Only overdue tasks'),
+                departmentIds: z
+                    .array(z.string())
+                    .max(MAX_DEPARTMENT_IDS)
+                    .optional()
+                    .describe(
+                        'Department ids from the org structure tools: tasks assigned to active employees of exactly these departments',
+                    ),
+                assigneeIds: z
+                    .array(z.string())
+                    .max(MAX_ASSIGNEE_IDS)
+                    .optional()
+                    .describe(
+                        'Assignee user ids from the history or the assignment; with departmentIds only the people in both are taken',
+                    ),
+                excludeMe: z
+                    .boolean()
+                    .optional()
+                    .describe(
+                        'Leave the user out of the people picked by departmentIds or assigneeIds',
+                    ),
                 limit: z
                     .number()
                     .int()

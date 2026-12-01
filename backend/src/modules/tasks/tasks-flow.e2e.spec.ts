@@ -23,6 +23,7 @@ import { RequestContextMiddleware } from '../../shared/context/request-context.m
 import { HttpExceptionFilter } from '../../shared/http/http-exception.filter';
 import { OwnerScope } from '../auth/domain/access/owner-scope';
 import { ACCESS_SCOPE_RESOLVER } from '../auth/auth.tokens';
+import { ListDepartmentMembersUseCase } from '../auth/application/list-department-members.use-case';
 import { AuthModule } from '../auth/auth.module';
 import { AccessTokenService } from '../auth/domain/ports/access-token-service.port';
 import { JwtAccessTokenService } from '../auth/infrastructure/jwt-access-token.service';
@@ -127,8 +128,14 @@ class NoFilesModule {}
             provide: ACCESS_SCOPE_RESOLVER,
             useValue: { resolve: (userId: string) => Promise.resolve(OwnerScope.of([userId])) },
         },
+        {
+            provide: ListDepartmentMembersUseCase,
+            useValue: {
+                execute: () => Promise.resolve({ memberIds: [], unknownDepartmentIds: [] }),
+            },
+        },
     ],
-    exports: [AccessTokenService, ACCESS_SCOPE_RESOLVER],
+    exports: [AccessTokenService, ACCESS_SCOPE_RESOLVER, ListDepartmentMembersUseCase],
 })
 class AuthStubModule {}
 

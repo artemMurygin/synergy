@@ -21,12 +21,14 @@ import { DownloadAttachmentUseCase } from './application/download-attachment.use
 import { GetTaskUseCase } from './application/get-task.use-case';
 import { ListTasksUseCase } from './application/list-tasks.use-case';
 import { ProposeTasksUseCase } from './application/propose-tasks.use-case';
+import { SearchPeopleTasksUseCase } from './application/search-people-tasks.use-case';
 import { TasksReportDocument } from './application/tasks-report-document';
 import { UpdateTaskUseCase } from './application/update-task.use-case';
 import { UploadAttachmentUseCase } from './application/upload-attachment.use-case';
 import { registerTaskEvents } from './contracts/register-task-events';
 import { AttachmentDownloadTokenPort } from './domain/ports/attachment-download-token.port';
 import { Clock } from './domain/ports/clock.port';
+import { DepartmentMembersPort } from './domain/ports/department-members.port';
 import { FileStorage } from './domain/ports/file-storage.port';
 import { GeneratedDocumentStorePort } from './domain/ports/generated-document-store.port';
 import { MeetingRecordingsPort } from './domain/ports/meeting-recordings.port';
@@ -38,6 +40,7 @@ import { TaskRepository } from './domain/ports/task-repository.port';
 import { TasksSettings } from './domain/ports/tasks-settings.port';
 import { UserDirectory } from './domain/ports/user-directory.port';
 import { AuthTaskAccessScopes } from './infrastructure/auth-task-access-scopes';
+import { DepartmentMembers } from './infrastructure/department-members';
 import { EnvTasksSettings } from './infrastructure/env-tasks-settings';
 import { GeneratedDocumentStore } from './infrastructure/generated-document-store';
 import { createAttachmentDownloadToken } from './infrastructure/jwt/attachment-download-token.service';
@@ -76,6 +79,7 @@ import { registerTaskErrorStatuses } from './interface/tasks-error-status';
         CreateTaskUseCase,
         GetTaskUseCase,
         ListTasksUseCase,
+        SearchPeopleTasksUseCase,
         UpdateTaskUseCase,
         DeleteTaskUseCase,
         UploadAttachmentUseCase,
@@ -93,6 +97,7 @@ import { registerTaskErrorStatuses } from './interface/tasks-error-status';
         { provide: TaskBatchDraftRepositoryPort, useClass: TaskBatchDraftRepository },
         { provide: GeneratedDocumentStorePort, useClass: GeneratedDocumentStore },
         { provide: MeetingRecordingsPort, useClass: MeetingRecordings },
+        { provide: DepartmentMembersPort, useClass: DepartmentMembers },
         { provide: UserDirectory, useClass: SlonikUserDirectory },
         { provide: TaskAccessScopes, useClass: AuthTaskAccessScopes },
         { provide: TaskAccessPolicy, useClass: RoleBasedTaskAccessPolicy },
@@ -121,7 +126,7 @@ import { registerTaskErrorStatuses } from './interface/tasks-error-status';
                 ConfigService,
                 ProposeTasksUseCase,
                 CreateTasksFromDraftUseCase,
-                ListTasksUseCase,
+                SearchPeopleTasksUseCase,
                 UpdateTaskUseCase,
                 UserDirectory,
                 Clock,
@@ -130,14 +135,14 @@ import { registerTaskErrorStatuses } from './interface/tasks-error-status';
                 config: ConfigService<Env, true>,
                 proposeTasks: ProposeTasksUseCase,
                 createTasksFromDraft: CreateTasksFromDraftUseCase,
-                listTasks: ListTasksUseCase,
+                searchPeopleTasks: SearchPeopleTasksUseCase,
                 updateTask: UpdateTaskUseCase,
                 users: UserDirectory,
                 clock: Clock,
             ): TasksAgentCapability => {
                 assertTaskSkillsPresent(TASKS_AGENT_SKILLS_DIR);
                 return new TasksAgentCapability(
-                    { proposeTasks, createTasksFromDraft, listTasks, updateTask, users },
+                    { proposeTasks, createTasksFromDraft, searchPeopleTasks, updateTask, users },
                     createChatModel(config, TASKS_AGENT_CONFIG.model),
                     clock,
                     TASKS_AGENT_SKILLS_DIR,

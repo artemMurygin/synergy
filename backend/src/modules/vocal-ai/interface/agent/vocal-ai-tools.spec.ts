@@ -12,6 +12,7 @@ import { ArgumentInvalidError } from '../../../../shared/errors';
 import { AnalyticsQueryTimeoutError, CallNotFoundError } from '../../domain/errors';
 import type { VocalAiGatewayPort } from '../../domain/ports/vocal-ai-gateway.port';
 import { CallId } from '../../domain/value-objects/call-id.value-object';
+import type { ClockPort } from '../../domain/ports/clock.port';
 import { VOCAL_AI_TOOL_NAMES, createVocalAiTools, type VocalAiToolsDeps } from './vocal-ai-tools';
 
 const echo = FilterEcho.create({ employees: ['Иванов Иван'] });
@@ -23,7 +24,8 @@ const row = (calls: number, label = 'Иванов Иван'): AggregateRow => ({
 });
 
 // eslint-disable-next-line @typescript-eslint/explicit-function-return-type -- fixture shape is inferred
-function createFixture(maxChars = 12000) {
+function createFixture(maxChars = 12000, now: Date = new Date('2026-11-30T22:30:00.000Z')) {
+    const clock: ClockPort = { now: () => now };
     const lookupReference = {
         execute: vi.fn<LookupReferenceUseCase['execute']>().mockResolvedValue([]),
     };
@@ -42,6 +44,7 @@ function createFixture(maxChars = 12000) {
         getCallSections: getCallSections as unknown as GetCallSectionsUseCase,
         responseMaxChars: maxChars,
         webBaseUrl: 'https://vocal.example.com/',
+        clock,
     };
     const ctx = AgentRunContext.create({ userId: 'me', threadId: 'thread-1' });
     const tools = createVocalAiTools(deps, ctx);
@@ -62,7 +65,7 @@ function expectNoGatewayCalls(gateway: { listCalls: Mock; getCallDetail: Mock })
 }
 
 describe('tool contracts', () => {
-    it('exposes exactly vocal_ai_lookup, vocal_ai_aggregate, vocal_ai_search_calls, vocal_ai_get_call', () => {
+    it('exposes exactly the vocal-ai tools including get_current_time', () => {
         const { tools } = createFixture();
         const names = Object.values(tools).map((t) => t.name);
         expect(names.sort()).toEqual([...VOCAL_AI_TOOL_NAMES].sort());
@@ -421,4 +424,143 @@ describe('номер телефона в text.query', () => {
             expect(JSON.stringify(result)).not.toContain('900');
         },
     );
+});
+
+describe('employeeIds, excludeMe и unlinked', () => {
+    it('aggregate передаёт employeeIds и excludeMe, актор берётся из ctx.userId', async () => {
+        const f = createFixture();
+        f.aggregateCalls.execute.mockResolvedValue({
+            kind: 'ok',
+            rows: [],
+            totals: row(0, 'Итого'),
+            totalRows: 0,
+            unsupportedProblemRuleProjects: [],
+            echo,
+            unlinked: UnlinkedEmployees.empty(),
+        });
+        await call(f.tools.vocalAiAggregate, {
+            filter: { employeeIds: ['u1', 'u2'], excludeMe: true },
+        });
+        const [input, , actor] = f.aggregateCalls.execute.mock.calls[0];
+        expect(input.employeeIds).toEqual(['u1', 'u2']);
+        expect(input.excludeMe).toBe(true);
+        expect(actor).toBe('me');
+    });
+
+    it('101 отдел: понятная ошибка, use case не вызывается', async () => {
+        const f = createFixture();
+        const departments = Array.from({ length: 101 }, (_, i) => `d${String(i)}`);
+        const result = await call(f.tools.vocalAiSearchCalls, {
+            filter: { departments },
+        });
+        expect(String(result.error)).toContain('departments');
+        expect(f.searchCalls.execute).not.toHaveBeenCalled();
+    });
+
+    it('ok с unlinked: сотрудники по id и причине, отделы только числом', async () => {
+        const f = createFixture();
+        f.aggregateCalls.execute.mockResolvedValue({
+            kind: 'ok',
+            rows: [],
+            totals: row(0, 'Итого'),
+            totalRows: 0,
+            unsupportedProblemRuleProjects: [],
+            echo,
+            unlinked: UnlinkedEmployees.create({
+                employees: [{ id: 'u1', name: 'Иванов Иван', reason: 'no_email' }],
+                departmentsWithoutEmailCount: 3,
+            }),
+        });
+        const result = await call(f.tools.vocalAiAggregate, { filter: { employeeIds: ['u1'] } });
+        expect(result.unlinked).toEqual({
+            employees: [{ id: 'u1', name: 'Иванов Иван', reason: 'no_email' }],
+            departmentsWithoutEmailCount: 3,
+        });
+    });
+
+    it('ok без unlinked не добавляет поле', async () => {
+        const f = createFixture();
+        f.searchCalls.execute.mockResolvedValue({
+            kind: 'ok',
+            calls: [],
+            total: 0,
+            echo,
+            unlinked: UnlinkedEmployees.empty(),
+        });
+        const result = await call(f.tools.vocalAiSearchCalls, {});
+        expect(result).not.toHaveProperty('unlinked');
+    });
+
+    it('no_linked_employees: статус и сообщение без email и имён отдела', async () => {
+        const f = createFixture();
+        f.searchCalls.execute.mockResolvedValue({
+            kind: 'no_linked_employees',
+            unlinked: UnlinkedEmployees.create({
+                employees: [{ id: 'u1', name: 'Иванов Иван', reason: 'email_not_in_calls' }],
+                departmentsWithoutEmailCount: 4,
+            }),
+        });
+        const result = await call(f.tools.vocalAiSearchCalls, {
+            filter: { employeeIds: ['u1'], departments: ['d1'] },
+        });
+        expect(result.status).toBe('no_linked_employees');
+        expect(result.unlinked).toEqual({
+            employees: [{ id: 'u1', name: 'Иванов Иван', reason: 'email_not_in_calls' }],
+            departmentsWithoutEmailCount: 4,
+        });
+        expect(JSON.stringify(result)).not.toContain('@');
+    });
+});
+
+describe('get_current_time', () => {
+    it('отдаёт московское время и периоды', async () => {
+        const f = createFixture();
+        const result = await call(f.tools.vocalAiGetCurrentTime, {});
+        expect(result).toMatchObject({
+            date: '2026-12-01',
+            time: '01:30',
+            weekday: 'вторник',
+            timeZone: 'Europe/Moscow',
+        });
+        expect(result.periods).toMatchObject({
+            lastWeek: { from: '2026-11-23', to: '2026-11-29' },
+        });
+    });
+
+    it('время считается на каждый вызов', async () => {
+        let now = new Date('2026-11-30T22:30:00.000Z');
+        const f = createFixture();
+        const tools = createVocalAiTools(
+            {
+                lookupReference: f.lookupReference as unknown as LookupReferenceUseCase,
+                aggregateCalls: f.aggregateCalls as unknown as AggregateCallsUseCase,
+                searchCalls: f.searchCalls as unknown as SearchCallsUseCase,
+                getCallSections: f.getCallSections as unknown as GetCallSectionsUseCase,
+                responseMaxChars: 12000,
+                webBaseUrl: 'https://vocal.example.com/',
+                clock: { now: () => now },
+            },
+            AgentRunContext.create({ userId: 'me', threadId: 't' }),
+        );
+        expect((await call(tools.vocalAiGetCurrentTime, {})).date).toBe('2026-12-01');
+        now = new Date('2026-12-05T10:00:00.000Z');
+        expect((await call(tools.vocalAiGetCurrentTime, {})).date).toBe('2026-12-05');
+    });
+});
+
+describe('описания: отбор по людям и время', () => {
+    it('фильтр описывает employeeIds, excludeMe, лимиты и запрет подбора по ФИО', () => {
+        const { tools } = createFixture();
+        for (const t of [tools.vocalAiAggregate, tools.vocalAiSearchCalls]) {
+            expect(t.description).toContain('employeeIds');
+            expect(t.description).toContain('excludeMe');
+            expect(t.description).toContain('unlinked');
+            expect(t.description).toMatch(/не подбирай.*по ФИО/i);
+        }
+    });
+
+    it('get_current_time объясняет, когда его звать', () => {
+        const { tools } = createFixture();
+        expect(tools.vocalAiGetCurrentTime.description).toMatch(/относительн/i);
+    });
 });

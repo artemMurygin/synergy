@@ -6,6 +6,7 @@ import type { GetCallSectionsUseCase } from '../../application/analytics/get-cal
 import type { LookupReferenceUseCase } from '../../application/analytics/lookup-reference.use-case';
 import type { ResolveCallFilterResult } from '../../application/analytics/resolve-call-filter.use-case';
 import type { SearchCallsUseCase } from '../../application/analytics/search-calls.use-case';
+import type { UnlinkedEmployees } from '../../domain/analytics/unlinked-employees';
 import type { AggregateRow, CallSearchItem } from '../../domain/analytics/analytics-results';
 import { AnalyticsQueryTimeoutError, CallNotFoundError } from '../../domain/errors';
 import { CallId } from '../../domain/value-objects/call-id.value-object';
@@ -21,6 +22,8 @@ import {
     toSearchSpec,
     toSectionsSpec,
 } from './analytics-tool-schemas';
+import { MoscowCalendar } from '../../../../shared/time/moscow-calendar';
+import type { ClockPort } from '../../domain/ports/clock.port';
 import { buildCallUrl } from './call-url';
 
 /**
@@ -36,6 +39,7 @@ export interface VocalAiToolsDeps {
     readonly responseMaxChars: number;
     /** `VocalAiSettings.baseUrl`: основа ссылок на карточку звонка (без обращения к API). */
     readonly webBaseUrl: string;
+    readonly clock: ClockPort;
 }
 
 export const VOCAL_AI_TOOL_NAMES = [
@@ -43,6 +47,7 @@ export const VOCAL_AI_TOOL_NAMES = [
     'vocal_ai_aggregate',
     'vocal_ai_search_calls',
     'vocal_ai_get_call',
+    'get_current_time',
 ] as const;
 
 const TIMEOUT_TEXT =
@@ -50,12 +55,16 @@ const TIMEOUT_TEXT =
 
 const FILTER_DESCRIPTION =
     'Фильтр звонков `filter` (все поля необязательны, условия соединяются через И, значения внутри одного условия через ИЛИ; пустой фильтр = все звонки): ' +
-    'projectIds[]; employees[] (ФИО или managerId, разрешаются автоматически; при неоднозначности придёт список кандидатов); departments[] (id или название); ' +
+    'projectIds[]; employees[] (ФИО или managerId, разрешаются автоматически; при неоднозначности придёт список кандидатов); ' +
+    'employeeIds[] (до 50 id сотрудников из оргструктуры; бери их только из поручения роутера или результата инструмента оргструктуры в истории, не подбирай их по ФИО; уволенный принимается, неизвестный id даст not_found); ' +
+    'excludeMe (true = не считать звонки пользователя, который задаёт вопрос; кто это, определяется сервером, id не передавай); ' +
+    'departments[] (до 100, id или название); employeeIds и employees образуют одну группу, отделы сужают её по И; ' +
     'period {from, to, by: created|completed|scored} (даты YYYY-MM-DD по Москве, to включает весь день); callTypes[]; durationSeconds {min,max}; ' +
     'scorePercent {min,max} (балл звонка в процентах); score {min,max}; problem (проблемный звонок); ' +
     'metrics[] {metricId, scorePercent?, score?, status?: failed|passed|exception}; metricGroups[] {groupId, scorePercent{min,max}}; ' +
     'tags {anyOf, allOf, noneOf: id значений тегов}; fields {field1..field6, fieldAi: string[]}; hasTranscript; ' +
-    'text {query, in: summaries|metric_reasons|transcript[], summaryTypeIds?}. Массивы не длиннее 50, лишние поля отклоняются. ' +
+    'text {query, in: summaries|metric_reasons|transcript[], summaryTypeIds?}. Массивы не длиннее 50 (departments до 100), лишние поля отклоняются. ' +
+    'В ответе при необходимости есть unlinked: сотрудники по id с причиной (no_email, email_not_in_calls) и число сотрудников отделов без email; при статусе no_linked_employees запрос по звонкам не выполнялся. ' +
     'Неизвестные id и имена сначала найди через vocal_ai_lookup.';
 
 const LOOKUP_DESCRIPTION =
@@ -84,6 +93,10 @@ const GET_CALL_DESCRIPTION =
     'Карточка одного звонка по разделам. Вход: callId, sections[] (main|metrics|groups|tags|summaries; по умолчанию main). ' +
     'Ответ содержит callUrl (ссылка на звонок в VocalAI, null, если её нет). Текст разговора в карточку не входит. ' +
     'Пример: {"callId":12345,"sections":["metrics","summaries"]}. Внешний VocalAI API не вызывается.';
+
+const CURRENT_TIME_DESCRIPTION =
+    'Текущие дата, время и день недели по Москве и готовые границы периодов (сегодня, вчера, текущая и прошлая неделя с понедельника, текущий и прошлый месяц) в формате YYYY-MM-DD. ' +
+    'Вызывай на каждый запрос с относительным периодом («вчера», «на прошлой неделе», «за месяц») и подставляй from/to в period. Входа нет. Пример: {}.';
 
 type Json = Record<string, unknown>;
 
@@ -165,6 +178,16 @@ function presentCall(item: CallSearchItem, webBaseUrl: string): Json {
     );
 }
 
+function presentUnlinked(unlinked: UnlinkedEmployees): Json {
+    return {
+        employees: unlinked.employees.map((e) => ({ id: e.id, name: e.name, reason: e.reason })),
+        departmentsWithoutEmailCount: unlinked.departmentsWithoutEmailCount,
+    };
+}
+
+const unlinkedField = (unlinked: UnlinkedEmployees): Json =>
+    unlinked.isEmpty() ? {} : { unlinked: presentUnlinked(unlinked) };
+
 /** Ранние ответы резолвера фильтра: текст модели вместо выполнения запроса. */
 function presentResolveFailure(result: Exclude<ResolveCallFilterResult, { kind: 'ok' }>): Json {
     switch (result.kind) {
@@ -191,8 +214,7 @@ function presentResolveFailure(result: Exclude<ResolveCallFilterResult, { kind: 
                 status: 'no_linked_employees',
                 message:
                     'Ни один из указанных сотрудников не связан со звонками (нет email или email не встречается в звонках). Запрос по звонкам не выполнялся.',
-                unlinked: result.unlinked.employees,
-                departmentsWithoutEmailCount: result.unlinked.departmentsWithoutEmailCount,
+                unlinked: presentUnlinked(result.unlinked),
             };
         case 'org_structure_missing':
             return {
@@ -216,8 +238,7 @@ function explain(error: unknown): Json {
 
 /**
  * Tools of the vocal-ai agent: read calls and their analytics from the local sync store only;
- * no tool reaches the external VocalAI API. The run context is unused today because no
- * tool filters by the acting user; it is kept in the signature for parity with other capabilities.
+ * no tool reaches the external VocalAI API. The run context supplies the acting user for `excludeMe`.
  */
 // eslint-disable-next-line @typescript-eslint/explicit-function-return-type -- tool() generics are inferred per tool
 export function createVocalAiTools(deps: VocalAiToolsDeps, ctx: AgentRunContext) {
@@ -269,6 +290,7 @@ export function createVocalAiTools(deps: VocalAiToolsDeps, ctx: AgentRunContext)
                     totalRows: result.totalRows,
                     unsupportedProblemRuleProjects: result.unsupportedProblemRuleProjects,
                     echo: result.echo.toJSON(),
+                    ...unlinkedField(result.unlinked),
                 });
             } catch (error) {
                 return fit(explain(error));
@@ -299,6 +321,7 @@ export function createVocalAiTools(deps: VocalAiToolsDeps, ctx: AgentRunContext)
                     calls: result.calls.map((c) => presentCall(c, deps.webBaseUrl)),
                     total: result.total,
                     echo: result.echo.toJSON(),
+                    ...unlinkedField(result.unlinked),
                 });
             } catch (error) {
                 return fit(explain(error));
@@ -344,7 +367,19 @@ export function createVocalAiTools(deps: VocalAiToolsDeps, ctx: AgentRunContext)
         },
     );
 
-    return { vocalAiLookup, vocalAiAggregate, vocalAiSearchCalls, vocalAiGetCall };
+    const vocalAiGetCurrentTime = tool(() => fit(new MoscowCalendar(deps.clock.now()).describe()), {
+        name: 'get_current_time',
+        description: CURRENT_TIME_DESCRIPTION,
+        schema: jsonSchema(z.strictObject({})),
+    });
+
+    return {
+        vocalAiLookup,
+        vocalAiAggregate,
+        vocalAiSearchCalls,
+        vocalAiGetCall,
+        vocalAiGetCurrentTime,
+    };
 }
 
 export type VocalAiTools = ReturnType<typeof createVocalAiTools>;

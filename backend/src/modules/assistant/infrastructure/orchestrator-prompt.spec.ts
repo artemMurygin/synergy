@@ -50,6 +50,41 @@ describe('buildOrchestratorPrompt', () => {
         });
     });
 
+    describe('org structure', () => {
+        const prompt = buildOrchestratorPrompt([
+            capability('tasks', 'fork'),
+            capability('vocal-ai', 'fork'),
+        ]);
+
+        it('makes an exception to "you search nothing" for the org structure tools', () => {
+            expect(prompt).toContain('get_my_org_structure');
+            expect(prompt).toContain('list_org_employees');
+            expect(prompt).toMatch(/сам ты ничего не ищешь[^.]*кроме[^.]*оргструктур/i);
+        });
+
+        it('orders tool first, then the task with ids', () => {
+            expect(prompt).toMatch(
+                /сначала[^.\n]*(get_my_org_structure|list_org_employees)[^.\n]*затем[^.\n]*поручени/i,
+            );
+            expect(prompt).toMatch(/id[^.\n]*в (тексте )?поручени/i);
+        });
+
+        it('asks to clarify when several variants exist', () => {
+            expect(prompt).toMatch(/нескольк\S* (вариант|отдел)[^.\n]*уточни/i);
+        });
+
+        it('defines subordinates as departments plus "except me"', () => {
+            expect(prompt).toMatch(/подчинённые[^.\n]*отдел[^.\n]*кроме меня/i);
+        });
+
+        it('calls the tool anew on every request and hides ids', () => {
+            expect(prompt).toMatch(/на каждый (новый )?запрос[^.\n]*заново/i);
+            expect(prompt).toMatch(
+                /идентификатор\S* (сотрудников и отделов )?пользователю не показывай/i,
+            );
+        });
+    });
+
     it('routes recordings and transcripts to meetings', () => {
         const prompt = buildOrchestratorPrompt([
             capability('catalog', 'isolated'),

@@ -10,6 +10,8 @@ import type {
 import type { ClientProfileRegistry } from '../application/client-profile-registry';
 import type { ClientId } from '../../../shared/client/client-id';
 import type { AgentContextWriterPort } from '../domain/ports/agent-context-writer.port';
+import type { OrgStructurePort } from '../domain/ports/org-structure.port';
+import { createOrgStructureTools } from '../interface/agent/org-structure-tools';
 import { buildOrchestratorPrompt } from './orchestrator-prompt';
 
 export interface AgentProfileFactoryOptions {
@@ -24,6 +26,8 @@ export interface AgentProfileFactoryOptions {
     readonly portal: AgentCapability;
     /** Site monitor specialist: changes on synergy.ru by published reports; the app profile only. */
     readonly siteMonitor: AgentCapability;
+    /** Org structure read for the orchestrator tools; the app profile only. */
+    readonly orgStructure: OrgStructurePort;
     readonly orchestratorModel: BaseChatModel;
     /** Stores the chat history of the top-level agent of every profile. */
     readonly checkpointer: BaseCheckpointSaver;
@@ -86,6 +90,7 @@ export class AgentProfileFactory implements AgentContextWriterPort {
             files,
             portal,
             siteMonitor,
+            orgStructure,
             orchestratorModel,
             checkpointer,
             specWidgets,
@@ -101,6 +106,7 @@ export class AgentProfileFactory implements AgentContextWriterPort {
             model: orchestratorModel,
             checkpointer,
             systemPrompt: buildOrchestratorPrompt(capabilities, { specWidgets }),
+            tools: Object.values(createOrgStructureTools(orgStructure, ctx)),
             subagents,
         });
     }

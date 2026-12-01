@@ -54,6 +54,7 @@ describeWithAnalyticsDb('VocalAI: утечка данных расшифровк
                 getCallSections: new GetCallSectionsUseCase(query),
                 responseMaxChars: 200_000,
                 webBaseUrl: BASE_URL,
+                clock: { now: () => new Date() },
             },
             AgentRunContext.create({ userId: 'me', threadId: 'thread-1' }),
         );

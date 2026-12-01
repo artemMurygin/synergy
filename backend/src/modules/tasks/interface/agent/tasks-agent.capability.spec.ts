@@ -8,6 +8,7 @@ import { GetTaskUseCase } from '../../application/get-task.use-case';
 import { ListTasksUseCase } from '../../application/list-tasks.use-case';
 import {
     FakeAccessPolicy,
+    FakeDepartmentMembers,
     FakeUserDirectory,
     InMemoryAttachmentRepository,
     InMemoryTaskRepository,
@@ -15,6 +16,7 @@ import {
     SnapshotTransactionRunner,
     fakeClock,
 } from '../../application/test-doubles';
+import { SearchPeopleTasksUseCase } from '../../application/search-people-tasks.use-case';
 import { UpdateTaskUseCase } from '../../application/update-task.use-case';
 import { Actor } from '../../domain/actor';
 import { OwnerScope } from '../../domain/owner-scope';
@@ -38,7 +40,7 @@ const proposeTasksExecute = vi.fn();
 const deps = {
     proposeTasks: { execute: proposeTasksExecute },
     createTasksFromDraft: { execute: vi.fn() },
-    listTasks: { execute: vi.fn() },
+    searchPeopleTasks: { execute: vi.fn() },
     updateTask: { execute: vi.fn() },
     users: { findActiveByIds: vi.fn(), searchActive: vi.fn() },
 } as unknown as TaskToolsDeps;
@@ -263,7 +265,11 @@ describe('HTTP and the agent share one access check', () => {
             {
                 proposeTasks: { execute: vi.fn() },
                 createTasksFromDraft: { execute: vi.fn() },
-                listTasks: list,
+                searchPeopleTasks: new SearchPeopleTasksUseCase(
+                    new FakeDepartmentMembers(),
+                    list,
+                    policy,
+                ),
                 updateTask: update,
                 users: directory,
             } as unknown as TaskToolsDeps,

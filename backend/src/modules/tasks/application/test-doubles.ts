@@ -4,6 +4,7 @@ import type { CommonQueryMethods } from 'slonik';
 import { vi } from 'vitest';
 import { TransactionRunnerPort } from '../../../database/postgres/transaction-runner.port';
 import { DomainEventPublisherPort, type DomainEvent } from '../../../shared/ddd';
+import type { DepartmentMembersPort } from '../domain/ports/department-members.port';
 import type { Actor } from '../domain/actor';
 import { OwnerScope } from '../domain/owner-scope';
 import type { DirectoryUser } from '../domain/ports/user-directory.port';
@@ -278,6 +279,22 @@ export class FakeMeetingRecordings extends MeetingRecordingsPort {
         );
         return Promise.resolve(found?.name ?? null);
     }
+}
+
+export class FakeDepartmentMembers implements DepartmentMembersPort {
+    /** Department id -> active member ids; a missing department is unknown. */
+    constructor(private readonly departments: ReadonlyMap<string, readonly string[]> = new Map()) {}
+
+    resolve = vi.fn((departmentIds: readonly string[]) => {
+        const memberIds = new Set<string>();
+        const unknownDepartmentIds: string[] = [];
+        for (const id of departmentIds) {
+            const members = this.departments.get(id);
+            if (members === undefined) unknownDepartmentIds.push(id);
+            else members.forEach((member) => memberIds.add(member));
+        }
+        return Promise.resolve({ memberIds: [...memberIds], unknownDepartmentIds });
+    });
 }
 
 export class FakeAccessPolicy implements TaskAccessPolicy {

@@ -70,4 +70,25 @@ describe('VocalAiAgentCapability prompt and description', () => {
         expect(p).toMatch(/id звонка/i);
         expect(p).toMatch(/дословн/i);
     });
+
+    it('для относительного периода требует get_current_time и даты в ответе', () => {
+        const p = VOCAL_AI_AGENT_SYSTEM_PROMPT;
+        expect(p).toContain('get_current_time');
+        expect(p).toMatch(/относительн/i);
+        expect(p).toMatch(/даты периода/i);
+    });
+
+    it('предупреждает о несвязанных сотрудниках и не подбирает id по ФИО', () => {
+        const p = VOCAL_AI_AGENT_SYSTEM_PROMPT;
+        expect(p).toContain('unlinked');
+        expect(p).toContain('no_linked_employees');
+        expect(p).toContain('employeeIds');
+        expect(p).toMatch(/из поручения/i);
+        expect(p).toMatch(/не подбирай.*по ФИО/i);
+        expect(p).toContain('excludeMe');
+    });
+
+    it('описание capability упоминает get_current_time', () => {
+        expect(capability.description).toContain('get_current_time');
+    });
 });

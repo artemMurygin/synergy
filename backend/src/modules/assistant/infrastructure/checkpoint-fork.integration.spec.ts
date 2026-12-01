@@ -79,6 +79,10 @@ function harness(saver: BaseCheckpointSaver & ThreadCheckpointer, threadId: stri
         files: specialist('files'),
         portal: specialist('portal'),
         siteMonitor: specialist('site-monitor'),
+        orgStructure: {
+            position: () => Promise.reject(new Error('unused')),
+            employees: () => Promise.reject(new Error('unused')),
+        },
         orchestratorModel: model,
         checkpointer: saver,
     });
