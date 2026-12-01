@@ -61,6 +61,8 @@ export interface CallSeed {
     callId: number;
     projectId: string;
     manager?: string | null;
+    /** Контактное поле клиента (vocal_ai_calls.client); аналитика его не выбирает. */
+    client?: string | null;
     managerExternalId?: string | null;
     callType?: string | null;
     callCreatedAt?: Date | null;
@@ -247,10 +249,10 @@ export class AnalyticsTestDb {
         const created = seed.callCreatedAt ?? new Date('2026-03-10T09:00:00Z');
         await this.exec(
             `INSERT INTO vocal_ai_calls
-                (call_id, project_id, manager, manager_external_id, call_type,
+                (call_id, project_id, manager, client, manager_external_id, call_type,
                  call_created_at, call_completed_at, scored_at, duration_seconds,
                  total_score, max_score, field1, field2, field_ai, detail_synced_at, space_id)
-             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)`,
+             VALUES ($1, $2, $3, $17, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)`,
             [
                 seed.callId,
                 seed.projectId,
@@ -270,6 +272,7 @@ export class AnalyticsTestDb {
                 seed.fieldAi ?? null,
                 seed.detailSynced === false ? null : new Date(),
                 seed.spaceId ?? null,
+                seed.client ?? null,
             ],
         );
     }
