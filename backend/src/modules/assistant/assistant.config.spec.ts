@@ -7,8 +7,8 @@ describe('ASSISTANT_CONFIG', () => {
         expect(ASSISTANT_CONFIG.base.systemMessageDeadlineMs).toBe(600_000);
     });
 
-    it.each(['development', 'production'] as const)('has spec widgets off in %s', (profile) => {
-        expect(ASSISTANT_CONFIG.forProfile(profile).specWidgets).toBe(false);
+    it.each(['development', 'production'] as const)('has spec widgets on in %s', (profile) => {
+        expect(ASSISTANT_CONFIG.forProfile(profile).specWidgets).toBe(true);
     });
 
     it.each(['development', 'production'] as const)(

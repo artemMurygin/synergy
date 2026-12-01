@@ -2,13 +2,13 @@ import { describe, expect, it } from 'vitest';
 import { VOCAL_AI_CONFIG } from './vocal-ai.config';
 
 describe('VOCAL_AI_CONFIG', () => {
-    it('base сохраняет прежние дефолты VOCAL_AI_*', () => {
+    it('base содержит настройки синка и аналитики', () => {
         expect(VOCAL_AI_CONFIG.base).toEqual({
-            projectIds: [],
+            projectIds: ['663', '252', '292', '363', '474', '515', '558', '571'],
             syncIntervalMinutes: 5,
             syncAttempts: 3,
             syncBackoffMs: 5000,
-            backfillFromDate: null,
+            backfillFromDate: '2026-10-30',
             detailRatePerSecond: 2,
             detailAttempts: 5,
             detailBackoffMs: 5000,
@@ -24,9 +24,9 @@ describe('VOCAL_AI_CONFIG', () => {
         expect(VOCAL_AI_CONFIG.forProfile('production')).toEqual(VOCAL_AI_CONFIG.base);
     });
 
-    it('projectIds пуст в обоих профилях: синк не запускается', () => {
-        expect(VOCAL_AI_CONFIG.forProfile('development').projectIds).toEqual([]);
-        expect(VOCAL_AI_CONFIG.forProfile('production').projectIds).toEqual([]);
+    it('projectIds заданы в обоих профилях: синк запускается', () => {
+        expect(VOCAL_AI_CONFIG.forProfile('development').projectIds).not.toEqual([]);
+        expect(VOCAL_AI_CONFIG.forProfile('production').projectIds).not.toEqual([]);
     });
 
     it('не содержит URL, логина и пароля', () => {

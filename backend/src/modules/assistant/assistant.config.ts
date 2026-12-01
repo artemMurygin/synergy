@@ -23,6 +23,6 @@ export const ASSISTANT_CONFIG = defineModuleConfig({
         /** Срок жизни системного сообщения от постановки, мс; потом оно отбрасывается. */
         systemMessageDeadlineMs: 600_000,
     },
-    development: { specWidgets: false },
-    production: { specWidgets: false },
+    development: { specWidgets: true },
+    production: { specWidgets: true },
 });

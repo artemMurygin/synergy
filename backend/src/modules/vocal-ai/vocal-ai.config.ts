@@ -21,11 +21,11 @@ export interface VocalAiBaseConfig {
 }
 
 const base: VocalAiBaseConfig = {
-    projectIds: [],
+    projectIds: ['663', '252', '292', '363', '474', '515', '558', '571'],
     syncIntervalMinutes: 5,
     syncAttempts: 3,
     syncBackoffMs: 5000,
-    backfillFromDate: null,
+    backfillFromDate: '2026-10-30',
     detailRatePerSecond: 2,
     detailAttempts: 5,
     detailBackoffMs: 5000,
