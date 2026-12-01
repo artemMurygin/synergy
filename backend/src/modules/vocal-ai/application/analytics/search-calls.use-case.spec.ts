@@ -17,6 +17,7 @@ const CALL: CallSearchItem = {
     callCreatedAt: null,
     employee: 'Иванов Иван Иванович',
     projectId: 'p1',
+    spaceId: null,
     projectTitle: 'Проект',
     scorePercent: 80,
     durationSeconds: 60,

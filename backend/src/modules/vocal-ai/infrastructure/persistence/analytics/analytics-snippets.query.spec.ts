@@ -31,11 +31,8 @@ describeWithAnalyticsDb('loadSnippets: фрагменты ts_headline', (getDb) 
             in: ['summaries', 'metric_reasons', 'transcript'],
         });
         const snippets = result.get(1) ?? [];
-        expect(snippets.map((s) => s.source).sort()).toEqual([
-            'metric_reason',
-            'summary',
-            'transcript',
-        ]);
+        expect(snippets.map((s) => s.source).sort()).toEqual(['metric_reason', 'summary']);
+        expect(JSON.stringify([...result])).not.toContain('на год');
         expect(snippets.every((s) => /рассроч/i.test(s.text))).toBe(true);
     });
 
@@ -44,16 +41,16 @@ describeWithAnalyticsDb('loadSnippets: фрагменты ts_headline', (getDb) 
         const long = `${'слово '.repeat(120)}рассрочка ${'слово '.repeat(120)}`;
         await db.summary({ callId: 1, summaryTypeId: 1, summaryText: long });
         await db.summary({ callId: 1, summaryTypeId: 2, summaryText: long });
-        for (let i = 0; i < 5; i++) {
-            await db.transcriptLine({
-                callId: 1,
-                lineIndex: i,
-                text: `рассрочка номер ${String(i)}`,
-            });
-        }
+        await db.metricScore({
+            callId: 1,
+            metricId: 10,
+            scoreValue: 1,
+            maxScore: 10,
+            reason: 'рассрочка не названа',
+        });
         const result = await loadSnippets(db.pool, [1], {
             query: 'рассрочка',
-            in: ['summaries', 'transcript'],
+            in: ['summaries', 'metric_reasons', 'transcript'],
         });
         const snippets = result.get(1) ?? [];
         expect(snippets).toHaveLength(3);
@@ -62,9 +59,9 @@ describeWithAnalyticsDb('loadSnippets: фрагменты ts_headline', (getDb) 
 
     it('строит фрагменты только для переданных звонков', async () => {
         const db = getDb();
-        await db.transcriptLine({ callId: 1, lineIndex: 0, text: 'рассрочка' });
-        await db.transcriptLine({ callId: 2, lineIndex: 0, text: 'рассрочка' });
-        const result = await loadSnippets(db.pool, [2], { query: 'рассрочка', in: ['transcript'] });
+        await db.summary({ callId: 1, summaryTypeId: 1, summaryText: 'рассрочка' });
+        await db.summary({ callId: 2, summaryTypeId: 1, summaryText: 'рассрочка' });
+        const result = await loadSnippets(db.pool, [2], { query: 'рассрочка', in: ['summaries'] });
         expect([...result.keys()]).toEqual([2]);
     });
 
@@ -81,6 +78,13 @@ describeWithAnalyticsDb('loadSnippets: фрагменты ts_headline', (getDb) 
         const snippets = result.get(1) ?? [];
         expect(snippets).toHaveLength(1);
         expect(snippets[0]?.text).toContain('втором');
+    });
+
+    it('поиск только по расшифровке не возвращает фрагментов', async () => {
+        const db = getDb();
+        await db.transcriptLine({ callId: 1, lineIndex: 0, text: 'рассрочка в реплике' });
+        const result = await loadSnippets(db.pool, [1], { query: 'рассрочка', in: ['transcript'] });
+        expect(result.size).toBe(0);
     });
 
     it('пустой список звонков - пустой результат', async () => {

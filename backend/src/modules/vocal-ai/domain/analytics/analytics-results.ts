@@ -14,7 +14,7 @@ export interface AggregateRow {
     unmatchedCalls?: number;
 }
 
-export type SnippetSource = 'summary' | 'metric_reason' | 'transcript';
+export type SnippetSource = 'summary' | 'metric_reason';
 
 export interface CallSnippet {
     source: SnippetSource;
@@ -26,6 +26,8 @@ export interface CallSearchItem {
     callCreatedAt: string | null;
     employee: string | null;
     projectId: string | null;
+    /** `COALESCE(проект, звонок)`; null, если пространство не известно. */
+    spaceId: string | null;
     projectTitle: string | null;
     scorePercent: number | null;
     durationSeconds: number | null;
@@ -37,6 +39,8 @@ export interface CallSearchItem {
     summaries?: { typeId: string; type: string; text: string }[];
     /** Фрагменты `ts_headline` (<= 3 на звонок, <= 160 символов) с источником. */
     snippets?: CallSnippet[];
+    /** Есть совпадение в расшифровке; только при поиске по расшифровке, без текста реплик. */
+    transcriptMatch?: boolean;
 }
 
 export interface CallSections {
