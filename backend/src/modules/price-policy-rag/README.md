@@ -30,6 +30,26 @@
 
 Ответ: `records[]` в порядке `ids` (раздел `overview` всегда; нет данных — явное «нет данных»), `not_found[]` для неизвестных id. Раздел чужой сущности — ошибка с перечнем. Длинные тексты усекаются с пометкой; `overview` и `prices` не усекаются.
 
+## Эндпоинт цен и документов записи
+
+`GET /catalog/records/:sourceId/offers` (`interface/http/catalog-offers.controller.ts`) — для кнопок «Цены» и «Документы» в карточках чата и деталях. JWT общего guard, отдельного права и роли нет; только чтение, без LLM. Сценарий: `GetCatalogOffersUseCase` -> `CatalogOffersQueryPort` (1 запрос цен + 1 запрос документов).
+
+Ответ 200: `{ sourceId, kind: "program"|"course", title, priceRange: { min, max, period: "first_year"|"course" } | null, offers[], documents[] }`.
+
+- `offers[]` программы: `studyFormat`, `admissionBase`, `tariff: null`, `duration`, `hours: null`, `notes`, `prices[]` = `{ kind: "standard"|"guarantee", firstYear, nextYears }` (гарантия трудоустройства — отдельная запись цены).
+- `offers[]` курса: `studyFormat`, `tariff` (не default), `hours`, `duration`, `notes`, `prices[]` = `{ kind: "full"|"installment"|"lump_sum", amount }`.
+- `priceRange`: программа — `first_year` по `standard`; курс — `full`, иначе `lump_sum`; по всем вариантам записи. Нет цен — 200 с `priceRange: null`, пустыми `offers` и `documents`.
+- `documents[]`: `{ kind, title, note: string|null, url: string|null }`. Источники: `curriculum` и `product_presentation` программы или курса; у программ с проектом «Квалификация» ещё учебный план и презентация проекта (подписи «Квалификация: учебный план», «Квалификация: презентация»). Разбор — чистая функция `parseDocuments`: только http/https (иное — `url: null`), текст без ссылки — `url: null` и заметка, дубли URL в одном виде убираются.
+- Ошибки: 400 `CATALOG_ID_INVALID`, 404 `CATALOG_RECORD_NOT_FOUND` (`registerCatalogErrorStatuses`), 401 общий guard.
+
+Клиенты (CC, MH) валидируют ответ Zod-схемой на границе; контракт — фикстура из теста контроллера, проверяемая тестами разбора в CC и MH.
+
+## Подходящие курсы и короткие форматы
+
+- `formats_short` в карточке — подписи групп `FORMAT_GROUPS` («Дистанционно», «Очно», «Очно-заочно или заочно», «Вечером и в выходные»); форма вне групп — полное название. Полные `formats` остаются.
+- `related_courses` — до `relatedCoursesLimit` (5) курсов к запросу о высшем образовании (уровень БАК/СПЦ/МАГ/АСП/ОРД; без уровня — если среди найденных программ есть такой). Тема — `query`, иначе до 3 частых направлений найденных программ. Фильтры основной выдачи не применяются, курсы основной выдачи исключаются; реранкинг, порог `relatedCoursesMinScore`, тайм-аут `relatedCoursesTimeoutMs` (3 с); сбой или отсутствие реранкинга — поля нет, основная выдача не страдает (`RelatedCoursesFinder`). При превышении `maxToolResponseChars` первым режется `related_courses`.
+- Порог `relatedCoursesMinScore` предварительный (0.3). Подбор — `npm run catalog:search-eval -- --related` (12 вопросов `scripts/catalog-search-eval/related-questions.json`; вывод оценок реранкера и итог по порогам: курсов на вопрос, вопросов с блоком, ложные блоки; отчёт `data/search-eval/related-<ISO>.json`). Платный, запускается вручную.
+
 ## Агент
 
 `name='catalog'`, `mode='isolated'`, только эти два инструмента. Отвечает по-русски кратко, для каждой записи указывает `source_id` и завершает ответ блоком «Записи:» (`<source_id> — <название>`). Об экзаменах говорит только по разделу `exams`.

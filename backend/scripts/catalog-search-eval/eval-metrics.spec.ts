@@ -4,6 +4,8 @@ import {
     meanReciprocalRank,
     parseEvalArgs,
     percentile,
+    relatedQuestionsSchema,
+    summarizeRelated,
     summarizeSteps,
 } from './eval-metrics';
 
@@ -79,6 +81,7 @@ describe('parseEvalArgs', () => {
             rerank: true,
             rerankModel: undefined,
             only: undefined,
+            related: false,
             help: false,
         });
     });
@@ -88,6 +91,7 @@ describe('parseEvalArgs', () => {
         expect(parseEvalArgs(['--no-rerank']).rerank).toBe(false);
         expect(parseEvalArgs(['--only', '5']).only).toBe(5);
         expect(parseEvalArgs(['--help']).help).toBe(true);
+        expect(parseEvalArgs(['--related']).related).toBe(true);
     });
 
     it('неизвестный флаг: ошибка со списком допустимых', () => {
@@ -99,5 +103,56 @@ describe('parseEvalArgs', () => {
         expect(() => parseEvalArgs(['--only', 'abc'])).toThrow(/--only/);
         expect(() => parseEvalArgs(['--only', '0'])).toThrow(/--only/);
         expect(() => parseEvalArgs(['--no-rerank', '--rerank-model', 'x/y'])).toThrow(/несовместим/);
+        expect(() => parseEvalArgs(['--related', '--no-rerank'])).toThrow(/--related/);
+    });
+});
+
+describe('summarizeRelated', () => {
+    const rows = [
+        { id: 'r1', expectRelated: true, scores: [0.9, 0.5, 0.1] },
+        { id: 'r2', expectRelated: true, scores: [0.35] },
+        { id: 'r3', expectRelated: false, scores: [0.4, 0.2] },
+        { id: 'r4', expectRelated: false, scores: [] },
+    ];
+
+    it('по каждому порогу: сколько курсов проходит, у скольких вопросов блок есть и сколько ложных', () => {
+        const [low, high] = summarizeRelated(rows, [0.3, 0.6]);
+        expect(low).toEqual({
+            threshold: 0.3,
+            avgCourses: (2 + 1 + 1 + 0) / 4,
+            withBlock: 3,
+            expectedCovered: 2,
+            falseBlocks: 1,
+        });
+        expect(high).toEqual({
+            threshold: 0.6,
+            avgCourses: 0.25,
+            withBlock: 1,
+            expectedCovered: 1,
+            falseBlocks: 0,
+        });
+    });
+
+    it('порог включительный (как в RelatedCoursesFinder: score >= minScore)', () => {
+        expect(summarizeRelated([{ id: 'a', expectRelated: true, scores: [0.5] }], [0.5])[0].withBlock).toBe(1);
+    });
+
+    it('пустой набор: нули', () => {
+        expect(summarizeRelated([], [0.3])[0]).toMatchObject({ avgCourses: 0, withBlock: 0 });
+    });
+});
+
+describe('relatedQuestionsSchema', () => {
+    it('требует ровно 12 вопросов с уникальными id', async () => {
+        const { readFile } = await import('node:fs/promises');
+        const { resolve } = await import('node:path');
+        const raw = JSON.parse(await readFile(resolve(__dirname, 'related-questions.json'), 'utf8')) as unknown;
+        const parsed = relatedQuestionsSchema.safeParse(raw);
+        expect(parsed.success).toBe(true);
+        expect(parsed.success && parsed.data).toHaveLength(12);
+    });
+
+    it('отклоняет набор не из 12 вопросов', () => {
+        expect(relatedQuestionsSchema.safeParse([{ id: 'a', question: 'q', query: 'x', level: ['БАК'], expectRelated: true }]).success).toBe(false);
     });
 });

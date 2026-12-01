@@ -1,4 +1,6 @@
 import { CatalogOffersError } from '@synergy/ui-kit'
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { renderHook } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useCatalogOffersPort } from './use-catalog-offers-port'
@@ -145,5 +147,18 @@ describe('useCatalogOffersPort', () => {
 
   it('returns a stable port', () => {
     expect(port()).toBe(port())
+  })
+})
+
+// Contract with the backend: fixtures are written by the controller test (backend, UPDATE_CONTRACT=1)
+describe('contract fixtures of GET /catalog/records/:id/offers', () => {
+  const dir = resolve(__dirname, '../../../../../../ui-kit/src/chat/spec/offers/contract')
+  const fixture = (name: string): unknown => JSON.parse(readFileSync(resolve(dir, name), 'utf8'))
+
+  it.each(['program', 'course', 'empty'])('parses the %s response without losing fields', async (name) => {
+    const body = fixture(`catalog-offers-${name}-response.json`)
+    fetchMock.mockResolvedValue(json(200, body))
+    const result = await port().load('ПРГ-0160', { signal: signal() })
+    expect(result).toEqual(body)
   })
 })

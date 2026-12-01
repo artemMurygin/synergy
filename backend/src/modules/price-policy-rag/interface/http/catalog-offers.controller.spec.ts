@@ -1,3 +1,5 @@
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { GetCatalogOffersUseCase } from '../../application/use-cases/get-catalog-offers.use-case';
 import { CatalogIdInvalidError, CatalogRecordNotFoundError } from '../../domain/errors';
@@ -7,6 +9,11 @@ import { CatalogOffersController } from './catalog-offers.controller';
 import { startCatalogHttpFixture, type CatalogHttpFixture } from './testing/catalog-http-fixture';
 
 const getOffers = { execute: vi.fn() };
+
+// Контракт с клиентами CC и MH: фикстуры ответа лежат в ui-kit, клиенты разбирают их Zod-схемами
+// (UPDATE_CONTRACT=1 перезаписывает).
+const CONTRACT_DIR = resolve(process.cwd(), '../ui-kit/src/chat/spec/offers/contract');
+const update = process.env.UPDATE_CONTRACT === '1';
 
 const offers: CatalogOffers = {
     sourceId: 'ПРГ-0160',
@@ -120,5 +127,58 @@ describe('CatalogOffersController', () => {
         const res = await fetch(url('ПРГ-0160'));
         expect(res.status).toBe(401);
         expect(getOffers.execute).not.toHaveBeenCalled();
+    });
+
+    describe('контрактные фикстуры для клиентов', () => {
+        const course: CatalogOffers = {
+            sourceId: 'КРС-0143',
+            kind: 'course',
+            title: 'Excel',
+            priceRange: { min: 1000, max: 2000, period: 'course' },
+            offers: [
+                {
+                    kind: 'course',
+                    studyFormat: null,
+                    tariff: 'Базовый',
+                    hours: 72,
+                    duration: '2 мес.',
+                    notes: null,
+                    prices: [
+                        { kind: 'full', amount: 2000 },
+                        { kind: 'installment', amount: 2400 },
+                        { kind: 'lump_sum', amount: 1000 },
+                    ],
+                },
+            ],
+            documents: [
+                {
+                    kind: 'product_presentation',
+                    title: 'Презентация',
+                    note: 'Ссылка не указана',
+                    url: null,
+                },
+            ],
+        };
+        const empty: CatalogOffers = {
+            ...offers,
+            priceRange: null,
+            offers: [],
+            documents: [],
+        };
+        const cases: readonly [string, CatalogOffers][] = [
+            ['catalog-offers-program-response.json', offers],
+            ['catalog-offers-course-response.json', course],
+            ['catalog-offers-empty-response.json', empty],
+        ];
+
+        it.each(cases)('%s совпадает с ответом эндпоинта', async (name, value) => {
+            getOffers.execute.mockResolvedValue(value);
+            const res = await fetch(url(value.sourceId), { headers: fixture.bearer() });
+            const actual = await res.json();
+            const file = resolve(CONTRACT_DIR, name);
+            if (update) writeFileSync(file, `${JSON.stringify(actual, null, 2)}\n`);
+            expect(existsSync(file)).toBe(true);
+            expect(JSON.parse(readFileSync(file, 'utf8'))).toEqual(actual);
+        });
     });
 });

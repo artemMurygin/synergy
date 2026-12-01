@@ -1,4 +1,6 @@
 import { CatalogOffersError } from '@synergy/ui-kit'
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { clearAccessToken, setAccessToken } from './auth/access-token-store'
 import { resetAuthState } from './auth/auth-state'
@@ -118,4 +120,20 @@ describe('loadCatalogOffers', () => {
       loadCatalogOffers('ПРГ-0160', { signal: new AbortController().signal }),
     ).rejects.toBe(abort)
   })
+})
+
+// Contract with the backend: fixtures are written by the controller test (backend, UPDATE_CONTRACT=1)
+describe('contract fixtures of GET /catalog/records/:id/offers', () => {
+  const dir = resolve(__dirname, '../../../ui-kit/src/chat/spec/offers/contract')
+  const fixture = (name: string): unknown => JSON.parse(readFileSync(resolve(dir, name), 'utf8'))
+
+  it.each(['program', 'course', 'empty'])(
+    'parses the %s response without losing fields',
+    async (name) => {
+      const body = fixture(`catalog-offers-${name}-response.json`)
+      vi.spyOn(globalThis, 'fetch').mockResolvedValue(json(body))
+      const result = await loadCatalogOffers('ПРГ-0160', { signal: new AbortController().signal })
+      expect(result).toEqual(body)
+    },
+  )
 })

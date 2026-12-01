@@ -1,8 +1,10 @@
 /**
  * CLI замера качества и задержки поиска по каталогу (D13).
  *
- *   npm run catalog:search-eval -- [--rerank-model <id>] [--no-rerank] [--only <n>] [--help]
+ *   npm run catalog:search-eval -- [--rerank-model <id>] [--no-rerank] [--only <n>] [--related] [--help]
  *
+ * Режим --related: замер подходящих курсов к высшему образованию (12 вопросов из related-questions.json):
+ * оценки реранкера по кандидатам и что дал бы каждый порог relatedCoursesMinScore.
  * Вызывает платные модели OpenRouter (эмбеддинг запроса и реранкинг): запускается только явно.
  * Коды выхода: 0 успех; 1 ошибка аргументов, набора вопросов, env или БД.
  * Отчёт — в консоль и в JSON `src/modules/price-policy-rag/data/search-eval/<ISO>.json`.
@@ -13,6 +15,8 @@ import { resolve } from 'node:path';
 import type { PinoLogger } from 'nestjs-pino';
 import { createPool } from 'slonik';
 import { PRICE_POLICY_RAG_CONFIG } from '../../src/modules/price-policy-rag/price-policy-rag.config';
+import { RelatedCoursesFinder } from '../../src/modules/price-policy-rag/application/related-courses-finder';
+import type { RerankerPort } from '../../src/modules/price-policy-rag/domain/ports/reranker.port';
 import { SearchCatalogUseCase } from '../../src/modules/price-policy-rag/application/use-cases/search-catalog.use-case';
 import { EmbeddingClient } from '../../src/modules/price-policy-rag/infrastructure/openrouter/embedding-client';
 import { Reranker } from '../../src/modules/price-policy-rag/infrastructure/openrouter/reranker';
@@ -20,6 +24,10 @@ import { CatalogSearchQuery } from '../../src/modules/price-policy-rag/infrastru
 import { validateEnv } from '../../src/shared/config/env.schema';
 import {
     EVAL_FLAGS,
+    DEFAULT_THRESHOLDS,
+    relatedQuestionsSchema,
+    summarizeRelated,
+    type RelatedScores,
     hitAt,
     meanReciprocalRank,
     parseEvalArgs,
@@ -33,6 +41,7 @@ import {
 const BACKEND_DIR = resolve(__dirname, '../..');
 export const REPORTS_DIR = resolve(BACKEND_DIR, 'src/modules/price-policy-rag/data/search-eval');
 export const QUESTIONS_PATH = resolve(__dirname, 'questions.json');
+export const RELATED_QUESTIONS_PATH = resolve(__dirname, 'related-questions.json');
 const HIT_K = 8;
 
 /** Логгер-заглушка: сбои шагов видны в поле degraded отчёта. */
@@ -76,6 +85,100 @@ function printHelp(): void {
     console.log('  --rerank-model <id>  модель реранкинга (по умолчанию из price-policy-rag.config.ts)');
     console.log('  --no-rerank          без реранкинга: качество и задержка только по RRF');
     console.log('  --only <n>           первые n вопросов набора');
+    console.log('  --related            замер подходящих курсов: 12 вопросов, оценки реранкера, итог по порогам');
+}
+
+interface RelatedQuestionResult extends RelatedScores {
+    readonly question: string;
+    readonly courses: readonly { readonly sourceId: string; readonly title: string; readonly score: number }[];
+}
+
+/** Реранкер-обёртка: запоминает оценки по кандидатам последнего вызова. */
+class RecordingReranker implements RerankerPort {
+    lastScores: number[] = [];
+    constructor(private readonly inner: RerankerPort) {}
+    async rerank(
+        query: string,
+        documents: readonly string[],
+        topN: number,
+        signal: AbortSignal,
+    ): Promise<{ index: number; score: number }[]> {
+        const scores = await this.inner.rerank(query, documents, topN, signal);
+        this.lastScores = scores.map((item) => item.score);
+        return scores;
+    }
+}
+
+/** Замер подходящих курсов: без порога и лимита, чтобы увидеть все оценки; порог подбирает пользователь. */
+async function runRelatedEval(
+    pool: Awaited<ReturnType<typeof createPool>>,
+    env: ReturnType<typeof validateEnv>,
+    apiKey: string,
+    rerankModel: string | null,
+    only: number | undefined,
+): Promise<number> {
+    const parsed = relatedQuestionsSchema.safeParse(
+        JSON.parse(await readFile(RELATED_QUESTIONS_PATH, 'utf8')),
+    );
+    if (!parsed.success) throw new Error(`related-questions.json не прошёл проверку: ${parsed.error.message}`);
+    const questions = only === undefined ? parsed.data : parsed.data.slice(0, only);
+    const base = PRICE_POLICY_RAG_CONFIG.base;
+    const embeddings = new EmbeddingClient({
+        baseUrl: env.OPENROUTER_BASE_URL,
+        apiKey,
+        model: base.embeddingModel,
+        fetchImpl: fetch,
+        sleep: (delay) => new Promise((done) => setTimeout(done, delay)),
+        random: Math.random,
+    });
+    const reranker = new RecordingReranker(
+        new Reranker({
+            baseUrl: env.OPENROUTER_BASE_URL,
+            apiKey,
+            model: rerankModel ?? base.rerankModel,
+            documentChars: base.rerankDocumentChars,
+            fetchImpl: fetch,
+        }),
+    );
+    const finder = new RelatedCoursesFinder(new CatalogSearchQuery(pool), reranker, silentLogger, {
+        embeddingModel: base.embeddingModel,
+        limit: Number.MAX_SAFE_INTEGER,
+        minScore: Number.NEGATIVE_INFINITY,
+        timeoutMs: 60_000,
+        candidates: base.rerankCandidates,
+    });
+
+    const startedAt = new Date();
+    const results: RelatedQuestionResult[] = [];
+    for (const q of questions) {
+        reranker.lastScores = [];
+        const { vectors } = await embeddings.embed([q.query]);
+        const cards = await finder.find({ topic: q.query, queryVector: vectors[0] ?? null, excludeIds: [] });
+        // finder возвращает карточки в порядке убывания оценки, как и lastScores
+        const scores = [...reranker.lastScores].sort((a, b) => b - a);
+        const courses = cards.map((card, i) => ({ sourceId: card.sourceId, title: card.title, score: scores[i] ?? 0 }));
+        results.push({ id: q.id, question: q.question, expectRelated: q.expectRelated, scores, courses });
+        console.log(`${q.id.padEnd(5)} ${q.expectRelated ? 'ждём курсы ' : 'курсов нет  '} ${q.question}`);
+        for (const c of courses.slice(0, 8)) console.log(`      ${fmt(c.score)}  ${c.sourceId}  ${c.title}`);
+    }
+
+    const summary = summarizeRelated(results, DEFAULT_THRESHOLDS);
+    console.log(`\nРеранкинг: ${rerankModel ?? base.rerankModel}\nТекущий relatedCoursesMinScore: ${String(base.relatedCoursesMinScore)}`);
+    console.log('порог  курсов/вопрос  вопросов с блоком  ждали-и-есть  лишних блоков');
+    for (const row of summary) {
+        console.log(
+            `${row.threshold.toFixed(2)}   ${row.avgCourses.toFixed(2).padStart(13)}  ${String(row.withBlock).padStart(17)}  ${String(row.expectedCovered).padStart(12)}  ${String(row.falseBlocks).padStart(13)}`,
+        );
+    }
+    const path = resolve(REPORTS_DIR, `related-${startedAt.toISOString().replace(/[:.]/g, '-')}.json`);
+    await mkdir(REPORTS_DIR, { recursive: true });
+    await writeFile(
+        path,
+        `${JSON.stringify({ startedAt: startedAt.toISOString(), rerankModel: rerankModel ?? base.rerankModel, summary, results }, null, 2)}\n`,
+        'utf8',
+    );
+    console.log(`Отчёт: ${path}`);
+    return 0;
 }
 
 /** Точка входа: возвращает код выхода, ничего не бросает. */
@@ -86,7 +189,7 @@ export async function runSearchEval(argv: readonly string[]): Promise<number> {
             printHelp();
             return 0;
         }
-        const questions = await loadQuestions(args.only);
+        const questions = args.related ? [] : await loadQuestions(args.only);
         const env = validateEnv(process.env);
         const apiKey = env.OPENROUTER_API_KEY;
         if (!apiKey) throw new Error('OPENROUTER_API_KEY не задан: замер без ключа бессмысленен');
@@ -94,6 +197,9 @@ export async function runSearchEval(argv: readonly string[]): Promise<number> {
 
         const pool = await createPool(env.POSTGRES_URL);
         try {
+            if (args.related) {
+                return await runRelatedEval(pool, env, apiKey, rerankModel, args.only);
+            }
             const useCase = new SearchCatalogUseCase(
                 new CatalogSearchQuery(pool),
                 new EmbeddingClient({
