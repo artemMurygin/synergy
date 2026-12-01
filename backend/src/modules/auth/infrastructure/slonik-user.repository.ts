@@ -155,6 +155,10 @@ export class SlonikUserRepository extends UserRepository {
         return z.number().parse(count);
     }
 
+    async hasAny(): Promise<boolean> {
+        return this.tx.executor().exists(sql.unsafe`SELECT 1 FROM auth_users`);
+    }
+
     async existsByLogin(login: Login): Promise<boolean> {
         return this.tx.executor().exists(sql.unsafe`
             SELECT 1 FROM auth_users WHERE lower(login) = ${login.value}`);

@@ -45,6 +45,7 @@ function setup() {
         fakeTx,
     );
     fakeHasher.hash.mockClear();
+    fakeHasher.hashGenerated.mockClear();
     return { useCase, users, profiles, departments };
 }
 
@@ -85,7 +86,7 @@ function snapshot({ users, profiles, departments }: Setup) {
         profiles: profiles.byUserId.size,
         departments: departments.byId.size,
         roles: [...users.roles.values()].flat().length,
-        hashes: fakeHasher.hash.mock.calls.length,
+        hashes: fakeHasher.hash.mock.calls.length + fakeHasher.hashGenerated.mock.calls.length,
     };
 }
 
@@ -278,6 +279,7 @@ describe('SeedDirectoryUseCase', () => {
             });
 
             expect(fakeHasher.hash).not.toHaveBeenCalled();
+            expect(fakeHasher.hashGenerated).not.toHaveBeenCalled();
         });
 
         it('allows a head and a department that already exist', async () => {
@@ -483,10 +485,14 @@ describe('SeedDirectoryUseCase', () => {
         it('hashes before the transaction and writes inside one', async () => {
             const s = setup();
             const hashedInTx: boolean[] = [];
-            fakeHasher.hash.mockImplementationOnce((plain: string) => {
+            const recordHash = (plain: string): Promise<PasswordHash> => {
                 hashedInTx.push(fakeTx.isInTransaction());
                 return Promise.resolve(PasswordHash.of(`hash:${plain}`));
-            });
+            };
+            fakeHasher.hash.mockImplementationOnce(recordHash);
+            fakeHasher.hashGenerated
+                .mockImplementationOnce(recordHash)
+                .mockImplementationOnce(recordHash);
             const savedInTx: boolean[] = [];
             const saveUser = s.users.save.getMockImplementation();
             s.users.save.mockImplementation((user: User) => {
@@ -501,10 +507,11 @@ describe('SeedDirectoryUseCase', () => {
 
             await s.useCase.execute(fullFile());
 
-            expect(hashedInTx).toEqual([false]);
+            expect(hashedInTx).toEqual([false, false, false]);
             expect(savedInTx.length).toBeGreaterThan(0);
             expect(savedInTx.every(Boolean)).toBe(true);
-            expect(fakeHasher.hash).toHaveBeenCalledTimes(3);
+            expect(fakeHasher.hash.mock.calls).toEqual([['given-pass-1']]);
+            expect(fakeHasher.hashGenerated).toHaveBeenCalledTimes(2);
         });
 
         it('runs the whole write phase in a single transaction', async () => {

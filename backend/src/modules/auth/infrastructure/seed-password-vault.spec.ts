@@ -116,6 +116,12 @@ describe('SeedPasswordVault', () => {
         );
     });
 
+    it('is configured only with a path', () => {
+        expect(vault.isConfigured()).toBe(true);
+        expect(new SeedPasswordVault(undefined).isConfigured()).toBe(false);
+        expect(new SeedPasswordVault('  ').isConfigured()).toBe(false);
+    });
+
     it('needs a path to store', async () => {
         await expect(new SeedPasswordVault(undefined).store([entry('a')], FIRST)).rejects.toThrow(
             /path is not set/,

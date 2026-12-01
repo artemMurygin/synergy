@@ -33,6 +33,7 @@ export function registerAuthErrorStatuses(): void {
         [AuthErrorCode.SeedPasswordsNotFound]: HttpStatus.NOT_FOUND,
         [AuthErrorCode.SeedPasswordsCorrupted]: HttpStatus.INTERNAL_SERVER_ERROR,
         [AuthErrorCode.SeedPasswordsCleanupFailed]: HttpStatus.INTERNAL_SERVER_ERROR,
+        [AuthErrorCode.SeedInputInvalid]: HttpStatus.INTERNAL_SERVER_ERROR,
         [AccessErrorCode.RoleNotFound]: HttpStatus.NOT_FOUND,
         [AccessErrorCode.RoleInUse]: HttpStatus.CONFLICT,
         [AccessErrorCode.RoleSystemProtected]: HttpStatus.CONFLICT,

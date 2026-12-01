@@ -39,7 +39,7 @@ import { AdminPasswordResetRequestsController } from './interface/http/admin-pas
 import { PasswordResetThrottlerGuard } from './interface/http/password-reset-throttler.guard';
 import { ClaimSeedPasswordsUseCase } from './application/claim-seed-passwords.use-case';
 import { SeedPasswordVaultPort } from './domain/ports/seed-password-vault.port';
-import { SeedPasswordsNotFoundError } from './domain/errors';
+import { SeedInputSourcePort } from './application/seed-input-source.port';
 import { AdminSeedPasswordsController } from './interface/http/admin-seed-passwords.controller';
 
 const ORIGIN = 'chrome-extension://abc';
@@ -178,12 +178,12 @@ describe('AuthModule', () => {
         }
     });
 
-    it('wires the seed passwords claim; without AUTH_SEED_PASSWORDS_FILE there is nothing to claim', async () => {
+    it('wires the seed passwords claim, closed to anonymous calls once there are users', async () => {
         expect(moduleRef.get(ClaimSeedPasswordsUseCase)).toBeDefined();
         expect(moduleRef.get(AdminSeedPasswordsController)).toBeDefined();
-        await expect(moduleRef.get(SeedPasswordVaultPort).claim()).rejects.toBeInstanceOf(
-            SeedPasswordsNotFoundError,
-        );
+        expect(moduleRef.get(SeedPasswordVaultPort)).toBeDefined();
+        expect(moduleRef.get(SeedInputSourcePort)).toBeDefined();
+        expect((await post('/admin/seed-passwords/claim', {})).status).toBe(401);
     });
 
     it('registers auth.password_reset_requested in the event registry', () => {

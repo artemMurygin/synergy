@@ -30,6 +30,7 @@ export const AuthErrorCode = {
     SeedPasswordsNotFound: 'SEED_PASSWORDS_NOT_FOUND',
     SeedPasswordsCorrupted: 'SEED_PASSWORDS_CORRUPTED',
     SeedPasswordsCleanupFailed: 'SEED_PASSWORDS_CLEANUP_FAILED',
+    SeedInputInvalid: 'SEED_INPUT_INVALID',
 } as const;
 
 export class InvalidCredentialsError extends BaseError {
@@ -271,5 +272,13 @@ export class SeedPasswordsCleanupFailedError extends BaseError {
 
     constructor(cause?: Error, metadata?: { file: string }) {
         super('The seed passwords file could not be deleted after reading', cause, metadata);
+    }
+}
+
+export class SeedInputInvalidError extends BaseError {
+    readonly code = AuthErrorCode.SeedInputInvalid;
+
+    constructor(metadata: { reason: string }) {
+        super('The employee seed file cannot be loaded', undefined, metadata);
     }
 }

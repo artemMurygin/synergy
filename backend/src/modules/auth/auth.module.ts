@@ -60,6 +60,9 @@ import { AdminSeedPasswordsController } from './interface/http/admin-seed-passwo
 import { ClaimSeedPasswordsUseCase } from './application/claim-seed-passwords.use-case';
 import { SeedPasswordVaultPort } from './domain/ports/seed-password-vault.port';
 import { SeedPasswordVault } from './infrastructure/seed-password-vault';
+import { SeedInputSourcePort } from './application/seed-input-source.port';
+import { SeedInputSource } from './infrastructure/seed-input-source';
+import { SeedPasswordsGuard } from './interface/http/seed-passwords.guard';
 import { ListOpenPasswordResetRequestsUseCase } from './application/list-open-password-reset-requests.use-case';
 import { RejectPasswordResetRequestUseCase } from './application/reject-password-reset-request.use-case';
 import { AccessTokenService } from './domain/ports/access-token-service.port';
@@ -161,6 +164,13 @@ class RedisLifecycle implements OnApplicationShutdown {
         ListOpenPasswordResetRequestsUseCase,
         RejectPasswordResetRequestUseCase,
         ClaimSeedPasswordsUseCase,
+        SeedPasswordsGuard,
+        {
+            provide: SeedInputSourcePort,
+            inject: [ConfigService],
+            useFactory: (config: ConfigService<Env, true>): SeedInputSourcePort =>
+                new SeedInputSource(config.get('AUTH_SEED_FILE', { infer: true })),
+        },
         {
             provide: SeedPasswordVaultPort,
             inject: [ConfigService],

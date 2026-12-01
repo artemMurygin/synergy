@@ -231,6 +231,10 @@ class RecordingVault extends SeedPasswordVaultPort {
     readonly stored: SeedPasswordEntry[][] = [];
     failure: Error | undefined;
 
+    isConfigured(): boolean {
+        return true;
+    }
+
     store(entries: readonly SeedPasswordEntry[]): Promise<{ total: number }> {
         if (this.failure !== undefined) return Promise.reject(this.failure);
         this.stored.push([...entries]);

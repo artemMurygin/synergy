@@ -30,6 +30,7 @@ import {
     SamePasswordError,
     WeakPasswordError,
     WrongPasswordError,
+    SeedInputInvalidError,
     SeedPasswordsNotFoundError,
     SeedPasswordsCorruptedError,
     SeedPasswordsCleanupFailedError,
@@ -63,6 +64,7 @@ const FACTORIES: Record<string, () => Error> = {
     seedPasswordsNotFound: () => new SeedPasswordsNotFoundError(),
     seedPasswordsCorrupted: () => new SeedPasswordsCorruptedError(),
     seedPasswordsCleanupFailed: () => new SeedPasswordsCleanupFailedError(),
+    seedInputInvalid: () => new SeedInputInvalidError({ reason: 'not valid JSON' }),
 };
 
 @Controller('probe')
@@ -124,6 +126,7 @@ describe('auth domain errors over HTTP', () => {
         ['seedPasswordsNotFound', 404, 'SEED_PASSWORDS_NOT_FOUND'],
         ['seedPasswordsCorrupted', 500, 'SEED_PASSWORDS_CORRUPTED'],
         ['seedPasswordsCleanupFailed', 500, 'SEED_PASSWORDS_CLEANUP_FAILED'],
+        ['seedInputInvalid', 500, 'SEED_INPUT_INVALID'],
     ])('%s answers %i with code %s', async (kind, status, code) => {
         expect(FACTORIES[kind]()).toBeInstanceOf(BaseError);
 

@@ -67,6 +67,10 @@ export class SeedPasswordVault extends SeedPasswordVaultPort {
         this.filePath = trimmed === '' ? undefined : trimmed;
     }
 
+    isConfigured(): boolean {
+        return this.filePath !== undefined;
+    }
+
     async store(entries: readonly SeedPasswordEntry[], now: Date): Promise<{ total: number }> {
         const filePath = this.requirePath();
         const existing = await this.readExisting(filePath);

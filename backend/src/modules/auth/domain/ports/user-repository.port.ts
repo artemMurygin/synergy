@@ -23,6 +23,7 @@ export abstract class UserRepository {
     abstract setActive(userId: string, active: boolean): Promise<void>;
     /** Number of active users that have the admin role. */
     abstract countActiveAdmins(): Promise<number>;
+    abstract hasAny(): Promise<boolean>;
     abstract existsByLogin(login: Login): Promise<boolean>;
     /** Active users whose login contains the search text, ordered by login, with the overall total. */
     abstract searchActive(

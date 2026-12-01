@@ -11,6 +11,13 @@ describe('Argon2PasswordHasher', () => {
         expect(await hasher.verify(hash, 'other')).toBe(false);
     });
 
+    it('hashes a generated password cheaply and verifies it the usual way', async () => {
+        const hash = await hasher.hashGenerated('aB3dEfGh4jKmNpQr');
+        expect(hash.value).toMatch(/^\$argon2id\$v=19\$m=1024,t=1,p=1\$/);
+        expect(await hasher.verify(hash, 'aB3dEfGh4jKmNpQr')).toBe(true);
+        expect(await hasher.verify(hash, 'other')).toBe(false);
+    });
+
     it('uses a different salt for every hash', async () => {
         const a = await hasher.hash('same');
         const b = await hasher.hash('same');

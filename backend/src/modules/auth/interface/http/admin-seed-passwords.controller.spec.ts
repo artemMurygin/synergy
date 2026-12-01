@@ -5,8 +5,10 @@ import {
     SeedPasswordsCorruptedError,
     SeedPasswordsNotFoundError,
 } from '../../domain/errors';
+import { UserRepository } from '../../domain/ports/user-repository.port';
 import type { SeedPasswordBatch } from '../../domain/seed-password';
 import { AdminSeedPasswordsController } from './admin-seed-passwords.controller';
+import { SeedPasswordsGuard } from './seed-passwords.guard';
 import {
     ADMIN_USER_ID,
     type AdminHttpFixture,
@@ -14,6 +16,7 @@ import {
 } from './testing/admin-http-fixture';
 
 const claimUseCase = { execute: vi.fn() };
+const users = { hasAny: vi.fn() };
 
 const BATCH: SeedPasswordBatch = {
     createdAt: '2026-11-25T10:00:00.000Z',
@@ -36,7 +39,11 @@ describe('AdminSeedPasswordsController', () => {
     beforeAll(async () => {
         fixture = await startAdminHttpFixture({
             controllers: [AdminSeedPasswordsController],
-            providers: [{ provide: ClaimSeedPasswordsUseCase, useValue: claimUseCase }],
+            providers: [
+                { provide: ClaimSeedPasswordsUseCase, useValue: claimUseCase },
+                { provide: UserRepository, useValue: users },
+                SeedPasswordsGuard,
+            ],
         });
     });
 
@@ -47,10 +54,29 @@ describe('AdminSeedPasswordsController', () => {
     beforeEach(() => {
         vi.resetAllMocks();
         claimUseCase.execute.mockResolvedValue(BATCH);
+        users.hasAny.mockResolvedValue(true);
     });
 
     const claim = (headers: Record<string, string> = fixture.bearer()): Promise<Response> =>
         fetch(`${fixture.base}/admin/seed-passwords/claim`, { method: 'POST', headers });
+
+    it('is open without a token while there are no users', async () => {
+        users.hasAny.mockResolvedValue(false);
+        const res = await claim({});
+        expect(res.status).toBe(200);
+        expect(claimUseCase.execute).toHaveBeenCalledWith({});
+    });
+
+    it('answers 401 to a broken token', async () => {
+        expect((await claim({ authorization: 'Bearer broken' })).status).toBe(401);
+        expect(claimUseCase.execute).not.toHaveBeenCalled();
+    });
+
+    it('answers 403 to an admin who has not changed the temporary password', async () => {
+        const res = await claim(fixture.bearer({ mustChangePassword: true }));
+        expect(res.status).toBe(403);
+        expect(claimUseCase.execute).not.toHaveBeenCalled();
+    });
 
     it('answers 401 without a token', async () => {
         expect((await claim({})).status).toBe(401);
@@ -62,12 +88,15 @@ describe('AdminSeedPasswordsController', () => {
         expect(claimUseCase.execute).not.toHaveBeenCalled();
     });
 
-    it('returns the passwords to an admin and forbids caching', async () => {
+    it('returns the passwords file to an admin and forbids caching', async () => {
         const res = await claim();
 
         expect(res.status).toBe(200);
         expect(res.headers.get('cache-control')).toBe('no-store');
         expect(res.headers.get('pragma')).toBe('no-cache');
+        expect(res.headers.get('content-disposition')).toBe(
+            'attachment; filename="seed-passwords.json"',
+        );
         expect(await res.json()).toEqual({
             createdAt: '2026-11-25T10:00:00.000Z',
             updatedAt: '2026-11-25T10:05:00.000Z',

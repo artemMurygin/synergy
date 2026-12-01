@@ -64,6 +64,13 @@ export interface SeedResult {
     users: { created: SeededUser[]; skipped: string[] };
 }
 
+export interface SeedHooks {
+    /** Runs first inside the write transaction; a rejection leaves the database untouched. */
+    beforeWrite?: () => Promise<void>;
+    /** Runs last inside the write transaction; a rejection rolls the whole load back. */
+    beforeCommit?: (result: SeedResult) => Promise<void>;
+}
+
 /** The file is checked as a whole; nothing was written. */
 export class SeedValidationError extends Error {
     constructor(readonly problems: string[]) {
@@ -146,7 +153,7 @@ export class SeedDirectoryUseCase {
         private readonly tx: TransactionRunnerPort,
     ) {}
 
-    async execute(input: SeedInput): Promise<SeedResult> {
+    async execute(input: SeedInput, hooks: SeedHooks = {}): Promise<SeedResult> {
         const problems: string[] = [];
         const plannedDepartments = this.planDepartments(input.departments, problems);
         const plannedUsers = this.planUsers(input.users, problems);
@@ -186,15 +193,18 @@ export class SeedDirectoryUseCase {
         if (problems.length > 0) throw new SeedValidationError(problems);
 
         const credentials = await this.prepareCredentials(newUsers);
-        return this.tx.run(() =>
-            this.write({
+        return this.tx.run(async () => {
+            await hooks.beforeWrite?.();
+            const result = await this.write({
                 plannedDepartments,
                 plannedUsers,
                 newDepartments,
                 newUsers,
                 credentials,
-            }),
-        );
+            });
+            await hooks.beforeCommit?.(result);
+            return result;
+        });
     }
 
     private planDepartments(
@@ -407,17 +417,20 @@ export class SeedDirectoryUseCase {
     private async prepareCredentials(newUsers: PlannedUser[]): Promise<Map<string, Credentials>> {
         const prepared = new Map<string, Credentials>();
         for (const user of newUsers) {
-            const generatedPassword =
-                user.password === undefined ? this.generator.generate() : undefined;
-            const passwordHash = await this.hasher.hash(user.password ?? generatedPassword ?? '');
-            prepared.set(
-                user.login.value,
-                generatedPassword === undefined
-                    ? { passwordHash }
-                    : { passwordHash, generatedPassword },
-            );
+            prepared.set(user.login.value, await this.prepareUserCredentials(user));
         }
         return prepared;
+    }
+
+    private async prepareUserCredentials(user: PlannedUser): Promise<Credentials> {
+        if (user.password !== undefined) {
+            return { passwordHash: await this.hasher.hash(user.password) };
+        }
+        const generatedPassword = this.generator.generate();
+        return {
+            passwordHash: await this.hasher.hashGenerated(generatedPassword),
+            generatedPassword,
+        };
     }
 
     private async write(ctx: {

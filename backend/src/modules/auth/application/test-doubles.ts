@@ -78,6 +78,7 @@ export class FakeUsers implements UserRepository {
         this.byId.set(user.id, user);
         return Promise.resolve();
     });
+    hasAny = vi.fn(() => Promise.resolve(this.byId.size > 0));
     existsByLogin = vi.fn((login: Login) =>
         Promise.resolve([...this.byId.values()].some((u) => u.login.equals(login))),
     );
@@ -117,6 +118,7 @@ export class FakeSessions implements AuthSessionRepository {
 
 export const fakeHasher = {
     hash: vi.fn((plain: string) => Promise.resolve(PasswordHash.of(`hash:${plain}`))),
+    hashGenerated: vi.fn((plain: string) => Promise.resolve(PasswordHash.of(`hash:${plain}`))),
     verify: vi.fn((hash: PasswordHash, plain: string) =>
         Promise.resolve(hash.value === `hash:${plain}`),
     ),

@@ -308,6 +308,12 @@ describe.skipIf(adminUrl === undefined)('Slonik auth repositories', () => {
             await expect(users.save(newUser('IVANOV'))).rejects.toBeInstanceOf(LoginTakenError);
         });
 
+        it('hasAny tells an empty table from a filled one', async () => {
+            expect(await users.hasAny()).toBe(false);
+            await users.save(newUser());
+            expect(await users.hasAny()).toBe(true);
+        });
+
         it('existsByLogin is case-insensitive', async () => {
             await users.save(newUser());
             expect(await users.existsByLogin(Login.of('Ivanov'))).toBe(true);
