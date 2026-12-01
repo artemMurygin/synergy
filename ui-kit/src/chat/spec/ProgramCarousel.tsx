@@ -1,46 +1,59 @@
 import { ChevronLeft, ChevronRight } from '../../icons'
 import { Chip } from '../../primitives/Chip'
 import { HighlightedSpan } from '../HighlightedText'
-import { CellValue } from './CellValue'
 import { DetailsButton } from './DetailsButton'
-import { filledFields, type ProgramColumn, type ProgramField, type ProgramRow } from './program-data'
+import { MoreFields } from './MoreFields'
+import { OfferButtons } from './OfferButtons'
+import { ChipList, Fact, PriceBlock } from './ProgramFacts'
+import type { ProgramColumn, ProgramRow } from './program-data'
+import { pickKeyFields } from './program-fields'
 import { useCarouselScroll } from './use-carousel-scroll'
 
-type ProgramMiniCardProps = { title: string; id?: string; fields: ProgramField[] }
+type ProgramMiniCardProps = { row: ProgramRow; columns: ProgramColumn[] }
 
-/** Mini card of the carousel (280 wide, height by content, equal along the strip): title, id, all filled fields, "Подробнее". */
-export function ProgramMiniCard({ title, id, fields }: ProgramMiniCardProps) {
+/**
+ * Mini card of the carousel (v3, design `ljHZk`; 280 wide, height by content, equal along the strip): id and title,
+ * price, "Цены"/"Документы", key facts, "Ещё N полей" and "Подробнее" pinned to the bottom.
+ */
+export function ProgramMiniCard({ row, columns }: ProgramMiniCardProps) {
+  const { price, key, chips, meta, more } = pickKeyFields(columns, row)
   return (
     <div
       role="listitem"
-      className="flex w-[280px] shrink-0 snap-start flex-col gap-3.5 rounded-md border border-border bg-surface px-3 pt-3.5 pb-3"
+      className="flex w-[280px] shrink-0 snap-start flex-col gap-3 rounded-md border border-border bg-surface px-3 pt-3.5 pb-3"
     >
-      <div className="flex flex-col gap-2.5">
-        <div className="flex flex-col gap-0.5">
-          {id !== undefined && (
-            <span className="text-xs text-ink-60">
-              <HighlightedSpan text={id} />
-            </span>
-          )}
-          <span className="line-clamp-2 text-sm leading-[1.35] font-semibold text-ink">
-            <HighlightedSpan text={title} />
+      <div className="flex flex-col gap-0.5">
+        {meta !== '' && (
+          <span className="line-clamp-2 text-xs leading-4 text-ink-60">
+            <HighlightedSpan text={meta} />
           </span>
-        </div>
-        <dl className="flex flex-col gap-1.5 text-xs">
-          {fields.map((field, position) => (
-            <div key={position} className="flex gap-2">
-              <dt className="w-24 shrink-0 text-ink-60">
-                <HighlightedSpan text={field.label} />
-              </dt>
-              <dd className="min-w-0 flex-1 font-medium text-ink">
-                <CellValue value={field.value} format={field.format} label={field.label} lines={2} />
-              </dd>
-            </div>
-          ))}
-        </dl>
+        )}
+        <span className="line-clamp-2 text-[15px] leading-5 font-semibold text-ink">
+          <HighlightedSpan text={row.title} />
+        </span>
       </div>
-      <div className="mt-auto flex">
-        <DetailsButton title={title} id={id} />
+      {price && <PriceBlock price={price} size="card" />}
+      <div className="flex flex-wrap gap-2 empty:hidden">
+        <OfferButtons id={row.id} title={row.title} />
+      </div>
+      {(key.length > 0 || chips.length > 0) && (
+        <div className="flex flex-col gap-1.5">
+          {key.length > 0 && (
+            <dl className="flex flex-col gap-1.5">
+              {key.map((field, index) => (
+                <Fact key={index} field={field} inline />
+              ))}
+            </dl>
+          )}
+          {chips.length > 0 && (
+            <div className="flex flex-wrap gap-1.5">
+              <ChipList fields={chips} />
+            </div>
+          )}
+        </div>
+      )}
+      <div className="mt-auto flex flex-col gap-2 pt-1">
+        <MoreFields fields={more} after={<><span className="flex-1" /><DetailsButton title={row.title} id={row.id} /></>} />
       </div>
     </div>
   )
@@ -74,12 +87,7 @@ export function ProgramCarousel({ title, ariaLabel, columns, rows }: ProgramCaro
         className="flex w-full max-w-full snap-x items-stretch snap-mandatory gap-2 overflow-x-auto overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
       >
         {rows.map((row, index) => (
-          <ProgramMiniCard
-            key={index}
-            title={row.title}
-            id={row.id}
-            fields={filledFields(columns, row)}
-          />
+          <ProgramMiniCard key={index} row={row} columns={columns} />
         ))}
       </div>
       <div className="flex items-center justify-between">

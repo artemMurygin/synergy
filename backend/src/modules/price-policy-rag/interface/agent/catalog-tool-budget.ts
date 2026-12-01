@@ -13,13 +13,21 @@ type Json = Record<string, unknown>;
 
 const size = (value: unknown): number => JSON.stringify(value).length;
 
-/** Укладывает ответ search_catalog в предел символов: карточки отбрасываются с конца. */
+/**
+ * Укладывает ответ search_catalog в предел символов: сначала отбрасывается related_courses (D9),
+ * затем карточки программ с конца.
+ */
 export function fitSearchResponse(
-    payload: { readonly results: readonly unknown[] } & Json,
+    fullPayload: { readonly results: readonly unknown[] } & Json,
     maxChars: number,
 ): string {
-    const full = JSON.stringify(payload);
+    const full = JSON.stringify(fullPayload);
     if (full.length <= maxChars) return full;
+
+    const { related_courses: _related, ...withoutRelated } = fullPayload;
+    const payload = withoutRelated as typeof fullPayload;
+    const noRelated = JSON.stringify(payload);
+    if (noRelated.length <= maxChars) return noRelated;
 
     const build = (n: number, withFacets: boolean): string => {
         const { facets: _facets, relax_hints: _relax, ...rest } = payload as Json;

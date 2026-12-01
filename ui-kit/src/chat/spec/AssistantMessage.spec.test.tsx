@@ -55,12 +55,12 @@ describe('AssistantMessage with spec widgets', () => {
         <Subject />
       </RuntimeHarness>,
     )
-    expect(await screen.findByRole('table', { name: 'Продажи' })).toBeTruthy()
-    const order = Array.from(container.querySelectorAll('.markdown, table')).map((el) =>
-      el.tagName === 'TABLE' ? 'table' : el.textContent,
+    expect(await screen.findByRole('list', { name: 'Продажи' })).toBeTruthy()
+    const order = Array.from(container.querySelectorAll('.markdown, [role="list"]')).map((el) =>
+      el.getAttribute('role') === 'list' ? 'table' : el.textContent,
     )
     expect(order).toEqual(['Лидирует Иванов.', 'table', 'Остальные ниже плана.'])
-    const table = screen.getByRole('table', { name: 'Продажи' })
+    const table = screen.getByRole('list', { name: 'Продажи' })
     expect(table.closest('.markdown')).toBeNull()
     const [before, after] = Array.from(container.querySelectorAll('.markdown'))
     const bubble = before?.parentElement
@@ -85,7 +85,7 @@ describe('AssistantMessage with spec widgets', () => {
     )
     const alert = await screen.findByRole('alert')
     expect(alert.textContent).toContain('Агент вернул ошибку')
-    expect(screen.getByRole('table', { name: 'Продажи' })).toBeTruthy()
+    expect(screen.getByRole('list', { name: 'Продажи' })).toBeTruthy()
     expect(container.textContent).toContain('Лидирует Иванов.')
     expect(screen.getAllByRole('alert')).toHaveLength(1)
     screen.getByRole('button', { name: 'Повторить' }).click()
@@ -115,11 +115,11 @@ describe('AssistantMessage with spec widgets', () => {
         <Subject />
       </RuntimeHarness>,
     )
-    await screen.findByRole('table', { name: 'Продажи' })
+    await screen.findByRole('list', { name: 'Продажи' })
     runtime?.thread.cancelRun()
     expect(await screen.findByText('Ответ остановлен')).toBeTruthy()
     await waitFor(() => {
-      expect(screen.getByRole('table', { name: 'Продажи' })).toBeTruthy()
+      expect(screen.getByRole('list', { name: 'Продажи' })).toBeTruthy()
     })
     expect(screen.getAllByText('Ответ остановлен')).toHaveLength(1)
   })
@@ -134,7 +134,7 @@ describe('AssistantMessage with spec widgets', () => {
       </LayoutModeProvider>,
     )
     expect(await screen.findByRole('group', { name: 'Продажи' })).toBeTruthy()
-    expect(screen.queryByRole('table')).toBeNull()
+    expect(screen.getByRole('group', { name: 'Продажи' }).getAttribute('aria-roledescription')).toBe('карусель')
     expect(container.textContent).toContain('Лидирует Иванов.')
   })
 })

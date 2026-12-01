@@ -1,4 +1,4 @@
-import { Module } from '@nestjs/common';
+import { Module, type OnModuleInit } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type { DatabasePool } from 'slonik';
 import { PinoLogger } from 'nestjs-pino';
@@ -7,21 +7,26 @@ import { PostgresModule } from '../../database/postgres/postgres.module';
 import { CATALOG_AGENT_CAPABILITY } from '../../shared/agent-capability';
 import type { Env } from '../../shared/config/env.schema';
 import { createChatModel } from '../../shared/llm';
+import { GetCatalogOffersUseCase } from './application/use-cases/get-catalog-offers.use-case';
 import { GetCatalogDetailsUseCase } from './application/use-cases/get-catalog-details.use-case';
 import { RelatedCoursesFinder } from './application/related-courses-finder';
 import { SearchCatalogUseCase } from './application/use-cases/search-catalog.use-case';
 import { SeedCatalogSnapshotUseCase } from './application/use-cases/seed-catalog-snapshot.use-case';
 import { CatalogDetailsQueryPort } from './domain/ports/catalog-details-query.port';
+import { CatalogOffersQueryPort } from './domain/ports/catalog-offers-query.port';
 import { CatalogSearchQueryPort } from './domain/ports/catalog-search-query.port';
 import { EmbeddingClientPort } from './domain/ports/embedding-client.port';
 import { RerankerPort } from './domain/ports/reranker.port';
 import { EmbeddingClient } from './infrastructure/openrouter/embedding-client';
 import { Reranker } from './infrastructure/openrouter/reranker';
 import { CatalogDetailsQuery } from './infrastructure/persistence/catalog-details-query';
+import { CatalogOffersQuery } from './infrastructure/persistence/catalog-offers-query';
 import { CatalogSearchQuery } from './infrastructure/persistence/catalog-search-query';
 import { CatalogSnapshotFile } from './infrastructure/persistence/catalog-snapshot-file';
 import { CatalogSnapshotStore } from './infrastructure/persistence/catalog-snapshot-store';
 import { CatalogAgentCapability } from './interface/agent/catalog-agent.capability';
+import { registerCatalogErrorStatuses } from './interface/catalog-error-status';
+import { CatalogOffersController } from './interface/http/catalog-offers.controller';
 import { CatalogSnapshotSeeder } from './interface/startup/catalog-snapshot.seeder';
 import { CATALOG_AGENT_CONFIG, PRICE_POLICY_RAG_CONFIG } from './price-policy-rag.config';
 
@@ -32,7 +37,20 @@ import { CATALOG_AGENT_CONFIG, PRICE_POLICY_RAG_CONFIG } from './price-policy-ra
  */
 @Module({
     imports: [PostgresModule],
+    controllers: [CatalogOffersController],
     providers: [
+        {
+            provide: CatalogOffersQueryPort,
+            inject: [PG_POOL],
+            useFactory: (pool: DatabasePool): CatalogOffersQueryPort =>
+                new CatalogOffersQuery(pool),
+        },
+        {
+            provide: GetCatalogOffersUseCase,
+            inject: [CatalogOffersQueryPort],
+            useFactory: (query: CatalogOffersQueryPort): GetCatalogOffersUseCase =>
+                new GetCatalogOffersUseCase(query),
+        },
         {
             provide: CatalogSearchQueryPort,
             inject: [PG_POOL],
@@ -160,4 +178,8 @@ import { CATALOG_AGENT_CONFIG, PRICE_POLICY_RAG_CONFIG } from './price-policy-ra
     ],
     exports: [CATALOG_AGENT_CAPABILITY],
 })
-export class PricePolicyRagModule {}
+export class PricePolicyRagModule implements OnModuleInit {
+    onModuleInit(): void {
+        registerCatalogErrorStatuses();
+    }
+}

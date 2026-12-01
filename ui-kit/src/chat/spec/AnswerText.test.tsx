@@ -72,16 +72,16 @@ describe('AnswerText', () => {
     const { container } = render(<AnswerText text={'**жирный** текст'} />)
     expect(container.children).toHaveLength(1)
     expect(container.querySelector('.markdown strong')?.textContent).toBe('жирный')
-    expect(screen.queryByRole('table')).toBeNull()
+    expect(screen.queryByRole('list')).toBeNull()
   })
 
   it('renders text, table, text in the source order', () => {
     const { container } = render(<AnswerText text={`Вывод сверху\n${tableBlock('t1', 'Итоги')}\nКомментарий снизу`} />)
-    const order = Array.from(container.querySelectorAll('.markdown, table')).map((el) =>
-      el.tagName === 'TABLE' ? 'table' : el.textContent,
+    const order = Array.from(container.querySelectorAll('.markdown, [role="list"]')).map((el) =>
+      el.getAttribute('role') === 'list' ? 'table' : el.textContent,
     )
     expect(order).toEqual(['Вывод сверху', 'table', 'Комментарий снизу'])
-    expect(screen.getByRole('table', { name: 'Итоги' })).toBeTruthy()
+    expect(screen.getByRole('list', { name: 'Итоги' })).toBeTruthy()
   })
 
   it('keeps the table inside the same bubble as the text around it', () => {
@@ -89,24 +89,24 @@ describe('AnswerText', () => {
     expect(container.children).toHaveLength(1)
     const bubble = container.firstElementChild
     expect(bubble?.querySelectorAll('.markdown')).toHaveLength(2)
-    expect(bubble?.contains(screen.getByRole('table', { name: 'Итоги' }))).toBe(true)
+    expect(bubble?.contains(screen.getByRole('list', { name: 'Итоги' }))).toBe(true)
   })
 
   it('renders two blocks as two tables', () => {
     render(<AnswerText text={`${tableBlock('t1', 'Первая')}\nмежду\n${tableBlock('t2', 'Вторая')}`} />)
-    expect(screen.getByRole('table', { name: 'Первая' })).toBeTruthy()
-    expect(screen.getByRole('table', { name: 'Вторая' })).toBeTruthy()
+    expect(screen.getByRole('list', { name: 'Первая' })).toBeTruthy()
+    expect(screen.getByRole('list', { name: 'Вторая' })).toBeTruthy()
   })
 
   it('skips an invalid patch line instead of breaking the answer', () => {
     render(<AnswerText text={tableBlock('t1', 'Живая', 'это не json')} />)
-    expect(screen.getByRole('table', { name: 'Живая' })).toBeTruthy()
+    expect(screen.getByRole('list', { name: 'Живая' })).toBeTruthy()
   })
 
   it('does not crash on an unclosed block while streaming', () => {
     const open = `Вывод\n${tableBlock('t1', 'Часть').replace(/\n```$/, '')}\n{"op":"add","pa`
     const { container } = render(<AnswerText text={open} streaming />)
-    expect(screen.getByRole('table', { name: 'Часть' })).toBeTruthy()
+    expect(screen.getByRole('list', { name: 'Часть' })).toBeTruthy()
     expect(container.textContent).not.toContain('{"op"')
   })
 
@@ -129,7 +129,7 @@ describe('AnswerText', () => {
     plain.unmount()
     const { container } = render(<AnswerText text={tableBlock('t1', 'Итоги')} />)
     expect(container.children).toHaveLength(1)
-    expect(container.firstElementChild?.contains(screen.getByRole('table', { name: 'Итоги' }))).toBe(true)
+    expect(container.firstElementChild?.contains(screen.getByRole('list', { name: 'Итоги' }))).toBe(true)
   })
 
   it('patch-like lines inside an ordinary code fence stay a plain answer', () => {
@@ -191,15 +191,15 @@ describe('AnswerText', () => {
 describe('AnswerText: ProgramList и ProgramCard', () => {
   it('текст, список, текст: список между двумя абзацами в одном пузыре', () => {
     const { container } = render(<AnswerText text={`До\n${tableBlock('t1', 'Список')}\nПосле`} />)
-    const order = Array.from(container.querySelectorAll('.markdown, table')).map((el) =>
-      el.tagName === 'TABLE' ? 'table' : el.textContent,
+    const order = Array.from(container.querySelectorAll('.markdown, [role="list"]')).map((el) =>
+      el.getAttribute('role') === 'list' ? 'table' : el.textContent,
     )
     expect(order).toEqual(['До', 'table', 'После'])
   })
 
   it('список и карточка в одном ответе', () => {
     render(<AnswerText text={`${tableBlock('t1', 'Список')}\nмежду\n${cardBlock('c1', 'Менеджмент')}`} />)
-    expect(screen.getByRole('table', { name: 'Список' })).toBeTruthy()
+    expect(screen.getByRole('list', { name: 'Список' })).toBeTruthy()
     expect(screen.getByRole('heading', { name: 'Менеджмент' })).toBeTruthy()
   })
 
@@ -215,15 +215,14 @@ describe('AnswerText: ProgramList и ProgramCard', () => {
         <AnswerText text={text} />
       </LayoutModeProvider>,
     )
-    expect(screen.getByRole('table')).toBeTruthy()
+    expect(screen.getByRole('list')).toBeTruthy()
     desktop.unmount()
     render(
       <LayoutModeProvider mode="mobile">
         <AnswerText text={text} />
       </LayoutModeProvider>,
     )
-    expect(screen.queryByRole('table')).toBeNull()
-    expect(screen.getByRole('group', { name: 'Список' })).toBeTruthy()
+    expect(screen.getByRole('group', { name: 'Список' }).getAttribute('aria-roledescription')).toBe('карусель')
   })
 
   it('частично некорректный список: битая строка пропущена, остальное показано', () => {
@@ -239,7 +238,7 @@ describe('AnswerText: ProgramList и ProgramCard', () => {
     ])
     render(<AnswerText text={text} />)
     expect(screen.queryByRole('note')).toBeNull()
-    expect(screen.getByRole('table', { name: 'Частично' })).toBeTruthy()
+    expect(screen.getByRole('list', { name: 'Частично' })).toBeTruthy()
     expect(screen.getByText('Первая')).toBeTruthy()
     expect(screen.getByText('Третья')).toBeTruthy()
   })

@@ -112,6 +112,67 @@ describe('createCatalogTools', () => {
         });
     });
 
+    describe('search_catalog: formats_short и related_courses', () => {
+        const card = (id: string, kind: 'program' | 'course'): CatalogCard => ({
+            kind,
+            sourceId: id,
+            title: `Запись ${id}`,
+            subtitle: 'Бакалавриат',
+            organisation: 'Синергия',
+            formats: ['Дистанционная', 'Очная'],
+            formatsShort: ['Дистанционно', 'Очно'],
+            price: '100 000 ₽',
+            why: 'о программе',
+        });
+        const base = {
+            total: 1,
+            facets: { kind: [], level: [], formatGroup: [], organisation: [], courseKind: [] },
+            degraded: [],
+            timings: { embeddingMs: 0, facetsMs: 0, sqlMs: 0, rerankMs: 0, totalMs: 0 },
+        };
+        const call = async (outcome: SearchCatalogResult): Promise<Record<string, unknown>> => {
+            const text = await tools({
+                execute: () => Promise.resolve(outcome),
+            }).search_catalog.invoke({
+                query: 'x',
+            });
+            return JSON.parse(text) as Record<string, unknown>;
+        };
+
+        it('карточка содержит formats_short рядом с полными formats', async () => {
+            const out = await call({ ...base, results: [card('ПРГ-0001', 'program')] });
+            const first = (out.results as Record<string, unknown>[])[0];
+            expect(first.formats).toEqual(['Дистанционная', 'Очная']);
+            expect(first.formats_short).toEqual(['Дистанционно', 'Очно']);
+        });
+
+        it('related_courses выводится карточками курсов', async () => {
+            const out = await call({
+                ...base,
+                results: [card('ПРГ-0001', 'program')],
+                relatedCourses: [card('КРС-0001', 'course')],
+            });
+            const related = out.related_courses as Record<string, unknown>[];
+            expect(related).toHaveLength(1);
+            expect(related[0]).toMatchObject({
+                kind: 'course',
+                source_id: 'КРС-0001',
+                formats_short: ['Дистанционно', 'Очно'],
+            });
+        });
+
+        it('без relatedCourses поля related_courses нет', async () => {
+            const out = await call({ ...base, results: [card('ПРГ-0001', 'program')] });
+            expect(out).not.toHaveProperty('related_courses');
+        });
+
+        it('описание инструмента упоминает formats_short и related_courses', () => {
+            const description = tools({}).search_catalog.description;
+            expect(description).toContain('formats_short');
+            expect(description).toContain('related_courses');
+        });
+    });
+
     describe('get_details', () => {
         const record = (sections: Record<string, unknown>): unknown => ({
             entity: 'program',

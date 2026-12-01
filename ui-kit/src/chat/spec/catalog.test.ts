@@ -187,6 +187,16 @@ describe('SPEC_RULES: поля программ', () => {
     expect(all).toMatch(/no markdown/i)
     expect(all).toContain('ProgramCard')
   })
+  it('правило группы «Подходящие курсы»: последней, одна программа с курсами всё равно список', () => {
+    expect(all).toContain('«Подходящие курсы»')
+    expect(all).toMatch(/«Подходящие курсы».*last/s)
+    expect(all).toMatch(/«Подходящие курсы».*one program.*ProgramList/s)
+  })
+  it('ProgramCard принимает id записи', () => {
+    expect(catalog.validateProps('ProgramCard', { title: 'A', id: 'ПРГ-0160', fields: [] })).toEqual([])
+    expect(catalog.validateProps('ProgramCard', { title: 'A', id: 5, fields: [] }).length).toBeGreaterThan(0)
+    expect(all).toMatch(/ProgramCard.*id/s)
+  })
   it('нет правила про основные поля (organization, form, duration, start)', () => {
     expect(all).not.toContain('organization, form, duration, start')
   })

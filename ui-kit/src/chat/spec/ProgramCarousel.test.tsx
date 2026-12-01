@@ -84,7 +84,7 @@ describe('ProgramCarousel', () => {
     expect(screen.queryByText(/Показать/)).toBeNull()
   })
 
-  it('the mini card shows the title, the id and all filled columns', () => {
+  it('the mini card shows the title, the id, the price and the first three fields', () => {
     setup()
     const card = screen.getAllByRole('listitem')[0]
     if (!card) throw new Error('no card')
@@ -92,9 +92,9 @@ describe('ProgramCarousel', () => {
     expect(within(card).getByText('КРС-1')).toBeTruthy()
     expect(within(card).getByText('Форма')).toBeTruthy()
     expect(within(card).getByText('Срок')).toBeTruthy()
-    expect(within(card).getByText('Стоимость')).toBeTruthy()
-    expect(within(card).getByText(/1\s000/)).toBeTruthy()
     expect(within(card).getByText('Лишняя')).toBeTruthy()
+    expect(within(card).getByText(/1\s000/)).toBeTruthy()
+    expect(within(card).queryByText('Стоимость')).toBeNull()
     expect(within(card).getByRole('button', { name: /Подробнее/ })).toBeTruthy()
   })
 
@@ -152,7 +152,7 @@ describe('ProgramCarousel', () => {
   })
 
   it('Tab reaches the arrows and the details buttons', async () => {
-    const { strip } = setup()
+    const { strip } = setup({ columns: columns.slice(0, 3) })
     layout(strip, 10)
     scrollTo_(strip, 0)
     await userEvent.tab()
@@ -191,7 +191,7 @@ describe('ProgramCarousel', () => {
 })
 
 describe('ProgramCarousel: все непустые поля и признак', () => {
-  it('показывает все непустые поля, пустые не показывает, признак чипом без «Да»', () => {
+  it('показывает все непустые поля (лишние под «Ещё»), пустые не показывает, признак чипом без «Да»', async () => {
     const cols: ProgramColumn[] = [
       { key: 'spec', label: 'Специализация', align: 'left', format: 'text' },
       { key: 'a', label: 'А', align: 'left', format: 'text' },
@@ -203,7 +203,10 @@ describe('ProgramCarousel: все непустые поля и признак', 
     const r: ProgramRow[] = [{ title: 'П', id: 'П-1', values: { spec: '—', a: '1', b: '2', c: '3', d: '4', gs: true } }]
     setup({ columns: cols, rows: r })
     const card = screen.getByRole('listitem')
-    for (const label of ['А', 'Б', 'В', 'Г']) expect(within(card).getByText(label)).toBeTruthy()
+    for (const label of ['А', 'Б', 'В']) expect(within(card).getByText(label)).toBeTruthy()
+    expect(within(card).queryByText('Г')).toBeNull()
+    await userEvent.click(within(card).getByRole('button', { name: 'Ещё 2 поля' }))
+    expect(within(card).getByText('Г')).toBeTruthy()
     expect(within(card).queryByText('Специализация')).toBeNull()
     expect(within(card).getAllByText('Господдержка').length).toBeGreaterThan(0)
     expect(within(card).queryByText('Да')).toBeNull()
@@ -218,10 +221,11 @@ describe('ProgramCarousel: поля малой карточки', () => {
     format,
   })
 
-  it('шесть полей строки: все непустые в порядке колонок', () => {
+  it('шесть полей строки: все непустые в порядке колонок после раскрытия', async () => {
     const cols = ['a', 'b', 'c', 'd', 'e', 'f'].map((k) => col(k, `Поле ${k}`))
     const values = Object.fromEntries(['a', 'b', 'c', 'd', 'e', 'f'].map((k) => [k, `знач ${k}`]))
     setup({ columns: cols, rows: [{ title: 'П', id: 'П-1', values }] })
+    await userEvent.click(screen.getByRole('button', { name: 'Ещё 3 поля' }))
     const labels = Array.from(screen.getByRole('listitem').querySelectorAll('dt')).map((d) => d.textContent)
     expect(labels).toEqual(['Поле a', 'Поле b', 'Поле c', 'Поле d', 'Поле e', 'Поле f'])
   })
@@ -249,12 +253,14 @@ describe('ProgramCarousel: поля малой карточки', () => {
     expect(within(card).queryByText(/^да$/i)).toBeNull()
   })
 
-  it('двенадцать полей: показаны все, без лимита', () => {
+  it('двенадцать полей: после раскрытия показаны все, без лимита', async () => {
     const keys = Array.from({ length: 12 }, (_, i) => `k${String(i)}`)
     setup({
       columns: keys.map((k) => col(k, `П ${k}`)),
       rows: [{ title: 'П', id: 'П-1', values: Object.fromEntries(keys.map((k) => [k, `в ${k}`])) }],
     })
+    expect(screen.getByRole('listitem').querySelectorAll('dt')).toHaveLength(3)
+    await userEvent.click(screen.getByRole('button', { name: 'Ещё 9 полей' }))
     expect(screen.getByRole('listitem').querySelectorAll('dt')).toHaveLength(12)
   })
 
@@ -274,6 +280,92 @@ describe('ProgramCarousel: равная высота', () => {
     expect(strip.className).toContain('items-stretch')
     const card = screen.getAllByRole('listitem')[0]
     expect(card?.className).not.toMatch(/(^|\s)h-\[?\d/)
-    expect(buttonNamed(/Подробнее/).closest('div')?.className).toContain('mt-auto')
+    expect(buttonNamed(/Подробнее/).closest('.mt-auto')).toBeTruthy()
+  })
+})
+
+describe('ProgramCarousel: карточка v3', () => {
+  const col = (key: string, label: string, format: ProgramColumn['format'] = 'text'): ProgramColumn => ({
+    key,
+    label,
+    align: format === 'text' ? 'left' : 'right',
+    format,
+  })
+  const cols = [
+    col('price', 'Стоимость', 'rub'),
+    col('formats_short', 'Форма'),
+    col('formats', 'Форма полностью'),
+    col('durations', 'Срок'),
+    col('admission_bases', 'База поступления'),
+    col('government_support', 'Господдержка', 'flag'),
+    col('direction', 'Направление'),
+    col('direction_code', 'Код направления'),
+    col('org', 'Организация'),
+  ]
+  const full: ProgramRow = {
+    title: 'Предпринимательство',
+    id: 'ПРГ-0160',
+    values: {
+      price: '180 000–460 000 ₽ в год, первый год',
+      formats_short: 'Очно, вечером',
+      formats: 'ПКО, ПВО очная',
+      durations: '4 г',
+      admission_bases: '11 кл.',
+      government_support: true,
+      direction: 'Менеджмент',
+      direction_code: '38.03.02',
+      org: 'Синергия',
+    },
+  }
+
+  it('цена крупно с периодом, под названием id, направление и код', () => {
+    setup({ columns: cols, rows: [full] })
+    const card = screen.getByRole('listitem')
+    expect(within(card).getByText('180 000–460 000 ₽')).toBeTruthy()
+    expect(within(card).getByText('в год, первый год')).toBeTruthy()
+    expect(within(card).getByText('ПРГ-0160, Менеджмент 38.03.02')).toBeTruthy()
+  })
+
+  it('ключевые поля на виду, остальное под «Ещё N полей»; чип господдержки', () => {
+    setup({ columns: cols, rows: [full] })
+    const card = screen.getByRole('listitem')
+    expect(within(card).getByText('Очно, вечером')).toBeTruthy()
+    expect(within(card).getByText('4 г')).toBeTruthy()
+    expect(within(card).getByText('11 кл.')).toBeTruthy()
+    expect(within(card).getByText('Господдержка')).toBeTruthy()
+    expect(within(card).queryByText('Организация')).toBeNull()
+    expect(within(card).getByRole('button', { name: 'Ещё 2 поля' })).toBeTruthy()
+  })
+
+  it('раскрытие показывает остальное, «Свернуть» прячет; другие карточки не затронуты', async () => {
+    setup({ columns: cols, rows: [full, { ...full, title: 'Вторая', id: 'ПРГ-0161' }] })
+    const [first, second] = screen.getAllByRole('listitem')
+    if (!first || !second) throw new Error('cards')
+    const toggle = within(first).getByRole('button', { name: 'Ещё 2 поля' })
+    expect(toggle.getAttribute('aria-expanded')).toBe('false')
+    await userEvent.click(toggle)
+    expect(within(first).getByText('Организация')).toBeTruthy()
+    expect(within(first).getByText('ПКО, ПВО очная')).toBeTruthy()
+    expect(within(second).queryByText('Организация')).toBeNull()
+    await userEvent.click(within(first).getByRole('button', { name: 'Свернуть' }))
+    expect(within(first).queryByText('Организация')).toBeNull()
+  })
+
+  it('нет цены и нет остальных полей: ни блока цены, ни «Ещё»', () => {
+    setup({ columns: cols, rows: [{ title: 'П', id: 'ПРГ-0001', values: { durations: '4 г' } }] })
+    const card = screen.getByRole('listitem')
+    expect(within(card).queryByText(/₽/)).toBeNull()
+    expect(within(card).queryByRole('button', { name: /Ещё/ })).toBeNull()
+  })
+
+  it('кнопки «Цены» и «Документы» без провайдера не показываются', () => {
+    setup({ columns: cols, rows: [full] })
+    expect(screen.queryByRole('button', { name: /^Цены/ })).toBeNull()
+    expect(screen.queryByRole('button', { name: /^Документы/ })).toBeNull()
+  })
+
+  it('старый ответ без formats_short: на виду полная форма', () => {
+    setup({ columns: cols.filter((c) => c.key !== 'formats_short'), rows: [full] })
+    expect(within(screen.getByRole('listitem')).getByText('ПКО, ПВО очная')).toBeTruthy()
   })
 })

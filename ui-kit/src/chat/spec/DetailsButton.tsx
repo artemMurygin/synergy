@@ -58,7 +58,7 @@ export function DetailsButton({ title, id }: DetailsButtonProps) {
         setSent(true)
         send(detailsMessage(title, id))
       }}
-      className="h-7 gap-1 rounded-sm border-transparent bg-surface-alt pr-2 pl-2.5 text-xs text-ink-80 hover:border-border hover:bg-surface-alt"
+      className="h-8 gap-1 rounded-sm border-transparent bg-surface-alt pr-2 pl-3 text-[13px] text-ink-80 hover:border-border hover:bg-surface-alt"
     >
       Подробнее
       <ArrowUpRight size={14} className="text-ink-40" />

@@ -1,7 +1,7 @@
 import { HighlightedSpan } from '../HighlightedText'
 import type { ProgramColumn, ProgramRow } from './program-data'
 import { ProgramCarousel } from './ProgramCarousel'
-import { ProgramTable } from './ProgramTable'
+import { ProgramRows } from './ProgramRows'
 
 export type ProgramGroupProps = {
   label?: string | undefined
@@ -11,14 +11,14 @@ export type ProgramGroupProps = {
   columns: ProgramColumn[]
   rows: ProgramRow[]
   visibleRows: number
-  layout: 'table' | 'carousel'
+  layout: 'rows' | 'carousel'
 }
 
-/** One education level of the list: a heading "<group> · N" and its own table or carousel (empty columns hidden per group). */
+/** One education level of the list: a heading "<group> · N" and its own rows or carousel (empty columns hidden per group). */
 export function ProgramGroup({ label, title, count, columns, rows, visibleRows, layout }: ProgramGroupProps) {
   const body =
-    layout === 'table' ? (
-      <ProgramTable title={title} ariaLabel={label} columns={columns} rows={rows} visibleRows={visibleRows} />
+    layout === 'rows' ? (
+      <ProgramRows title={title} ariaLabel={label} columns={columns} rows={rows} visibleRows={visibleRows} />
     ) : (
       <ProgramCarousel title={title} ariaLabel={label} columns={columns} rows={rows} />
     )

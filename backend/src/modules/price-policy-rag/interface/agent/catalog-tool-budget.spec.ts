@@ -48,6 +48,37 @@ describe('fitSearchResponse', () => {
         expect(typeof out.hint).toBe('string');
     });
 
+    it('сначала отбрасывается related_courses, карточки программ остаются', () => {
+        const results = Array.from({ length: 3 }, (_, i) => card(i + 1));
+        const related_courses = Array.from({ length: 5 }, (_, i) => ({
+            ...card(i + 100),
+            kind: 'course',
+        }));
+        const withoutRelated = JSON.stringify({ results, total: 3 }).length;
+        const text = fitSearchResponse({ results, total: 3, related_courses }, withoutRelated + 10);
+        const out = parse(text) as Out & { related_courses?: unknown };
+        expect(text.length).toBeLessThanOrEqual(withoutRelated + 10);
+        expect(out.related_courses).toBeUndefined();
+        expect(out.results).toEqual(results);
+        expect(out.truncated).toBeUndefined();
+    });
+
+    it('если related_courses помещается, он сохраняется', () => {
+        const payload = { results: [card(1)], total: 1, related_courses: [card(100)] };
+        expect(parse(fitSearchResponse(payload, 20_000))).toEqual(payload);
+    });
+
+    it('после related_courses режутся карточки программ с конца', () => {
+        const results = Array.from({ length: 20 }, (_, i) => card(i + 1));
+        const related_courses = [card(100)];
+        const text = fitSearchResponse({ results, total: 20, related_courses }, 2000);
+        const out = parse(text) as Out & { related_courses?: unknown };
+        expect(text.length).toBeLessThanOrEqual(2000);
+        expect(out.related_courses).toBeUndefined();
+        expect(out.truncated).toBe(true);
+        expect(out.results[0]).toEqual(results[0]);
+    });
+
     it('даже при крошечном бюджете возвращает валидный JSON в пределах бюджета', () => {
         const text = fitSearchResponse({ results: [card(1)], total: 1 }, 120);
         expect(text.length).toBeLessThanOrEqual(120);

@@ -1,12 +1,18 @@
-import { render, screen, within } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import type { ReactNode } from 'react'
+import { vi } from 'vitest'
 import { createStateStore } from 'generative-frame/spec'
 import { describe, expect, it } from 'vitest'
 import { ChatSearchQueryContext } from '../chat-search-context'
+import { CatalogOffersError, type CatalogOffers, type CatalogOffersPort } from './offers/types'
+import { programOffers } from './offers/fixtures'
+import { CatalogOffersProvider } from './offers/use-catalog-offers'
 import { ProgramCard } from './ProgramCard'
 
 type WidgetProps = Parameters<typeof ProgramCard>[0]
 
-function widget(props: Record<string, unknown>, query = '') {
+function widget(props: Record<string, unknown>, query = '', wrap: (node: ReactNode) => ReactNode = (node) => node) {
   const full: WidgetProps = {
     id: 'c',
     element: { type: 'ProgramCard' },
@@ -20,9 +26,7 @@ function widget(props: Record<string, unknown>, query = '') {
     streaming: false,
   }
   return render(
-    <ChatSearchQueryContext.Provider value={query}>
-      <ProgramCard {...full} />
-    </ChatSearchQueryContext.Provider>,
+    <ChatSearchQueryContext.Provider value={query}>{wrap(<ProgramCard {...full} />)}</ChatSearchQueryContext.Provider>,
   )
 }
 
@@ -201,9 +205,10 @@ describe('ProgramCard: ссылки', () => {
     })
     const links = screen.getAllByRole('link')
     expect(links).toHaveLength(2)
-    expect(links[0]?.getAttribute('href')).toBe('https://drive.google.com/drive/folders/18cG?ths=true')
-    expect(links[0]?.getAttribute('target')).toBe('_blank')
-    expect(links[1]?.getAttribute('href')).toBe('https://a.ru/p')
+    // Секция «Документы» без каталога поднята наверх (D7): ссылка из неё идёт первой.
+    expect(links[0]?.getAttribute('href')).toBe('https://a.ru/p')
+    expect(links[1]?.getAttribute('href')).toBe('https://drive.google.com/drive/folders/18cG?ths=true')
+    expect(links[1]?.getAttribute('target')).toBe('_blank')
     expect(screen.getByRole('definition').textContent).toContain('Предпринимательство: ')
   })
 
@@ -224,5 +229,81 @@ describe('ProgramCard: ссылки', () => {
     })
     expect(screen.queryByRole('link')).toBeNull()
     expect(screen.getByRole('definition').textContent).toBe('javascript:alert(1)')
+  })
+})
+
+describe('ProgramCard: документы и цена сверху (D7)', () => {
+  const agent = {
+    title: 'Предпринимательство',
+    subtitle: 'ПРГ-0160, бакалавриат',
+    fields: [{ label: 'Организация', value: 'Синергия' }],
+    sections: [
+      { title: 'Документы', fields: [{ label: 'Учебный план', value: 'https://agent.example/plan' }] },
+      { title: 'Стоимость', fields: [{ label: 'Первый год', value: 460000, format: 'rub' }] },
+      { title: 'О программе', text: 'Описание' },
+    ],
+  }
+  const withPort = (load: CatalogOffersPort['load']) => (node: ReactNode) => (
+    <CatalogOffersProvider port={{ load }}>{node}</CatalogOffersProvider>
+  )
+  const ok = () => vi.fn<CatalogOffersPort['load']>(() => Promise.resolve(programOffers()))
+
+  it('shows documents and the price range above the fields and hides the agent sections once loaded', async () => {
+    const load = ok()
+    widget(agent, '', withPort(load))
+    expect(await screen.findByText('180 000–460 000 ₽')).toBeTruthy()
+    expect(load).toHaveBeenCalledTimes(1)
+    expect(screen.getByRole('link', { name: /Учебный план/ }).getAttribute('href')).toBe('https://example.com/plan.pdf')
+    expect(screen.queryByRole('group', { name: 'Документы' })).toBeNull()
+    expect(screen.queryByRole('group', { name: 'Стоимость' })).toBeNull()
+    expect(screen.getByRole('group', { name: 'О программе' })).toBeTruthy()
+    const top = screen.getByText('180 000–460 000 ₽')
+    const field = screen.getByText('Организация')
+    expect(top.compareDocumentPosition(field) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
+  it('uses the id prop before the subtitle', async () => {
+    const load = ok()
+    widget({ ...agent, id: 'ПРГ-0200' }, '', withPort(load))
+    await waitFor(() => { expect(load).toHaveBeenCalled() })
+    expect(load.mock.calls[0]?.[0]).toBe('ПРГ-0200')
+  })
+
+  it('shows a skeleton while loading and keeps the agent sections', () => {
+    widget(agent, '', withPort(() => new Promise<CatalogOffers>(() => undefined)))
+    expect(screen.getByRole('status', { name: 'Загрузка' })).toBeTruthy()
+    expect(screen.getByRole('group', { name: 'Стоимость' })).toBeTruthy()
+    expect(screen.getByRole('group', { name: 'Документы' })).toBeTruthy()
+  })
+
+  it('on error lifts the agent «Документы» up and keeps «Стоимость» in place', async () => {
+    widget(agent, '', withPort(() => Promise.reject(new CatalogOffersError('boom'))))
+    await waitFor(() => { expect(screen.queryByRole('status')).toBeNull() })
+    const docs = screen.getByRole('group', { name: 'Документы' })
+    expect(screen.getByRole('group', { name: 'Стоимость' })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: /Все цены/ })).toBeNull()
+    const field = screen.getByText('Организация')
+    expect(docs.compareDocumentPosition(field) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
+  it('without a provider lifts «Документы» and keeps «Стоимость»', () => {
+    widget(agent)
+    expect(screen.queryByRole('status')).toBeNull()
+    const docs = screen.getByRole('group', { name: 'Документы' })
+    expect(docs.compareDocumentPosition(screen.getByText('Организация')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(screen.getByRole('group', { name: 'Стоимость' })).toBeTruthy()
+  })
+
+  it('without an id makes no request and lifts «Документы»', () => {
+    const load = ok()
+    widget({ ...agent, subtitle: 'бакалавриат' }, '', withPort(load))
+    expect(load).not.toHaveBeenCalled()
+    expect(screen.getByRole('group', { name: 'Документы' })).toBeTruthy()
+  })
+
+  it('opens the popup with «Все цены»', async () => {
+    widget(agent, '', withPort(ok()))
+    await userEvent.click(await screen.findByRole('button', { name: /Все цены/ }))
+    expect(await screen.findByRole('dialog', { name: 'Предпринимательство' })).toBeTruthy()
   })
 })
