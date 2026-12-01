@@ -58,7 +58,7 @@ children: none
 - Every column needs a key and a label; the format of a column or field is one of text, number, rub, percent, flag.
 - Every program row needs a title (the program name, never repeated as a column) and may have an id; values are keyed by column key.
 - visibleRows, if you set it, is a whole number from 1 to 20.
-- A ProgramCard field needs a label and a value; copy the id of the program or course into the id of the card. The host shows the documents and the price on top of the card, so do not repeat them.
+- A ProgramCard field needs a label and a value; copy the id of the program or course into the id of the card.
 - When the user asks for the details of one program or course (for example the message "Расскажи подробнее о программе «…» (id)" or "о курсе"), answer with one ProgramCard block, including for a course: the title, a subtitle with the id, every fact from the "Данных карточки" (fields) and a section for each group of facts; put long free text into the section text.
 - Copy addresses (a curriculum, a presentation and similar) into the fields and the text of a ProgramCard in full and unchanged, as plain text with no markdown link markup: the host makes them clickable.
 - Do not repeat the rows in the text line by line.

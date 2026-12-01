@@ -54,4 +54,5 @@ src/modules/price-policy-rag/data/unified/
 src/modules/price-policy-rag/data/catalog-load/
 src/modules/price-policy-rag/data/search-eval/
 
-scripts
+scripts/*
+!scripts/catalog-search-eval/

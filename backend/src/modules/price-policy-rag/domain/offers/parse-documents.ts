@@ -52,7 +52,8 @@ function parseValue(value: string): Entry[] {
     let label: string[] = [];
     const flushText = (): void => {
         const text = cleanLabel(label);
-        if (text) entries.push({ note: text, url: null });
+        // Хвост после последней ссылки («Скачать УП») - не документ: текстом отдаётся только значение без адреса.
+        if (text && entries.length === 0) entries.push({ note: text, url: null });
         label = [];
     };
     for (const line of value.split(/\r?\n/)) {

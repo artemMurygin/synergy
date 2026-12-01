@@ -107,3 +107,14 @@ describe('CATALOG_AGENT_SYSTEM_PROMPT: Подходящие курсы и format
         expect(list).toMatch(/курса:[^\n]*formats_short/);
     });
 });
+
+describe('CATALOG_AGENT_SYSTEM_PROMPT: заголовки секций карточки', () => {
+    const card = section('Данные карточки:');
+
+    it('задаёт точные заголовки «Стоимость» и «Документы»', () => {
+        expect(card).toContain('«Стоимость»');
+        expect(card).toContain('«Документы»');
+        expect(card).toContain('prices');
+        expect(card).toContain('admission_documents');
+    });
+});

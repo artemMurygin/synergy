@@ -56,7 +56,7 @@ export function MoreFields({ fields, before, after }: MoreFieldsProps) {
                 <HighlightedSpan text={field.label} />
               </dt>
               <dd className="min-w-0 flex-1 text-[13px] font-medium break-words text-ink-80">
-                <CellValue value={field.value} format={field.format} label={field.label} />
+                <CellValue value={field.value} format={field.format} label={field.label} lines={2} />
               </dd>
             </div>
           ))}

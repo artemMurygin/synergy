@@ -79,4 +79,13 @@ describe('MoreFields', () => {
     await userEvent.click(screen.getByRole('button'))
     expect(container.querySelectorAll('mark[data-chat-match]')).toHaveLength(1)
   })
+
+  it('длинный текст в раскрытом поле сокращается до 2 строк', async () => {
+    const long: ProgramField = { label: 'Примечание', value: 'длинное примечание '.repeat(40), format: 'text' }
+    render(<MoreFields fields={[long]} />)
+    await userEvent.click(screen.getByRole('button', { name: 'Ещё 1 поле' }))
+    const clamped = screen.getByText(/длинное примечание/).closest('[style*="line-clamp"]')
+    expect(clamped).not.toBeNull()
+    expect((clamped as HTMLElement).style.getPropertyValue('-webkit-line-clamp') || (clamped as HTMLElement).style.webkitLineClamp).toBe('2')
+  })
 })
