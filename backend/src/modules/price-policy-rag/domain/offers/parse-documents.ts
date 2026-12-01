@@ -31,8 +31,8 @@ const SOURCES: readonly {
     },
 ];
 
-// Токен со схемой (латиница): https://…, javascript:… Подпись «Банковское дело:» не подходит.
-const LINK_TOKEN = /^[a-z][a-z0-9+.-]*:\S+$/i;
+// Подпись документа от ссылки отделяет только http/https; другие схемы и «MBA:Менеджмент» - обычный текст.
+const LINK_TOKEN = /^https?:\/\/\S+$/i;
 
 function cleanLabel(parts: readonly string[]): string {
     return parts
@@ -50,13 +50,8 @@ interface Entry {
 function parseValue(value: string): Entry[] {
     const entries: Entry[] = [];
     let label: string[] = [];
-    const flushText = (): void => {
-        const text = cleanLabel(label);
-        // Хвост после последней ссылки («Скачать УП») - не документ: текстом отдаётся только значение без адреса.
-        if (text && entries.length === 0) entries.push({ note: text, url: null });
-        label = [];
-    };
     for (const line of value.split(/\r?\n/)) {
+        let hasLink = false;
         for (const token of line.split(/\s+/).filter(Boolean)) {
             if (!LINK_TOKEN.test(token)) {
                 label.push(token);
@@ -65,11 +60,18 @@ function parseValue(value: string): Entry[] {
             const raw = token.replace(/[.,;)]+$/, '');
             const note = cleanLabel(label) || null;
             label = [];
-            if (isSafeDocumentUrl(raw)) entries.push({ note, url: raw });
-            else entries.push({ note: note ?? raw, url: null });
+            hasLink = true;
+            entries.push(
+                isSafeDocumentUrl(raw) ? { note, url: raw } : { note: note ?? raw, url: null },
+            );
         }
+        // Хвост на строке ссылки («… Скачать УП») - не документ и не подпись следующей ссылки.
+        if (hasLink) label = [];
     }
-    flushText();
+    const rest = cleanLabel(label);
+    // Текст после ссылок на своей строке («Заочно: план в разработке») - документ без адреса, повтор подписи - нет.
+    if (rest && !entries.some((entry) => entry.note === rest))
+        entries.push({ note: rest, url: null });
     return entries;
 }
 
