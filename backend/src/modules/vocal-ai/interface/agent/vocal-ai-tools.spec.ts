@@ -7,6 +7,7 @@ import type { LookupReferenceUseCase } from '../../application/analytics/lookup-
 import type { SearchCallsUseCase } from '../../application/analytics/search-calls.use-case';
 import type { AggregateRow } from '../../domain/analytics/analytics-results';
 import { FilterEcho } from '../../domain/analytics/filter-echo';
+import { ArgumentInvalidError } from '../../../../shared/errors';
 import { AnalyticsQueryTimeoutError, CallNotFoundError } from '../../domain/errors';
 import type { VocalAiGatewayPort } from '../../domain/ports/vocal-ai-gateway.port';
 import { CallId } from '../../domain/value-objects/call-id.value-object';
@@ -39,6 +40,7 @@ function createFixture(maxChars = 12000) {
         searchCalls: searchCalls as unknown as SearchCallsUseCase,
         getCallSections: getCallSections as unknown as GetCallSectionsUseCase,
         responseMaxChars: maxChars,
+        webBaseUrl: 'https://vocal.example.com/',
     };
     const ctx = AgentRunContext.create({ userId: 'me', threadId: 'thread-1' });
     const tools = createVocalAiTools(deps, ctx);
@@ -304,4 +306,114 @@ describe('vocal_ai_get_call', () => {
         expect(String(result.error)).toContain('transcript');
         expect(f.getCallSections.execute).not.toHaveBeenCalled();
     });
+});
+
+describe('описания инструментов', () => {
+    it('не обещают транскрипцию как данные, поиск объясняет callUrl и transcriptMatch', () => {
+        const { tools } = createFixture();
+        for (const t of Object.values(tools)) expect(t.description).not.toMatch(/транскрипц/i);
+        expect(tools.vocalAiSearchCalls.description).toContain('callUrl');
+        expect(tools.vocalAiSearchCalls.description).toContain('transcriptMatch');
+        expect(tools.vocalAiGetCall.description).toContain('callUrl');
+    });
+});
+
+describe('callUrl и transcriptMatch', () => {
+    const item = (over: Record<string, unknown>): never =>
+        ({
+            id: '10',
+            callCreatedAt: null,
+            employee: null,
+            projectId: 'p1',
+            spaceId: 's1',
+            projectTitle: null,
+            scorePercent: null,
+            durationSeconds: null,
+            problem: null,
+            ...over,
+        }) as never;
+
+    it('search_calls отдаёт callUrl у каждого звонка, в том числе null, и transcriptMatch', async () => {
+        const f = createFixture();
+        f.searchCalls.execute.mockResolvedValue({
+            kind: 'ok',
+            calls: [
+                item({ transcriptMatch: true }),
+                item({ id: '11', spaceId: null, transcriptMatch: false }),
+                item({ id: '12' }),
+            ],
+            total: 3,
+            echo,
+        });
+        const result = await call(f.tools.vocalAiSearchCalls, {});
+        const calls = result.calls as Record<string, unknown>[];
+        expect(calls[0]).toMatchObject({
+            callUrl: 'https://vocal.example.com/space/s1/project/p1/calls/10',
+            transcriptMatch: true,
+        });
+        expect(calls[1]).toHaveProperty('callUrl', null);
+        expect(calls[1]).toHaveProperty('transcriptMatch', false);
+        expect(calls[2]).not.toHaveProperty('transcriptMatch');
+        for (const c of calls) expect(c).not.toHaveProperty('spaceId');
+    });
+
+    it('get_call отдаёт callUrl рядом с callId, без spaceId', async () => {
+        const f = createFixture();
+        f.getCallSections.execute.mockResolvedValue({
+            callId: '5',
+            projectId: 'p1',
+            spaceId: 's1',
+            sections: { main: {} },
+        });
+        const result = await call(f.tools.vocalAiGetCall, { callId: 5 });
+        expect(result.callId).toBe('5');
+        expect(result.callUrl).toBe('https://vocal.example.com/space/s1/project/p1/calls/5');
+        expect(result).not.toHaveProperty('spaceId');
+        expect(result).not.toHaveProperty('projectId');
+    });
+
+    it('get_call: callUrl null, когда spaceId неизвестен', async () => {
+        const f = createFixture();
+        f.getCallSections.execute.mockResolvedValue({
+            callId: '5',
+            projectId: 'p1',
+            spaceId: null,
+            sections: {},
+        });
+        expect(await call(f.tools.vocalAiGetCall, { callId: 5 })).toHaveProperty('callUrl', null);
+    });
+
+    it('get_call: callUrl остаётся в ответе, усечённом по бюджету', async () => {
+        const f = createFixture(600);
+        f.getCallSections.execute.mockResolvedValue({
+            callId: '5',
+            projectId: 'p1',
+            spaceId: 's1',
+            sections: {
+                metrics: Array.from({ length: 100 }, (_, i) => ({ name: `Метрика ${String(i)}` })),
+            },
+        });
+        const result = await call(f.tools.vocalAiGetCall, { callId: 5, sections: ['metrics'] });
+        expect(result.truncated).toBe(true);
+        expect(result.callUrl).toBe('https://vocal.example.com/space/s1/project/p1/calls/5');
+    });
+});
+
+describe('номер телефона в text.query', () => {
+    it.each([['vocalAiSearchCalls' as const], ['vocalAiAggregate' as const]])(
+        '%s возвращает error без total, totals и номера',
+        async (name) => {
+            const f = createFixture();
+            const reject = new ArgumentInvalidError('поиск по номеру телефона не поддерживается');
+            f.searchCalls.execute.mockRejectedValue(reject);
+            f.aggregateCalls.execute.mockRejectedValue(reject);
+            const result = await call(f.tools[name], {
+                filter: { text: { query: '+7 (900) 000-00-00', in: ['summaries'] } },
+            });
+            expect(String(result.error)).toContain('номер');
+            expect(result).not.toHaveProperty('total');
+            expect(result).not.toHaveProperty('totals');
+            expect(JSON.stringify(result)).not.toContain('900');
+        },
+    );
 });
