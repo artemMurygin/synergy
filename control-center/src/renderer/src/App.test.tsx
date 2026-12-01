@@ -11,7 +11,7 @@ import { useUiStore } from '@/stores/ui.store'
 import App from './App'
 import { authenticatedSnapshot, installBridgeMock, unauthenticatedSnapshot } from '@/features/auth/auth-test-utils'
 import { useSessionStore } from '@/features/auth/session.store'
-import { installNotificationsBridgeMock } from '@/features/notifications/test-utils'
+import { installAppInfoBridgeMock, installNotificationsBridgeMock } from '@/features/notifications/test-utils'
 import { getUnreadCount } from '@/lib/backend/notifications.api'
 import { EventType } from '@ag-ui/client'
 import { FakeAgent } from '@/features/chat/fake-agent'
@@ -48,6 +48,7 @@ let bridge: ReturnType<typeof installBridgeMock>
 beforeEach(() => {
   bridge = installBridgeMock(authenticatedSnapshot)
   installNotificationsBridgeMock()
+  installAppInfoBridgeMock()
   vi.mocked(getUnreadCount).mockResolvedValue({ unreadCount: 0 })
   useSessionStore.setState({ snapshot: authenticatedSnapshot })
   useChatStore.setState({ activeThreadId: null })

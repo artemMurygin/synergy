@@ -4,6 +4,7 @@ import type { AuthService } from './auth/application/auth-service'
 import { createAuthService } from './auth/auth-composition'
 import { TokenVault } from './auth/infrastructure/token-vault'
 import { registerAuthIpc } from './auth/interface/auth-ipc'
+import { registerAppInfoIpc } from './app-info/app-info-ipc'
 import { installAutoUpdateForApp } from './auto-update/auto-update-composition'
 import { getBackendUrl, getPortalUrl } from './backend-config'
 import { installMediaPermissions } from './media-permissions'
@@ -61,6 +62,7 @@ function createWindow(): void {
 }
 
 void app.whenReady().then(() => {
+  registerAppInfoIpc({ ipcMain, getVersion: () => app.getVersion() })
   let auth: AuthService
   try {
     const backendUrl = getBackendUrl()

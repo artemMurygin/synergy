@@ -1,6 +1,7 @@
 import { ListChecks, MessageSquare } from '@synergy/ui-kit/icons'
 import type { NavItem } from '@synergy/ui-kit'
 import { ProfileMenuContainer } from '@/features/auth/ProfileMenuContainer'
+import { useAppVersion } from '@/features/app-info/use-app-version'
 import { NotificationsButton } from '@/features/notifications/NotificationsButton'
 import { useUiStore, type AppSection } from '@/stores/ui.store'
 
@@ -24,12 +25,14 @@ export function useNavSections() {
   }
 }
 
-// Bottom group of the rail: notifications and the profile menu (frames VHpuS, TLMEl)
+// Bottom group of the rail: notifications, profile menu and current app version (frames VHpuS, TLMEl)
 export function NavRailFooter() {
+  const version = useAppVersion()
   return (
     <>
       <NotificationsButton />
       <ProfileMenuContainer />
+      {version ? <span className="text-center text-[10px] text-ink-40">v{version}</span> : null}
     </>
   )
 }

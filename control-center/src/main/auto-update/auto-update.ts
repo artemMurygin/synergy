@@ -35,6 +35,7 @@ export function installAutoUpdate({ updater, logger = consoleLogger }: InstallAu
   updater.on('update-available', () => { logger.info('[auto-update] найдено обновление, скачиваю'); })
   updater.on('update-downloaded', () => { logger.info('[auto-update] обновление скачано, установится при перезапуске'); })
 
+  logger.info('[auto-update] запуск проверки обновлений')
   updater.checkForUpdatesAndNotify().catch((error: unknown) => {
     logger.warn('[auto-update] не удалось проверить обновления', error)
   })

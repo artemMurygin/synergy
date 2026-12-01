@@ -8,6 +8,7 @@ import { authenticatedSnapshot } from '@/features/auth/auth-test-utils'
 import { useSessionStore } from '@/features/auth/session.store'
 import {
   createTestQueryClient,
+  installAppInfoBridgeMock,
   installNotificationsBridgeMock,
   makeNotification
 } from '@/features/notifications/test-utils'
@@ -28,6 +29,7 @@ let notificationsBridge: ReturnType<typeof installNotificationsBridgeMock>
 
 beforeEach(() => {
   notificationsBridge = installNotificationsBridgeMock()
+  installAppInfoBridgeMock()
   vi.mocked(notificationsApi.getUnreadCount).mockResolvedValue({ unreadCount: 0 })
   useUiStore.setState({ section: 'chats' })
   useSessionStore.setState({ snapshot: authenticatedSnapshot })

@@ -5,7 +5,7 @@ import { LayoutModeProvider } from '@synergy/ui-kit'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { authenticatedSnapshot, installBridgeMock } from '@/features/auth/auth-test-utils'
 import { useSessionStore } from '@/features/auth/session.store'
-import { createTestQueryClient, installNotificationsBridgeMock } from '@/features/notifications/test-utils'
+import { createTestQueryClient, installAppInfoBridgeMock, installNotificationsBridgeMock } from '@/features/notifications/test-utils'
 import * as notificationsApi from '@/lib/backend/notifications.api'
 import * as telegramApi from '@/lib/backend/telegram.api'
 import { unlinkedStatus } from '@/features/telegram/test-utils'
@@ -20,6 +20,7 @@ afterEach(cleanup)
 beforeEach(() => {
   installBridgeMock(authenticatedSnapshot)
   installNotificationsBridgeMock()
+  installAppInfoBridgeMock()
   vi.mocked(notificationsApi.getUnreadCount).mockResolvedValue({ unreadCount: 3 })
   vi.mocked(telegramApi.getTelegramLink).mockResolvedValue(unlinkedStatus)
   useSessionStore.setState({ snapshot: authenticatedSnapshot })
@@ -51,5 +52,11 @@ describe('NavRail', () => {
     expect(await screen.findByRole('button', { name: 'Уведомления, непрочитанных: 3' })).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Профиль: admin' })).toBeTruthy()
     expect(screen.queryByRole('button', { name: /тема/i })).toBeNull()
+  })
+
+  it('shows the current app version reported by the main process', async () => {
+    installAppInfoBridgeMock('0.2.0')
+    mountFooter()
+    expect(await screen.findByText('v0.2.0')).toBeTruthy()
   })
 })

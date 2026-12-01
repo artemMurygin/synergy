@@ -8,6 +8,7 @@ import type {
   NotificationEventView,
   NotificationsBridge
 } from '../../../../preload/notifications-bridge'
+import type { AppInfoBridge } from '../../../../preload/app-info-bridge'
 import type { PortalBridge, PortalOpenResult } from '../../../../preload/portal-bridge'
 
 export const makeNotification = (id: string, readAt: string | null = null): Notification => ({
@@ -58,6 +59,14 @@ export function createWrapper(client: QueryClient) {
   return ({ children }: { children: ReactNode }) => <QueryClientProvider client={client}>
       <LayoutModeProvider mode="desktop">{children}</LayoutModeProvider>
     </QueryClientProvider>
+}
+
+export function installAppInfoBridgeMock(version = '0.1.0') {
+  const getVersion = vi.fn<AppInfoBridge['getVersion']>().mockResolvedValue(version)
+  const current: unknown = Reflect.get(window, 'api')
+  const base = typeof current === 'object' && current !== null ? current : {}
+  Object.defineProperty(window, 'api', { value: { ...base, appInfo: { getVersion } }, configurable: true, writable: true })
+  return { getVersion }
 }
 
 export function installPortalBridgeMock(result: PortalOpenResult) {
