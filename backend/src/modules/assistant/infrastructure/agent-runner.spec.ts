@@ -512,6 +512,7 @@ describe('AgentRunner: userId reaches a subagent tool (design D4)', () => {
                 buildAgent: () => createAgent({ model: fakeModel(), tools: [] }),
             },
             siteMonitor,
+            logger: { error: vi.fn() },
             orgStructure: {
                 position: () => Promise.reject(new Error('unused')),
                 employees: () => Promise.reject(new Error('unused')),

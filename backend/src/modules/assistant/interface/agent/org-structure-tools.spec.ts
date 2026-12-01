@@ -42,6 +42,8 @@ const PAGE: OrgEmployeesPage = {
     hasMore: false,
 };
 
+const silentLogger = { error: vi.fn() };
+
 class FakePort extends OrgStructurePort {
     position = vi.fn<(userId: string) => Promise<OrgPosition>>(() => Promise.resolve(POSITION));
     employees = vi.fn<(userId: string, query: OrgEmployeesQuery) => Promise<OrgEmployeesPage>>(() =>
@@ -61,7 +63,7 @@ async function call(
 
 describe('createOrgStructureTools', () => {
     it('names the tools get_my_org_structure and list_org_employees', () => {
-        const tools = createOrgStructureTools(new FakePort(), ctx);
+        const tools = createOrgStructureTools(new FakePort(), ctx, silentLogger);
 
         expect(tools.getMyOrgStructure.name).toBe('get_my_org_structure');
         expect(tools.listOrgEmployees.name).toBe('list_org_employees');
@@ -69,7 +71,7 @@ describe('createOrgStructureTools', () => {
 
     it('takes the user from the run context only', async () => {
         const port = new FakePort();
-        const tools = createOrgStructureTools(port, ctx);
+        const tools = createOrgStructureTools(port, ctx, silentLogger);
 
         await call(tools.getMyOrgStructure, { userId: 'other' });
         await call(tools.listOrgEmployees, { scope: 'subordinates', userId: 'other' });
@@ -82,7 +84,7 @@ describe('createOrgStructureTools', () => {
     });
 
     it('returns the position without email', async () => {
-        const tools = createOrgStructureTools(new FakePort(), ctx);
+        const tools = createOrgStructureTools(new FakePort(), ctx, silentLogger);
 
         const result = await call(tools.getMyOrgStructure);
 
@@ -92,7 +94,7 @@ describe('createOrgStructureTools', () => {
 
     it('lists employees with defaults for limit and page', async () => {
         const port = new FakePort();
-        const tools = createOrgStructureTools(port, ctx);
+        const tools = createOrgStructureTools(port, ctx, silentLogger);
 
         const result = await call(tools.listOrgEmployees, {
             scope: 'department',
@@ -112,7 +114,7 @@ describe('createOrgStructureTools', () => {
 
     it('rejects limit above 50 and an unknown scope as text', async () => {
         const port = new FakePort();
-        const tools = createOrgStructureTools(port, ctx);
+        const tools = createOrgStructureTools(port, ctx, silentLogger);
 
         const tooMany = await call(tools.listOrgEmployees, { scope: 'subordinates', limit: 51 });
         const badScope = await call(tools.listOrgEmployees, { scope: 'all' });
@@ -125,7 +127,7 @@ describe('createOrgStructureTools', () => {
     it('answers an unavailable department like a missing one', async () => {
         const port = new FakePort();
         port.employees.mockRejectedValue(new OrgDepartmentNotFoundError());
-        const tools = createOrgStructureTools(port, ctx);
+        const tools = createOrgStructureTools(port, ctx, silentLogger);
 
         const result = await call(tools.listOrgEmployees, {
             scope: 'department',
@@ -140,7 +142,7 @@ describe('createOrgStructureTools', () => {
         port.employees.mockRejectedValue(
             new OrgDepartmentChoiceRequiredError(['Продажи', 'Сервис']),
         );
-        const tools = createOrgStructureTools(port, ctx);
+        const tools = createOrgStructureTools(port, ctx, silentLogger);
 
         const result = await call(tools.listOrgEmployees, { scope: 'department' });
 
@@ -152,7 +154,7 @@ describe('createOrgStructureTools', () => {
     it('answers explicitly when the user is not found', async () => {
         const port = new FakePort();
         port.position.mockRejectedValue(new OrgEmployeeNotFoundError());
-        const tools = createOrgStructureTools(port, ctx);
+        const tools = createOrgStructureTools(port, ctx, silentLogger);
 
         const result = await call(tools.getMyOrgStructure);
 
@@ -180,13 +182,6 @@ describe('createOrgStructureTools', () => {
             expect.objectContaining({ userId: ctx.userId, err: new Error('db down') }),
             expect.any(String),
         );
-    });
-
-    it('answers about unavailability without a logger too', async () => {
-        const port = new FakePort();
-        port.position.mockRejectedValue(new Error('db down'));
-        const tools = createOrgStructureTools(port, ctx);
-        expect(errorOf(await tools.getMyOrgStructure.invoke({} as never))).toMatch(/недоступн/i);
     });
 });
 

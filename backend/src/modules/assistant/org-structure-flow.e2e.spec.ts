@@ -111,6 +111,7 @@ describe.skipIf(adminUrl === undefined)('org structure flow: router tools -> sea
         return createOrgStructureTools(
             orgStructure,
             AgentRunContext.create({ userId, threadId: 't' }),
+            { error: () => undefined },
         );
     }
 

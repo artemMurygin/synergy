@@ -100,6 +100,7 @@ describe('VocalAiAgentCapability prompt and description', () => {
     it('не подменяет несвязанного сотрудника найденным по ФИО и не утверждает, что звонков нет', () => {
         const p = VOCAL_AI_AGENT_SYSTEM_PROMPT;
         expect(p).toMatch(/не повторяй поиск по ФИО/i);
+        expect(p).toMatch(/без явной просьбы пользователя/i);
         expect(p).toMatch(/не утверждай, что звонков нет/i);
     });
 

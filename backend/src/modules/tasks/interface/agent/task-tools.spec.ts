@@ -553,10 +553,20 @@ describe('search_tasks', () => {
 
         const result = await call(tools.searchTasks, {
             assigneeIds: [UUID_A],
-            excludeMe: true,
         });
 
         expect((result.tasks as { title: string }[]).map((t) => t.title)).toEqual(['Для А']);
+    });
+
+    it('excludes the tasks of the run user', async () => {
+        const result = await call(tools.searchTasks, {
+            departmentIds: ['sales'],
+            excludeMe: true,
+        });
+
+        expect((result.tasks as { title: string }[]).map((t) => t.title)).toEqual([
+            'Отчёт для Пети',
+        ]);
     });
 
     it('rejects an assignee id that is not a uuid and does not search', async () => {

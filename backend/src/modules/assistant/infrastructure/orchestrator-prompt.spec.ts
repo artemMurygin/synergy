@@ -85,6 +85,14 @@ describe('buildOrchestratorPrompt', () => {
             expect(prompt).toMatch(/departmentIds всех вариантов[^.\n]*исключить/i);
         });
 
+        it('passes ids of the employees named by the user instead of the whole department', () => {
+            expect(prompt).toMatch(
+                /назвал конкретных сотрудников[^.\n]*list_org_employees[^.\n]*query/i,
+            );
+            expect(prompt).toMatch(/employeeIds для звонков[^.\n]*assigneeIds для задач/i);
+            expect(prompt).toMatch(/departmentIds всего отдела вместо них не передавай/i);
+        });
+
         it('does not present a part of the list as the whole one', () => {
             expect(prompt).toMatch(/hasMore: true[^.\n]*не выдавай[^.\n]*total/i);
         });

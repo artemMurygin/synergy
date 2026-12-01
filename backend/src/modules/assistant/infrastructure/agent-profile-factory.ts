@@ -31,7 +31,7 @@ export interface AgentProfileFactoryOptions {
     readonly siteMonitor: AgentCapability;
     /** Org structure read for the orchestrator tools; the app profile only. */
     readonly orgStructure: OrgStructurePort;
-    readonly logger?: OrgStructureErrorLogger;
+    readonly logger: OrgStructureErrorLogger;
     readonly orchestratorModel: BaseChatModel;
     /** Stores the chat history of the top-level agent of every profile. */
     readonly checkpointer: BaseCheckpointSaver;

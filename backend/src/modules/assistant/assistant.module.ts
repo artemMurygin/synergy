@@ -149,8 +149,9 @@ import { ThreadsController } from './interface/http/threads.controller';
                 orgStructure: OrgStructurePort,
                 logger: PinoLogger,
                 checkpointer: PostgresSaver,
-            ): AgentProfileFactory =>
-                new AgentProfileFactory({
+            ): AgentProfileFactory => {
+                logger.setContext(AgentProfileFactory.name);
+                return new AgentProfileFactory({
                     registry,
                     catalog,
                     tasks,
@@ -164,7 +165,8 @@ import { ThreadsController } from './interface/http/threads.controller';
                     orchestratorModel: createChatModel(config, ASSISTANT_CONFIG.base.model),
                     checkpointer,
                     specWidgets: ASSISTANT_CONFIG.forProfile(configProfile(config)).specWidgets,
-                }),
+                });
+            },
         },
         { provide: AgentContextWriterPort, useExisting: AgentProfileFactory },
         {

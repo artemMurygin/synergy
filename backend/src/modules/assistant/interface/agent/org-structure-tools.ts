@@ -14,7 +14,7 @@ const UNAVAILABLE =
     'Сведения об оргструктуре сейчас недоступны. Сообщи об этом пользователю и не придумывай отделы, начальников и сотрудников';
 
 export interface OrgStructureErrorLogger {
-    error(fields: { err: unknown; userId: string; tool: string }, message: string): void;
+    error(fields: { err: unknown; userId: string; toolName: string }, message: string): void;
 }
 
 const ListEmployeesInput = z.object({
@@ -32,9 +32,9 @@ function json(value: unknown): string {
 /** Domain failures become text for the model; an unknown failure is logged and reported as unavailability. */
 function explain(
     error: unknown,
-    tool: string,
+    toolName: string,
     ctx: AgentRunContext,
-    logger: OrgStructureErrorLogger | undefined,
+    logger: OrgStructureErrorLogger,
 ): string {
     if (error instanceof OrgDepartmentNotFoundError) return 'Отдел не найден или недоступен';
     if (error instanceof OrgDepartmentChoiceRequiredError) {
@@ -43,7 +43,7 @@ function explain(
     if (error instanceof OrgEmployeeNotFoundError) {
         return 'Сотрудник не найден: сведения об оргструктуре недоступны';
     }
-    logger?.error({ err: error, userId: ctx.userId, tool }, 'Org structure tool failed');
+    logger.error({ err: error, userId: ctx.userId, toolName }, 'Org structure tool failed');
     return UNAVAILABLE;
 }
 
@@ -55,7 +55,7 @@ function explain(
 export function createOrgStructureTools(
     port: OrgStructurePort,
     ctx: AgentRunContext,
-    logger?: OrgStructureErrorLogger,
+    logger: OrgStructureErrorLogger,
 ) {
     const getMyOrgStructure = tool(
         async () => {

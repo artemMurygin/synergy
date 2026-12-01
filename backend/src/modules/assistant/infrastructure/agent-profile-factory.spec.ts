@@ -84,6 +84,7 @@ describe('AgentProfileFactory', () => {
             files,
             portal,
             siteMonitor,
+            logger: { error: vi.fn() },
             orgStructure,
             orchestratorModel,
             checkpointer,
