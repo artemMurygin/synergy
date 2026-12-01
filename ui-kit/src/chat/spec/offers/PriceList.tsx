@@ -82,8 +82,8 @@ export function PriceList({ offers }: { offers: CatalogOffers }) {
             ) : null}
           </div>
           <ul className="flex flex-col">
-            {group.rows.map((row, index) => (
-              <li key={row.key} className={`flex items-center gap-3 py-[9px] ${index > 0 ? 'border-t border-border' : ''}`}>
+            {group.rows.map((row) => (
+              <li key={row.key} className="flex items-start gap-3 border-t border-border py-[9px]">
                 <div className="flex min-w-0 flex-1 flex-col gap-px">
                   <span className="text-[13px] leading-[1.35] font-medium text-ink">{row.label}</span>
                   {row.note ? <span className="text-xs leading-[1.35] text-ink-60">{row.note}</span> : null}

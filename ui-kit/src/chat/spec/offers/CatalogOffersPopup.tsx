@@ -138,7 +138,7 @@ export function CatalogOffersPopup({ open, onOpenChange, ...rest }: CatalogOffer
             opener.current?.focus()
           }}
           className={cn(
-            'fixed z-50 flex flex-col bg-surface shadow-[0_12px_32px_var(--color-shadow-card)] outline-none',
+            'fixed z-50 flex flex-col bg-surface font-chat shadow-[0_12px_32px_var(--color-shadow-card)] outline-none',
             mobile
               ? 'inset-x-0 bottom-0 max-h-[90vh] rounded-t-[28px]'
               : 'top-1/2 left-1/2 max-h-[90vh] w-[calc(100vw-32px)] max-w-[640px] -translate-x-1/2 -translate-y-1/2 rounded-xl',

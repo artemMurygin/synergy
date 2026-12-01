@@ -23,9 +23,9 @@ export function ProgramMiniCard({ row, columns }: ProgramMiniCardProps) {
       className="flex w-[280px] shrink-0 snap-start flex-col gap-3 rounded-md border border-border bg-surface px-3 pt-3.5 pb-3"
     >
       <div className="flex flex-col gap-0.5">
-        {meta !== '' && (
-          <span className="line-clamp-2 text-xs leading-4 text-ink-60">
-            <HighlightedSpan text={meta} />
+        {row.id !== undefined && (
+          <span className="text-xs leading-4 text-ink-60">
+            <HighlightedSpan text={row.id} />
           </span>
         )}
         <span className="line-clamp-2 text-[15px] leading-5 font-semibold text-ink">
@@ -33,8 +33,8 @@ export function ProgramMiniCard({ row, columns }: ProgramMiniCardProps) {
         </span>
       </div>
       {price && <PriceBlock price={price} size="card" />}
-      <div className="flex flex-wrap gap-2 empty:hidden">
-        <OfferButtons id={row.id} title={row.title} />
+      <div className="flex gap-2 empty:hidden">
+        <OfferButtons id={row.id} title={row.title} subtitle={meta === '' ? undefined : meta} className="min-w-0 flex-1" />
       </div>
       {(key.length > 0 || chips.length > 0) && (
         <div className="flex flex-col gap-1.5">
@@ -52,7 +52,7 @@ export function ProgramMiniCard({ row, columns }: ProgramMiniCardProps) {
           )}
         </div>
       )}
-      <div className="mt-auto flex flex-col gap-2 pt-1">
+      <div className="mt-auto flex flex-col gap-3">
         <MoreFields fields={more} after={<><span className="flex-1" /><DetailsButton title={row.title} id={row.id} /></>} />
       </div>
     </div>

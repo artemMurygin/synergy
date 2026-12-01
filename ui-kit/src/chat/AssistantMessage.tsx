@@ -1,4 +1,4 @@
-import { MessagePrimitive, useAuiState } from '@assistant-ui/react'
+import { MessagePrimitive, useAuiState, type TextMessagePartProps } from '@assistant-ui/react'
 import { Bell } from '../icons'
 import { MessageAttachments } from './attachments/MessageAttachments'
 import { messageFiles, messageSource } from './attachments/message-files'
@@ -18,6 +18,13 @@ function errorText(error: unknown): string {
   }
   return FAILED_TEXT
 }
+
+function TextPart({ text, status }: TextMessagePartProps) {
+  return text.trim().length > 0 ? <AnswerText text={text} streaming={status.type === 'running'} /> : null
+}
+
+/** Module level on purpose: a component made during render is a new type, so every repaint would remount the cards. */
+const PARTS = { Text: TextPart, ToolGroup: ToolGroupParts, tools: { Fallback: ToolFallback } }
 
 /**
  * Answer of the agent: group of tool calls, text bubble, files and a note on how the run ended.
@@ -41,14 +48,7 @@ export function AssistantMessage() {
           {SYSTEM_MESSAGE_LABEL}
         </span>
       )}
-      <MessagePrimitive.Parts
-        components={{
-          Text: ({ text, status: partStatus }) =>
-            text.trim().length > 0 ? <AnswerText text={text} streaming={partStatus.type === 'running'} /> : null,
-          ToolGroup: ToolGroupParts,
-          tools: { Fallback: ToolFallback },
-        }}
-      />
+      <MessagePrimitive.Parts components={PARTS} />
       <MessageAttachments
         files={messageFiles(message)}
         pending={pendingDownloads}

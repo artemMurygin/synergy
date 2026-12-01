@@ -16,7 +16,7 @@ export function ClampText({ text, lines, className, linkify = false }: ClampText
   const [expanded, setExpanded] = useState(false)
   const { ref, overflowing } = useOverflow<HTMLSpanElement>(`${String(lines)}:${text}`)
   return (
-    <span className={cn('flex flex-col items-start gap-0.5 text-ink', className)}>
+    <span className={cn('flex flex-col items-start gap-0.5', className)}>
       <span
         ref={ref}
         className="block w-full overflow-hidden text-[13px] leading-[1.4] break-words"

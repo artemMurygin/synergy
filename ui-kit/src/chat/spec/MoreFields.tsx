@@ -40,7 +40,7 @@ export function MoreFields({ fields, before, after }: MoreFieldsProps) {
             onClick={() => {
               setExpanded((value) => !value)
             }}
-            className="inline-flex h-8 shrink-0 cursor-pointer items-center gap-1 rounded-sm px-1.5 text-[13px] font-medium text-accent-blue outline-none focus-visible:ring-2 focus-visible:ring-brand-red/40"
+            className="inline-flex h-8 shrink-0 cursor-pointer items-center gap-1 rounded-sm text-[13px] font-medium text-accent-blue outline-none @[480px]:px-1.5 focus-visible:ring-2 focus-visible:ring-brand-red/40"
           >
             {expanded ? 'Свернуть' : moreFieldsLabel(fields.length)}
             {expanded ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
@@ -49,7 +49,7 @@ export function MoreFields({ fields, before, after }: MoreFieldsProps) {
         {after}
       </div>
       {hasFields && expanded && (
-        <dl id={panelId} className="flex flex-col gap-2">
+        <dl id={panelId} className="flex flex-col gap-2 @[480px]:pt-1.5">
           {fields.map((field, index) => (
             <div key={index} className="flex gap-3">
               <dt className="w-[84px] shrink-0 text-xs text-ink-60 @[480px]:w-[140px]">

@@ -1,11 +1,12 @@
 import type { AssistantRuntime, ChatModelAdapter } from '@assistant-ui/react'
-import { render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import { LayoutModeProvider } from '../../layout/layout-mode'
 import { Composer } from '../Composer'
 import { useComposerAttachments } from '../attachments/use-composer-attachments'
 import { RuntimeHarness, Sender, fakePort } from '../test-helpers'
 import { Thread } from '../Thread'
+import { CatalogOffersProvider } from './offers/use-catalog-offers'
 
 function Subject({ onRetry = () => undefined }: { onRetry?: () => void }) {
   const attachments = useComposerAttachments(fakePort().port)
@@ -66,6 +67,41 @@ describe('AssistantMessage with spec widgets', () => {
     const bubble = before?.parentElement
     expect(bubble?.contains(table)).toBe(true)
     expect(after !== undefined && bubble?.contains(after)).toBe(true)
+  })
+
+  it('перерисовка сообщения не закрывает попап и не сворачивает поля', async () => {
+    const props = {
+      columns: ['a', 'b', 'c', 'd'].map((key) => ({ key, label: `Поле ${key}` })),
+      rows: [{ title: 'Иванов', id: 'ПРГ-0160', values: { a: '1', b: '2', c: '3', d: '4' } }],
+    }
+    const answer = [
+      '```spec',
+      JSON.stringify({ op: 'add', path: '/root', value: 'tbl' }),
+      JSON.stringify({ op: 'add', path: '/elements/tbl', value: { type: 'ProgramList', props, children: [] } }),
+      '```',
+    ].join('\n')
+    const one: ChatModelAdapter = {
+      async *run() {
+        await Promise.resolve()
+        yield { content: [{ type: 'text', text: answer }] }
+      },
+    }
+    const port = { load: () => new Promise<never>(() => undefined) }
+    const tree = (onRetry: () => void) => (
+      <RuntimeHarness adapter={one}>
+        <CatalogOffersProvider port={port}>
+          <Sender text="Кто лидирует?" />
+          <Subject onRetry={onRetry} />
+        </CatalogOffersProvider>
+      </RuntimeHarness>
+    )
+    const { rerender } = render(tree(() => undefined))
+    fireEvent.click(await screen.findByRole('button', { name: /^Ещё/ }))
+    fireEvent.click(screen.getByRole('button', { name: 'Цены программы «Иванов»' }))
+    expect(await screen.findByRole('dialog')).toBeTruthy()
+    rerender(tree(() => undefined))
+    expect(screen.getByRole('dialog')).toBeTruthy()
+    expect(screen.getByText('Поле d')).toBeTruthy()
   })
 
   it('keeps shown blocks and text of a failed run and retries the whole message', async () => {

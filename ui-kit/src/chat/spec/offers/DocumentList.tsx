@@ -2,7 +2,7 @@ import { ExternalLink, FileText } from '../../../icons'
 import { OffersMessage } from './OffersMessage'
 import type { CatalogDocument } from './types'
 
-const CARD = 'flex items-center gap-3 rounded-md border border-border bg-surface px-3 py-2.5'
+const CARD = 'flex h-full items-center gap-3 rounded-md border border-border bg-surface px-3 py-2.5'
 
 function Body({ document }: { document: CatalogDocument }) {
   return (

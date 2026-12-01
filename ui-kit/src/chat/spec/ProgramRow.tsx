@@ -1,3 +1,4 @@
+import { cn } from '../../lib/cn'
 import { HighlightedSpan } from '../HighlightedText'
 import { DetailsButton } from './DetailsButton'
 import { MoreFields } from './MoreFields'
@@ -5,6 +6,9 @@ import { OfferButtons } from './OfferButtons'
 import { ChipList, Fact, PriceBlock } from './ProgramFacts'
 import type { ProgramColumn, ProgramRow as ProgramRowData } from './program-data'
 import { pickKeyFields } from './program-fields'
+
+/** Column widths of the key facts (design `QuywQ`): short facts are fixed, so they line up between the rows. */
+const FACT_WIDTH: Readonly<Record<string, string>> = { durations: 'w-[170px]', admission_bases: 'w-[150px]' }
 
 export type ProgramRowProps = { row: ProgramRowData; columns: ProgramColumn[] }
 
@@ -32,7 +36,7 @@ export function ProgramRow({ row, columns }: ProgramRowProps) {
       {key.length > 0 && (
         <dl className="flex flex-wrap gap-x-4 gap-y-2">
           {key.map((field, index) => (
-            <div key={index} className="max-w-full min-w-0 shrink">
+            <div key={index} className={cn('max-w-full min-w-0', FACT_WIDTH[field.columnKey] ?? 'flex-1 basis-[180px]')}>
               <Fact field={field} inline={false} />
             </div>
           ))}
@@ -42,7 +46,7 @@ export function ProgramRow({ row, columns }: ProgramRowProps) {
         fields={more}
         before={
           <>
-            <OfferButtons id={row.id} title={row.title} />
+            <OfferButtons id={row.id} title={row.title} subtitle={meta === '' ? undefined : meta} />
             <ChipList fields={chips} />
             <span className="flex-1" />
           </>

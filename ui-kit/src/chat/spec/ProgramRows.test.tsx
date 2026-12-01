@@ -103,6 +103,14 @@ describe('ProgramRows: строка', () => {
     expect(within(item).queryByText('Организация')).toBeNull()
   })
 
+  it('срок и база занимают колонки постоянной ширины, форма - остаток', () => {
+    setup({ rows: makeRows(1) })
+    const width = (label: string) => screen.getByText(label).closest('dl > div')?.className ?? ''
+    expect(width('Форма')).toContain('flex-1')
+    expect(width('Срок')).toContain('w-[170px]')
+    expect(width('База поступления')).toContain('w-[150px]')
+  })
+
   it('пустое ключевое поле не показывается, прочерка нет', () => {
     setup({ rows: makeRows(2) })
     const second = at(screen.getAllByRole('listitem'), 1)

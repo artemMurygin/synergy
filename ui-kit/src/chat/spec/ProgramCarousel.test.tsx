@@ -318,12 +318,12 @@ describe('ProgramCarousel: карточка v3', () => {
     },
   }
 
-  it('цена крупно с периодом, под названием id, направление и код', () => {
+  it('цена крупно с периодом, над названием только id', () => {
     setup({ columns: cols, rows: [full] })
     const card = screen.getByRole('listitem')
     expect(within(card).getByText('180 000–460 000 ₽')).toBeTruthy()
     expect(within(card).getByText('в год, первый год')).toBeTruthy()
-    expect(within(card).getByText('ПРГ-0160, Менеджмент 38.03.02')).toBeTruthy()
+    expect(within(card).getByText('ПРГ-0160')).toBeTruthy()
   })
 
   it('ключевые поля на виду, остальное под «Ещё N полей»; чип господдержки', () => {

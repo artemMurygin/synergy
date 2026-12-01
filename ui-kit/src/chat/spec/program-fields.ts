@@ -11,11 +11,14 @@ export function splitPrice(text: string): PriceParts {
   return { amount: text.slice(0, cut + 1).trim(), period: period === '' ? undefined : period }
 }
 
+/** Key field with the column key: the row gives "durations" and "admission_bases" fixed columns. */
+export type KeyField = ProgramField & { columnKey: string }
+
 export type KeyFields = {
   /** Large price of the row (column `price`). */
   price: PriceParts | undefined
   /** Fields shown right on the row or the card. */
-  key: ProgramField[]
+  key: KeyField[]
   /** Attributes that are on (government support): chips. */
   chips: ProgramField[]
   /** Line under the title: id, direction and its code. */
@@ -36,6 +39,10 @@ function text(value: ProgramRow['values'][string] | undefined): string {
 function metaLine(row: ProgramRow): string {
   const direction = [text(row.values.direction), text(row.values.direction_code)].filter((part) => part !== '').join(' ')
   return [row.id ?? '', direction].filter((part) => part !== '').join(', ')
+}
+
+function toKeyField({ key, field }: { key: string; field: ProgramField }): KeyField {
+  return { ...field, columnKey: key }
 }
 
 /**
@@ -65,10 +72,10 @@ export function pickKeyFields(columns: readonly ProgramColumn[], row: ProgramRow
   }
 
   if (!hasKeyColumn) {
-    const fields = rest.map(({ field }) => field)
-    return { price, key: fields.slice(0, FALLBACK_KEY_COUNT), chips, meta, more: fields.slice(FALLBACK_KEY_COUNT) }
+    const key = rest.slice(0, FALLBACK_KEY_COUNT).map(toKeyField)
+    return { price, key, chips, meta, more: rest.slice(FALLBACK_KEY_COUNT).map(({ field }) => field) }
   }
-  const key = keyKeys.flatMap((name) => rest.filter((item) => item.key === name).map(({ field }) => field))
+  const key = keyKeys.flatMap((name) => rest.filter((item) => item.key === name).map(toKeyField))
   const more = rest.filter(({ key: name }) => !keyKeys.includes(name)).map(({ field }) => field)
   return { price, key, chips, meta, more }
 }
