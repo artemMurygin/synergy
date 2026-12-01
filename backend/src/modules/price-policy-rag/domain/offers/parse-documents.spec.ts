@@ -74,7 +74,9 @@ describe('parseDocuments', () => {
     });
 
     it('текст после последней ссылки не становится отдельным документом', () => {
-        const docs = parseDocuments({ curriculum: 'Скачать УП: https://cf.synergy.ru/d?a=1&api=v2 Скачать УП' });
+        const docs = parseDocuments({
+            curriculum: 'Скачать УП: https://cf.synergy.ru/d?a=1&api=v2 Скачать УП',
+        });
         expect(docs).toHaveLength(1);
         expect(docs[0].url).toBe('https://cf.synergy.ru/d?a=1&api=v2');
     });
