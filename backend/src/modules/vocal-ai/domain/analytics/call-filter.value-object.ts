@@ -81,12 +81,14 @@ function checkRange(name: string, range: NumberRange | undefined): void {
 }
 
 const PHONE_MIN_DIGITS = 7;
-const SEP = '[\\-.]';
-const DATE_BOUND_BEFORE = `(?<!\\d)(?<!\\d${SEP})`;
-const DATE_BOUND_AFTER = `(?!\\d)(?!${SEP}\\d)`;
-/** Только календарные даты ГГГГ-ММ-ДД и ДД.ММ.ГГГГ, не слитые с соседними цифрами через - или . */
+const DATE_NEIGHBOR_SEPARATOR = '[\\-.]';
+const DATE_BOUND_BEFORE = `(?<!\\d)(?<!\\d${DATE_NEIGHBOR_SEPARATOR})`;
+const DATE_BOUND_AFTER = `(?!\\d)(?!${DATE_NEIGHBOR_SEPARATOR}\\d)`;
+const DATE =
+    '(?:(?:19|20)\\d{2}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\\d|3[01])|(?:0[1-9]|[12]\\d|3[01])\\.(?:0[1-9]|1[0-2])\\.(?:19|20)\\d{2})';
+/** Календарные даты ГГГГ-ММ-ДД и ДД.ММ.ГГГГ и их диапазон через дефис, не слитые с другими цифрами через - или . */
 const DATE_PATTERN = new RegExp(
-    `${DATE_BOUND_BEFORE}(?:(?:19|20)\\d{2}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\\d|3[01])|(?:0[1-9]|[12]\\d|3[01])\\.(?:0[1-9]|1[0-2])\\.(?:19|20)\\d{2})${DATE_BOUND_AFTER}`,
+    `${DATE_BOUND_BEFORE}${DATE}(?:-${DATE})?${DATE_BOUND_AFTER}`,
     'gu',
 );
 /** Разделители между цифрами: пробелы, любые дефисы/тире (\\p{Pd}), минус U+2212, невидимые (\\p{Cf}), точка, скобки, кавычки. */

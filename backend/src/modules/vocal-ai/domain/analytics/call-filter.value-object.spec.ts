@@ -92,15 +92,21 @@ describe('CallFilter', () => {
             expect(message).not.toContain(query);
         });
 
-        it.each(['рассрочка', '150 000', '2026-11-01', '01.11.2026', 'с 01.11.2026 по 30.11.2026'])(
-            'пропускает %s',
-            (query) => {
-                expect(() => create(query)).not.toThrow();
-            },
-        );
+        it.each([
+            'рассрочка',
+            '150 000',
+            '2026-11-01',
+            '01.11.2026',
+            'с 01.11.2026 по 30.11.2026',
+            '01.11.2026-30.11.2026',
+            '2026-11-01-2026-11-30',
+        ])('пропускает %s', (query) => {
+            expect(() => create(query)).not.toThrow();
+        });
 
         it('дата вместе с номером отклоняется', () => {
             expect(() => create('01.11.2026 9000000')).toThrow(ArgumentInvalidError);
+            expect(() => create('01.11.2026-30.11.2026-9000000')).toThrow(ArgumentInvalidError);
             expect(() => create('2026-11-01 +7 900 000 00 00')).toThrow(ArgumentInvalidError);
         });
 
