@@ -39,8 +39,20 @@ curl http://<host>:3000/health
 
 ```bash
 node scripts/seed-portal.mjs
-node scripts/seed-users.mjs --file db/seeds/employees.json
 ```
 
+Сотрудники и их временные пароли (несколько секунд на 456 сотрудников):
 
+```bash
+curl -fX POST -o seed-passwords.json http://<host>:3000/admin/seed-passwords/claim
+```
 
+Пока в базе нет ни одного пользователя, вызов открыт без токена: первый вызвавший получает пароли всех сотрудников, поэтому выполняйте его до публикации сервиса наружу. Пароли выдаются один раз. Дальше эндпоинт доступен только `admin` и отдаёт пароли новых сотрудников из файла сида.
+
+## CI/CD
+
+`.gitlab-ci.yml`, `werf.yaml`, `werf-giterminism.yaml`, `.helm/` — сборка и деплой в GitLab, где корень репозитория — эта папка. Ветки `develop`, `ITSYNRU-*`, `release-*`, `hotfix-*` деплоятся на dev, `master` — в production.
+
+- Новая переменная: `env.schema.ts`, `.env.example`, `.helm/templates/_helpers.tpl`; значение — `.helm/values.yaml`, секрет — `.helm/templates/1-secrets.yaml` и `secret-values.yaml`.
+- `.helm/secret-values.yaml` хранится только в GitLab (зашифрован werf), в монорепозиторий не копируется. При релизе файлы накладываются поверх `master`, этот файл не удаляется и не заменяется.
+- `SITE_MONITOR_SHOT_URL_SECRET` обязателен: ключ `global.<dev|prod>.siteMonitor.shotUrlSecret` в `.helm/values.yaml` (минимум 32 символа). Там же необязательный `siteMonitor.ingestToken`: без него приём отчётов отвечает 503.

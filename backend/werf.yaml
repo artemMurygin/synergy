@@ -1,0 +1,116 @@
+{{ $_ := env "CI_PROJECT_PATH_SLUG"  | trunc 49 | trimSuffix "-" | set . "ProjectName" }}
+{{ $_ := env "NPM_REGISTRY_GROUP" | set . "NpmRegistryGroup" }}
+{{ $_ := env "NPM_AUTH" | set . "NpmAuth" }}
+{{ $_ := env "CI_COMMIT_BRANCH" | set . "CiCommitBranch" }}
+
+
+---
+configVersion: 1
+project: {{ .ProjectName }}
+cleanup:
+  keepPolicies:
+  - references:
+      tag: /.*/
+      limit:
+        last: 2
+  - references:
+      branch: /.*/
+      limit:
+        last: 2
+        operator: And
+    imagesPerReference:
+      last: 2
+      operator: And
+  - references:
+      branch: /^(master)$/
+    imagesPerReference:
+      last: 2
+---
+artifact: backend-build
+from: node:26-alpine
+git:
+  - add: /
+    to: /app
+    excludePaths:
+      - werf.yaml
+      - werf-giterminism.yaml
+      - .gitlab-ci.yml
+      - .helm
+      - Dockerfile
+    stageDependencies:
+      install:
+        - package.json
+        - package-lock.json
+      beforeSetup:
+        - "**/*"
+shell:
+  beforeInstall:
+    - apk --update add bash
+  install:
+    - cd /app
+    - echo -e "@synergy:registry=https://{{ .NpmRegistryGroup }}\n//{{ .NpmRegistryGroup }}/:_auth={{ .NpmAuth }}" > .npmrc
+    - npm ci
+  beforeSetup:
+    - cd /app
+    - npm run build
+    - npm prune --omit=dev
+---
+image: app
+from: node:26-alpine
+fromLatest: true
+git:
+  - add: /
+    to: /app
+    excludePaths:
+      - werf.yaml
+      - werf-giterminism.yaml
+      - .gitlab-ci.yml
+      - .helm
+      - Dockerfile
+      - node_modules
+      - dist
+    stageDependencies:
+      install:
+        - package.json
+        - package-lock.json
+      beforeSetup:
+        - db/**
+        - scripts/**
+        - "**/*"
+  - add: /.helm/cmd/node
+    to: /
+    stageDependencies:
+      beforeSetup:
+        - "**/*"
+
+import:
+  - artifact: backend-build
+    add: /app/node_modules
+    to: /app/node_modules
+    after: install
+  - artifact: backend-build
+    add: /app/dist
+    to: /app/dist
+    after: install
+shell:
+  beforeInstall:
+    - apk add --no-cache ffmpeg tini
+    - addgroup -S node 2>/dev/null || true
+    - adduser -S -G node node 2>/dev/null || true
+  install:
+    - mkdir -p /app/data/agent-workspaces /app/data/seed
+    - chown -R node:node /app/data
+  beforeSetup:
+    - chmod +x /*.sh
+    - cd /app
+docker:
+  WORKDIR: /app
+  ENV:
+    NODE_ENV: production
+    PORT: "3000"
+    AGENT_WORKSPACE_ROOT: /app/data/agent-workspaces
+  USER: node
+  EXPOSE: ["3000"]
+  VOLUME: ["/app/data"]
+  ENTRYPOINT: ["/sbin/tini", "--"]
+  CMD: ["node", "dist/main.js"]

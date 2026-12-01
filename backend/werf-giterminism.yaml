@@ -1,0 +1,11 @@
+giterminismConfigVersion: 1
+config:
+  stapel:
+    allowFromLatest: true 
+  goTemplateRendering:
+    allowEnvVariables:
+      - CI_PROJECT_PATH_SLUG
+      - NPM_REGISTRY_GROUP
+      - NPM_AUTH
+      - CI_COMMIT_BRANCH
+

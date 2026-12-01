@@ -16,9 +16,7 @@ import { ClusteredIoAdapter } from './shared/realtime/clustered-io-adapter';
 import { RealtimeBrokerStatus } from './shared/realtime/realtime-broker-status';
 
 async function bootstrap(): Promise<void> {
-    const app = await NestFactory.create<NestExpressApplication>(AppModule, {
-        bufferLogs: true,
-    });
+    const app = await NestFactory.create<NestExpressApplication>(AppModule);
     app.useLogger(app.get(Logger));
     app.enableShutdownHooks();
     const config = app.get(ConfigService<Env, true>);
