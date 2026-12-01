@@ -1,4 +1,4 @@
-import { app, BrowserWindow, dialog, ipcMain, net, safeStorage, shell } from 'electron'
+import { app, BrowserWindow, dialog, ipcMain, nativeImage, net, safeStorage, shell } from 'electron'
 import { join } from 'path'
 import type { AuthService } from './auth/application/auth-service'
 import { createAuthService } from './auth/auth-composition'
@@ -24,6 +24,11 @@ function isSafeExternalUrl(url: string): boolean {
   }
 }
 
+// electron-builder embeds the OS icon in the packaged app itself; in `npm run dev`
+// the app runs unpacked, so Electron falls back to its own default icon unless we
+// set it explicitly from the same source file used to build the real icon.
+const devIconPath = app.isPackaged ? undefined : join(app.getAppPath(), 'build/icon.png')
+
 function createWindow(): void {
   const win = new BrowserWindow({
     // tasks list + 480px details panel need room; below 1280 the title column collapses
@@ -32,6 +37,7 @@ function createWindow(): void {
     minWidth: 1280,
     minHeight: 720,
     show: false,
+    icon: devIconPath,
     webPreferences: {
       preload: join(__dirname, '../preload/index.js'),
       sandbox: true,
@@ -62,6 +68,8 @@ function createWindow(): void {
 }
 
 void app.whenReady().then(() => {
+  // On macOS BrowserWindow's `icon` option is ignored — the Dock icon must be set directly.
+  if (devIconPath && process.platform === 'darwin') app.dock?.setIcon(nativeImage.createFromPath(devIconPath))
   registerAppInfoIpc({ ipcMain, getVersion: () => app.getVersion() })
   let auth: AuthService
   try {
@@ -79,7 +87,7 @@ void app.whenReady().then(() => {
     app.on('before-quit', () => { notifications.dispose(); })
   } catch (error) {
     // A bad CC_BACKEND_URL must not leave a windowless process behind
-    dialog.showErrorBox('Control Center', error instanceof Error ? error.message : String(error))
+    dialog.showErrorBox('Центр Управления', error instanceof Error ? error.message : String(error))
     app.quit()
     return
   }
