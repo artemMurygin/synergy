@@ -467,6 +467,82 @@ describe.skipIf(adminUrl === undefined)('Slonik tasks repositories', () => {
                 expect((await list({ assigneeId: bob })).items.map((t) => t.id)).toEqual([a.id]);
             });
 
+            describe('assigneeIds', () => {
+                it('matches any of the assignees and skips tasks without them', async () => {
+                    const byBob = makeTask({ creatorId: alice, assigneeId: bob });
+                    const byCarol = makeTask({ creatorId: alice, assigneeId: carol });
+                    const unassigned = makeTask({ creatorId: alice, assigneeId: null });
+                    const onlyCreator = makeTask({ creatorId: bob, assigneeId: alice });
+                    const onlyWatcher = makeTask({
+                        creatorId: alice,
+                        assigneeId: alice,
+                        watcherIds: [bob],
+                    });
+                    for (const t of [byBob, byCarol, unassigned, onlyCreator, onlyWatcher]) {
+                        await tasks.save(t);
+                    }
+
+                    const result = await list({ assigneeIds: [bob, carol] });
+
+                    expect(result.items.map((t) => t.id).sort()).toEqual(
+                        [byBob.id, byCarol.id].sort(),
+                    );
+                    expect(result.total).toBe(2);
+                });
+
+                it('returns nothing for an empty set', async () => {
+                    await tasks.save(makeTask({ assigneeId: bob }));
+
+                    const result = await list({ assigneeIds: [] });
+
+                    expect(result).toEqual({ items: [], total: 0 });
+                });
+
+                it('combines with assigneeId by AND', async () => {
+                    const byBob = makeTask({ assigneeId: bob });
+                    const byCarol = makeTask({ assigneeId: carol });
+                    await tasks.save(byBob);
+                    await tasks.save(byCarol);
+
+                    const both = await list({ assigneeId: bob, assigneeIds: [bob, carol] });
+                    const disjoint = await list({ assigneeId: alice, assigneeIds: [bob, carol] });
+
+                    expect(both.items.map((t) => t.id)).toEqual([byBob.id]);
+                    expect(disjoint.total).toBe(0);
+                });
+
+                it('keeps the visibility scope', async () => {
+                    const visible = makeTask({
+                        creatorId: alice,
+                        assigneeId: carol,
+                        watcherIds: [bob],
+                    });
+                    const hidden = makeTask({ creatorId: alice, assigneeId: carol });
+                    await tasks.save(visible);
+                    await tasks.save(hidden);
+
+                    const result = await list(
+                        { assigneeIds: [carol] },
+                        {},
+                        undefined,
+                        OwnerScope.of([bob]),
+                    );
+
+                    expect(result.items.map((t) => t.id)).toEqual([visible.id]);
+                });
+
+                it('handles 454 ids', async () => {
+                    const target = makeTask({ assigneeId: carol });
+                    await tasks.save(target);
+                    await tasks.save(makeTask({ assigneeId: bob }));
+                    const ids = Array.from({ length: 453 }, () => randomUUID());
+
+                    const result = await list({ assigneeIds: [...ids, carol] });
+
+                    expect(result.items.map((t) => t.id)).toEqual([target.id]);
+                });
+            });
+
             it('filters by watcher via EXISTS and does not duplicate rows', async () => {
                 const a = makeTask({ watcherIds: [bob, carol] });
                 const b = makeTask({ watcherIds: [carol] });

@@ -1,7 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { FilterEcho } from './filter-echo';
 import { EmployeeKey } from './employee-key.value-object';
-import { OrgSnapshot } from './org-snapshot';
+import { OrgSnapshot, type OrgEmployee } from './org-snapshot';
+
+const emp = (
+    userId: string,
+    email: string | null,
+    departmentId: string | null,
+    isActive = true,
+): OrgEmployee => ({ userId, fullName: `ФИО ${userId}`, email, departmentId, isActive });
 
 const snapshot = (): OrgSnapshot =>
     OrgSnapshot.create({
@@ -9,11 +16,15 @@ const snapshot = (): OrgSnapshot =>
             { id: 'd1', name: 'ОП-1' },
             { id: 'd2', name: 'ОП-2' },
         ],
-        departmentByEmail: new Map([
-            ['ivanov@x.ru', 'd1'],
-            ['petrov@x.ru', 'd1'],
-            ['sidorov@x.ru', 'd2'],
-        ]),
+        employees: [
+            emp('u1', 'ivanov@x.ru', 'd1'),
+            emp('u2', 'petrov@x.ru', 'd1'),
+            emp('u3', 'sidorov@x.ru', 'd2'),
+            emp('u4', null, 'd1'),
+            emp('u5', '  ', 'd1', false),
+            emp('u6', null, 'd2', false),
+            emp('u7', 'nodep@x.ru', null),
+        ],
     });
 
 describe('OrgSnapshot', () => {
@@ -32,13 +43,44 @@ describe('OrgSnapshot', () => {
     it('нормализует ключи карты к нижнему регистру', () => {
         const org = OrgSnapshot.create({
             departments: [{ id: 'd1', name: 'ОП-1' }],
-            departmentByEmail: new Map([['Ivanov@X.ru', 'd1']]),
+            employees: [emp('u1', '  Ivanov@X.ru ', 'd1')],
         });
         expect(org.departmentOf('ivanov@x.ru')?.id).toBe('d1');
+        expect([...org.departmentByEmail.keys()]).toEqual(['ivanov@x.ru']);
+    });
+
+    it('departmentByEmail выводится из сотрудников с email и отделом', () => {
+        expect([...snapshot().departmentByEmail.entries()]).toEqual([
+            ['ivanov@x.ru', 'd1'],
+            ['petrov@x.ru', 'd1'],
+            ['sidorov@x.ru', 'd2'],
+        ]);
+    });
+
+    it('findEmployee ищет по userId', () => {
+        expect(snapshot().findEmployee('u4')).toMatchObject({ userId: 'u4', email: null });
+        expect(snapshot().findEmployee('nope')).toBeNull();
+    });
+
+    it('employeesOf отдаёт всех сотрудников отделов, включая без email и уволенных', () => {
+        expect(
+            snapshot()
+                .employeesOf(['d1'])
+                .map((e) => e.userId),
+        ).toEqual(['u1', 'u2', 'u4', 'u5']);
+        expect(snapshot().employeesOf(['d1', 'd2'])).toHaveLength(6);
+        expect(snapshot().employeesOf(['nope'])).toEqual([]);
+    });
+
+    it('activeWithoutEmailCount считает только активных без email', () => {
+        expect(snapshot().activeWithoutEmailCount(['d1'])).toBe(1);
+        expect(snapshot().activeWithoutEmailCount(['d2'])).toBe(0);
+        expect(snapshot().activeWithoutEmailCount(['d1', 'd2'])).toBe(1);
+        expect(snapshot().activeWithoutEmailCount([])).toBe(0);
     });
 
     it('isEmptyFor истинно при пустой оргструктуре', () => {
-        const empty = OrgSnapshot.create({ departments: [], departmentByEmail: new Map() });
+        const empty = OrgSnapshot.create({ departments: [], employees: [] });
         expect(empty.isEmptyFor([])).toBe(true);
         expect(empty.isEmptyFor([new EmployeeKey('ivanov@x.ru')])).toBe(true);
     });

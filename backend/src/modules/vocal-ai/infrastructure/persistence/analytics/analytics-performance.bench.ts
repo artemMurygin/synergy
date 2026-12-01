@@ -22,6 +22,7 @@ const METRICS_PER_CALL = 16;
 const TRANSCRIPT_LINES_PER_CALL = 10;
 const EMPLOYEES = 200;
 const DEPARTMENTS = 20;
+const KEY_SET_SIZE = 500;
 const RUNS = 20;
 const TARGET_P95_MS = 2000;
 const TIMEOUT_MS = 60_000;
@@ -198,13 +199,18 @@ async function main(): Promise<void> {
                 id: `d${String(i)}`,
                 name: `Отдел ${String(i)}`,
             })),
-            departmentByEmail: new Map(
-                Array.from({ length: EMPLOYEES }, (_, i) => [
-                    `emp${String(i)}@example.test`,
-                    `d${String(i % DEPARTMENTS)}`,
-                ]),
-            ),
+            employees: Array.from({ length: EMPLOYEES }, (_, i) => ({
+                userId: `u${String(i)}`,
+                fullName: `Сотрудник ${String(i)}`,
+                email: `emp${String(i)}@example.test`,
+                departmentId: `d${String(i % DEPARTMENTS)}`,
+                isActive: true,
+            })),
         });
+        const keySet = Array.from(
+            { length: KEY_SET_SIZE },
+            (_, i) => new EmployeeKey(`emp${String(i)}@example.test`),
+        );
         const scenarios: { name: string; run: () => Promise<unknown> }[] = [
             {
                 name: 'aggregate: сотрудник x метрика, месяц',
@@ -220,6 +226,26 @@ async function main(): Promise<void> {
                             metricId: '3',
                         }),
                         null,
+                    ),
+            },
+            {
+                name: `aggregate: ${String(KEY_SET_SIZE)} ключей сотрудников, квартал`,
+                run: () =>
+                    repository.aggregate(
+                        CallFilter.create({ employeeKeys: keySet, period: quarter }),
+                        AggregationSpec.create({
+                            groupBy: ['employee'],
+                            measures: ['calls', 'avg_score_pct'],
+                        }),
+                        null,
+                    ),
+            },
+            {
+                name: `search: ${String(KEY_SET_SIZE)} исключённых ключей, квартал`,
+                run: () =>
+                    repository.search(
+                        CallFilter.create({ excludedEmployeeKeys: keySet, period: quarter }),
+                        SearchSpec.create({}),
                     ),
             },
             {

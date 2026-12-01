@@ -100,6 +100,23 @@ describeWithAnalyticsDb('CallFilterSqlBuilder: условия по звонку'
         expect(await find(getDb(), { employeeKeys: [keys[1]] })).toEqual([2]);
     });
 
+    it('excludedEmployeeKeys: исключает ключи, звонки без managerId и без ФИО остаются', async () => {
+        await getDb().call({ callId: 6, projectId: 'p1', manager: null, managerExternalId: null });
+        const ivan = new EmployeeKey('ivan@example.test');
+        const petr = new EmployeeKey('name:петр петров');
+        expect(await find(getDb(), { excludedEmployeeKeys: [ivan] })).toEqual([2, 4, 5, 6]);
+        expect(await find(getDb(), { excludedEmployeeKeys: [ivan, petr] })).toEqual([4, 5, 6]);
+        expect(await find(getDb(), { excludedEmployeeKeys: [] })).toEqual([1, 2, 3, 4, 5, 6]);
+    });
+
+    it('employeeKeys вместе с excludedEmployeeKeys: включение И исключение', async () => {
+        const ivan = new EmployeeKey('ivan@example.test');
+        const petr = new EmployeeKey('name:петр петров');
+        expect(
+            await find(getDb(), { employeeKeys: [ivan, petr], excludedEmployeeKeys: [petr] }),
+        ).toEqual([1, 3]);
+    });
+
     it('период по created / completed / scored: [from, to)', async () => {
         const from = new Date('2026-03-15T00:00:00Z');
         const to = new Date('2026-04-05T09:00:00Z');

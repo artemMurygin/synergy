@@ -89,6 +89,11 @@ function buildWhere(filter: TaskFilter, scope: OwnerScope): FragmentSqlToken {
     if (filter.assigneeId !== undefined) {
         conditions.push(sql.fragment`t.assignee_id = ${filter.assigneeId}`);
     }
+    if (filter.assigneeIds !== undefined) {
+        conditions.push(
+            sql.fragment`t.assignee_id = ANY(${sql.array([...filter.assigneeIds], 'uuid')})`,
+        );
+    }
     if (filter.watcherId !== undefined) {
         conditions.push(sql.fragment`EXISTS (
             SELECT 1 FROM task_watcher w WHERE w.task_id = t.id AND w.user_id = ${filter.watcherId})`);

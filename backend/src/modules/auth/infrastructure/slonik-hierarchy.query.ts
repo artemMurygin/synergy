@@ -3,6 +3,7 @@ import { sql } from 'slonik';
 import { z } from 'zod';
 import { TransactionRunnerPort } from '../../../database/postgres/transaction-runner.port';
 import { HierarchyQuery } from '../domain/ports/hierarchy-query.port';
+import { headedSubtreeCte } from './department-subtree.sql';
 
 export const MAX_SUBORDINATES = 5000;
 
@@ -18,16 +19,7 @@ export class SlonikHierarchyQuery extends HierarchyQuery {
         // Subordinates = profiles of the subtree of every department headed by the user. The path
         // array stops the walk on a cycle in the data; the depth cap bounds the rest.
         const rows = await this.tx.executor().any(sql.unsafe`
-            WITH RECURSIVE tree (id, depth, path) AS (
-                SELECT d.id, 1, ARRAY[d.id]
-                FROM auth_departments d
-                WHERE d.head_user_id = ${userId}::uuid
-                UNION ALL
-                SELECT c.id, t.depth + 1, t.path || c.id
-                FROM auth_departments c
-                JOIN tree t ON c.parent_id = t.id
-                WHERE t.depth < ${maxDepth} AND NOT c.id = ANY (t.path)
-            )
+            WITH RECURSIVE ${headedSubtreeCte(userId, maxDepth)}
             SELECT DISTINCT p.user_id::text AS id
             FROM auth_user_profiles p
             JOIN tree t ON p.department_id = t.id

@@ -22,12 +22,18 @@ describeWithAnalyticsDb('VocalAI analytics: сквозной сценарий', 
     const ORG = new FakeOrgStructure(
         OrgSnapshot.create({
             departments: [{ id: 'd1', name: 'Отдел продаж' }],
-            departmentByEmail: new Map([['alpha@example.test', 'd1']]),
+            employees: [
+                {
+                    userId: 'alpha',
+                    fullName: 'alpha',
+                    email: 'alpha@example.test',
+                    departmentId: 'd1',
+                    isActive: true,
+                },
+            ],
         }),
     );
-    const EMPTY_ORG = new FakeOrgStructure(
-        OrgSnapshot.create({ departments: [], departmentByEmail: new Map() }),
-    );
+    const EMPTY_ORG = new FakeOrgStructure(OrgSnapshot.create({ departments: [], employees: [] }));
 
     const repo = (): SlonikCallAnalyticsRepository =>
         new SlonikCallAnalyticsRepository(getDb().pool, createVocalAiSettings());

@@ -32,13 +32,31 @@ const ORG = OrgSnapshot.create({
         { id: 'd1', name: 'Отдел продаж' },
         { id: 'd2', name: 'Поддержка' },
     ],
-    departmentByEmail: new Map([
-        ['Ivanov@example.test', 'd1'],
-        ['petrov@example.test', 'd1'],
-        ['sidorova@example.test', 'd2'],
-    ]),
+    employees: [
+        {
+            userId: 'ivanov',
+            fullName: 'Ivanov',
+            email: 'Ivanov@example.test',
+            departmentId: 'd1',
+            isActive: true,
+        },
+        {
+            userId: 'petrov',
+            fullName: 'petrov',
+            email: 'petrov@example.test',
+            departmentId: 'd1',
+            isActive: true,
+        },
+        {
+            userId: 'sidorova',
+            fullName: 'sidorova',
+            email: 'sidorova@example.test',
+            departmentId: 'd2',
+            isActive: true,
+        },
+    ],
 });
-const EMPTY_ORG = OrgSnapshot.create({ departments: [], departmentByEmail: new Map() });
+const EMPTY_ORG = OrgSnapshot.create({ departments: [], employees: [] });
 
 function setup(org = ORG): ResolveCallFilterUseCase {
     const query = new FakeCallAnalyticsQuery({ employees: EMPLOYEES, reference: REFERENCE });

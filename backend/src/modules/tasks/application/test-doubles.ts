@@ -171,6 +171,12 @@ function matches(task: Task, filter: TaskFilter, now: number): boolean {
     if (filter.status !== undefined && task.status !== filter.status) return false;
     if (filter.creatorId !== undefined && task.creatorId !== filter.creatorId) return false;
     if (filter.assigneeId !== undefined && task.assigneeId !== filter.assigneeId) return false;
+    if (
+        filter.assigneeIds !== undefined &&
+        (task.assigneeId === null || !filter.assigneeIds.includes(task.assigneeId))
+    ) {
+        return false;
+    }
     if (filter.watcherId !== undefined && !task.watcherIds.includes(filter.watcherId)) {
         return false;
     }

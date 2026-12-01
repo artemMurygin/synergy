@@ -1,5 +1,5 @@
 import { beforeEach, expect, it } from 'vitest';
-import { findEmployees, lookupReference } from './analytics-lookup.query';
+import { findEmployees, knownEmployeeKeys, lookupReference } from './analytics-lookup.query';
 import { describeWithAnalyticsDb } from './analytics-test-db';
 
 describeWithAnalyticsDb('analytics lookup', (getDb) => {
@@ -55,6 +55,23 @@ describeWithAnalyticsDb('analytics lookup', (getDb) => {
             manager: 'Смирнова Анна',
             managerExternalId: 'anna@example.test',
         });
+    });
+
+    it('knownEmployeeKeys возвращает только ключи, встречающиеся в звонках', async () => {
+        const pool = getDb().pool;
+        expect(
+            [
+                ...(await knownEmployeeKeys(pool, [
+                    'ivan@example.test',
+                    'anna@example.test',
+                    'ghost@example.test',
+                    'name:петров петр',
+                    'name:никто',
+                ])),
+            ].sort(),
+        ).toEqual(['anna@example.test', 'ivan@example.test', 'name:петров петр']);
+        expect(await knownEmployeeKeys(pool, ['ghost@example.test'])).toEqual([]);
+        expect(await knownEmployeeKeys(pool, [])).toEqual([]);
     });
 
     it('значение тега по части слова', async () => {

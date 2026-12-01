@@ -99,7 +99,7 @@ export async function findEmployees(
     }));
 }
 
-/** Есть ли звонки сотрудников с одним из ключей (email lower-case). */
+/** Есть ли звонки сотрудников с одним из ключей (email lower-case). Удаляет группа 6. */
 export async function anyEmployeeKnown(
     connection: CommonQueryMethods,
     keys: readonly string[],
@@ -113,6 +113,22 @@ export async function anyEmployeeKnown(
             ) AS found`,
     );
     return row?.found === true;
+}
+
+/** Какие из ключей (email lower-case) встречаются в звонках; порядок как во входном списке. */
+export async function knownEmployeeKeys(
+    connection: CommonQueryMethods,
+    keys: readonly string[],
+): Promise<string[]> {
+    if (keys.length === 0) return [];
+    const rows = await connection.any(
+        sql.type(z.object({ key: z.string() }))`
+            SELECT DISTINCT ${EMPLOYEE_KEY} AS key
+            FROM vocal_ai_calls c
+            WHERE ${EMPLOYEE_KEY} = ANY(${sql.array([...keys], 'text')})`,
+    );
+    const found = new Set(rows.map((r) => r.key));
+    return keys.filter((key) => found.has(key));
 }
 
 type ReferenceKind = Exclude<LookupKind, 'employee' | 'department'>;

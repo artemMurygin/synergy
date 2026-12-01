@@ -7,17 +7,22 @@ export interface TaskFilterInput {
     status?: string;
     creatorId?: string;
     assigneeId?: string;
+    assigneeIds?: readonly string[];
     watcherId?: string;
     overdue?: boolean;
     titleContains?: string;
 }
 
-/** Immutable set of list conditions, combined with AND. */
+/**
+ * Immutable set of list conditions, combined with AND.
+ * `assigneeIds`: undefined means no condition, an empty set matches nothing.
+ */
 export class TaskFilter {
     private constructor(
         readonly status: TaskStatus | undefined,
         readonly creatorId: string | undefined,
         readonly assigneeId: string | undefined,
+        readonly assigneeIds: readonly string[] | undefined,
         readonly watcherId: string | undefined,
         readonly overdue: boolean | undefined,
         readonly titleContains: string | undefined,
@@ -31,6 +36,7 @@ export class TaskFilter {
             input.status === undefined ? undefined : parseStatus(input.status),
             input.creatorId,
             input.assigneeId,
+            input.assigneeIds === undefined ? undefined : Object.freeze([...input.assigneeIds]),
             input.watcherId,
             input.overdue,
             titleContains === undefined || titleContains === '' ? undefined : titleContains,

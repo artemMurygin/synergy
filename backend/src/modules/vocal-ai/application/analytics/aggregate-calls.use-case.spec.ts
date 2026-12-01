@@ -21,9 +21,17 @@ const EMPLOYEES = [
 
 const ORG = OrgSnapshot.create({
     departments: [{ id: 'd1', name: 'Отдел продаж' }],
-    departmentByEmail: new Map([['ivanov@example.test', 'd1']]),
+    employees: [
+        {
+            userId: 'ivanov',
+            fullName: 'ivanov',
+            email: 'ivanov@example.test',
+            departmentId: 'd1',
+            isActive: true,
+        },
+    ],
 });
-const EMPTY_ORG = OrgSnapshot.create({ departments: [], departmentByEmail: new Map() });
+const EMPTY_ORG = OrgSnapshot.create({ departments: [], employees: [] });
 
 const ROW: AggregateRow = { dimensions: {}, labels: {}, calls: 3, measures: { calls: 3 } };
 const RESULT = { rows: [ROW], totals: ROW, totalRows: 1 };
@@ -75,7 +83,15 @@ describe('AggregateCallsUseCase', () => {
     it('возвращает org_structure_missing, если сотрудники звонков не сопоставлены с отделом', async () => {
         const stranger = OrgSnapshot.create({
             departments: [{ id: 'd1', name: 'Отдел продаж' }],
-            departmentByEmail: new Map([['nobody@other.test', 'd1']]),
+            employees: [
+                {
+                    userId: 'nobody',
+                    fullName: 'nobody',
+                    email: 'nobody@other.test',
+                    departmentId: 'd1',
+                    isActive: true,
+                },
+            ],
         });
         const { query, useCase } = setup(stranger);
         const res = await useCase.execute({}, spec(['department']));

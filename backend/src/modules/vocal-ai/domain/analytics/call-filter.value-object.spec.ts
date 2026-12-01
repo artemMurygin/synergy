@@ -115,7 +115,7 @@ describe('CallFilter', () => {
         });
     });
 
-    it('limits arrays to 50 values', () => {
+    it('limits other arrays to 50 values', () => {
         const many = (n: number): string[] => Array.from({ length: n }, (_, i) => `v${String(i)}`);
         expect(() => CallFilter.create({ projectIds: many(50) })).not.toThrow();
         bad({ projectIds: many(51) });
@@ -123,11 +123,25 @@ describe('CallFilter', () => {
         bad({ tags: { anyOf: many(51) } });
         bad({ fields: { field1: many(51) } });
         bad({ metrics: Array.from({ length: 51 }, (_, i) => ({ metricId: `m${String(i)}` })) });
-        bad({
-            employeeKeys: Array.from({ length: 51 }, (_, i) =>
-                EmployeeKey.fromCall(`e${String(i)}@x.test`, null),
-            ),
+    });
+
+    it('limits employeeKeys and excludedEmployeeKeys to 5000 values', () => {
+        const keys = (n: number): EmployeeKey[] =>
+            Array.from({ length: n }, (_, i) => EmployeeKey.fromCall(`e${String(i)}@x.test`, null));
+        expect(() => CallFilter.create({ employeeKeys: keys(51) })).not.toThrow();
+        expect(() => CallFilter.create({ employeeKeys: keys(5000) })).not.toThrow();
+        expect(() => CallFilter.create({ excludedEmployeeKeys: keys(5000) })).not.toThrow();
+        bad({ employeeKeys: keys(5001) });
+        bad({ excludedEmployeeKeys: keys(5001) });
+    });
+
+    it('excludedEmployeeKeys делают фильтр непустым', () => {
+        const f = CallFilter.create({
+            excludedEmployeeKeys: [EmployeeKey.fromCall('a@x.test', null)],
         });
+        expect(f.excludedEmployeeKeys.map((k) => k.value)).toEqual(['a@x.test']);
+        expect(f.isEmpty()).toBe(false);
+        expect(CallFilter.empty().excludedEmployeeKeys).toEqual([]);
     });
 
     it('rejects overlap between tags.allOf and tags.noneOf', () => {

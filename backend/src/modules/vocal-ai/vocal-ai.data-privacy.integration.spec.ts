@@ -30,7 +30,15 @@ describeWithAnalyticsDb('VocalAI: утечка данных расшифровк
     const org = new FakeOrgStructure(
         OrgSnapshot.create({
             departments: [{ id: 'd1', name: 'Отдел продаж' }],
-            departmentByEmail: new Map([['alpha@example.test', 'd1']]),
+            employees: [
+                {
+                    userId: 'alpha',
+                    fullName: 'alpha',
+                    email: 'alpha@example.test',
+                    departmentId: 'd1',
+                    isActive: true,
+                },
+            ],
         }),
     );
     const responses: string[] = [];

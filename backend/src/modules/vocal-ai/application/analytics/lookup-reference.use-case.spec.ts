@@ -17,11 +17,11 @@ const ORG = OrgSnapshot.create({
         { id: 'd1', name: 'Отдел продаж' },
         { id: 'd2', name: 'Поддержка' },
     ],
-    departmentByEmail: new Map([
-        ['a@example.test', 'd1'],
-        ['b@example.test', 'd1'],
-        ['c@example.test', 'd2'],
-    ]),
+    employees: [
+        { userId: 'a', fullName: 'a', email: 'a@example.test', departmentId: 'd1', isActive: true },
+        { userId: 'b', fullName: 'b', email: 'b@example.test', departmentId: 'd1', isActive: true },
+        { userId: 'c', fullName: 'c', email: 'c@example.test', departmentId: 'd2', isActive: true },
+    ],
 });
 
 describe('LookupReferenceUseCase', () => {
@@ -52,7 +52,7 @@ describe('LookupReferenceUseCase', () => {
 
     it('department при пустой оргструктуре возвращает пустой список', async () => {
         const query = new FakeCallAnalyticsQuery();
-        const empty = OrgSnapshot.create({ departments: [], departmentByEmail: new Map() });
+        const empty = OrgSnapshot.create({ departments: [], employees: [] });
         const useCase = new LookupReferenceUseCase(query, new FakeOrgStructure(empty));
         expect(await useCase.execute('department', 'x')).toEqual([]);
     });
@@ -79,7 +79,7 @@ describe('LookupReferenceUseCase', () => {
                 id: `d${String(i)}`,
                 name: `Отдел ${String(i)}`,
             })),
-            departmentByEmail: new Map(),
+            employees: [],
         });
         const uc2 = new LookupReferenceUseCase(query, new FakeOrgStructure(depts));
         expect((await uc2.execute('department', 'отдел')).length).toBe(20);
