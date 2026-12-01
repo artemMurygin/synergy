@@ -12,11 +12,9 @@ import { createPool, type Query, type QueryContext } from 'slonik';
 import { migrate } from '../../../../../database/postgres/migrator';
 import { AggregationSpec } from '../../../domain/analytics/aggregation-spec.value-object';
 import { CallFilter } from '../../../domain/analytics/call-filter.value-object';
-import { CallSectionsSpec } from '../../../domain/analytics/call-sections-spec.value-object';
 import { EmployeeKey } from '../../../domain/analytics/employee-key.value-object';
 import { OrgSnapshot } from '../../../domain/analytics/org-snapshot';
 import { SearchSpec } from '../../../domain/analytics/search-spec.value-object';
-import { CallId } from '../../../domain/value-objects/call-id.value-object';
 import { SlonikCallAnalyticsRepository } from './slonik-call-analytics.repository';
 
 const CALLS = Number(process.env.BENCH_CALLS ?? '200000');
@@ -207,11 +205,6 @@ async function main(): Promise<void> {
                 ]),
             ),
         });
-        const aroundQuerySpec = CallSectionsSpec.create({
-            sections: ['transcript'],
-            transcript: { mode: 'around_query', query: 'рассрочка', window: 2 },
-        });
-
         const scenarios: { name: string; run: () => Promise<unknown> }[] = [
             {
                 name: 'aggregate: сотрудник x метрика, месяц',
@@ -270,10 +263,6 @@ async function main(): Promise<void> {
                         CallFilter.create({ text: { query: 'рассрочка', in: ['transcript'] } }),
                         SearchSpec.create({}),
                     ),
-            },
-            {
-                name: 'get_call: around_query',
-                run: () => repository.getSections(new CallId(100), aroundQuerySpec),
             },
         ];
 

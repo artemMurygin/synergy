@@ -133,15 +133,12 @@ describeWithAnalyticsDb('VocalAI analytics: сквозной сценарий', 
         const sections = await new GetCallSectionsUseCase(query).execute(
             new CallId(Number(found.calls[0].id)),
             CallSectionsSpec.create({
-                sections: ['main', 'metrics', 'transcript'],
-                transcript: { mode: 'around_metric', metricId: '10', window: 1 },
+                sections: ['main', 'metrics'],
             }),
         );
-        const transcript = sections.transcript;
-        expect(transcript).not.toBe('not_loaded');
-        if (transcript === undefined || transcript === 'not_loaded') return;
-        expect(transcript.lines.map((l) => l.index)).toEqual([4, 5, 6]);
-        expect(transcript.totalLines).toBe(12);
+        expect(sections).not.toHaveProperty('transcript');
+        expect(sections.projectId).toBe('p1');
+        expect(sections.spaceId).toBeNull();
     });
 
     it('ambiguous для тёзок: запрос не выполняется', async () => {

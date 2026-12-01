@@ -3,11 +3,7 @@ import { ArgumentInvalidError } from '../../../../shared/errors';
 import { AggregationSpec } from '../../domain/analytics/aggregation-spec.value-object';
 import type { ResolveCallFilterInput } from '../../application/analytics/resolve-call-filter.use-case';
 import { CallSectionsSpec } from '../../domain/analytics/call-sections-spec.value-object';
-import {
-    CALL_SECTIONS,
-    TRANSCRIPT_MAX_WINDOW,
-    TRANSCRIPT_MODES,
-} from '../../domain/analytics/call-sections-spec.value-object';
+import { CALL_SECTIONS } from '../../domain/analytics/call-sections-spec.value-object';
 import { CALL_FILTER_MAX_ARRAY } from '../../domain/analytics/call-filter.value-object';
 import { DIMENSIONS, MEASURES } from '../../domain/analytics/dimensions';
 import {
@@ -172,14 +168,6 @@ export const SearchCallsInput = z.strictObject({
 export const GetCallInput = z.strictObject({
     callId: z.number().int().positive(),
     sections: z.array(z.enum(CALL_SECTIONS)).max(CALL_SECTIONS.length).optional(),
-    transcript: z
-        .strictObject({
-            mode: z.enum(TRANSCRIPT_MODES).optional(),
-            metricId: numericId.optional(),
-            query: z.string().min(1).max(QUERY_MAX).optional(),
-            window: z.number().int().min(0).max(TRANSCRIPT_MAX_WINDOW).optional(),
-        })
-        .optional(),
 });
 
 /** Фильтр агента -> вход `ResolveCallFilterUseCase` (даты в `Date`, лишних ключей нет). */
@@ -233,8 +221,6 @@ export function toSectionsSpec(input: z.infer<typeof GetCallInput>): CallSection
     return CallSectionsSpec.create(
         stripUndefined({
             sections: input.sections,
-            transcript:
-                input.transcript === undefined ? undefined : stripUndefined(input.transcript),
         }),
     );
 }

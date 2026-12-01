@@ -55,6 +55,46 @@ describe('CallFilter', () => {
         bad({ text: { query: '  ', in: ['summaries'] } });
     });
 
+    describe('запрет поиска по номеру телефона', () => {
+        const create = (
+            query: string,
+            extra: Partial<Parameters<typeof CallFilter.create>[0]> = {},
+        ): CallFilter => CallFilter.create({ text: { query, in: ['summaries'] }, ...extra });
+
+        it.each(['+7 (900) 000-00-00', '8.900.000.00.00', '"900" "0000000"', '9000000'])(
+            'отклоняет %s без значения в тексте ошибки',
+            (query) => {
+                let error: unknown;
+                try {
+                    create(query);
+                } catch (e) {
+                    error = e;
+                }
+                expect(error).toBeInstanceOf(ArgumentInvalidError);
+                const message = (error as Error).message;
+                expect(message).toContain('поиск по номеру телефона не поддерживается');
+                expect(message).not.toContain('900');
+                expect(message).not.toContain(query);
+            },
+        );
+
+        it.each(['рассрочка', '150 000', '2026-11-01', '01.11.2026', 'с 01.11.2026 по 30.11.2026'])(
+            'пропускает %s',
+            (query) => {
+                expect(() => create(query)).not.toThrow();
+            },
+        );
+
+        it('дата вместе с номером отклоняется', () => {
+            expect(() => create('01.11.2026 9000000')).toThrow(ArgumentInvalidError);
+            expect(() => create('2026-11-01 +7 900 000 00 00')).toThrow(ArgumentInvalidError);
+        });
+
+        it('значения fields не проверяются', () => {
+            expect(() => create('цена', { fields: { field1: ['9000000'] } })).not.toThrow();
+        });
+    });
+
     it('limits arrays to 50 values', () => {
         const many = (n: number): string[] => Array.from({ length: n }, (_, i) => `v${String(i)}`);
         expect(() => CallFilter.create({ projectIds: many(50) })).not.toThrow();

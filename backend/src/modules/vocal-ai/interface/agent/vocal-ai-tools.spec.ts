@@ -258,21 +258,23 @@ describe('vocal_ai_search_calls', () => {
 });
 
 describe('vocal_ai_get_call', () => {
-    it('returns requested sections and not_loaded transcript', async () => {
+    it('returns requested sections', async () => {
         const f = createFixture();
         f.getCallSections.execute.mockResolvedValue({
             callId: '5',
+            projectId: 'p1',
+            spaceId: null,
             sections: { main: { projectId: 'p1' } },
-            transcript: 'not_loaded',
         });
         const result = await call(f.tools.vocalAiGetCall, {
             callId: 5,
-            sections: ['main', 'transcript'],
+            sections: ['main', 'metrics'],
         });
         const [callId, spec] = f.getCallSections.execute.mock.calls[0];
         expect(callId).toEqual(new CallId(5));
-        expect(spec.sections).toEqual(['main', 'transcript']);
-        expect(result).toMatchObject({ found: true, transcript: 'not_loaded' });
+        expect(spec.sections).toEqual(['main', 'metrics']);
+        expect(result).toMatchObject({ found: true });
+        expect(result).not.toHaveProperty('transcript');
         expectNoGatewayCalls(f.gateway);
     });
 
@@ -284,14 +286,21 @@ describe('vocal_ai_get_call', () => {
         expect(String(result.error)).toContain('не найден');
     });
 
-    it('rejects around_metric without metricId as readable error', async () => {
+    it('sections: ["transcript"] — ошибка входа с перечнем разделов, use case не вызывается', async () => {
+        const f = createFixture();
+        const result = await call(f.tools.vocalAiGetCall, { callId: 1, sections: ['transcript'] });
+        expect(String(result.error)).toContain('summaries');
+        expect(String(result.error)).toContain('metrics');
+        expect(f.getCallSections.execute).not.toHaveBeenCalled();
+    });
+
+    it('параметр transcript — ошибка входа, use case не вызывается', async () => {
         const f = createFixture();
         const result = await call(f.tools.vocalAiGetCall, {
             callId: 1,
-            sections: ['transcript'],
-            transcript: { mode: 'around_metric' },
+            transcript: { mode: 'full' },
         });
-        expect(String(result.error)).toContain('metricId');
+        expect(String(result.error)).toContain('transcript');
         expect(f.getCallSections.execute).not.toHaveBeenCalled();
     });
 });

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { ArgumentInvalidError } from '../../../../shared/errors';
 import type { EmployeeCandidate } from '../../domain/analytics/analytics-results';
 import { OrgSnapshot } from '../../domain/analytics/org-snapshot';
 import { FakeCallAnalyticsQuery, FakeOrgStructure } from './analytics-test-doubles';
@@ -161,5 +162,19 @@ describe('ResolveCallFilterUseCase: справочники и эхо', () => {
         const res = await setup().execute({});
         expect(res.kind).toBe('ok');
         if (res.kind === 'ok') expect(res.filter.isEmpty()).toBe(true);
+    });
+});
+
+describe('ResolveCallFilterUseCase: поиск по номеру телефона', () => {
+    it('отказ ArgumentInvalidError без обращения к порту звонков', async () => {
+        const query = new FakeCallAnalyticsQuery({ employees: EMPLOYEES, reference: REFERENCE });
+        const useCase = new ResolveCallFilterUseCase(query, new FakeOrgStructure(ORG));
+        await expect(
+            useCase.execute({ text: { query: '+7 (900) 000-00-00', in: ['summaries'] } }),
+        ).rejects.toThrow(ArgumentInvalidError);
+        expect(query.findEmployeesCalls).toEqual([]);
+        expect(query.aggregate).not.toHaveBeenCalled();
+        expect(query.search).not.toHaveBeenCalled();
+        expect(query.getSections).not.toHaveBeenCalled();
     });
 });

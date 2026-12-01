@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ArgumentInvalidError } from '../../../../shared/errors';
-import { CallSectionsSpec } from './call-sections-spec.value-object';
+import { CALL_SECTIONS, CallSectionsSpec } from './call-sections-spec.value-object';
 import { SearchSpec } from './search-spec.value-object';
 
 describe('SearchSpec', () => {
@@ -41,53 +41,15 @@ describe('SearchSpec', () => {
 });
 
 describe('CallSectionsSpec', () => {
-    it('defaults: window 2, mode full when sections has transcript', () => {
-        const s = CallSectionsSpec.create({ sections: ['transcript'] });
-        expect(s.transcript).toEqual({ mode: 'full', window: 2 });
-        expect(s.sections).toEqual(['transcript']);
+    it('раздел transcript не существует: отклоняется с перечнем допустимых', () => {
+        expect(() => CallSectionsSpec.create({ sections: ['transcript' as never] })).toThrow(
+            /main, metrics, groups, tags, summaries/,
+        );
+        expect(CALL_SECTIONS).toEqual(['main', 'metrics', 'groups', 'tags', 'summaries']);
     });
 
-    it('around_metric requires metricId', () => {
-        const bad = (): CallSectionsSpec =>
-            CallSectionsSpec.create({
-                sections: ['transcript'],
-                transcript: { mode: 'around_metric' },
-            });
-        expect(bad).toThrow(ArgumentInvalidError);
-        const s = CallSectionsSpec.create({
-            sections: ['transcript'],
-            transcript: { mode: 'around_metric', metricId: 'm1', window: 3 },
-        });
-        expect(s.transcript.metricId).toBe('m1');
-        expect(s.transcript.window).toBe(3);
-    });
-
-    it('around_query requires non-empty query', () => {
-        expect(() =>
-            CallSectionsSpec.create({
-                sections: ['transcript'],
-                transcript: { mode: 'around_query', query: '  ' },
-            }),
-        ).toThrow(ArgumentInvalidError);
-        expect(
-            CallSectionsSpec.create({
-                sections: ['transcript'],
-                transcript: { mode: 'around_query', query: 'цена' },
-            }).transcript.query,
-        ).toBe('цена');
-    });
-
-    it('window 0..10 integer', () => {
-        const mk = (window: number) => () =>
-            CallSectionsSpec.create({
-                sections: ['transcript'],
-                transcript: { mode: 'full', window },
-            });
-        expect(mk(0)).not.toThrow();
-        expect(mk(10)).not.toThrow();
-        expect(mk(11)).toThrow(ArgumentInvalidError);
-        expect(mk(-1)).toThrow(ArgumentInvalidError);
-        expect(mk(1.5)).toThrow(ArgumentInvalidError);
+    it('спека не содержит объекта transcript', () => {
+        expect(CallSectionsSpec.create({ sections: ['main'] })).not.toHaveProperty('transcript');
     });
 
     it('rejects unknown sections, dedups, defaults to main fields', () => {

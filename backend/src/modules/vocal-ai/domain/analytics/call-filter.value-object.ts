@@ -80,6 +80,17 @@ function checkRange(name: string, range: NumberRange | undefined): void {
     }
 }
 
+const PHONE_MIN_DIGITS = 7;
+const DATE_PATTERN = /\b\d{4}-\d{2}-\d{2}\b|\b\d{2}\.\d{2}\.\d{4}\b/g;
+const PHONE_PATTERN = new RegExp(
+    `\\d(?:[\\s\\-.()"'«»“”„‘’]*\\d){${String(PHONE_MIN_DIGITS - 1)},}`,
+);
+
+/** Похоже ли значение на номер телефона: 7+ цифр подряд (даты не считаются). */
+function looksLikePhone(query: string): boolean {
+    return PHONE_PATTERN.test(query.replace(DATE_PATTERN, ' # '));
+}
+
 /** Разрешённый фильтр звонков (id, не имена). Условия — И, перечисления внутри — ИЛИ. */
 export class CallFilter {
     readonly projectIds: readonly string[];
@@ -190,6 +201,9 @@ export class CallFilter {
             }
             if (props.text.in.length === 0) {
                 throw new ArgumentInvalidError('text.in не должен быть пустым');
+            }
+            if (looksLikePhone(props.text.query)) {
+                throw new ArgumentInvalidError('поиск по номеру телефона не поддерживается');
             }
             checkArray('text.summaryTypeIds', props.text.summaryTypeIds);
         }

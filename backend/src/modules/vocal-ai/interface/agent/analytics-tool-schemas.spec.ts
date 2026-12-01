@@ -116,12 +116,13 @@ describe('входы тулов', () => {
         expect(SearchCallsInput.safeParse({ include: ['all'] }).success).toBe(false);
     });
 
-    it('get_call: callId обязателен, window 0..10', () => {
+    it('get_call: callId обязателен, transcript и раздел transcript недопустимы', () => {
         expect(GetCallInput.safeParse({ callId: 5 }).success).toBe(true);
         expect(GetCallInput.safeParse({}).success).toBe(false);
-        expect(GetCallInput.safeParse({ callId: 5, transcript: { window: 11 } }).success).toBe(
+        expect(GetCallInput.safeParse({ callId: 5, transcript: { window: 1 } }).success).toBe(
             false,
         );
+        expect(GetCallInput.safeParse({ callId: 5, sections: ['transcript'] }).success).toBe(false);
     });
 });
 
@@ -146,15 +147,6 @@ describe('спецификации и ошибки домена', () => {
         expect(toAggregationSpec(AggregateInput.parse({ groupBy: ['employee'] })).limit).toBe(50);
         expect(toSearchSpec(SearchCallsInput.parse({})).limit).toBe(20);
         expect(toSectionsSpec(GetCallInput.parse({ callId: 1 })).sections).toEqual(['main']);
-    });
-
-    it('around_metric без metricId — ошибка домена', () => {
-        const input = GetCallInput.parse({
-            callId: 1,
-            sections: ['transcript'],
-            transcript: { mode: 'around_metric' },
-        });
-        expect(() => toSectionsSpec(input)).toThrow(ArgumentInvalidError);
     });
 });
 

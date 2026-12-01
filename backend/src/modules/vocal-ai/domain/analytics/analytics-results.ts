@@ -39,18 +39,12 @@ export interface CallSearchItem {
     snippets?: CallSnippet[];
 }
 
-export type TranscriptSection =
-    | 'not_loaded'
-    | {
-          lines: { index: number; speaker: string | null; text: string }[];
-          truncated: boolean;
-          totalLines: number;
-      };
-
 export interface CallSections {
     callId: string;
+    projectId: string;
+    /** Пространство проекта (приоритет) или звонка; null, если не известно. */
+    spaceId: string | null;
     sections: Partial<Record<CallSection, unknown>>;
-    transcript?: TranscriptSection;
 }
 
 export type LookupKind =
