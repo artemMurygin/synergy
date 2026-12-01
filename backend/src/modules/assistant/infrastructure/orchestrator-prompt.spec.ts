@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { AgentCapability, AgentCapabilityMode } from '../../../shared/agent-capability';
-import { buildOrchestratorPrompt } from './orchestrator-prompt';
+import { buildOrchestratorPrompt, PROGRAM_LIST_COLUMNS } from './orchestrator-prompt';
 import { SPEC_WIDGETS_PROMPT } from './spec-widgets-prompt';
 
 function capability(name: string, mode: AgentCapabilityMode): AgentCapability {
@@ -173,6 +173,19 @@ describe('buildOrchestratorPrompt', () => {
                 const rules = on();
                 expect(rules).toContain('- course_info -> «Вид и часы»');
                 expect(rules).toContain('- price -> «Стоимость»');
+            });
+
+            it('column dictionary has formats_short as «Форма» and formats as «Форма полностью»', () => {
+                expect(PROGRAM_LIST_COLUMNS).toContain('- formats_short -> «Форма»');
+                expect(PROGRAM_LIST_COLUMNS).toContain('- formats -> «Форма полностью»');
+                expect(PROGRAM_LIST_COLUMNS.indexOf('formats_short')).toBeLessThan(
+                    PROGRAM_LIST_COLUMNS.indexOf('- formats ->'),
+                );
+            });
+
+            it('puts the group «Подходящие курсы» last and copies the card id', () => {
+                expect(on()).toMatch(/«Подходящие курсы»[^\n]*последни/);
+                expect(on()).toMatch(/id карточки|идентификатор[^\n]*в `id`/);
             });
 
             it('values are plain strings: lists already joined by comma', () => {

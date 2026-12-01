@@ -480,3 +480,58 @@ describe('ChatThread', () => {
     })
   })
 })
+
+describe('ChatThread: prices and documents of catalog cards', () => {
+  const card = [
+    'Вот программа.',
+    '```spec',
+    JSON.stringify({ op: 'add', path: '/root', value: 'card' }),
+    JSON.stringify({
+      op: 'add',
+      path: '/elements/card',
+      value: {
+        type: 'ProgramCard',
+        props: { id: 'ПРГ-0160', title: 'Предпринимательство', subtitle: 'ПРГ-0160, бакалавриат', fields: [] },
+        children: []
+      }
+    }),
+    '```'
+  ].join('\n')
+
+  it('gives the card the offers port: the buttons are there and load the offers of the record', async () => {
+    vi.mocked(getThreadHistory).mockResolvedValue({
+      running: false,
+      messages: [
+        { id: 'u1', role: 'user', content: 'Покажи', attachments: [], source: 'run' },
+        { id: 'a1', role: 'assistant', content: card, attachments: [], source: 'run' }
+      ]
+    })
+    const fetchMock = vi.fn(() =>
+      Promise.resolve(
+        new Response(
+          JSON.stringify({
+            sourceId: 'ПРГ-0160',
+            kind: 'program',
+            title: 'Предпринимательство',
+            priceRange: { min: 180000, max: 460000, period: 'first_year' },
+            offers: [],
+            documents: []
+          }),
+          { status: 200, headers: { 'content-type': 'application/json' } }
+        )
+      )
+    )
+    vi.stubGlobal('fetch', fetchMock)
+    try {
+      mount()
+      expect(await screen.findByRole('button', { name: /Все цены/ })).toBeTruthy()
+      await waitFor(() => {
+        expect(fetchMock).toHaveBeenCalled()
+      })
+      const calls = fetchMock.mock.calls as unknown as [string][]
+      expect(calls[0]?.[0]).toBe(`cc-api://backend/catalog/records/${encodeURIComponent('ПРГ-0160')}/offers`)
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+})

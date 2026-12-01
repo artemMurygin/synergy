@@ -1,6 +1,7 @@
 import { AssistantRuntimeProvider, type ThreadMessageLike, useAui, useAuiState, useExternalStoreRuntime } from '@assistant-ui/react'
 import {
   Button,
+  CatalogOffersProvider,
   ChatHeader,
   Composer,
   Dialog,
@@ -25,6 +26,7 @@ import { ChatRuntimeProvider, useChatRestart } from './ChatRuntimeProvider'
 import { DownloadErrorNotice, FileDownloadsProvider, useFileDownloads } from './file-downloads'
 import { goneFileId, isFileGone, isUnreachable } from './run-errors'
 import { useCancelRun } from './use-cancel-run'
+import { useCatalogOffersPort } from './use-catalog-offers-port'
 import { useFileUploadPort } from './use-file-upload-port'
 import { useThreadHistory } from './use-thread-history'
 import { useVoiceTranscriptionPort } from './use-voice-transcription-port'
@@ -263,6 +265,7 @@ function OpenChat({ threadId, onShowList }: { threadId: string; onShowList?: () 
   const { refetch } = history
   const [searching, setSearching] = useState(false)
   const reachability = useServerReachability(probeServer)
+  const catalogOffers = useCatalogOffersPort()
 
   // The runtime holds the live chat: a cached history must not be shown stale on the next open
   useEffect(
@@ -322,18 +325,20 @@ function OpenChat({ threadId, onShowList }: { threadId: string; onShowList?: () 
         initialMessages={history.messages}
         onRestarted={() => void refetch()}
       >
-        <FileDownloadsProvider>
-          <ThreadBody
-            threadId={threadId}
-            serverRunning={history.running}
-            onStopped={refetch}
-            reachability={reachability}
-            searching={searching}
-            onCloseSearch={() => {
-              setSearching(false)
-            }}
-          />
-        </FileDownloadsProvider>
+        <CatalogOffersProvider port={catalogOffers}>
+          <FileDownloadsProvider>
+            <ThreadBody
+              threadId={threadId}
+              serverRunning={history.running}
+              onStopped={refetch}
+              reachability={reachability}
+              searching={searching}
+              onCloseSearch={() => {
+                setSearching(false)
+              }}
+            />
+          </FileDownloadsProvider>
+        </CatalogOffersProvider>
       </ChatRuntimeProvider>
     )
   }
