@@ -3,10 +3,11 @@ import { PRICE_POLICY_RAG_CONFIG } from '../../price-policy-rag.config';
 import type { EmbeddingClientPort } from '../../domain/ports/embedding-client.port';
 import type { RerankerPort } from '../../domain/ports/reranker.port';
 import type { CatalogSearchQueryPort } from '../../domain/ports/catalog-search-query.port';
-import { buildWhyLine } from '../../domain/search/why-line';
-import { buildProgramCardDetails } from '../../domain/search/program-card-details';
-import { formatPrice } from '../../domain/search/card-price';
-import type { CatalogCard, CardData } from '../../domain/search/catalog-card';
+import type { CardData, CatalogCard } from '../../domain/search/catalog-card';
+import { isHigherEducationRequest } from '../../domain/search/higher-education';
+import { buildCards } from '../build-cards';
+import type { RelatedCoursesFinder } from '../related-courses-finder';
+import { withTimeout } from '../with-timeout';
 import {
     CatalogFilter,
     CatalogFilterError,
@@ -49,31 +50,21 @@ export interface SearchCatalogOptions {
 type Clock = () => number;
 const now: Clock = () => performance.now();
 
-/** Запускает шаг с тайм-аутом; abort-сигнал передаётся шагу. */
-async function withTimeout<T>(
-    timeoutMs: number,
-    run: (signal: AbortSignal) => Promise<T>,
-): Promise<T> {
-    const controller = new AbortController();
-    const timer = setTimeout(() => {
-        controller.abort();
-    }, timeoutMs);
-    try {
-        return await Promise.race([
-            run(controller.signal),
-            new Promise<never>((_resolve, reject) => {
-                controller.signal.addEventListener(
-                    'abort',
-                    () => {
-                        reject(new Error(`тайм-аут ${String(timeoutMs)} мс`));
-                    },
-                    { once: true },
-                );
-            }),
-        ]);
-    } finally {
-        clearTimeout(timer);
+const TOPIC_DIRECTIONS = 3;
+
+/** Тема без query: до трёх самых частых направлений найденных программ (при равенстве - по порядку выдачи). */
+function topDirections(programs: readonly CardData[]): string {
+    const counts = new Map<string, number>();
+    for (const program of programs) {
+        const direction = program.details?.direction?.trim();
+        if (direction !== undefined && direction !== '')
+            counts.set(direction, (counts.get(direction) ?? 0) + 1);
     }
+    return [...counts.entries()]
+        .sort((a, b) => b[1] - a[1])
+        .slice(0, TOPIC_DIRECTIONS)
+        .map(([direction]) => direction)
+        .join(', ');
 }
 
 /** Поиск по каталогу (D5): эмбеддинг и фасеты параллельно, RRF в SQL, реранкинг, карточки. */
@@ -86,6 +77,8 @@ export class SearchCatalogUseCase {
         private readonly reranker: RerankerPort | null,
         private readonly logger: PinoLogger,
         private readonly options: SearchCatalogOptions,
+        /** null - подбор подходящих курсов выключен. */
+        private readonly related: RelatedCoursesFinder | null = null,
     ) {
         this.logger.setContext(SearchCatalogUseCase.name);
     }
@@ -110,6 +103,9 @@ export class SearchCatalogUseCase {
         };
 
         let refs: CandidateRef[];
+        let queryVector: readonly number[] | null = null;
+        /** Подбор курсов, запущенный параллельно с основным поиском (уровень ВО задан фильтром). */
+        let earlyRelated: Promise<readonly CatalogCard[]> | null = null;
         let facetsResult: { total: number; facets: Facets };
 
         if (query === undefined) {
@@ -127,6 +123,11 @@ export class SearchCatalogUseCase {
             });
             const [vector, facets] = await Promise.all([embeddingPromise, timedFacets()]);
             facetsResult = facets;
+            queryVector = vector;
+            if (filter.entity.level !== undefined && isHigherEducationRequest(filter, [])) {
+                // Фильтр уровня относится только к программам: курсов в основной выдаче нет.
+                earlyRelated = this.findRelated(query, vector, []);
+            }
 
             const t = now();
             const candidates = await this.search.findCandidates(
@@ -152,7 +153,9 @@ export class SearchCatalogUseCase {
         const t = now();
         const cardData = await this.search.loadCards(refs, filter);
         sqlMs += now() - t;
-        const results = this.buildCards(refs, cardData, query);
+        const results = buildCards(refs, cardData, query);
+        const relatedCourses = await (earlyRelated ??
+            this.findRelatedAfter(filter, cardData, refs, query, queryVector));
 
         let relaxHints: RelaxHints | undefined;
         if (shouldIncludeRelaxHints(facetsResult.total) && filter.hasFilters) {
@@ -163,11 +166,49 @@ export class SearchCatalogUseCase {
             results,
             total: facetsResult.total,
             facets: facetsResult.facets,
+            ...(relatedCourses.length > 0 ? { relatedCourses } : {}),
             ...(relaxHints ? { relaxHints } : {}),
             ...(filter.skippedKind ? { skippedKind: filter.skippedKind } : {}),
             degraded,
             timings: { embeddingMs, facetsMs, sqlMs, rerankMs, totalMs: now() - started },
         };
+    }
+
+    /** Подбор после основной выдачи: уровни и направления берутся из найденных программ. */
+    private async findRelatedAfter(
+        filter: CatalogFilter,
+        cardData: readonly CardData[],
+        refs: readonly CandidateRef[],
+        query: string | undefined,
+        queryVector: readonly number[] | null,
+    ): Promise<readonly CatalogCard[]> {
+        if (this.related === null) return [];
+        const programs = refs.flatMap((ref) => {
+            const item = cardData.find((data) => data.id === ref.id);
+            return item?.kind === 'program' && item.sourceId !== null ? [item] : [];
+        });
+        const levels = programs.flatMap((item) =>
+            item.levelCode === undefined || item.levelCode === null ? [] : [item.levelCode],
+        );
+        if (!isHigherEducationRequest(filter, levels)) return [];
+        const topic = query ?? topDirections(programs);
+        return this.findRelated(
+            topic,
+            query === undefined ? null : queryVector,
+            refs.map((ref) => ref.id),
+        );
+    }
+
+    private findRelated(
+        topic: string,
+        queryVector: readonly number[] | null,
+        excludeIds: readonly string[],
+    ): Promise<readonly CatalogCard[]> {
+        if (this.related === null) return Promise.resolve([]);
+        return this.related.find({ topic, queryVector, excludeIds }).catch((err: unknown) => {
+            this.logger.warn({ step: 'related-courses', err }, 'Подходящие курсы недоступны');
+            return [];
+        });
     }
 
     /** Неизвестное название организации - ошибка со списком допустимых, а не пустая выдача. */
@@ -250,36 +291,5 @@ export class SearchCatalogUseCase {
         } finally {
             setMs(now() - t);
         }
-    }
-
-    private buildCards(
-        refs: readonly CandidateRef[],
-        data: readonly CardData[],
-        query: string | undefined,
-    ): CatalogCard[] {
-        const byId = new Map(data.map((item) => [item.id, item]));
-        const cards: CatalogCard[] = [];
-        for (const ref of refs) {
-            const item = byId.get(ref.id);
-            if (item === undefined || item.sourceId === null) continue;
-            const details =
-                item.kind === 'program' && item.details !== undefined
-                    ? buildProgramCardDetails(item.details, {
-                          notesMaxChars: PRICE_POLICY_RAG_CONFIG.base.cardNotesMaxChars,
-                      })
-                    : undefined;
-            cards.push({
-                kind: item.kind,
-                sourceId: item.sourceId,
-                title: item.title,
-                subtitle: item.subtitle,
-                organisation: item.organisation,
-                formats: item.formats,
-                price: formatPrice(item.priceMin, item.priceMax, item.kind),
-                why: buildWhyLine(item.summary, query),
-                ...(details ? { details } : {}),
-            });
-        }
-        return cards;
     }
 }

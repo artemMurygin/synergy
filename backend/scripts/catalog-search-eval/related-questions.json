@@ -1,0 +1,110 @@
+[
+  {
+    "id": "r01",
+    "question": "Менеджмент, бакалавриат",
+    "query": "менеджмент",
+    "level": [
+      "БАК"
+    ],
+    "expectRelated": true
+  },
+  {
+    "id": "r02",
+    "question": "Психология, бакалавриат в Синергии",
+    "query": "психология",
+    "level": [
+      "БАК"
+    ],
+    "expectRelated": true
+  },
+  {
+    "id": "r03",
+    "question": "Юриспруденция, магистратура",
+    "query": "юриспруденция",
+    "level": [
+      "МАГ"
+    ],
+    "expectRelated": true
+  },
+  {
+    "id": "r04",
+    "question": "Маркетинг и реклама, бакалавриат",
+    "query": "маркетинг",
+    "level": [
+      "БАК"
+    ],
+    "expectRelated": true
+  },
+  {
+    "id": "r05",
+    "question": "Финансы и кредит, магистратура",
+    "query": "финансы",
+    "level": [
+      "МАГ"
+    ],
+    "expectRelated": true
+  },
+  {
+    "id": "r06",
+    "question": "Программная инженерия, бакалавриат",
+    "query": "программирование",
+    "level": [
+      "БАК"
+    ],
+    "expectRelated": true
+  },
+  {
+    "id": "r07",
+    "question": "Дизайн, бакалавриат",
+    "query": "дизайн",
+    "level": [
+      "БАК"
+    ],
+    "expectRelated": true
+  },
+  {
+    "id": "r08",
+    "question": "Управление персоналом, магистратура",
+    "query": "управление персоналом",
+    "level": [
+      "МАГ"
+    ],
+    "expectRelated": true
+  },
+  {
+    "id": "r09",
+    "question": "Государственное и муниципальное управление, бакалавриат",
+    "query": "государственное управление",
+    "level": [
+      "БАК"
+    ],
+    "expectRelated": true
+  },
+  {
+    "id": "r10",
+    "question": "Лечебное дело, специалитет",
+    "query": "лечебное дело",
+    "level": [
+      "СПЦ"
+    ],
+    "expectRelated": false
+  },
+  {
+    "id": "r11",
+    "question": "Ядерная физика, магистратура",
+    "query": "ядерная физика",
+    "level": [
+      "МАГ"
+    ],
+    "expectRelated": false
+  },
+  {
+    "id": "r12",
+    "question": "Ординатура по хирургии",
+    "query": "хирургия",
+    "level": [
+      "ОРД"
+    ],
+    "expectRelated": false
+  }
+]

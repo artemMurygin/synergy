@@ -61,6 +61,16 @@ describe('forward', () => {
     expect(fetchMock.mock.calls[0][0]).toBe('http://localhost:3000/threads?x=1')
   })
 
+  it('allows the /catalog prefix (prices and documents of catalog records)', async () => {
+    const res = await forward(
+      new Request('cc-api://backend/catalog/records/%D0%9F%D0%A0%D0%93-0160/offers'),
+      BACKEND,
+      auth
+    )
+    expect(res.status).not.toBe(403)
+    expect(fetchMock.mock.calls[0][0]).toBe('http://localhost:3000/catalog/records/%D0%9F%D0%A0%D0%93-0160/offers')
+  })
+
   it('forwards method, headers and body for POST with duplex half', async () => {
     const body = JSON.stringify({ threadId: 't1' })
     await forward(

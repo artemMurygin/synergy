@@ -17,8 +17,8 @@ function EmptyList() {
 }
 
 /**
- * Program list block of the catalog: desktop draws a table, tablet and mobile a carousel.
- * Without a layout provider (a bare tree) the table is used.
+ * Program list block of the catalog: desktop draws rows, tablet and mobile a carousel.
+ * Without a layout provider (a bare tree) the rows are used.
  */
 export function ProgramList({ props }: SpecComponentProps) {
   const mode = useOptionalLayoutMode() ?? 'desktop'
@@ -26,7 +26,7 @@ export function ProgramList({ props }: SpecComponentProps) {
   // No usable columns, or every row the agent sent was unusable: show the stub, not an empty or "no data" block.
   if (!data || (data.suppliedRows > 0 && data.rows.length === 0)) return <BlockStub reason="invalid-props" />
   if (data.rows.length === 0) return <EmptyList />
-  const layout = mode === 'desktop' ? 'table' : 'carousel'
+  const layout = mode === 'desktop' ? 'rows' : 'carousel'
   const groups = groupRows(data.rows)
   const [only] = groups
   // One group: no level heading, the list is the whole block.

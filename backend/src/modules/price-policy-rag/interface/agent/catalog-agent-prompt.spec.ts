@@ -88,3 +88,33 @@ describe('CATALOG_AGENT_SYSTEM_PROMPT: Данные карточки', () => {
         expect(PROMPT).toContain('«Записи:»');
     });
 });
+
+describe('CATALOG_AGENT_SYSTEM_PROMPT: Подходящие курсы и formats_short', () => {
+    const list = section('Данные списка:');
+
+    it('курсы из related_courses идут группой «Подходящие курсы» последней', () => {
+        expect(list).toContain('related_courses');
+        expect(list).toContain('«Подходящие курсы»');
+        expect(list).toMatch(/«Подходящие курсы»[^\n]*последн/);
+    });
+
+    it('не выводит курсы, если просили только программы', () => {
+        expect(list).toMatch(/только программ[^\n]*(не выводи|не добавляй)/);
+    });
+
+    it('ключ values formats_short у программы и курса', () => {
+        expect(list).toMatch(/программы:[^\n]*formats_short/);
+        expect(list).toMatch(/курса:[^\n]*formats_short/);
+    });
+});
+
+describe('CATALOG_AGENT_SYSTEM_PROMPT: заголовки секций карточки', () => {
+    const card = section('Данные карточки:');
+
+    it('задаёт точные заголовки «Стоимость» и «Документы»', () => {
+        expect(card).toContain('«Стоимость»');
+        expect(card).toContain('«Документы»');
+        expect(card).toContain('prices');
+        expect(card).toContain('admission_documents');
+    });
+});

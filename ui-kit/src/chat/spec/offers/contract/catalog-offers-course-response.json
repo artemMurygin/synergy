@@ -1,0 +1,41 @@
+{
+  "sourceId": "КРС-0143",
+  "kind": "course",
+  "title": "Excel",
+  "priceRange": {
+    "min": 1000,
+    "max": 2000,
+    "period": "course"
+  },
+  "offers": [
+    {
+      "studyFormat": null,
+      "tariff": "Базовый",
+      "hours": 72,
+      "duration": "2 мес.",
+      "notes": null,
+      "prices": [
+        {
+          "kind": "full",
+          "amount": 2000
+        },
+        {
+          "kind": "installment",
+          "amount": 2400
+        },
+        {
+          "kind": "lump_sum",
+          "amount": 1000
+        }
+      ]
+    }
+  ],
+  "documents": [
+    {
+      "kind": "product_presentation",
+      "title": "Презентация",
+      "note": "Ссылка не указана",
+      "url": null
+    }
+  ]
+}

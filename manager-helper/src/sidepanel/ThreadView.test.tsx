@@ -3,6 +3,7 @@ import type { LayoutMode, MessageFile } from '@synergy/ui-kit'
 import { EventType, HttpAgent } from '@ag-ui/client'
 import type { BaseEvent, RunAgentInput } from '@ag-ui/client'
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import type { ReactNode } from 'react'
 import { Subject } from 'rxjs'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { setActiveSessionId } from '@/shared/active-session'
@@ -13,6 +14,16 @@ import type { ThreadHistory } from '@/shared/threads-api'
 import { ChatRuntimeProvider } from './ChatRuntimeProvider'
 import { ThreadView } from './ThreadView'
 
+vi.mock('@synergy/ui-kit', async () => {
+  const actual = await vi.importActual<Record<string, unknown>>('@synergy/ui-kit')
+  return {
+    ...actual,
+    CatalogOffersProvider: ({ port, children }: { port: unknown; children: ReactNode }) => {
+      providerPorts.push(port)
+      return <div data-testid="offers-provider">{children}</div>
+    },
+  }
+})
 vi.mock('@/shared/active-session')
 vi.mock('@/shared/agent-client')
 vi.mock('@/shared/threads-api')
@@ -21,6 +32,8 @@ const upload = vi.fn()
 vi.mock('./attachments/use-file-upload-port', () => ({
   useFileUploadPort: () => ({ upload }),
 }))
+
+const providerPorts: unknown[] = []
 
 /** Agent whose runs are driven by the test. */
 class FakeAgent extends HttpAgent {
@@ -119,6 +132,14 @@ beforeEach(() => {
 })
 
 describe('ThreadView', () => {
+  it('wraps the feed in the catalog offers provider with a stable port', async () => {
+    providerPorts.length = 0
+    await mount()
+    expect(screen.getByTestId('offers-provider')).toBeTruthy()
+    expect(providerPorts.at(-1)).toHaveProperty('load', expect.any(Function))
+    expect(new Set(providerPorts).size).toBe(1)
+  })
+
   it('shows the history in order and renders markdown of the agent answer', async () => {
     await mount()
     expect(screen.getByText('вопрос')).toBeTruthy()
@@ -216,7 +237,9 @@ describe('ThreadView', () => {
     act(() => {
       // createAgent turns the network failure into this text (agent-client.test.ts).
       agent.stream.error(
-        new AskError('Не удалось связаться с сервером. Проверьте адрес бэкенда в настройках расширения.'),
+        new AskError(
+          'Не удалось связаться с сервером. Проверьте адрес бэкенда в настройках расширения.',
+        ),
       )
     })
     await waitFor(() => {
@@ -227,7 +250,9 @@ describe('ThreadView', () => {
     expect(locked.hasAttribute('disabled')).toBe(true)
     expect(locked instanceof HTMLTextAreaElement && locked.value).toBe('мой вопрос')
 
-    const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('ok', { status: 200 }))
+    const fetchMock = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValue(new Response('ok', { status: 200 }))
     const banner = screen.getByText('Сервер недоступен').closest('[role="alert"]')
     if (!(banner instanceof HTMLElement)) throw new Error('no banner')
     fireEvent.click(within(banner).getByRole('button', { name: 'Повторить' }))
@@ -248,7 +273,9 @@ describe('ThreadView', () => {
     await waitFor(() => {
       expect(screen.getByText('Сервер недоступен')).toBeTruthy()
     })
-    const fetchMock = vi.spyOn(globalThis, 'fetch').mockRejectedValue(new TypeError('Failed to fetch'))
+    const fetchMock = vi
+      .spyOn(globalThis, 'fetch')
+      .mockRejectedValue(new TypeError('Failed to fetch'))
     const banner = screen.getByText('Сервер недоступен').closest('[role="alert"]')
     if (!(banner instanceof HTMLElement)) throw new Error('no banner')
     fireEvent.click(within(banner).getByRole('button', { name: 'Повторить' }))
@@ -361,14 +388,19 @@ describe('ThreadView', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Подбор' }))
     expect(screen.getByRole('dialog', { name: 'Быстрый подбор' })).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Отправить в чат' }))
-    expect(onQuickSearch).toHaveBeenCalledWith(expect.stringContaining('Подбери'), 'Подбор программ')
+    expect(onQuickSearch).toHaveBeenCalledWith(
+      expect.stringContaining('Подбери'),
+      'Подбор программ',
+    )
     expect(screen.queryByRole('dialog')).toBeNull()
   })
 
   it('keeps the form values when the sheet is closed and opened again', async () => {
     await mount()
     fireEvent.click(screen.getByRole('button', { name: 'Подбор' }))
-    fireEvent.change(screen.getByRole('combobox', { name: 'Уровень' }), { target: { value: 'master' } })
+    fireEvent.change(screen.getByRole('combobox', { name: 'Уровень' }), {
+      target: { value: 'master' },
+    })
     fireEvent.click(screen.getByRole('button', { name: 'Закрыть' }))
     fireEvent.click(screen.getByRole('button', { name: 'Подбор' }))
     const level = screen.getByRole('combobox', { name: 'Уровень' })
@@ -379,7 +411,9 @@ describe('ThreadView', () => {
     const onQuickSearch = vi.fn()
     await mount({ serverRunning: true, onQuickSearch })
     fireEvent.click(screen.getByRole('button', { name: 'Подбор' }))
-    expect(screen.getByRole('button', { name: 'Отправить в чат' }).hasAttribute('disabled')).toBe(true)
+    expect(screen.getByRole('button', { name: 'Отправить в чат' }).hasAttribute('disabled')).toBe(
+      true,
+    )
     expect(onQuickSearch).not.toHaveBeenCalled()
   })
 
@@ -418,10 +452,9 @@ describe('ThreadView', () => {
     await waitFor(() => {
       expect(onSendWithoutChat).toHaveBeenCalledTimes(1)
     })
-    expect(onSendWithoutChat).toHaveBeenCalledWith(
-      '',
-      [expect.objectContaining({ id: 'f-1', name: 'Прайс.pdf' })],
-    )
+    expect(onSendWithoutChat).toHaveBeenCalledWith('', [
+      expect.objectContaining({ id: 'f-1', name: 'Прайс.pdf' }),
+    ])
     await waitFor(() => {
       expect(screen.queryByText('Прайс.pdf')).toBeNull()
     })

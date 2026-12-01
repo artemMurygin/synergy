@@ -25,5 +25,7 @@ export interface SearchOutcome {
     readonly facets: Facets;
     readonly relaxHints?: RelaxHints;
     readonly skippedKind?: SkippedKind;
+    /** Подходящие курсы к высшему образованию (D8); поля нет, если курсов нет. */
+    readonly relatedCourses?: readonly CatalogCard[];
     readonly degraded: readonly DegradedStep[];
 }

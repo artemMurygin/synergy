@@ -75,10 +75,12 @@ export interface EvalArgs {
     readonly rerank: boolean;
     readonly rerankModel: string | undefined;
     readonly only: number | undefined;
+    /** true - режим замера подходящих курсов (12 вопросов, оценки реранкера). */
+    readonly related: boolean;
     readonly help: boolean;
 }
 
-export const EVAL_FLAGS = ['--rerank-model <id>', '--no-rerank', '--only <n>', '--help'] as const;
+export const EVAL_FLAGS = ['--rerank-model <id>', '--no-rerank', '--only <n>', '--related', '--help'] as const;
 
 export class EvalArgsError extends Error {
     constructor(message: string) {
@@ -92,10 +94,12 @@ export function parseEvalArgs(argv: readonly string[]): EvalArgs {
     let rerank = true;
     let rerankModel: string | undefined;
     let only: number | undefined;
+    let related = false;
     let help = false;
     for (let i = 0; i < argv.length; i++) {
         const arg = argv[i];
         if (arg === '--no-rerank') rerank = false;
+        else if (arg === '--related') related = true;
         else if (arg === '--help' || arg === '-h') help = true;
         else if (arg === '--rerank-model') {
             const value = argv[++i];
@@ -117,7 +121,10 @@ export function parseEvalArgs(argv: readonly string[]): EvalArgs {
     if (!rerank && rerankModel !== undefined) {
         throw new EvalArgsError('--no-rerank несовместим с --rerank-model');
     }
-    return { rerank, rerankModel, only, help };
+    if (related && !rerank) {
+        throw new EvalArgsError('--related требует реранкинг: несовместим с --no-rerank');
+    }
+    return { rerank, rerankModel, only, related, help };
 }
 
 export const QUESTION_CATEGORIES = ['criteria', 'broad', 'name', 'course', 'price', 'exam'] as const;
@@ -154,3 +161,63 @@ export const questionsSchema = z
     .refine((qs) => new Set(qs.map((q) => q.id)).size === qs.length, 'id вопросов должны быть уникальны');
 
 export type EvalQuestion = z.infer<typeof questionSchema>;
+
+/** Вопрос режима замера подходящих курсов: запрос о высшем образовании по теме. */
+export const relatedQuestionSchema = z
+    .object({
+        id: z.string().min(1),
+        question: z.string().min(1),
+        query: z.string().min(1),
+        level: z.array(z.string()).min(1),
+        /** true - по теме в каталоге есть близкие курсы; false - блок быть не должен. */
+        expectRelated: z.boolean(),
+    })
+    .strict();
+
+export const RELATED_QUESTIONS_COUNT = 12;
+
+export const relatedQuestionsSchema = z
+    .array(relatedQuestionSchema)
+    .length(RELATED_QUESTIONS_COUNT)
+    .refine((qs) => new Set(qs.map((q) => q.id)).size === qs.length, 'id вопросов должны быть уникальны');
+
+export type RelatedQuestion = z.infer<typeof relatedQuestionSchema>;
+
+/** Оценки реранкера по кандидатам-курсам одного вопроса. */
+export interface RelatedScores {
+    readonly id: string;
+    readonly expectRelated: boolean;
+    readonly scores: readonly number[];
+}
+
+export interface ThresholdSummary {
+    readonly threshold: number;
+    /** Среднее число курсов в блоке на вопрос. */
+    readonly avgCourses: number;
+    /** Вопросов, где блок непустой. */
+    readonly withBlock: number;
+    /** Вопросов с expectRelated, где блок есть. */
+    readonly expectedCovered: number;
+    /** Вопросов без expectRelated, где блок всё же есть. */
+    readonly falseBlocks: number;
+}
+
+export const DEFAULT_THRESHOLDS = [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7] as const;
+
+/** Что дал бы каждый порог relatedCoursesMinScore (включительный, как в RelatedCoursesFinder). */
+export function summarizeRelated(
+    rows: readonly RelatedScores[],
+    thresholds: readonly number[] = DEFAULT_THRESHOLDS,
+): ThresholdSummary[] {
+    return thresholds.map((threshold) => {
+        const counts = rows.map((row) => row.scores.filter((score) => score >= threshold).length);
+        const total = counts.reduce((acc, n) => acc + n, 0);
+        return {
+            threshold,
+            avgCourses: rows.length === 0 ? 0 : total / rows.length,
+            withBlock: counts.filter((n) => n > 0).length,
+            expectedCovered: rows.filter((row, i) => row.expectRelated && counts[i] > 0).length,
+            falseBlocks: rows.filter((row, i) => !row.expectRelated && counts[i] > 0).length,
+        };
+    });
+}

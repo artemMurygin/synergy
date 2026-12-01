@@ -19,7 +19,7 @@ const adapter = {
 function setup(props: Partial<Parameters<typeof ProgramGroup>[0]>) {
   return render(
     <RuntimeHarness adapter={adapter}>
-      <ProgramGroup count={2} columns={columns} rows={rows} visibleRows={3} layout="table" {...props} />
+      <ProgramGroup count={2} columns={columns} rows={rows} visibleRows={3} layout="rows" {...props} />
     </RuntimeHarness>,
   )
 }
@@ -37,9 +37,15 @@ describe('ProgramGroup', () => {
     expect(screen.queryByRole('heading')).toBeNull()
   })
 
-  it('layout=carousel рисует список-карусель, table — таблицу', () => {
+  it('layout=carousel рисует карусель, rows — строки', () => {
     setup({ label: 'Магистратура', layout: 'carousel' })
-    expect(screen.getByRole('list')).toBeTruthy()
-    expect(screen.queryByRole('table')).toBeNull()
+    expect(screen.getAllByRole('group').some((el) => el.getAttribute('aria-roledescription') === 'карусель')).toBe(true)
+    expect(screen.queryByText(/Показать ещё/)).toBeNull()
+  })
+
+  it('layout=rows рисует строки со списком, без карусели', () => {
+    setup({ label: 'Магистратура' })
+    expect(screen.getAllByRole('listitem')).toHaveLength(2)
+    expect(screen.queryByRole('button', { name: 'Назад' })).toBeNull()
   })
 })

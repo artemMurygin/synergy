@@ -485,6 +485,33 @@ describe.skipIf(adminUrl === undefined)('CatalogSearchQuery', () => {
             expect(all.priceMax).toBe(200000);
         });
 
+        it('loadCards: коды форм подходящих вариантов и код уровня программы', async () => {
+            const p = await fx.program({
+                sourceId: 'ПРГ-0101',
+                direction: 'Дизайн',
+                profile: 'Графика',
+                level: 'БАК',
+                organisation: 'Синергия',
+            });
+            await fx.programOffer(p, { format: 'distance', base: 'grade11', firstYear: 100000 });
+            await fx.programOffer(p, { format: 'pko', base: 'grade11', firstYear: 200000 });
+
+            const [all] = await query.loadCards(
+                [{ kind: 'program', id: p }],
+                filterOf('program', {}, 'q'),
+            );
+            expect(all.levelCode).toBe('БАК');
+            expect(all.formatItems?.map((item) => item.code).sort()).toEqual(['distance', 'pko']);
+            expect(all.formatItems).toHaveLength(all.formats.length);
+            for (const item of all.formatItems ?? []) expect(all.formats).toContain(item.name);
+
+            const [part] = await query.loadCards(
+                [{ kind: 'program', id: p }],
+                filterOf('program', { formatGroup: ['distance'] }),
+            );
+            expect(part.formatItems?.map((item) => item.code)).toEqual(['distance']);
+        });
+
         it('loadCards: курс - вид и часы, цена full иначе lump_sum, порядок как в refs', async () => {
             const c = await fx.course({
                 sourceId: 'КРС-0200',

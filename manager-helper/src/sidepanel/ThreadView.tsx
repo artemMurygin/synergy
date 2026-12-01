@@ -1,9 +1,16 @@
 import { useAui, useAuiState } from '@assistant-ui/react'
-import { Composer, RunNotice, Thread, useComposerAttachments } from '@synergy/ui-kit'
+import {
+  CatalogOffersProvider,
+  Composer,
+  RunNotice,
+  Thread,
+  useComposerAttachments,
+} from '@synergy/ui-kit'
 import type { MessageFile } from '@synergy/ui-kit'
 import { CircleAlert } from '@synergy/ui-kit/icons'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { downloadFile } from '@/shared/files-api'
+import { useCatalogOffersPort } from './catalog/use-catalog-offers-port'
 import { useFileUploadPort } from './attachments/use-file-upload-port'
 import { useChatHistory } from './ChatRuntimeProvider'
 import { DEFAULT_QUICK_SEARCH } from './quick-search/defaults'
@@ -82,6 +89,7 @@ export function ThreadView({
   const failed = lastStatus?.type === 'incomplete' && lastStatus.reason === 'error'
   const attachments = useComposerAttachments(useFileUploadPort())
   const downloads = useFileDownloads()
+  const offersPort = useCatalogOffersPort()
 
   const voice = useVoiceTranscriptionPort()
   const [sheetOpen, setSheetOpen] = useState(false)
@@ -125,20 +133,20 @@ export function ThreadView({
   const composerText = useAuiState((s) => s.composer.text)
   const submitWithoutChat = () => {
     const text = composerText.trim()
-    const ready = attachments.items.filter((item) => item.status === 'ready' && item.fileId !== null)
+    const ready = attachments.items.filter(
+      (item) => item.status === 'ready' && item.fileId !== null,
+    )
     if (onSendWithoutChat === undefined || attachments.isUploading) return
     if (text === '' && ready.length === 0) return
     attachments.dismissNotice()
-    const files = ready.map(
-      (item): MessageFile => ({
-        id: item.fileId ?? '',
-        name: item.name,
-        mediaType: item.mediaType,
-        kind: item.kind,
-        sizeBytes: item.sizeBytes,
-        status: 'active',
-      }),
-    )
+    const files = ready.map((item): MessageFile => ({
+      id: item.fileId ?? '',
+      name: item.name,
+      mediaType: item.mediaType,
+      kind: item.kind,
+      sizeBytes: item.sizeBytes,
+      status: 'active',
+    }))
     void onSendWithoutChat(text, files).then((taken) => {
       if (!taken) return
       attachments.take()
@@ -169,86 +177,88 @@ export function ThreadView({
 
   return (
     <div className="relative flex min-h-0 flex-1 flex-col bg-surface">
-      <Thread
-        serverRunning={serverRunning}
-        isEditable={history.isEditable}
-        onEdit={history.restartFrom}
-        connection={history.connection}
-        onProbe={history.probe}
-        probing={history.probing}
-        connectionHint="Проверьте адрес бэкенда в настройках расширения."
-        search={search}
-        onRetry={() => {
-          if (lastMessage === undefined) return
-          // The saved question is the restart point: the server does not keep a second copy of it.
-          const asked = messages.filter((m) => m.role === 'user').at(-1)
-          if (asked !== undefined) history.restartFrom(asked.id)
-          aui.thread.message({ index: messages.length - 1 }).reload()
-        }}
-        onCancel={() => {
-          if (localRunning) aui.thread.cancelRun()
-          else onStopServerRun()
-        }}
-        onDownload={downloads.download}
-        pendingDownloads={downloads.pending}
-        empty={loadState}
-        composer={
-          <>
-            {downloads.failedName !== null && (
-              <RunNotice
-                tone="error"
-                role="alert"
-                icon={<CircleAlert size={18} />}
-                title="Не удалось скачать файл"
-                text={downloads.failedName}
-                actionLabel="Закрыть"
-                onAction={downloads.dismiss}
-              />
-            )}
-            <div
-              onSubmitCapture={
-                interceptSend
-                  ? (event) => {
-                      event.preventDefault()
-                      event.stopPropagation()
-                      submitWithoutChat()
-                    }
-                  : undefined
-              }
-              onKeyDownCapture={
-                interceptSend
-                  ? (event) => {
-                      if (
-                        event.key === 'Enter' &&
-                        !event.shiftKey &&
-                        !event.nativeEvent.isComposing &&
-                        event.target instanceof HTMLTextAreaElement
-                      ) {
+      <CatalogOffersProvider port={offersPort}>
+        <Thread
+          serverRunning={serverRunning}
+          isEditable={history.isEditable}
+          onEdit={history.restartFrom}
+          connection={history.connection}
+          onProbe={history.probe}
+          probing={history.probing}
+          connectionHint="Проверьте адрес бэкенда в настройках расширения."
+          search={search}
+          onRetry={() => {
+            if (lastMessage === undefined) return
+            // The saved question is the restart point: the server does not keep a second copy of it.
+            const asked = messages.filter((m) => m.role === 'user').at(-1)
+            if (asked !== undefined) history.restartFrom(asked.id)
+            aui.thread.message({ index: messages.length - 1 }).reload()
+          }}
+          onCancel={() => {
+            if (localRunning) aui.thread.cancelRun()
+            else onStopServerRun()
+          }}
+          onDownload={downloads.download}
+          pendingDownloads={downloads.pending}
+          empty={loadState}
+          composer={
+            <>
+              {downloads.failedName !== null && (
+                <RunNotice
+                  tone="error"
+                  role="alert"
+                  icon={<CircleAlert size={18} />}
+                  title="Не удалось скачать файл"
+                  text={downloads.failedName}
+                  actionLabel="Закрыть"
+                  onAction={downloads.dismiss}
+                />
+              )}
+              <div
+                onSubmitCapture={
+                  interceptSend
+                    ? (event) => {
                         event.preventDefault()
                         event.stopPropagation()
                         submitWithoutChat()
                       }
-                    }
-                  : undefined
-              }
-            >
-              <Composer
-                attachments={attachments}
-                disabled={blocked}
-                voice={voice}
-                tools={
-                  <QuickSearchButton
-                    disabled={blocked || history.connection === 'offline'}
-                    onClick={() => {
-                      setSheetOpen(true)
-                    }}
-                  />
+                    : undefined
                 }
-              />
-            </div>
-          </>
-        }
-      />
+                onKeyDownCapture={
+                  interceptSend
+                    ? (event) => {
+                        if (
+                          event.key === 'Enter' &&
+                          !event.shiftKey &&
+                          !event.nativeEvent.isComposing &&
+                          event.target instanceof HTMLTextAreaElement
+                        ) {
+                          event.preventDefault()
+                          event.stopPropagation()
+                          submitWithoutChat()
+                        }
+                      }
+                    : undefined
+                }
+              >
+                <Composer
+                  attachments={attachments}
+                  disabled={blocked}
+                  voice={voice}
+                  tools={
+                    <QuickSearchButton
+                      disabled={blocked || history.connection === 'offline'}
+                      onClick={() => {
+                        setSheetOpen(true)
+                      }}
+                    />
+                  }
+                />
+              </div>
+            </>
+          }
+        />
+      </CatalogOffersProvider>
       <QuickSearchSheet
         open={sheetOpen}
         value={draft.value}

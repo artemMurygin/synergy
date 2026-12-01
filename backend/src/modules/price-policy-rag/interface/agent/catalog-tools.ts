@@ -33,7 +33,7 @@ const SEARCH_DESCRIPTION =
     'filters {format_group[] (distance|offline|part_time|evening_weekend), organisation[], price_max (руб.), level[] (только программы), admission_base[] (только программы), government_support (только программы), course_kind[] (только курсы)}, ' +
     'sort (relevance|price_asc|title; без query по умолчанию price_asc), limit (1..20, по умолчанию 8). ' +
     'Значения внутри одного фильтра - ИЛИ, разные фильтры - И. Фильтры программ и курсов вместе не задавать. Нужен query или хотя бы один фильтр. ' +
-    'Ответ: results (карточки: kind, source_id, title, subtitle, organisation, formats, price, why, у программ ещё details: level, government_support, direction, direction_code, specialization, profile, qualification_diploma, notes, durations, admission_bases, offer_notes), total, facets, relax_hints (при total<3), skipped_kind, degraded. ' +
+    'Ответ: results (карточки: kind, source_id, title, subtitle, organisation, formats (полные названия), formats_short (короткие подписи групп форм), price, why, у программ ещё details: level, government_support, direction, direction_code, specialization, profile, qualification_diploma, notes, durations, admission_bases, offer_notes), total, facets, relax_hints (при total<3), skipped_kind, degraded, related_courses (до 5 подходящих курсов к высшему образованию, карточки курсов; поля нет, если курсов нет). ' +
     'Пример: {"query":"психология","kind":"program","filters":{"admission_base":["grade11"],"format_group":["distance"]}}.';
 
 const DETAILS_DESCRIPTION =
@@ -56,6 +56,7 @@ function presentCard(card: CatalogCard): Record<string, unknown> {
         subtitle: card.subtitle,
         organisation: card.organisation,
         formats: card.formats,
+        formats_short: card.formatsShort,
         price: card.price,
         why: card.why,
         ...(card.details ? { details: card.details } : {}),
@@ -66,6 +67,9 @@ function presentSearch(outcome: SearchOutcome): { results: unknown[] } & Record<
     const { facets } = outcome;
     return {
         results: outcome.results.map(presentCard),
+        ...(outcome.relatedCourses && outcome.relatedCourses.length > 0
+            ? { related_courses: outcome.relatedCourses.map(presentCard) }
+            : {}),
         total: outcome.total,
         facets: {
             kind: facetList(facets.kind),

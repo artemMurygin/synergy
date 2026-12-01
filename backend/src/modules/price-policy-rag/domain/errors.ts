@@ -1,3 +1,4 @@
+import { BaseError } from '../../../shared/errors/base.error';
 import type { TableCounts } from './catalog-plan';
 
 /** Блокирующая ошибка валидации плана (D8). */
@@ -132,5 +133,28 @@ export class CatalogSnapshotDictionaryMismatchError extends Error {
     ) {
         super(`Справочник ${dictionary}: кода «${code}» из снимка нет в БД`);
         this.name = 'CatalogSnapshotDictionaryMismatchError';
+    }
+}
+
+export const CatalogErrorCode = {
+    IdInvalid: 'CATALOG_ID_INVALID',
+    RecordNotFound: 'CATALOG_RECORD_NOT_FOUND',
+} as const;
+
+/** Идентификатор записи каталога не соответствует ПРГ-NNNN / КРС-NNNN. */
+export class CatalogIdInvalidError extends BaseError {
+    readonly code = CatalogErrorCode.IdInvalid;
+
+    constructor(readonly raw: string) {
+        super(`Неверный идентификатор записи каталога: ${JSON.stringify(raw)}`);
+    }
+}
+
+/** Записи с таким идентификатором нет в каталоге. */
+export class CatalogRecordNotFoundError extends BaseError {
+    readonly code = CatalogErrorCode.RecordNotFound;
+
+    constructor(readonly sourceId: string) {
+        super(`Запись каталога ${sourceId} не найдена`);
     }
 }

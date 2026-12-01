@@ -47,9 +47,10 @@ function widget(mode: LayoutMode, props: Record<string, unknown>) {
 }
 
 describe('ProgramList: раскладка по режиму', () => {
-  it('desktop: таблица, без карусели', () => {
+  it('desktop: строки, без карусели', () => {
     widget('desktop', { title: 'Бакалавриат', columns, rows })
-    expect(screen.getByRole('table', { name: 'Бакалавриат' })).toBeTruthy()
+    expect(screen.getByRole('list', { name: 'Бакалавриат' })).toBeTruthy()
+    expect(screen.getAllByRole('listitem')).toHaveLength(2)
     expect(screen.queryByRole('group', { name: 'Бакалавриат' })).toBeNull()
   })
 
@@ -57,6 +58,7 @@ describe('ProgramList: раскладка по режиму', () => {
     widget(mode, { title: 'Бакалавриат', columns, rows })
     expect(screen.getByRole('group', { name: 'Бакалавриат' })).toBeTruthy()
     expect(screen.queryByRole('table')).toBeNull()
+    expect(screen.queryByText(/Показать ещё/)).toBeNull()
   })
 
   it('один и тот же список даёт обе раскладки с теми же программами', () => {
@@ -89,9 +91,9 @@ describe('ProgramList: группы по уровню', () => {
     { title: 'Б2', id: 'П-3', group: 'Бакалавриат', values: { form: 'Заочно', price: 3 } },
   ]
 
-  it('desktop: отдельная таблица на группу с заголовком и счётчиком', () => {
+  it('desktop: отдельный список строк на группу с заголовком и счётчиком', () => {
     widget('desktop', { columns, rows: grouped })
-    expect(screen.getAllByRole('table')).toHaveLength(2)
+    expect(screen.getAllByRole('list')).toHaveLength(2)
     expect(screen.getByRole('group', { name: 'Бакалавриат' })).toBeTruthy()
     expect(screen.getAllByRole('heading', { level: 4 }).map((h) => h.textContent)).toContain('Бакалавриат · 2')
     expect(screen.getAllByRole('heading', { level: 4 }).map((h) => h.textContent)).toContain('Магистратура · 1')
@@ -100,20 +102,26 @@ describe('ProgramList: группы по уровню', () => {
   it('mobile: отдельная карусель на группу', () => {
     widget('mobile', { columns, rows: grouped })
     expect(screen.getAllByRole('list')).toHaveLength(2)
+    expect(screen.getAllByRole('group').filter((el) => el.getAttribute('aria-roledescription') === 'карусель')).toHaveLength(2)
     expect(screen.getAllByRole('heading', { level: 4 }).map((h) => h.textContent)).toContain('Бакалавриат · 2')
   })
 
   it('колонки скрываются по группе', () => {
-    const mixed = [
-      { title: 'Б', group: 'Бакалавриат', values: { form: 'Очно' } },
-      { title: 'М', group: 'Магистратура', values: { price: 5 } },
+    const cols = [
+      { key: 'durations', label: 'Срок' },
+      { key: 'admission_bases', label: 'База' },
     ]
-    widget('desktop', { columns, rows: mixed })
-    const [first, second] = screen.getAllByRole('table')
-    if (!first || !second) throw new Error('tables')
-    expect(first.textContent).toContain('Форма')
-    expect(first.textContent).not.toContain('Стоимость')
-    expect(second.textContent).toContain('Стоимость')
+    const mixed = [
+      { title: 'Б', group: 'Бакалавриат', values: { durations: '4 г' } },
+      { title: 'М', group: 'Магистратура', values: { admission_bases: '11 кл.' } },
+    ]
+    widget('desktop', { columns: cols, rows: mixed })
+    const [first, second] = screen.getAllByRole('list')
+    if (!first || !second) throw new Error('lists')
+    expect(first.textContent).toContain('Срок')
+    expect(first.textContent).not.toContain('База')
+    expect(second.textContent).toContain('База')
+    expect(second.textContent).not.toContain('Срок')
   })
 })
 
@@ -129,7 +137,7 @@ describe('ProgramList: порядок групп, одна группа, кур�
     })
     const heads = screen.getAllByRole('heading', { level: 4 }).map((h) => h.textContent)
     expect(heads).toEqual(['Магистратура · 1', 'Бакалавриат · 1'])
-    expect(screen.getAllByRole('table')).toHaveLength(3)
+    expect(screen.getAllByRole('list')).toHaveLength(3)
     expect(screen.getAllByRole('group')).toHaveLength(2)
   })
 
@@ -137,25 +145,25 @@ describe('ProgramList: порядок групп, одна группа, кур�
     widget('desktop', { columns, rows: [{ title: 'Б1', group: 'Бакалавриат', values: { form: 'Очно' } }, { title: 'Б2', group: 'Бакалавриат', values: { form: 'Очно' } }] })
     expect(screen.queryAllByRole('group')).toHaveLength(0)
     expect(screen.queryByText(/·/)).toBeNull()
-    expect(screen.getAllByRole('table')).toHaveLength(1)
+    expect(screen.getAllByRole('list')).toHaveLength(1)
   })
 
   it('программы и курсы: группа «Курсы» рядом с уровнями, колонки по группе', () => {
     widget('desktop', {
-      columns: [...columns, { key: 'hours', label: 'Вид и часы' }],
+      columns: [...columns, { key: 'course_info', label: 'Вид и часы' }],
       rows: [
         { title: 'Б1', group: 'Бакалавриат', values: { form: 'Очно' } },
-        { title: 'К1', id: 'КРС-1', group: 'Курсы', values: { hours: '72 ч' } },
+        { title: 'К1', id: 'КРС-1', group: 'Курсы', values: { course_info: '72 ч' } },
       ],
     })
     expect(screen.getByRole('group', { name: 'Курсы' })).toBeTruthy()
-    const [first, second] = screen.getAllByRole('table')
+    const [first, second] = screen.getAllByRole('list')
     expect(first?.textContent).not.toContain('Вид и часы')
     expect(second?.textContent).toContain('Вид и часы')
     expect(second?.textContent).not.toContain('Форма')
   })
 
-  it('спойлер работает в каждой таблице отдельно', () => {
+  it('спойлер работает в каждой группе отдельно', () => {
     const many = (g: string) => Array.from({ length: 4 }, (_, i) => ({ title: `${g}${String(i)}`, group: g, values: { form: 'Очно' } }))
     widget('desktop', { columns, rows: [...many('A'), ...many('B')], visibleRows: 2 })
     expect(screen.getAllByRole('button', { name: 'Показать ещё 2' })).toHaveLength(2)

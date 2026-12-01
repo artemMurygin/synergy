@@ -20,6 +20,8 @@ export type ProgramListData = {
 export type ProgramField = { label: string; value: Cell; format: CellFormat }
 export type ProgramSection = { title: string; fields: ProgramField[]; text?: string | undefined }
 export type ProgramCardData = {
+  /** Record id sent by the agent; the card falls back to the subtitle. */
+  id: string | undefined
   title: string
   subtitle: string | undefined
   fields: ProgramField[]
@@ -181,6 +183,7 @@ export function toProgramCardData(props: unknown): ProgramCardData | null {
   const suppliedSections: unknown[] = Array.isArray(props.sections) ? props.sections : []
   const parsed = suppliedSections.map(toSection)
   return {
+    id: nonEmpty(props.id),
     title: props.title,
     subtitle: nonEmpty(props.subtitle),
     fields: main.fields,

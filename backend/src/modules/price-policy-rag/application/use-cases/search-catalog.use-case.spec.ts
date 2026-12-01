@@ -12,6 +12,7 @@ import {
 } from '../search-test-doubles';
 import { EmbeddingRequestError } from '../../domain/errors';
 import { EmbeddingClientPort } from '../../domain/ports/embedding-client.port';
+import { RelatedCoursesFinder } from '../related-courses-finder';
 import {
     SearchCatalogUseCase,
     type SearchCatalogInput,
@@ -80,6 +81,8 @@ function setup(
         data?: InMemoryCatalogSearchData;
         embeddings?: EmbeddingClientPort | null;
         reranker?: FakeReranker | null;
+        /** Реранкер подбора подходящих курсов; по умолчанию тот же, что у поиска. */
+        relatedReranker?: FakeReranker | null;
     } = {},
 ): {
     search: InMemoryCatalogSearchQuery;
@@ -95,11 +98,20 @@ function setup(
         options.reranker === undefined ? new FakeReranker('reverse') : options.reranker;
     const logger = new PinoLogger({ pinoHttp: { level: 'silent' } });
     const warn = vi.spyOn(logger, 'warn');
-    const useCase = new SearchCatalogUseCase(search, embeddings, reranker, logger, {
-        embeddingModel: MODEL,
-        embeddingTimeoutMs: 30,
-        rerankTimeoutMs: 30,
-    });
+    const finder = new RelatedCoursesFinder(
+        search,
+        options.relatedReranker === undefined ? reranker : options.relatedReranker,
+        logger,
+        { embeddingModel: MODEL, limit: 5, minScore: 0.3, timeoutMs: 50, candidates: 30 },
+    );
+    const useCase = new SearchCatalogUseCase(
+        search,
+        embeddings,
+        reranker,
+        logger,
+        { embeddingModel: MODEL, embeddingTimeoutMs: 30, rerankTimeoutMs: 30 },
+        finder,
+    );
     return { search, embeddings, reranker, warn, useCase };
 }
 
@@ -360,5 +372,203 @@ describe('SearchCatalogUseCase: карточка (details, цена)', () => {
         expect(json).not.toContain('Заголовок 1');
         expect(Object.keys(out.results[0])).not.toContain('id');
         expect(Object.keys(out.results[0])).not.toContain('summary');
+    });
+});
+
+describe('SearchCatalogUseCase: подходящие курсы (D8)', () => {
+    function courseCard(n: number): CardData {
+        return {
+            kind: 'course',
+            id: `c-${String(n)}`,
+            sourceId: `КРС-${String(n).padStart(4, '0')}`,
+            title: `Курс ${String(n)}`,
+            subtitle: 'Повышение квалификации · 72 ч',
+            organisation: 'Синергия',
+            formats: ['Онлайн'],
+            priceMin: 9_000,
+            priceMax: 9_000,
+            summary: `Курс ${String(n)}\nО курсе: менеджмент`,
+        };
+    }
+    function courseCandidate(n: number): RankedCandidate {
+        return {
+            kind: 'course',
+            id: `c-${String(n)}`,
+            rrfScore: 1 / n,
+            summary: `Курс ${String(n)}`,
+        };
+    }
+    const programCard = (n: number, levelCode: string, direction?: string): CardData => ({
+        ...card(n),
+        levelCode,
+        ...(direction !== undefined
+            ? {
+                  details: {
+                      level: null,
+                      governmentSupport: null,
+                      direction,
+                      directionCode: null,
+                      specialization: null,
+                      profile: null,
+                      qualificationDiploma: null,
+                      notes: null,
+                      durations: null,
+                      admissionBases: null,
+                      offerNotes: null,
+                  },
+              }
+            : {}),
+    });
+    function withCourses(programs: CardData[], courseCount = 7): InMemoryCatalogSearchData {
+        const courses = Array.from({ length: courseCount }, (_, i) => i + 1);
+        return {
+            candidates: programs.map((p) => ({
+                kind: 'program' as const,
+                id: p.id,
+                rrfScore: 1,
+                summary: p.summary,
+            })),
+            courseCandidates: courses.map(courseCandidate),
+            filtered: programs.map((p) => ({ kind: 'program' as const, id: p.id })),
+            cards: [...programs, ...courses.map(courseCard)],
+            facets: { ...facets, total: programs.length },
+        };
+    }
+    const input = (over: Partial<SearchCatalogInput> = {}): SearchCatalogInput => ({
+        ...base,
+        query: 'менеджмент',
+        limit: 3,
+        ...over,
+    });
+
+    it('бакалавриат по теме: до 5 курсов отдельным полем, results - только программы', async () => {
+        const { useCase, search } = setup({
+            data: withCourses([programCard(1, 'БАК'), programCard(2, 'БАК')]),
+        });
+        const out = await useCase.execute(input({ filters: { level: ['БАК'] } }));
+        expect(out.results.every((r) => r.kind === 'program')).toBe(true);
+        expect(out.relatedCourses).toHaveLength(5);
+        expect(out.relatedCourses?.every((c) => c.kind === 'course')).toBe(true);
+        expect(search.findCandidatesCalls).toHaveLength(2);
+    });
+
+    it('курсы ищутся без фильтров программ, цена не ограничивается, вектор запроса переиспользуется', async () => {
+        const { useCase, search } = setup({ data: withCourses([programCard(1, 'БАК')]) });
+        await useCase.execute(
+            input({ filters: { level: ['БАК'], priceMax: 100, formatGroup: ['distance'] } }),
+        );
+        // порядок вызовов не фиксирован: подбор курсов идёт параллельно с основным поиском
+        const main = search.findCandidatesCalls.find((c) => c.filter.kind !== 'course');
+        const related = search.findCandidatesCalls.find((c) => c.filter.kind === 'course');
+        if (main === undefined || related === undefined) throw new Error('нет вызовов');
+        expect(main.filter.hasFilters).toBe(true);
+        expect(related.filter.hasFilters).toBe(false);
+        expect(related.query).toBe('менеджмент');
+        expect(related.queryVector).not.toBeNull();
+        expect(related.queryVector).toEqual(main.queryVector);
+    });
+
+    it('уровень не задан, найден бакалавриат: курсы без курсов из основной выдачи', async () => {
+        const data0 = withCourses([programCard(1, 'БАК')]);
+        const { useCase } = setup({
+            data: {
+                ...data0,
+                candidates: [
+                    ...(data0.candidates ?? []),
+                    { kind: 'course', id: 'c-1', rrfScore: 0.5, summary: 'Курс 1' },
+                ],
+            },
+        });
+        const out = await useCase.execute(input({ limit: 5 }));
+        expect(out.results.map((r) => r.sourceId)).toContain('КРС-0001');
+        expect(out.relatedCourses).toBeDefined();
+        const related = out.relatedCourses?.map((c) => c.sourceId) ?? [];
+        expect(related).not.toContain('КРС-0001');
+        expect(related.length).toBeGreaterThan(0);
+    });
+
+    it('только СПО: поля relatedCourses нет, подбор не запускается', async () => {
+        const { useCase, search } = setup({ data: withCourses([programCard(1, 'СПО')]) });
+        const out = await useCase.execute(input({ filters: { level: ['СПО'] } }));
+        expect(out.relatedCourses).toBeUndefined();
+        expect(search.findCandidatesCalls).toHaveLength(1);
+        const found = await setup({ data: withCourses([programCard(1, 'СПО')]) }).useCase.execute(
+            input(),
+        );
+        expect(found.relatedCourses).toBeUndefined();
+    });
+
+    it('kind=course: поля нет', async () => {
+        const { useCase } = setup({ data: withCourses([]) });
+        const out = await useCase.execute(input({ kind: 'course' }));
+        expect(out.relatedCourses).toBeUndefined();
+    });
+
+    it('тема без query - до трёх самых частых направлений найденных программ', async () => {
+        const programs = [
+            programCard(1, 'МАГ', 'Менеджмент'),
+            programCard(2, 'МАГ', 'Менеджмент'),
+            programCard(3, 'МАГ', 'Психология'),
+            programCard(4, 'МАГ', 'Психология'),
+            programCard(5, 'МАГ', 'Менеджмент'),
+            programCard(6, 'МАГ', 'Право'),
+            programCard(7, 'МАГ', 'Экономика'),
+        ];
+        const { useCase, search } = setup({ data: withCourses(programs) });
+        const out = await useCase.execute({
+            kind: 'any',
+            filters: { level: ['МАГ'] },
+            sort: 'title',
+            limit: 7,
+        });
+        expect(out.relatedCourses).toBeDefined();
+        const related = search.findCandidatesCalls[0];
+        expect(related.filter.kind).toBe('course');
+        expect(related.query).toBe('Менеджмент, Психология, Право');
+        expect(related.queryVector).toBeNull();
+    });
+
+    it('нет query и нет направлений - темы нет, поля нет', async () => {
+        const { useCase, search } = setup({ data: withCourses([programCard(1, 'БАК')]) });
+        const out = await useCase.execute({
+            kind: 'any',
+            filters: { level: ['БАК'] },
+            sort: 'title',
+            limit: 3,
+        });
+        expect(out.relatedCourses).toBeUndefined();
+        expect(search.findCandidatesCalls).toHaveLength(0);
+    });
+
+    it('ни один курс не достиг порога - поля нет', async () => {
+        const { useCase } = setup({
+            data: withCourses([programCard(1, 'БАК')], 0),
+        });
+        const out = await useCase.execute(input({ filters: { level: ['БАК'] } }));
+        expect(out.relatedCourses).toBeUndefined();
+    });
+
+    it('сбой подбора курсов не меняет основную выдачу', async () => {
+        const data1 = withCourses([programCard(1, 'БАК'), programCard(2, 'БАК')]);
+        const ok = await setup({ data: data1 }).useCase.execute(
+            input({ filters: { level: ['БАК'] } }),
+        );
+        const failed = await setup({
+            data: data1,
+            relatedReranker: new FakeReranker('fail'),
+        }).useCase.execute(input({ filters: { level: ['БАК'] } }));
+        expect(failed.relatedCourses).toBeUndefined();
+        expect(failed.results).toEqual(ok.results);
+        expect(failed.total).toBe(ok.total);
+        expect(failed.degraded).toEqual(ok.degraded);
+    });
+
+    it('нет реранкинга - курсов нет', async () => {
+        const { useCase } = setup({
+            data: withCourses([programCard(1, 'БАК')]),
+            reranker: null,
+        });
+        const out = await useCase.execute(input({ filters: { level: ['БАК'] } }));
+        expect(out.relatedCourses).toBeUndefined();
     });
 });

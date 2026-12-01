@@ -76,6 +76,7 @@ export const catalog = defineCatalog({
         required: ['title', 'fields'],
         properties: {
           title: { type: 'string', description: 'Program name' },
+          id: { type: 'string', description: 'Program or course identifier from the data, for example ПРГ-0160 or КРС-0143' },
           subtitle: { type: 'string', description: 'Short line under the title, for example the program id' },
           fields: { type: 'array', description: 'Main fields', items: FIELD },
           sections: {
@@ -102,7 +103,8 @@ export const SPEC_RULES: readonly string[] = [
   'The only types you may use are ProgramList and ProgramCard; the root element is one of them. Ignore any rule above that asks for another type, a heading or sections.',
   'Write the conclusion as plain text first, then add the block.',
   'When the answer lists two or more programs or courses, a ProgramList block is required: do not replace it with a text list or a text table.',
-  'Every row has a group copied from the data: the education level of the program in Russian (for example «Бакалавриат»), or «Курсы» for a course; a program without a level has no group. Never translate group names.',
+  'Every row has a group copied from the data: the education level of the program in Russian (for example «Бакалавриат»), or «Курсы» for a course; a program without a level has no group. Rows copied from the data group «Подходящие курсы» keep that group and go last in the block. Never translate group names.',
+  'When the data has the group «Подходящие курсы», answer with a ProgramList block even for one program plus those courses; when the user asked only for programs, do not add courses.',
   'Build columns and fields only from filled values: never write empty values, dashes or "no data"; skip a column or field that has no value.',
   'For a feature that is either present or absent (for example state support) use the flag format with the value true; leave it out when absent.',
   'No more than two ProgramList blocks per answer.',
@@ -111,7 +113,7 @@ export const SPEC_RULES: readonly string[] = [
   'Every column needs a key and a label; the format of a column or field is one of text, number, rub, percent, flag.',
   'Every program row needs a title (the program name, never repeated as a column) and may have an id; values are keyed by column key.',
   'visibleRows, if you set it, is a whole number from 1 to 20.',
-  'A ProgramCard field needs a label and a value.',
+  'A ProgramCard field needs a label and a value; copy the id of the program or course into the id of the card.',
   'When the user asks for the details of one program or course (for example the message "Расскажи подробнее о программе «…» (id)" or "о курсе"), answer with one ProgramCard block, including for a course: the title, a subtitle with the id, every fact from the "Данных карточки" (fields) and a section for each group of facts; put long free text into the section text.',
   'Copy addresses (a curriculum, a presentation and similar) into the fields and the text of a ProgramCard in full and unchanged, as plain text with no markdown link markup: the host makes them clickable.',
   'Do not repeat the rows in the text line by line.',
