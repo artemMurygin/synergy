@@ -6,6 +6,7 @@ import type { GetCallSectionsUseCase } from '../../application/analytics/get-cal
 import type { LookupReferenceUseCase } from '../../application/analytics/lookup-reference.use-case';
 import type { SearchCallsUseCase } from '../../application/analytics/search-calls.use-case';
 import type { AggregateRow } from '../../domain/analytics/analytics-results';
+import { UnlinkedEmployees } from '../../domain/analytics/unlinked-employees';
 import { FilterEcho } from '../../domain/analytics/filter-echo';
 import { ArgumentInvalidError } from '../../../../shared/errors';
 import { AnalyticsQueryTimeoutError, CallNotFoundError } from '../../domain/errors';
@@ -114,6 +115,7 @@ describe('vocal_ai_aggregate', () => {
             totalRows: 1,
             unsupportedProblemRuleProjects: [],
             echo,
+            unlinked: UnlinkedEmployees.empty(),
         });
         const result = await call(f.tools.vocalAiAggregate, {
             filter: {
@@ -145,6 +147,7 @@ describe('vocal_ai_aggregate', () => {
             totalRows: 200,
             unsupportedProblemRuleProjects: [],
             echo,
+            unlinked: UnlinkedEmployees.empty(),
         });
         const raw = (await f.tools.vocalAiAggregate.invoke({
             groupBy: ['employee'],
@@ -231,6 +234,7 @@ describe('vocal_ai_search_calls', () => {
             ],
             total: 41,
             echo,
+            unlinked: UnlinkedEmployees.empty(),
         });
         const result = await call(f.tools.vocalAiSearchCalls, {
             filter: { text: { query: 'скидка', in: ['transcript'] } },
@@ -344,6 +348,7 @@ describe('callUrl и transcriptMatch', () => {
             ],
             total: 3,
             echo,
+            unlinked: UnlinkedEmployees.empty(),
         });
         const result = await call(f.tools.vocalAiSearchCalls, {});
         const calls = result.calls as Record<string, unknown>[];

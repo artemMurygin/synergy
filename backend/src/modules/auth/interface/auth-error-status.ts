@@ -24,6 +24,7 @@ export function registerAuthErrorStatuses(): void {
         [AuthErrorCode.DepartmentHeadInactive]: HttpStatus.CONFLICT,
         [AuthErrorCode.EmployeeNotFound]: HttpStatus.NOT_FOUND,
         [AuthErrorCode.DepartmentNotFound]: HttpStatus.NOT_FOUND,
+        [AuthErrorCode.DepartmentChoiceRequired]: HttpStatus.BAD_REQUEST,
         [AuthErrorCode.ProfileIncomplete]: HttpStatus.BAD_REQUEST,
         [AuthErrorCode.PasswordResetRequestNotFound]: HttpStatus.NOT_FOUND,
         [AuthErrorCode.PasswordResetRequestClosed]: HttpStatus.CONFLICT,

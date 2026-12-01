@@ -21,6 +21,7 @@ export const AuthErrorCode = {
     DepartmentHeadInactive: 'DEPARTMENT_HEAD_INACTIVE',
     EmployeeNotFound: 'EMPLOYEE_NOT_FOUND',
     DepartmentNotFound: 'DEPARTMENT_NOT_FOUND',
+    DepartmentChoiceRequired: 'DEPARTMENT_CHOICE_REQUIRED',
     ProfileIncomplete: 'PROFILE_INCOMPLETE',
     PasswordResetRequestNotFound: 'PASSWORD_RESET_REQUEST_NOT_FOUND',
     PasswordResetRequestClosed: 'PASSWORD_RESET_REQUEST_CLOSED',
@@ -190,6 +191,14 @@ export class DepartmentNotFoundError extends BaseError {
 
     constructor() {
         super('Department not found');
+    }
+}
+
+export class DepartmentChoiceRequiredError extends BaseError {
+    readonly code = AuthErrorCode.DepartmentChoiceRequired;
+
+    constructor(readonly departmentNames: string[]) {
+        super(`Several departments are available, pick one: ${departmentNames.join(', ')}`);
     }
 }
 

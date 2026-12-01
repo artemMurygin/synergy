@@ -99,22 +99,6 @@ export async function findEmployees(
     }));
 }
 
-/** Есть ли звонки сотрудников с одним из ключей (email lower-case). Удаляет группа 6. */
-export async function anyEmployeeKnown(
-    connection: CommonQueryMethods,
-    keys: readonly string[],
-): Promise<boolean> {
-    if (keys.length === 0) return false;
-    const row = await connection.maybeOne(
-        sql.type(z.object({ found: z.boolean() }))`
-            SELECT EXISTS (
-                SELECT 1 FROM vocal_ai_calls c
-                WHERE ${EMPLOYEE_KEY} = ANY(${sql.array([...keys], 'text')})
-            ) AS found`,
-    );
-    return row?.found === true;
-}
-
 /** Какие из ключей (email lower-case) встречаются в звонках; порядок как во входном списке. */
 export async function knownEmployeeKeys(
     connection: CommonQueryMethods,

@@ -5,18 +5,27 @@ import { EmployeeKey } from '../../domain/analytics/employee-key.value-object';
 import { FilterEcho } from '../../domain/analytics/filter-echo';
 import type { CallAnalyticsQueryPort } from '../../domain/ports/call-analytics-query.port';
 import type { OrgStructurePort } from '../../domain/ports/org-structure.port';
+import type { OrgSnapshot } from '../../domain/analytics/org-snapshot';
+import { UnlinkedEmployees } from '../../domain/analytics/unlinked-employees';
+import type { UnlinkedEmployee } from '../../domain/analytics/unlinked-employees';
 
-/** Фильтр от агента: сотрудники и отделы ещё в виде ФИО/managerId и id/названий. */
-export type ResolveCallFilterInput = Omit<CallFilterProps, 'employeeKeys'> & {
+/** Фильтр от агента: сотрудники и отделы ещё в виде id, ФИО/managerId и id/названий. */
+export type ResolveCallFilterInput = Omit<
+    CallFilterProps,
+    'employeeKeys' | 'excludedEmployeeKeys'
+> & {
+    employeeIds?: string[];
     employees?: string[];
     departments?: string[];
+    excludeMe?: boolean;
 };
 
 export type ResolveCallFilterResult =
-    | { kind: 'ok'; filter: CallFilter; echo: FilterEcho }
+    | { kind: 'ok'; filter: CallFilter; echo: FilterEcho; unlinked: UnlinkedEmployees }
     | { kind: 'ambiguous'; name: string; candidates: EmployeeCandidate[] }
     | { kind: 'not_found'; what: string; values: string[] }
-    | { kind: 'org_structure_missing' };
+    | { kind: 'org_structure_missing' }
+    | { kind: 'no_linked_employees'; unlinked: UnlinkedEmployees };
 
 const CANDIDATES_LIMIT = 10;
 const LOOKUP_LIMIT = 20;
@@ -26,6 +35,7 @@ const NO_MATCH_KEY = 'name:\u0000no-match';
 type ReferenceKind = 'metric' | 'tag' | 'summary_type';
 type Failure = Exclude<ResolveCallFilterResult, { kind: 'ok' }>;
 
+const normalizeEmail = (email: string): string => email.trim().toLowerCase();
 const norm = (s: string): string => s.trim().toLowerCase().replaceAll('ё', 'е');
 
 export class ResolveCallFilterUseCase {
@@ -34,14 +44,39 @@ export class ResolveCallFilterUseCase {
         private readonly org: OrgStructurePort,
     ) {}
 
-    async execute(input: ResolveCallFilterInput): Promise<ResolveCallFilterResult> {
-        const { employees, departments, ...rest } = input;
+    async execute(
+        input: ResolveCallFilterInput,
+        actorUserId: string,
+    ): Promise<ResolveCallFilterResult> {
+        const { employeeIds, employees, departments, excludeMe, ...rest } = input;
 
-        const employeeStep = await this.resolveEmployees(employees ?? []);
-        if ('kind' in employeeStep) return employeeStep;
+        const needsSnapshot =
+            (employeeIds?.length ?? 0) > 0 || (departments?.length ?? 0) > 0 || excludeMe === true;
+        const snapshot = needsSnapshot ? await this.org.snapshot() : null;
 
-        const departmentStep = await this.resolveDepartments(departments ?? []);
+        const departmentStep = await this.resolveDepartments(departments ?? [], snapshot);
         if ('kind' in departmentStep) return departmentStep;
+
+        const idStep = await this.resolveEmployeeIds(
+            employeeIds ?? [],
+            snapshot,
+            departmentStep.known,
+        );
+        if ('kind' in idStep) return idStep;
+
+        const nameStep = await this.resolveEmployees(employees ?? []);
+        if ('kind' in nameStep) return nameStep;
+
+        const unlinked = UnlinkedEmployees.create({
+            employees: idStep.unlinked,
+            departmentsWithoutEmailCount: departmentStep.withoutEmailCount,
+        });
+        const askedByIdOrDepartment = (employeeIds?.length ?? 0) + (departments?.length ?? 0) > 0;
+        const nobodyLinked =
+            idStep.keys.length === 0 &&
+            (departmentStep.keys?.length ?? 0) === 0 &&
+            nameStep.keys === null;
+        if (askedByIdOrDepartment && nobodyLinked) return { kind: 'no_linked_employees', unlinked };
 
         const metricNames = await this.resolveReference(
             'metric',
@@ -62,13 +97,17 @@ export class ResolveCallFilterUseCase {
         );
         if ('kind' in summaries) return summaries;
 
-        const keys = combineKeys(employeeStep.keys, departmentStep.keys);
+        const groupAsked = (employeeIds?.length ?? 0) > 0 || nameStep.keys !== null;
+        const groupKeys = groupAsked ? [...idStep.keys, ...(nameStep.keys ?? [])] : null;
+        const keys = combineKeys(groupKeys, departmentStep.keys);
+        const excluded = excludeMe === true ? excludedKeyOf(snapshot, actorUserId) : [];
         const filter = CallFilter.create({
             ...rest,
             employeeKeys: keys.map((k) => new EmployeeKey(k)),
+            excludedEmployeeKeys: excluded.map((k) => new EmployeeKey(k)),
         });
         const echo = FilterEcho.create({
-            employees: employeeStep.names,
+            employees: [...idStep.names, ...nameStep.names],
             departments: departmentStep.names,
             metrics: metricNames.names,
             tags: { anyOf: anyOf.names, allOf: allOf.names, noneOf: noneOf.names },
@@ -79,7 +118,7 @@ export class ResolveCallFilterUseCase {
                 by: filter.period.by,
             },
         });
-        return { kind: 'ok', filter, echo };
+        return { kind: 'ok', filter, echo, unlinked };
     }
 
     private async resolveEmployees(
@@ -105,13 +144,27 @@ export class ResolveCallFilterUseCase {
         return { keys, names };
     }
 
+    /** Отделы раскрываются в email сотрудников; known - email из звонков (если уже запрашивали). */
     private async resolveDepartments(
         values: readonly string[],
-    ): Promise<{ keys: string[] | null; names: string[] } | Failure> {
-        if (values.length === 0) return { keys: null, names: [] };
-        const snapshot = await this.org.snapshot();
-        const known = await this.query.anyEmployeeKnown([...snapshot.departmentByEmail.keys()]);
-        if (!known) return { kind: 'org_structure_missing' };
+        snapshot: OrgSnapshot | null,
+    ): Promise<
+        | {
+              keys: string[] | null;
+              names: string[];
+              withoutEmailCount: number;
+              known: ReadonlySet<string> | null;
+          }
+        | Failure
+    > {
+        if (values.length === 0 || snapshot === null) {
+            return { keys: null, names: [], withoutEmailCount: 0, known: null };
+        }
+        const knownList = await this.query.knownEmployeeKeys([
+            ...snapshot.departmentByEmail.keys(),
+        ]);
+        if (knownList.length === 0) return { kind: 'org_structure_missing' };
+        const known = new Set(knownList.map(normalizeEmail));
 
         const ids: string[] = [];
         const names: string[] = [];
@@ -129,7 +182,42 @@ export class ResolveCallFilterUseCase {
             }
         }
         if (missing.length > 0) return { kind: 'not_found', what: 'department', values: missing };
-        return { keys: snapshot.employeeEmailsOf(ids), names };
+        return {
+            keys: snapshot.employeeEmailsOf(ids).filter((email) => known.has(email)),
+            names,
+            withoutEmailCount: snapshot.activeWithoutEmailCount(ids),
+            known,
+        };
+    }
+
+    private async resolveEmployeeIds(
+        ids: readonly string[],
+        snapshot: OrgSnapshot | null,
+        knownFromDepartments: ReadonlySet<string> | null,
+    ): Promise<{ keys: string[]; names: string[]; unlinked: UnlinkedEmployee[] } | Failure> {
+        if (ids.length === 0 || snapshot === null) return { keys: [], names: [], unlinked: [] };
+        const found = [...new Set(ids)].map((id) => ({ id, employee: snapshot.findEmployee(id) }));
+        const missing = found.filter((f) => f.employee === null).map((f) => f.id);
+        if (missing.length > 0) return { kind: 'not_found', what: 'employee', values: missing };
+
+        const withEmail = found.flatMap(({ id, employee }) => {
+            if (employee === null) return [];
+            const email = employee.email === null ? '' : normalizeEmail(employee.email);
+            return [{ id, name: employee.fullName, email }];
+        });
+        const emails = withEmail.map((e) => e.email).filter((e) => e !== '');
+        const known =
+            knownFromDepartments ??
+            new Set((await this.query.knownEmployeeKeys(emails)).map(normalizeEmail));
+
+        const keys: string[] = [];
+        const unlinked: UnlinkedEmployee[] = [];
+        for (const { id, name, email } of withEmail) {
+            if (email === '') unlinked.push({ id, name, reason: 'no_email' });
+            else if (!known.has(email)) unlinked.push({ id, name, reason: 'email_not_in_calls' });
+            else keys.push(email);
+        }
+        return { keys, names: withEmail.map((e) => e.name), unlinked };
     }
 
     private async resolveReference(
@@ -181,4 +269,11 @@ function combineKeys(byEmployee: string[] | null, byDepartment: string[] | null)
         keys = byEmployee.filter((k) => allowed.has(k.toLowerCase()));
     }
     return keys.length > 0 ? [...new Set(keys)] : [NO_MATCH_KEY];
+}
+
+/** Email пользователя запуска; пусто, если он не найден или без email. */
+function excludedKeyOf(snapshot: OrgSnapshot | null, userId: string): string[] {
+    const email = snapshot?.findEmployee(userId)?.email;
+    if (email === undefined || email === null || email.trim() === '') return [];
+    return [normalizeEmail(email)];
 }

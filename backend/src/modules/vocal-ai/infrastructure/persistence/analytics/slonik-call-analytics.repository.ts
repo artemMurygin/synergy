@@ -19,12 +19,7 @@ import type { CallAnalyticsQueryPort } from '../../../domain/ports/call-analytic
 import type { CallId } from '../../../domain/value-objects/call-id.value-object';
 import { VocalAiSettings } from '../../config/vocal-ai-settings';
 import { aggregateCalls } from './analytics-aggregate.query';
-import {
-    anyEmployeeKnown,
-    findEmployees,
-    knownEmployeeKeys,
-    lookupReference,
-} from './analytics-lookup.query';
+import { findEmployees, knownEmployeeKeys, lookupReference } from './analytics-lookup.query';
 import { unsupportedProblemRuleProjects } from './analytics-problem-rule.query';
 import { getSections } from './analytics-sections.query';
 import { searchCalls } from './analytics-search.query';
@@ -95,10 +90,6 @@ export class SlonikCallAnalyticsRepository implements CallAnalyticsQueryPort {
 
     findEmployees(query: string, limit: number): Promise<EmployeeCandidate[]> {
         return this.runReadOnly((c) => findEmployees(c, query, limit));
-    }
-
-    anyEmployeeKnown(keys: readonly string[]): Promise<boolean> {
-        return this.runReadOnly((c) => anyEmployeeKnown(c, keys));
     }
 
     knownEmployeeKeys(keys: readonly string[]): Promise<string[]> {

@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
+import { EmployeeKey } from '../../domain/analytics/employee-key.value-object';
 import type { AggregateRow, EmployeeCandidate } from '../../domain/analytics/analytics-results';
 import { AggregationSpec } from '../../domain/analytics/aggregation-spec.value-object';
 import { OrgSnapshot } from '../../domain/analytics/org-snapshot';
 import { AggregateCallsUseCase } from './aggregate-calls.use-case';
+import type { ResolveCallFilterInput } from './resolve-call-filter.use-case';
 import { FakeCallAnalyticsQuery, FakeOrgStructure } from './analytics-test-doubles';
 
 const emp = (fullName: string, managerId: string): EmployeeCandidate => ({
@@ -38,7 +40,13 @@ const RESULT = { rows: [ROW], totals: ROW, totalRows: 1 };
 
 function setup(org = ORG): {
     query: FakeCallAnalyticsQuery;
-    useCase: AggregateCallsUseCase;
+    useCase: {
+        execute: (
+            input: ResolveCallFilterInput,
+            spec: AggregationSpec,
+            actor?: string,
+        ) => ReturnType<AggregateCallsUseCase['execute']>;
+    };
     snapshots: () => number;
 } {
     const query = new FakeCallAnalyticsQuery({ employees: EMPLOYEES });
@@ -51,7 +59,11 @@ function setup(org = ORG): {
             return orgPort.snapshot();
         },
     };
-    const useCase = new AggregateCallsUseCase(query, counting);
+    const real = new AggregateCallsUseCase(query, counting);
+    const useCase = {
+        execute: (input: ResolveCallFilterInput, s: AggregationSpec, actor = 'actor') =>
+            real.execute(input, s, actor),
+    };
     return { query, useCase, snapshots: () => snapshots };
 }
 
@@ -139,4 +151,60 @@ describe('AggregateCallsUseCase', () => {
         ]);
         expect(res.echo.toJSON().employees).toEqual(['Иванов Иван Иванович']);
     });
+
+    it('передаёт unlinked и исключение пользователя по actorUserId', async () => {
+        const { query, useCase } = setup(PEOPLE);
+        const res = await useCase.execute(
+            { employeeIds: ['ivanov', 'nomail'], excludeMe: true },
+            spec(),
+            'kozlov1',
+        );
+        expect(res.kind).toBe('ok');
+        if (res.kind !== 'ok') return;
+        expect(res.unlinked.employees).toEqual([
+            { id: 'nomail', name: 'Без Почты', reason: 'no_email' },
+        ]);
+        expect(query.aggregate).toHaveBeenCalledWith(
+            expect.objectContaining({
+                excludedEmployeeKeys: [new EmployeeKey('kozlov1@example.test')],
+            }),
+            expect.anything(),
+            null,
+        );
+    });
+
+    it('no_linked_employees: запрос по звонкам не выполняется', async () => {
+        const { query, useCase } = setup(PEOPLE);
+        const res = await useCase.execute({ employeeIds: ['nomail'] }, spec());
+        expect(res.kind).toBe('no_linked_employees');
+        expect(query.aggregate).not.toHaveBeenCalled();
+        expect(query.unsupportedProblemRuleProjects).not.toHaveBeenCalled();
+    });
+});
+
+const PEOPLE = OrgSnapshot.create({
+    departments: [{ id: 'd1', name: 'Отдел продаж' }],
+    employees: [
+        {
+            userId: 'ivanov',
+            fullName: 'Иванов',
+            email: 'IVANOV@example.test',
+            departmentId: 'd1',
+            isActive: true,
+        },
+        {
+            userId: 'nomail',
+            fullName: 'Без Почты',
+            email: null,
+            departmentId: 'd1',
+            isActive: true,
+        },
+        {
+            userId: 'kozlov1',
+            fullName: 'Козлов',
+            email: 'kozlov1@example.test',
+            departmentId: 'd1',
+            isActive: true,
+        },
+    ],
 });

@@ -186,6 +186,14 @@ function presentResolveFailure(result: Exclude<ResolveCallFilterResult, { kind: 
                 what: result.what,
                 values: result.values,
             };
+        case 'no_linked_employees':
+            return {
+                status: 'no_linked_employees',
+                message:
+                    'Ни один из указанных сотрудников не связан со звонками (нет email или email не встречается в звонках). Запрос по звонкам не выполнялся.',
+                unlinked: result.unlinked.employees,
+                departmentsWithoutEmailCount: result.unlinked.departmentsWithoutEmailCount,
+            };
         case 'org_structure_missing':
             return {
                 status: 'org_structure_missing',
@@ -212,7 +220,7 @@ function explain(error: unknown): Json {
  * tool filters by the acting user; it is kept in the signature for parity with other capabilities.
  */
 // eslint-disable-next-line @typescript-eslint/explicit-function-return-type -- tool() generics are inferred per tool
-export function createVocalAiTools(deps: VocalAiToolsDeps, _ctx: AgentRunContext) {
+export function createVocalAiTools(deps: VocalAiToolsDeps, ctx: AgentRunContext) {
     const fit = (payload: unknown): string =>
         ToolResponseBudget.fit(payload, deps.responseMaxChars);
 
@@ -251,6 +259,7 @@ export function createVocalAiTools(deps: VocalAiToolsDeps, _ctx: AgentRunContext
                 const result = await deps.aggregateCalls.execute(
                     toResolveInput(parsed.data.filter),
                     spec,
+                    ctx.userId,
                 );
                 if (result.kind !== 'ok') return fit(presentResolveFailure(result));
                 return fit({
@@ -283,6 +292,7 @@ export function createVocalAiTools(deps: VocalAiToolsDeps, _ctx: AgentRunContext
                 const result = await deps.searchCalls.execute(
                     toResolveInput(parsed.data.filter),
                     spec,
+                    ctx.userId,
                 );
                 if (result.kind !== 'ok') return fit(presentResolveFailure(result));
                 return fit({

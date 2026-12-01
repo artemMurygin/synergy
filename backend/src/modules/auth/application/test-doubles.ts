@@ -1,4 +1,4 @@
-import { vi } from 'vitest';
+import { vi, type Mock } from 'vitest';
 import { InMemoryTransactionRunner } from '../../../database/postgres/testing/in-memory-transaction-runner';
 import type { AccessRole } from '../domain/access/access-role';
 import type { AuthSession } from '../domain/auth-session';
@@ -18,6 +18,11 @@ import type { AuthSessionRepository } from '../domain/ports/auth-session-reposit
 import { DepartmentRepository } from '../domain/ports/department-repository.port';
 import { EmployeeQuery } from '../domain/ports/employee-query.port';
 import { HierarchyQuery } from '../domain/ports/hierarchy-query.port';
+import type { OrgDepartmentNode, OrgEmployeeView } from '../domain/org/org-structure-view';
+import {
+    OrgStructureReaderPort,
+    type ListActiveEmployeesQuery,
+} from '../domain/ports/org-structure-reader.port';
 import { PasswordResetRequestQueryPort } from '../domain/ports/password-reset-request-query.port';
 import { PasswordResetRequestRepositoryPort } from '../domain/ports/password-reset-request-repository.port';
 import { RoleQuery } from '../domain/ports/role-query.port';
@@ -489,4 +494,45 @@ export class FakeRoleQuery extends RoleQuery {
     );
     countAssignments = vi.fn((id: string) => Promise.resolve(this.assigned(id)));
     findForUser = vi.fn(() => Promise.resolve([] as AccessRole[]));
+}
+
+export class FakeOrgStructureReader extends OrgStructureReaderPort {
+    readonly headed = new Map<string, OrgDepartmentNode[]>();
+    readonly employees: OrgEmployeeView[] = [];
+    readonly knownDepartmentIds = new Set<string>();
+
+    findHeadedSubtrees: Mock<OrgStructureReaderPort['findHeadedSubtrees']> = vi.fn(
+        (userId: string) => Promise.resolve(this.headed.get(userId) ?? []),
+    );
+
+    listActiveEmployees: Mock<OrgStructureReaderPort['listActiveEmployees']> = vi.fn(
+        (query: ListActiveEmployeesQuery) => {
+            const words = (query.query ?? '').toLowerCase().split(/\s+/).filter(Boolean);
+            const matched = this.employees
+                .filter(
+                    (e) => e.department !== null && query.departmentIds.includes(e.department.id),
+                )
+                .filter((e) => e.id !== query.excludedUserId)
+                .filter((e) =>
+                    words.every((word) => `${e.fullName} ${e.login}`.toLowerCase().includes(word)),
+                )
+                .sort((a, b) => a.fullName.localeCompare(b.fullName, 'ru'));
+            return Promise.resolve({
+                employees: matched.slice(query.offset, query.offset + query.limit),
+                total: matched.length,
+            });
+        },
+    );
+
+    findActiveMemberIds: Mock<OrgStructureReaderPort['findActiveMemberIds']> = vi.fn(
+        (departmentIds: string[]) =>
+            Promise.resolve({
+                memberIds: this.employees
+                    .filter((e) => e.department !== null && departmentIds.includes(e.department.id))
+                    .map((e) => e.id),
+                unknownDepartmentIds: departmentIds.filter(
+                    (id) => !this.knownDepartmentIds.has(id),
+                ),
+            }),
+    );
 }
