@@ -77,6 +77,7 @@ function setup(
         {
             embeddingModel: MODEL,
             limit: options.limit ?? 5,
+            fallbackLimit: 3,
             minScore: options.minScore ?? 0.3,
             timeoutMs: options.timeoutMs ?? 50,
             candidates: 30,
@@ -118,9 +119,13 @@ describe('RelatedCoursesFinder', () => {
         expect(cards.map((c) => c.sourceId)).toEqual(['КРС-0001', 'КРС-0003']);
     });
 
-    it('ни один курс не достиг порога - пусто', async () => {
-        const { finder } = setup({ count: 3, reranker: new ScoredReranker([0.1, 0.2, 0.05]) });
-        expect(await finder.find({ topic: 'x', queryVector: null, excludeIds: [] })).toEqual([]);
+    it('ни один курс не достиг порога - ближайшие по оценке, не больше запасного лимита', async () => {
+        const { finder } = setup({
+            count: 4,
+            reranker: new ScoredReranker([0.1, 0.2, 0.05, 0.02]),
+        });
+        const cards = await finder.find({ topic: 'x', queryVector: null, excludeIds: [] });
+        expect(cards.map((c) => c.sourceId)).toEqual(['КРС-0002', 'КРС-0001', 'КРС-0003']);
     });
 
     it('исключает курсы основной выдачи до реранкинга', async () => {
@@ -143,20 +148,14 @@ describe('RelatedCoursesFinder', () => {
         expect(search.findCandidatesCalls).toHaveLength(0);
     });
 
-    it('нет реранкинга - пусто', async () => {
-        const { finder, search } = setup({ reranker: null });
-        expect(await finder.find({ topic: 'x', queryVector: null, excludeIds: [] })).toEqual([]);
-        expect(search.findCandidatesCalls).toHaveLength(0);
-    });
-
-    it('сбой реранкинга - пусто, исключения нет', async () => {
-        const { finder } = setup({ reranker: new FakeReranker('fail') });
-        expect(await finder.find({ topic: 'x', queryVector: null, excludeIds: [] })).toEqual([]);
-    });
-
-    it('тайм-аут реранкинга - пусто', async () => {
-        const { finder } = setup({ reranker: new FakeReranker('timeout'), timeoutMs: 20 });
-        expect(await finder.find({ topic: 'x', queryVector: null, excludeIds: [] })).toEqual([]);
+    it.each([
+        ['нет реранкинга', null],
+        ['сбой реранкинга', new FakeReranker('fail')],
+        ['тайм-аут реранкинга', new FakeReranker('timeout')],
+    ])('%s - первые курсы в порядке поиска', async (_name, reranker) => {
+        const { finder } = setup({ reranker, timeoutMs: 20 });
+        const cards = await finder.find({ topic: 'x', queryVector: null, excludeIds: [] });
+        expect(cards.map((c) => c.sourceId)).toEqual(['КРС-0001', 'КРС-0002', 'КРС-0003']);
     });
 
     it('кандидатов нет - реранкер не вызывается', async () => {

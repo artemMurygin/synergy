@@ -143,6 +143,7 @@ async function runRelatedEval(
     const finder = new RelatedCoursesFinder(new CatalogSearchQuery(pool), reranker, silentLogger, {
         embeddingModel: base.embeddingModel,
         limit: Number.MAX_SAFE_INTEGER,
+        fallbackLimit: 0,
         minScore: Number.NEGATIVE_INFINITY,
         timeoutMs: 60_000,
         candidates: base.rerankCandidates,

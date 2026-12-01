@@ -105,6 +105,7 @@ import { CATALOG_AGENT_CONFIG, PRICE_POLICY_RAG_CONFIG } from './price-policy-ra
                 new RelatedCoursesFinder(search, reranker, logger, {
                     embeddingModel: PRICE_POLICY_RAG_CONFIG.base.embeddingModel,
                     limit: PRICE_POLICY_RAG_CONFIG.base.relatedCoursesLimit,
+                    fallbackLimit: PRICE_POLICY_RAG_CONFIG.base.relatedCoursesFallbackLimit,
                     minScore: PRICE_POLICY_RAG_CONFIG.base.relatedCoursesMinScore,
                     timeoutMs: PRICE_POLICY_RAG_CONFIG.base.relatedCoursesTimeoutMs,
                     candidates: PRICE_POLICY_RAG_CONFIG.base.rerankCandidates,

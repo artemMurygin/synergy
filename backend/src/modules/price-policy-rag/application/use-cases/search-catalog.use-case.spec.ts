@@ -83,6 +83,8 @@ function setup(
         reranker?: FakeReranker | null;
         /** Реранкер подбора подходящих курсов; по умолчанию тот же, что у поиска. */
         relatedReranker?: FakeReranker | null;
+        /** false - подбор подходящих курсов выключен (тесты основного конвейера). */
+        related?: boolean;
     } = {},
 ): {
     search: InMemoryCatalogSearchQuery;
@@ -102,7 +104,14 @@ function setup(
         search,
         options.relatedReranker === undefined ? reranker : options.relatedReranker,
         logger,
-        { embeddingModel: MODEL, limit: 5, minScore: 0.3, timeoutMs: 50, candidates: 30 },
+        {
+            embeddingModel: MODEL,
+            limit: 5,
+            fallbackLimit: 3,
+            minScore: 0.3,
+            timeoutMs: 50,
+            candidates: 30,
+        },
     );
     const useCase = new SearchCatalogUseCase(
         search,
@@ -110,7 +119,7 @@ function setup(
         reranker,
         logger,
         { embeddingModel: MODEL, embeddingTimeoutMs: 30, rerankTimeoutMs: 30 },
-        finder,
+        options.related === false ? null : finder,
     );
     return { search, embeddings, reranker, warn, useCase };
 }
@@ -125,7 +134,7 @@ const base: SearchCatalogInput = {
 
 describe('SearchCatalogUseCase: конвейер', () => {
     it('эмбеддинг и фасеты, кандидаты, реранкинг top-30, карточки top-limit с why', async () => {
-        const { useCase, search, reranker, embeddings } = setup();
+        const { useCase, search, reranker, embeddings } = setup({ related: false });
         const out = await useCase.execute(base);
 
         expect((embeddings as FakeEmbeddingClient).batches).toEqual([['финансы']]);
@@ -154,7 +163,7 @@ describe('SearchCatalogUseCase: конвейер', () => {
     });
 
     it('без query: findFiltered, price_asc, без эмбеддинга и реранкинга', async () => {
-        const { useCase, search, reranker, embeddings } = setup();
+        const { useCase, search, reranker, embeddings } = setup({ related: false });
         const out = await useCase.execute({
             ...base,
             query: undefined,
@@ -260,7 +269,10 @@ describe('SearchCatalogUseCase: деградация', () => {
     });
 
     it('ошибка реранкинга: порядок RRF и degraded rerank', async () => {
-        const { useCase, warn } = setup({ reranker: new FakeReranker('fail') });
+        const { useCase, warn } = setup({
+            reranker: new FakeReranker('fail'),
+            related: false,
+        });
         const out = await useCase.execute(base);
         expect(out.results.map((r) => r.sourceId)).toEqual(['ПРГ-0001', 'ПРГ-0002', 'ПРГ-0003']);
         expect(out.degraded).toEqual(['rerank']);
@@ -487,15 +499,18 @@ describe('SearchCatalogUseCase: подходящие курсы (D8)', () => {
         expect(related.length).toBeGreaterThan(0);
     });
 
-    it('только СПО: поля relatedCourses нет, подбор не запускается', async () => {
-        const { useCase, search } = setup({ data: withCourses([programCard(1, 'СПО')]) });
+    it('СПО: курсы есть и с фильтром уровня, и без него', async () => {
+        const { useCase } = setup({ data: withCourses([programCard(1, 'СПО')]) });
         const out = await useCase.execute(input({ filters: { level: ['СПО'] } }));
-        expect(out.relatedCourses).toBeUndefined();
-        expect(search.findCandidatesCalls).toHaveLength(1);
-        const found = await setup({ data: withCourses([programCard(1, 'СПО')]) }).useCase.execute(
-            input(),
-        );
-        expect(found.relatedCourses).toBeUndefined();
+        expect(out.relatedCourses).toHaveLength(5);
+        const found = await useCase.execute(input());
+        expect(found.relatedCourses?.length).toBeGreaterThan(0);
+    });
+
+    it('kind=program без уровня: курсы есть', async () => {
+        const { useCase } = setup({ data: withCourses([programCard(1, 'БАК')]) });
+        const out = await useCase.execute(input({ kind: 'program' }));
+        expect(out.relatedCourses).toHaveLength(5);
     });
 
     it('kind=course: поля нет', async () => {
@@ -528,7 +543,7 @@ describe('SearchCatalogUseCase: подходящие курсы (D8)', () => {
         expect(related.queryVector).toBeNull();
     });
 
-    it('нет query и нет направлений - темы нет, поля нет', async () => {
+    it('нет query и нет направлений - тема из названий программ', async () => {
         const { useCase, search } = setup({ data: withCourses([programCard(1, 'БАК')]) });
         const out = await useCase.execute({
             kind: 'any',
@@ -536,11 +551,11 @@ describe('SearchCatalogUseCase: подходящие курсы (D8)', () => {
             sort: 'title',
             limit: 3,
         });
-        expect(out.relatedCourses).toBeUndefined();
-        expect(search.findCandidatesCalls).toHaveLength(0);
+        expect(out.relatedCourses?.length).toBeGreaterThan(0);
+        expect(search.findCandidatesCalls[0].query).toBe(programCard(1, 'БАК').title);
     });
 
-    it('ни один курс не достиг порога - поля нет', async () => {
+    it('курсов нет в каталоге - поля нет', async () => {
         const { useCase } = setup({
             data: withCourses([programCard(1, 'БАК')], 0),
         });
@@ -557,18 +572,18 @@ describe('SearchCatalogUseCase: подходящие курсы (D8)', () => {
             data: data1,
             relatedReranker: new FakeReranker('fail'),
         }).useCase.execute(input({ filters: { level: ['БАК'] } }));
-        expect(failed.relatedCourses).toBeUndefined();
+        expect(failed.relatedCourses).toHaveLength(3);
         expect(failed.results).toEqual(ok.results);
         expect(failed.total).toBe(ok.total);
         expect(failed.degraded).toEqual(ok.degraded);
     });
 
-    it('нет реранкинга - курсов нет', async () => {
+    it('нет реранкинга - ближайшие курсы по порядку поиска', async () => {
         const { useCase } = setup({
             data: withCourses([programCard(1, 'БАК')]),
             reranker: null,
         });
         const out = await useCase.execute(input({ filters: { level: ['БАК'] } }));
-        expect(out.relatedCourses).toBeUndefined();
+        expect(out.relatedCourses).toHaveLength(3);
     });
 });

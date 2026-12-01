@@ -33,7 +33,7 @@ const SEARCH_DESCRIPTION =
     'filters {format_group[] (distance|offline|part_time|evening_weekend), organisation[], price_max (руб.), level[] (только программы), admission_base[] (только программы), government_support (только программы), course_kind[] (только курсы)}, ' +
     'sort (relevance|price_asc|title; без query по умолчанию price_asc), limit (1..20, по умолчанию 8). ' +
     'Значения внутри одного фильтра - ИЛИ, разные фильтры - И. Фильтры программ и курсов вместе не задавать. Нужен query или хотя бы один фильтр. ' +
-    'Ответ: results (карточки: kind, source_id, title, subtitle, organisation, formats (полные названия), formats_short (короткие подписи групп форм), price, why, у программ ещё details: level, government_support, direction, direction_code, specialization, profile, qualification_diploma, notes, durations, admission_bases, offer_notes), total, facets, relax_hints (при total<3), skipped_kind, degraded, related_courses (до 5 подходящих курсов к высшему образованию, карточки курсов; поля нет, если курсов нет). ' +
+    'Ответ: results (карточки: kind, source_id, title, subtitle, organisation, formats (полные названия), formats_short (короткие подписи групп форм), price, why, у программ ещё details: level, government_support, direction, direction_code, specialization, profile, qualification_diploma, notes, durations, admission_bases, offer_notes), has_more (есть ещё записи), facets (значения для уточнения, по убыванию частоты), relax_hints (при малой выдаче), skipped_kind, degraded, related_courses (подходящие курсы к любому запросу о программах, карточки курсов; показывай их всегда). ' +
     'Пример: {"query":"психология","kind":"program","filters":{"admission_base":["grade11"],"format_group":["distance"]}}.';
 
 const DETAILS_DESCRIPTION =
@@ -45,8 +45,8 @@ const DETAILS_DESCRIPTION =
 
 const SKIPPED_NAMES = { program: 'программы', course: 'курсы' } as const;
 
-const facetList = (values: readonly FacetValue[]): { value: string; count: number }[] =>
-    values.map((v) => ({ value: v.value, count: v.count }));
+/** Только значения: количества записей агент не показывает, поэтому и не получает. */
+const facetList = (values: readonly FacetValue[]): string[] => values.map((v) => v.value);
 
 function presentCard(card: CatalogCard): Record<string, unknown> {
     return {
@@ -70,7 +70,7 @@ function presentSearch(outcome: SearchOutcome): { results: unknown[] } & Record<
         ...(outcome.relatedCourses && outcome.relatedCourses.length > 0
             ? { related_courses: outcome.relatedCourses.map(presentCard) }
             : {}),
-        total: outcome.total,
+        has_more: outcome.total > outcome.results.length,
         facets: {
             kind: facetList(facets.kind),
             level: facetList(facets.level),

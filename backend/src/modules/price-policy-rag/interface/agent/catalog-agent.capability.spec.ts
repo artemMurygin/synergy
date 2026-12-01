@@ -81,6 +81,14 @@ describe('CatalogAgentCapability', () => {
         expect(p).toMatch(/русск/i);
     });
 
+    it('количество записей не называется, курсы показываются всегда', () => {
+        const p = CATALOG_AGENT_SYSTEM_PROMPT;
+        expect(p).toMatch(/Количество записей[^\n]*не называй/);
+        expect(p).toMatch(/related_courses[^\n]*всегда/);
+        expect(p).toContain('таким отказом не являются');
+        expect(p).toMatch(/has_more=true[^\n]*сначала покажи/);
+    });
+
     it('лимит шагов берётся из CATALOG_AGENT_CONFIG', () => {
         expect(CATALOG_AGENT_CONFIG.maxSteps).toBe(10);
         expect(CATALOG_AGENT_CONFIG.timeoutMs).toBe(45_000);

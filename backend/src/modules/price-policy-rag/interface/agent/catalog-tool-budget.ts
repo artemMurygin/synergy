@@ -14,8 +14,8 @@ type Json = Record<string, unknown>;
 const size = (value: unknown): number => JSON.stringify(value).length;
 
 /**
- * Укладывает ответ search_catalog в предел символов: сначала отбрасывается related_courses (D9),
- * затем карточки программ с конца.
+ * Укладывает ответ search_catalog в предел символов (D9): карточки программ отбрасываются с конца,
+ * related_courses - только когда с ними не помещается ни одной программы.
  */
 export function fitSearchResponse(
     fullPayload: { readonly results: readonly unknown[] } & Json,
@@ -24,42 +24,48 @@ export function fitSearchResponse(
     const full = JSON.stringify(fullPayload);
     if (full.length <= maxChars) return full;
 
-    const { related_courses: _related, ...withoutRelated } = fullPayload;
-    const payload = withoutRelated as typeof fullPayload;
-    const noRelated = JSON.stringify(payload);
-    if (noRelated.length <= maxChars) return noRelated;
-
-    const build = (n: number, withFacets: boolean): string => {
-        const { facets: _facets, relax_hints: _relax, ...rest } = payload as Json;
-        const base = withFacets ? (payload as Json) : rest;
-        return JSON.stringify({
-            ...base,
-            results: payload.results.slice(0, n),
-            truncated: true,
-            shown: n,
-            hint: CARDS_HINT,
-        });
-    };
-    for (const withFacets of [true, false]) {
-        let lo = 0;
-        let hi = payload.results.length;
-        while (lo < hi) {
-            const mid = Math.ceil((lo + hi) / 2);
-            if (build(mid, withFacets).length <= maxChars) lo = mid;
-            else hi = mid - 1;
-        }
-        const result = build(lo, withFacets);
-        if (result.length <= maxChars && (lo > 0 || !withFacets)) return result;
+    const { related_courses: related, ...withoutRelated } = fullPayload;
+    const payloads: readonly (Json & { readonly results: readonly unknown[] })[] =
+        related === undefined ? [fullPayload] : [fullPayload, withoutRelated];
+    for (const payload of payloads) {
+        const cut = cutResults(payload, maxChars, payload === payloads[payloads.length - 1]);
+        if (cut !== null) return cut;
     }
-    for (const minimal of [
-        { truncated: true, total: payload.total, hint: CARDS_HINT },
-        { truncated: true, total: payload.total },
-        { truncated: true },
-    ]) {
+    for (const minimal of [{ truncated: true, hint: CARDS_HINT }, { truncated: true }]) {
         const text = JSON.stringify(minimal);
         if (text.length <= maxChars) return text;
     }
     return '{}'.slice(0, Math.max(0, maxChars));
+}
+
+/** Наибольшее число карточек, которое помещается; сначала с фасетами, затем без них. */
+function cutResults(
+    payload: Json & { readonly results: readonly unknown[] },
+    maxChars: number,
+    allowEmpty: boolean,
+): string | null {
+    const { facets: _facets, relax_hints: _relax, ...bare } = payload;
+    for (const base of [payload, bare]) {
+        const build = (n: number): string =>
+            JSON.stringify({
+                ...base,
+                results: payload.results.slice(0, n),
+                has_more: true,
+                truncated: true,
+                shown: n,
+                hint: CARDS_HINT,
+            });
+        let lo = 0;
+        let hi = payload.results.length;
+        while (lo < hi) {
+            const mid = Math.ceil((lo + hi) / 2);
+            if (build(mid).length <= maxChars) lo = mid;
+            else hi = mid - 1;
+        }
+        const result = build(lo);
+        if (result.length <= maxChars && (lo > 0 || (allowEmpty && base === bare))) return result;
+    }
+    return null;
 }
 
 interface Cut {

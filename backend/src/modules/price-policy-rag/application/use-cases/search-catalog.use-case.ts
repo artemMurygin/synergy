@@ -4,7 +4,7 @@ import type { EmbeddingClientPort } from '../../domain/ports/embedding-client.po
 import type { RerankerPort } from '../../domain/ports/reranker.port';
 import type { CatalogSearchQueryPort } from '../../domain/ports/catalog-search-query.port';
 import type { CardData, CatalogCard } from '../../domain/search/catalog-card';
-import { isHigherEducationRequest } from '../../domain/search/higher-education';
+import { isExplicitProgramRequest, isProgramRequest } from '../../domain/search/program-request';
 import { buildCards } from '../build-cards';
 import type { RelatedCoursesFinder } from '../related-courses-finder';
 import { withTimeout } from '../with-timeout';
@@ -67,6 +67,14 @@ function topDirections(programs: readonly CardData[]): string {
         .join(', ');
 }
 
+/** Тема, когда у найденных программ нет направлений: названия первых программ. */
+function topTitles(programs: readonly { readonly title: string }[]): string {
+    return programs
+        .slice(0, TOPIC_DIRECTIONS)
+        .map((item) => item.title)
+        .join(', ');
+}
+
 /** Поиск по каталогу (D5): эмбеддинг и фасеты параллельно, RRF в SQL, реранкинг, карточки. */
 export class SearchCatalogUseCase {
     constructor(
@@ -104,7 +112,7 @@ export class SearchCatalogUseCase {
 
         let refs: CandidateRef[];
         let queryVector: readonly number[] | null = null;
-        /** Подбор курсов, запущенный параллельно с основным поиском (уровень ВО задан фильтром). */
+        /** Подбор курсов, запущенный параллельно с основным поиском (запрос явно о программах). */
         let earlyRelated: Promise<readonly CatalogCard[]> | null = null;
         let facetsResult: { total: number; facets: Facets };
 
@@ -124,8 +132,8 @@ export class SearchCatalogUseCase {
             const [vector, facets] = await Promise.all([embeddingPromise, timedFacets()]);
             facetsResult = facets;
             queryVector = vector;
-            if (filter.entity.level !== undefined && isHigherEducationRequest(filter, [])) {
-                // Фильтр уровня относится только к программам: курсов в основной выдаче нет.
+            if (isExplicitProgramRequest(filter)) {
+                // Ищутся только программы: курсов в основной выдаче нет.
                 earlyRelated = this.findRelated(query, vector, []);
             }
 
@@ -174,7 +182,7 @@ export class SearchCatalogUseCase {
         };
     }
 
-    /** Подбор после основной выдачи: уровни и направления берутся из найденных программ. */
+    /** Подбор после основной выдачи: тема без текста запроса берётся из найденных программ. */
     private async findRelatedAfter(
         filter: CatalogFilter,
         cardData: readonly CardData[],
@@ -187,11 +195,8 @@ export class SearchCatalogUseCase {
             const item = cardData.find((data) => data.id === ref.id);
             return item?.kind === 'program' && item.sourceId !== null ? [item] : [];
         });
-        const levels = programs.flatMap((item) =>
-            item.levelCode === undefined || item.levelCode === null ? [] : [item.levelCode],
-        );
-        if (!isHigherEducationRequest(filter, levels)) return [];
-        const topic = query ?? topDirections(programs);
+        if (!isProgramRequest(filter, programs.length > 0)) return [];
+        const topic = query ?? (topDirections(programs) || topTitles(programs));
         return this.findRelated(
             topic,
             query === undefined ? null : queryVector,

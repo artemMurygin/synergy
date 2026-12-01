@@ -161,6 +161,24 @@ describe('createCatalogTools', () => {
             });
         });
 
+        it('общего числа записей и количеств по фасетам в ответе нет, есть has_more', async () => {
+            const out = await call({
+                ...base,
+                total: 268,
+                facets: { ...base.facets, level: [{ value: 'БАК', count: 268 }] },
+                results: [card('ПРГ-0001', 'program')],
+            });
+            expect(JSON.stringify(out)).not.toContain('268');
+            expect(out).not.toHaveProperty('total');
+            expect(out.has_more).toBe(true);
+            expect(out.facets).toMatchObject({ level: ['БАК'] });
+        });
+
+        it('все записи показаны - has_more false', async () => {
+            const out = await call({ ...base, results: [card('ПРГ-0001', 'program')] });
+            expect(out.has_more).toBe(false);
+        });
+
         it('без relatedCourses поля related_courses нет', async () => {
             const out = await call({ ...base, results: [card('ПРГ-0001', 'program')] });
             expect(out).not.toHaveProperty('related_courses');

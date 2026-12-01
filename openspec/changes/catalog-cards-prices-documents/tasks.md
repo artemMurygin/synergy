@@ -24,7 +24,7 @@
 ## 3. backend: подходящие курсы и короткие формы в поиске
 > track: backend
 > depends: —
-> specs: programs-catalog-search → «Подходящие курсы к высшему образованию»; programs-catalog-search → «Карточка в выдаче»; programs-catalog-search → «Фильтры чужого типа»
+> specs: programs-catalog-search → «Подходящие курсы к программам»; programs-catalog-search → «Карточка в выдаче»; programs-catalog-search → «Фильтры чужого типа»
 > arch: Services/shortFormats; Services/higherEducation; Services/RelatedCoursesFinder; Services/SearchCatalogUseCase; Value Objects/CatalogCard; Value Objects/SearchOutcome
 > files: backend/src/modules/price-policy-rag/{domain/search,application/related-courses-finder.ts,application/use-cases/search-catalog.use-case.ts,infrastructure/persistence/catalog-search-query.ts,price-policy-rag.config.ts,price-policy-rag.module.ts}
 > frames: —
@@ -37,7 +37,7 @@
 ## 4. backend: инструменты и промпт специалиста каталога
 > track: backend
 > depends: 3
-> specs: programs-catalog-agent → «Контракт ответа агента»; programs-catalog-search → «Подходящие курсы к высшему образованию»
+> specs: programs-catalog-agent → «Контракт ответа агента»; programs-catalog-search → «Подходящие курсы к программам»
 > arch: Services/SearchCatalogUseCase
 > files: backend/src/modules/price-policy-rag/interface/agent/**, backend/src/modules/price-policy-rag/README.md
 > frames: —
@@ -118,7 +118,7 @@
 ## 11. Интеграционная проверка и документация
 > track: integration
 > depends: 6, 7, 8, 9, 10
-> specs: programs-catalog-offers → «Цены и документы записи»; chat-program-widgets → «Попап цен и документов»; programs-catalog-search → «Подходящие курсы к высшему образованию»
+> specs: programs-catalog-offers → «Цены и документы записи»; chat-program-widgets → «Попап цен и документов»; programs-catalog-search → «Подходящие курсы к программам»
 > arch: —
 > files: backend/CLAUDE.md, backend/src/modules/price-policy-rag/README.md, backend/scripts/catalog-search-eval/**
 > frames: —
