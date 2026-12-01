@@ -8,12 +8,6 @@ const PRODUCTION_S3_CREDENTIALS = ['S3_ACCESS_KEY', 'S3_SECRET_KEY'] as const;
 // Секреты, обязательные в production (помимо ключей S3)
 const PRODUCTION_REQUIRED = ['SITE_MONITOR_SHOT_URL_SECRET'] as const;
 
-// Целое со знаком (id групп Telegram отрицательные), хранится как bigint
-const signedInteger = z
-    .string()
-    .regex(/^-?\d+$/, { message: 'must be a signed integer' })
-    .transform((v) => BigInt(v));
-
 const bool = (fallback: 'true' | 'false'): z.ZodType<boolean, 'true' | 'false' | undefined> =>
     z
         .enum(['true', 'false'])
@@ -117,11 +111,9 @@ export const envSchema = z
         // Секрет ссылок скачивания; без него выдача ссылок недоступна
         FILES_DOWNLOAD_TOKEN_SECRET: z.string().min(32).optional(),
         // Корень рабочих папок запусков; по умолчанию os.tmpdir() (решается в agent-files.config)
-        // Монитор сайта: токен приёма (без него приём отвечает 503), секрет ссылок на снимки,
-        // чат Telegram для сводки (без него сводка пропускается)
+        // Монитор сайта: токен приёма (без него приём отвечает 503), секрет ссылок на снимки
         SITE_MONITOR_INGEST_TOKEN: z.string().min(32).optional(),
         SITE_MONITOR_SHOT_URL_SECRET: z.string().min(32).optional(),
-        SITE_MONITOR_TELEGRAM_CHAT_ID: signedInteger.optional(),
         AGENT_WORKSPACE_ROOT: z.string().min(1).optional(),
         LOKI_URL: z.string().optional(),
     })

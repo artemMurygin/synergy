@@ -1,8 +1,8 @@
 import { defineModuleConfig } from '../../shared/config/define-module-config';
 
 /**
- * Настройки модуля site-monitor. Секреты и chat id остаются в env
- * (`SITE_MONITOR_INGEST_TOKEN`, `SITE_MONITOR_SHOT_URL_SECRET`, `SITE_MONITOR_TELEGRAM_CHAT_ID`).
+ * Настройки модуля site-monitor. Секреты остаются в env
+ * (`SITE_MONITOR_INGEST_TOKEN`, `SITE_MONITOR_SHOT_URL_SECRET`).
  * Профильных различий нет.
  */
 export const SITE_MONITOR_CONFIG = defineModuleConfig({
@@ -19,6 +19,7 @@ export const SITE_MONITOR_CONFIG = defineModuleConfig({
         maxPeriodDays: 92,
         purgeCron: '30 3 * * *',
         agentResponseMaxChars: 12000,
+        telegramChatId: -5539981317n,
     },
     development: {},
     production: {},

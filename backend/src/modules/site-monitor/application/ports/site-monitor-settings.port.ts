@@ -11,4 +11,5 @@ export abstract class SiteMonitorSettings {
     abstract readonly maxPeriodDays: number;
     abstract readonly purgeCron: string;
     abstract readonly agentResponseMaxChars: number;
+    abstract readonly telegramChatId: bigint | null;
 }

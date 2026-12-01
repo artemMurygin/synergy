@@ -376,7 +376,6 @@ describe('validateEnv site monitor settings', () => {
 
         expect(env.SITE_MONITOR_INGEST_TOKEN).toBeUndefined();
         expect(env.SITE_MONITOR_SHOT_URL_SECRET).toBeUndefined();
-        expect(env.SITE_MONITOR_TELEGRAM_CHAT_ID).toBeUndefined();
     });
 
     it('rejects an ingest token shorter than 32 characters', () => {
@@ -413,23 +412,5 @@ describe('validateEnv site monitor settings', () => {
         });
 
         expect(env.SITE_MONITOR_INGEST_TOKEN).toBe(SECRET);
-    });
-
-    it('parses a negative chat id to bigint', () => {
-        const env = validateEnv({
-            ...REQUIRED_ENV,
-            SITE_MONITOR_TELEGRAM_CHAT_ID: '-1001234567890',
-        });
-
-        expect(env.SITE_MONITOR_TELEGRAM_CHAT_ID).toBe(-1001234567890n);
-    });
-
-    it('rejects a non-integer chat id', () => {
-        expect(() =>
-            validateEnv({ ...REQUIRED_ENV, SITE_MONITOR_TELEGRAM_CHAT_ID: 'abc' }),
-        ).toThrow('SITE_MONITOR_TELEGRAM_CHAT_ID');
-        expect(() =>
-            validateEnv({ ...REQUIRED_ENV, SITE_MONITOR_TELEGRAM_CHAT_ID: '1.5' }),
-        ).toThrow('SITE_MONITOR_TELEGRAM_CHAT_ID');
     });
 });

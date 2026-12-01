@@ -4,7 +4,7 @@ import { SiteMonitorDigestSettings } from '../application/ports/site-monitor-dig
 import { SiteMonitorSettings } from '../application/ports/site-monitor-settings.port';
 
 /**
- * Настройки сводки из env (`SITE_MONITOR_TELEGRAM_CHAT_ID`, `TELEGRAM_BOT_TOKEN`, `PORTAL_PUBLIC_URL`).
+ * Настройки сводки: группа из конфигурации модуля, `TELEGRAM_BOT_TOKEN` и `PORTAL_PUBLIC_URL` из env.
  * Значения необязательны, поэтому читаются как `unknown` (типизированный `ConfigService<Env, true>`
  * считает их заданными).
  */
@@ -18,8 +18,7 @@ export class EnvSiteMonitorDigestSettings extends SiteMonitorDigestSettings {
     }
 
     get chatId(): bigint | null {
-        const raw: unknown = this.config.get('SITE_MONITOR_TELEGRAM_CHAT_ID');
-        return typeof raw === 'bigint' ? raw : null;
+        return this.settings.telegramChatId;
     }
 
     get botConfigured(): boolean {

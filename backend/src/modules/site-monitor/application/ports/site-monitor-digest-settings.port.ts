@@ -1,6 +1,6 @@
 /** Настройки сводки в Telegram-группу; значения берутся из env и конфигурации модуля. */
 export abstract class SiteMonitorDigestSettings {
-    /** `SITE_MONITOR_TELEGRAM_CHAT_ID`; null — группа не настроена. */
+    /** `telegramChatId` из `site-monitor.config.ts`; null — группа не настроена. */
     abstract readonly chatId: bigint | null;
     /** Задан ли `TELEGRAM_BOT_TOKEN`. */
     abstract readonly botConfigured: boolean;

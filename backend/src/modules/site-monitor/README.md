@@ -107,11 +107,11 @@ Change `site-monitor-agent`. Специалист `site-monitor` (`SiteMonitorAg
 
 ## Сводка в Telegram
 
-После первой публикации дня (outbox-подписчик `SiteMonitorDigestSubscriber`) в группу `SITE_MONITOR_TELEGRAM_CHAT_ID` уходит одна сводка с ссылкой `<PORTAL_PUBLIC_URL>/site-monitor/<дата>`. Нет chat id или `TELEGRAM_BOT_TOKEN` — `skipped` (`not_configured`). Временный сбой — повтор, постоянный (бота нет в группе, группа не найдена) — `failed` без повторов; на публикацию сбой не влияет.
+После первой публикации дня (outbox-подписчик `SiteMonitorDigestSubscriber`) в группу `telegramChatId` (`site-monitor.config.ts`) уходит одна сводка с ссылкой `<PORTAL_PUBLIC_URL>/site-monitor/<дата>`. Нет chat id или `TELEGRAM_BOT_TOKEN` — `skipped` (`not_configured`). Временный сбой — повтор, постоянный (бота нет в группе, группа не найдена) — `failed` без повторов; на публикацию сбой не влияет.
 
 ## Переменные окружения
 
-`SITE_MONITOR_INGEST_TOKEN` (32+ символов), `SITE_MONITOR_SHOT_URL_SECRET` (32+, обязателен в production), `SITE_MONITOR_TELEGRAM_CHAT_ID` (отрицательное целое), а также `TELEGRAM_BOT_TOKEN`, `PORTAL_PUBLIC_URL`.
+`SITE_MONITOR_INGEST_TOKEN` (32+ символов), `SITE_MONITOR_SHOT_URL_SECRET` (32+, обязателен в production), а также `TELEGRAM_BOT_TOKEN`, `PORTAL_PUBLIC_URL`.
 
 ## Тесты
 

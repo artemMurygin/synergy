@@ -16,6 +16,7 @@ describe('SITE_MONITOR_CONFIG', () => {
             maxPeriodDays: 92,
             purgeCron: '30 3 * * *',
             agentResponseMaxChars: 12000,
+            telegramChatId: -5539981317n,
         });
     });
 });
