@@ -61,22 +61,36 @@ describe('CallFilter', () => {
             extra: Partial<Parameters<typeof CallFilter.create>[0]> = {},
         ): CallFilter => CallFilter.create({ text: { query, in: ['summaries'] }, ...extra });
 
-        it.each(['+7 (900) 000-00-00', '8.900.000.00.00', '"900" "0000000"', '9000000'])(
-            'отклоняет %s без значения в тексте ошибки',
-            (query) => {
-                let error: unknown;
-                try {
-                    create(query);
-                } catch (e) {
-                    error = e;
-                }
-                expect(error).toBeInstanceOf(ArgumentInvalidError);
-                const message = (error as Error).message;
-                expect(message).toContain('поиск по номеру телефона не поддерживается');
-                expect(message).not.toContain('900');
-                expect(message).not.toContain(query);
-            },
-        );
+        it.each([
+            '+7 (900) 000-00-00',
+            '8.900.000.00.00',
+            '"900" "0000000"',
+            '9000000',
+            '+7 90 1234-56-78',
+            '8 (90) 12.34.5678',
+            '9000-00-00',
+            '90.00.0000',
+            '8900-12-34 567',
+            '900-2000-01-01-00',
+            '8\u2011900\u2011000\u201100\u201100',
+            '8\u2013900\u2013000\u201300\u201300',
+            '8\u2010900\u2010000\u201000\u201000',
+            '8\u2212900\u2212000\u221200\u221200',
+            '8\u00AD900\u00AD000\u00AD00\u00AD00',
+            '8\u200B900\u200B000\u200B00\u200B00',
+        ])('отклоняет %s без значения в тексте ошибки', (query) => {
+            let error: unknown;
+            try {
+                create(query);
+            } catch (e) {
+                error = e;
+            }
+            expect(error).toBeInstanceOf(ArgumentInvalidError);
+            const message = (error as Error).message;
+            expect(message).toContain('поиск по номеру телефона не поддерживается');
+            expect(message).not.toContain('900');
+            expect(message).not.toContain(query);
+        });
 
         it.each(['рассрочка', '150 000', '2026-11-01', '01.11.2026', 'с 01.11.2026 по 30.11.2026'])(
             'пропускает %s',

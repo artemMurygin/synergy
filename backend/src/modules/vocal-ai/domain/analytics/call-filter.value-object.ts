@@ -81,9 +81,18 @@ function checkRange(name: string, range: NumberRange | undefined): void {
 }
 
 const PHONE_MIN_DIGITS = 7;
-const DATE_PATTERN = /\b\d{4}-\d{2}-\d{2}\b|\b\d{2}\.\d{2}\.\d{4}\b/g;
+const SEP = '[\\-.]';
+const DATE_BOUND_BEFORE = `(?<!\\d)(?<!\\d${SEP})`;
+const DATE_BOUND_AFTER = `(?!\\d)(?!${SEP}\\d)`;
+/** Только календарные даты ГГГГ-ММ-ДД и ДД.ММ.ГГГГ, не слитые с соседними цифрами через - или . */
+const DATE_PATTERN = new RegExp(
+    `${DATE_BOUND_BEFORE}(?:(?:19|20)\\d{2}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\\d|3[01])|(?:0[1-9]|[12]\\d|3[01])\\.(?:0[1-9]|1[0-2])\\.(?:19|20)\\d{2})${DATE_BOUND_AFTER}`,
+    'gu',
+);
+/** Разделители между цифрами: пробелы, любые дефисы/тире (\\p{Pd}), минус U+2212, невидимые (\\p{Cf}), точка, скобки, кавычки. */
 const PHONE_PATTERN = new RegExp(
-    `\\d(?:[\\s\\-.()"'«»“”„‘’]*\\d){${String(PHONE_MIN_DIGITS - 1)},}`,
+    `\\d(?:[\\s\\p{Pd}\\u2212\\p{Cf}.()"'«»“”„‘’]*\\d){${String(PHONE_MIN_DIGITS - 1)},}`,
+    'u',
 );
 
 /** Похоже ли значение на номер телефона: 7+ цифр подряд (даты не считаются). */
