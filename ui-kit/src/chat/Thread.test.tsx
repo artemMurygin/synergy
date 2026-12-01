@@ -61,15 +61,10 @@ const hanging: ChatModelAdapter = {
 }
 
 describe('Thread', () => {
-  it('shows the welcome state for a new chat', () => {
-    mount(answering('x'))
-    expect(screen.getByRole('heading', { name: 'Чем помочь?' })).toBeTruthy()
-    expect(screen.getByRole('textbox')).toBeTruthy()
-  })
-
-  it('lets the app replace the empty state', () => {
+  it('shows the start state of the app in a new chat, the field stays', () => {
     mount(answering('x'), { empty: <p>Своё пустое состояние</p> })
     expect(screen.getByText('Своё пустое состояние')).toBeTruthy()
+    expect(screen.getByRole('textbox')).toBeTruthy()
     expect(screen.queryByRole('heading', { name: 'Чем помочь?' })).toBeNull()
   })
 
@@ -164,11 +159,6 @@ describe('Thread', () => {
     }
     mount(withTools, {}, 'найди')
     expect(await screen.findByRole('button', { name: /1 вызов инструментов/ })).toBeTruthy()
-  })
-
-  it('shows the welcome cards of a new chat', () => {
-    mount(answering('x'))
-    expect(screen.getByRole('button', { name: /Цены на программу/ })).toBeTruthy()
   })
 
   it('shows the conflict notice when the agent still answers', () => {

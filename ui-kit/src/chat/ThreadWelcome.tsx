@@ -5,19 +5,15 @@ import { cn } from '../lib/cn'
 
 export type WelcomeSuggestion = {
   title: string
-  /** Fragment to finish in the field: the card does not send anything. */
+  /** Ready question put into the field: the card does not send anything. */
   example: string
 }
 
-export const WELCOME_SUGGESTIONS: readonly WelcomeSuggestion[] = [
-  { title: 'Цены на программу', example: 'МВА «Маркетинг», очно, Москва' },
-  { title: 'Сравнить программы', example: 'Бакалавриат или ДПО по HR' },
-  { title: 'Условия рассрочки', example: 'Для физлиц и компаний' },
-  { title: 'Найти в таблицах', example: 'Свободные места на март' },
-]
-
 export type ThreadWelcomeProps = {
-  suggestions?: readonly WelcomeSuggestion[]
+  /** Line under the heading: what the agent of this app helps with. */
+  subtitle: string
+  /** Cards of this app: the first four on desktop, the first three on narrow screens. */
+  suggestions: readonly WelcomeSuggestion[]
 }
 
 /** Focuses the field of the chat form (`Composer` marks its input). */
@@ -25,8 +21,8 @@ function focusComposerInput() {
   document.querySelector<HTMLTextAreaElement>('[data-chat-composer-input]')?.focus()
 }
 
-/** Start window of a new chat: the mark, the heading and cards that put the start of a question into the field. */
-export function ThreadWelcome({ suggestions = WELCOME_SUGGESTIONS }: ThreadWelcomeProps) {
+/** Start window of a new chat: the mark, the heading and cards that put a question into the field. */
+export function ThreadWelcome({ subtitle, suggestions }: ThreadWelcomeProps) {
   const aui = useAui()
   const mode = useOptionalLayoutMode() ?? 'desktop'
   const desktop = mode === 'desktop'
@@ -34,7 +30,7 @@ export function ThreadWelcome({ suggestions = WELCOME_SUGGESTIONS }: ThreadWelco
 
   const pick = (item: WelcomeSuggestion) => {
     if (aui.composer.getState().text.trim() === '') {
-      aui.composer.setText(`${item.title}: ${item.example}`)
+      aui.composer.setText(item.example)
     }
     focusComposerInput()
   }
@@ -57,7 +53,7 @@ export function ThreadWelcome({ suggestions = WELCOME_SUGGESTIONS }: ThreadWelco
           Чем помочь?
         </h2>
         <p className={cn('leading-[1.45] text-ink-60', desktop ? 'text-[15px]' : 'text-sm')}>
-          Начните новый чат по любой теме: цены, программы, документы
+          {subtitle}
         </p>
       </div>
       <div className={cn('grid gap-2', desktop ? 'grid-cols-2' : 'grid-cols-1')}>

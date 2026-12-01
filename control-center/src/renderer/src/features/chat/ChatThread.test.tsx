@@ -117,8 +117,8 @@ describe('ChatThread', () => {
   it('a card of the start window puts its text into the empty field without sending', async () => {
     useChatStore.setState({ activeThreadId: null })
     const user = mount()
-    await user.click(await screen.findByText('Цены на программу'))
-    expect(input().value).toContain('Цены на программу')
+    await user.click(await screen.findByText('Задачи команды'))
+    expect(input().value).toBe('Какие задачи просрочены и кто за них отвечает?')
     expect(createThread).not.toHaveBeenCalled()
   })
 

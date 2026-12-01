@@ -18,7 +18,6 @@ import { NewMessageButton } from './NewMessageButton'
 import { RunNotice } from './RunNotice'
 import { RunningIndicator } from './RunningIndicator'
 import { ThreadActionsContext } from './thread-context'
-import { ThreadWelcome } from './ThreadWelcome'
 import { UserMessage } from './UserMessage'
 
 export type ThreadProps = {
@@ -32,7 +31,7 @@ export type ThreadProps = {
   onCancel: () => void
   /** The form of sending (`Composer`). */
   composer: ReactNode
-  /** Replaces the welcome state of a new chat. */
+  /** State of a chat without messages: the welcome window of the app (`ThreadWelcome`) or the history load state. */
   empty?: ReactNode
   /** Downloads a file of a message; without it the cards do nothing. */
   onDownload?: (file: MessageFile) => void
@@ -153,7 +152,7 @@ export function Thread({
           />
           <ThreadPrimitive.Viewport className="flex min-h-0 flex-1 flex-col overflow-y-auto px-4 pt-4 sm:px-6 sm:pt-6">
             <div className="mx-auto flex w-full max-w-180 flex-1 flex-col gap-3">
-              {messages.length === 0 && !serverRunning && (empty ?? <ThreadWelcome />)}
+              {messages.length === 0 && !serverRunning && empty}
               <ThreadPrimitive.Messages>
                 {({ message }) =>
                   message.role === 'user' ? <UserMessage /> : <AssistantMessage />

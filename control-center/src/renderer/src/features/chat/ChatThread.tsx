@@ -10,6 +10,7 @@ import {
   RenameThreadInput,
   Skeleton,
   Thread,
+  ThreadWelcome,
   useComposerAttachments,
   useServerReachability,
   useToast
@@ -30,6 +31,7 @@ import { useCatalogOffersPort } from './use-catalog-offers-port'
 import { useFileUploadPort } from './use-file-upload-port'
 import { useThreadHistory } from './use-thread-history'
 import { useVoiceTranscriptionPort } from './use-voice-transcription-port'
+import { CHAT_WELCOME } from './welcome'
 
 const POLL_MS = 2000
 
@@ -142,6 +144,7 @@ function NewChat({ onShowList }: { onShowList?: () => void }) {
           serverRunning={false}
           onRetry={() => undefined}
           onCancel={() => undefined}
+          empty={<ThreadWelcome {...CHAT_WELCOME} />}
           composer={<Composer attachments={attachments} voice={voice} disabled={creating} />}
         />
       </AssistantRuntimeProvider>
@@ -473,6 +476,7 @@ function ThreadBody({ threadId, serverRunning, onStopped, reachability, searchin
           if (localRunning) aui.thread.cancelRun()
           else cancel.mutate(undefined, { onSuccess: () => void onStopped() })
         }}
+        empty={<ThreadWelcome {...CHAT_WELCOME} />}
         composer={<Composer attachments={attachments} voice={voice} />}
         onDownload={download}
         pendingDownloads={pending}

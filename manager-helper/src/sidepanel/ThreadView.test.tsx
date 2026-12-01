@@ -372,8 +372,8 @@ describe('ThreadView', () => {
     await waitFor(() => {
       expect(screen.getByText('Чем помочь?')).toBeTruthy()
     })
-    fireEvent.click(screen.getByText('Цены на программу'))
-    expect(fieldValue()).toContain('Цены на программу')
+    fireEvent.click(screen.getByText('Поступление'))
+    expect(fieldValue()).toBe('Какие вступительные испытания на психологию после колледжа?')
   })
 
   it('has no quick search form in the feed and no label: only the "Подбор" pill in the composer', async () => {

@@ -4,6 +4,7 @@ import {
   Composer,
   RunNotice,
   Thread,
+  ThreadWelcome,
   useComposerAttachments,
 } from '@synergy/ui-kit'
 import type { MessageFile } from '@synergy/ui-kit'
@@ -18,6 +19,7 @@ import type { QuickSearchValues } from './quick-search/defaults'
 import { QuickSearchButton } from './quick-search/QuickSearchButton'
 import { QuickSearchSheet } from './quick-search/QuickSearchSheet'
 import { useVoiceTranscriptionPort } from './voice/use-voice-transcription-port'
+import { CHAT_WELCOME } from './welcome'
 
 interface Props {
   /** The server still runs the agent of this chat (the panel came back to a run in progress). */
@@ -200,7 +202,7 @@ export function ThreadView({
           }}
           onDownload={downloads.download}
           pendingDownloads={downloads.pending}
-          empty={loadState}
+          empty={loadState ?? <ThreadWelcome {...CHAT_WELCOME} />}
           composer={
             <>
               {downloads.failedName !== null && (

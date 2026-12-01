@@ -208871,7 +208871,7 @@
                                               "fill": "$t:ink-60",
                                               "textGrowth": "fixed-width",
                                               "width": "fill_container",
-                                              "content": "Начните новый чат по любой теме: цены, программы, документы",
+                                              "content": "Звонки, задачи, встречи и документы",
                                               "lineHeight": 1.45,
                                               "textAlign": "center",
                                               "fontFamily": "$t:font-ui",
@@ -208898,7 +208898,7 @@
                                                 {
                                                   "type": "frame",
                                                   "id": "MoF5g",
-                                                  "name": "Suggestion · Цены на программу",
+                                                  "name": "Suggestion · Качество звонков",
                                                   "width": "fill_container",
                                                   "fill": "$t:surface-alt",
                                                   "cornerRadius": 16,
@@ -208916,7 +208916,7 @@
                                                       "fill": "$t:ink",
                                                       "textGrowth": "fixed-width",
                                                       "width": "fill_container",
-                                                      "content": "Цены на программу",
+                                                      "content": "Качество звонков",
                                                       "fontFamily": "Inter",
                                                       "fontSize": 14,
                                                       "fontWeight": "600"
@@ -208928,7 +208928,7 @@
                                                       "fill": "$t:ink-60",
                                                       "textGrowth": "fixed-width",
                                                       "width": "fill_container",
-                                                      "content": "МВА «Маркетинг», очно, Москва",
+                                                      "content": "Покажи средний балл звонков по сотрудникам за прошлую неделю",
                                                       "fontFamily": "Inter",
                                                       "fontSize": 13,
                                                       "fontWeight": "normal"
@@ -208938,8 +208938,9 @@
                                                 {
                                                   "type": "frame",
                                                   "id": "U6Ovf",
-                                                  "name": "Suggestion · Сравнить программы",
+                                                  "name": "Suggestion · Задачи команды",
                                                   "width": "fill_container",
+                                                  "height": "fill_container",
                                                   "fill": "$t:surface-alt",
                                                   "cornerRadius": 16,
                                                   "layout": "vertical",
@@ -208956,7 +208957,7 @@
                                                       "fill": "$t:ink",
                                                       "textGrowth": "fixed-width",
                                                       "width": "fill_container",
-                                                      "content": "Сравнить программы",
+                                                      "content": "Задачи команды",
                                                       "fontFamily": "Inter",
                                                       "fontSize": 14,
                                                       "fontWeight": "600"
@@ -208968,7 +208969,7 @@
                                                       "fill": "$t:ink-60",
                                                       "textGrowth": "fixed-width",
                                                       "width": "fill_container",
-                                                      "content": "Бакалавриат или ДПО по HR",
+                                                      "content": "Какие задачи просрочены и кто за них отвечает?",
                                                       "fontFamily": "Inter",
                                                       "fontSize": 13,
                                                       "fontWeight": "normal"
@@ -208987,8 +208988,9 @@
                                                 {
                                                   "type": "frame",
                                                   "id": "KaPwn",
-                                                  "name": "Suggestion · Условия рассрочки",
+                                                  "name": "Suggestion · Итоги встречи",
                                                   "width": "fill_container",
+                                                  "height": "fill_container",
                                                   "fill": "$t:surface-alt",
                                                   "cornerRadius": 16,
                                                   "layout": "vertical",
@@ -209005,7 +209007,7 @@
                                                       "fill": "$t:ink",
                                                       "textGrowth": "fixed-width",
                                                       "width": "fill_container",
-                                                      "content": "Условия рассрочки",
+                                                      "content": "Итоги встречи",
                                                       "fontFamily": "Inter",
                                                       "fontSize": 14,
                                                       "fontWeight": "600"
@@ -209017,7 +209019,7 @@
                                                       "fill": "$t:ink-60",
                                                       "textGrowth": "fixed-width",
                                                       "width": "fill_container",
-                                                      "content": "Для физлиц и компаний",
+                                                      "content": "Сделай расшифровку записи и выдели задачи",
                                                       "fontFamily": "Inter",
                                                       "fontSize": 13,
                                                       "fontWeight": "normal"
@@ -209027,7 +209029,7 @@
                                                 {
                                                   "type": "frame",
                                                   "id": "m6TUBe",
-                                                  "name": "Suggestion · Найти в таблицах",
+                                                  "name": "Suggestion · Таблица из данных",
                                                   "width": "fill_container",
                                                   "fill": "$t:surface-alt",
                                                   "cornerRadius": 16,
@@ -209045,7 +209047,7 @@
                                                       "fill": "$t:ink",
                                                       "textGrowth": "fixed-width",
                                                       "width": "fill_container",
-                                                      "content": "Найти в таблицах",
+                                                      "content": "Таблица из данных",
                                                       "fontFamily": "Inter",
                                                       "fontSize": 14,
                                                       "fontWeight": "600"
@@ -209057,7 +209059,7 @@
                                                       "fill": "$t:ink-60",
                                                       "textGrowth": "fixed-width",
                                                       "width": "fill_container",
-                                                      "content": "Свободные места на март",
+                                                      "content": "Собери таблицу Excel из приложенного документа",
                                                       "fontFamily": "Inter",
                                                       "fontSize": 13,
                                                       "fontWeight": "normal"
@@ -209808,7 +209810,7 @@
                                               "fill": "$t:ink-60",
                                               "textGrowth": "fixed-width",
                                               "width": "fill_container",
-                                              "content": "Начните новый чат по любой теме: цены, программы, документы",
+                                              "content": "Программы, поступление и задачи",
                                               "lineHeight": 1.45,
                                               "textAlign": "center",
                                               "fontFamily": "$t:font-ui",
@@ -209835,7 +209837,7 @@
                                                 {
                                                   "type": "frame",
                                                   "id": "M3lCg",
-                                                  "name": "Suggestion · Цены на программу",
+                                                  "name": "Suggestion · Подобрать программу",
                                                   "width": "fill_container",
                                                   "fill": "$t:surface-alt",
                                                   "cornerRadius": 16,
@@ -209853,7 +209855,7 @@
                                                       "fill": "$t:ink",
                                                       "textGrowth": "fixed-width",
                                                       "width": "fill_container",
-                                                      "content": "Цены на программу",
+                                                      "content": "Подобрать программу",
                                                       "fontFamily": "Inter",
                                                       "fontSize": 14,
                                                       "fontWeight": "600"
@@ -209865,7 +209867,7 @@
                                                       "fill": "$t:ink-60",
                                                       "textGrowth": "fixed-width",
                                                       "width": "fill_container",
-                                                      "content": "МВА «Маркетинг», очно, Москва",
+                                                      "content": "Подбери бакалавриат по дизайну после 11 класса, дистанционно",
                                                       "fontFamily": "Inter",
                                                       "fontSize": 13,
                                                       "fontWeight": "normal"
@@ -209884,7 +209886,7 @@
                                                 {
                                                   "type": "frame",
                                                   "id": "MgfbS",
-                                                  "name": "Suggestion · Сравнить программы",
+                                                  "name": "Suggestion · Поступление",
                                                   "width": "fill_container",
                                                   "fill": "$t:surface-alt",
                                                   "cornerRadius": 16,
@@ -209902,7 +209904,7 @@
                                                       "fill": "$t:ink",
                                                       "textGrowth": "fixed-width",
                                                       "width": "fill_container",
-                                                      "content": "Сравнить программы",
+                                                      "content": "Поступление",
                                                       "fontFamily": "Inter",
                                                       "fontSize": 14,
                                                       "fontWeight": "600"
@@ -209914,7 +209916,7 @@
                                                       "fill": "$t:ink-60",
                                                       "textGrowth": "fixed-width",
                                                       "width": "fill_container",
-                                                      "content": "Бакалавриат или ДПО по HR",
+                                                      "content": "Какие вступительные испытания на психологию после колледжа?",
                                                       "fontFamily": "Inter",
                                                       "fontSize": 13,
                                                       "fontWeight": "normal"
@@ -209933,7 +209935,7 @@
                                                 {
                                                   "type": "frame",
                                                   "id": "AsJVM",
-                                                  "name": "Suggestion · Условия рассрочки",
+                                                  "name": "Suggestion · Мои задачи",
                                                   "width": "fill_container",
                                                   "fill": "$t:surface-alt",
                                                   "cornerRadius": 16,
@@ -209951,7 +209953,7 @@
                                                       "fill": "$t:ink",
                                                       "textGrowth": "fixed-width",
                                                       "width": "fill_container",
-                                                      "content": "Условия рассрочки",
+                                                      "content": "Мои задачи",
                                                       "fontFamily": "Inter",
                                                       "fontSize": 14,
                                                       "fontWeight": "600"
@@ -209963,7 +209965,7 @@
                                                       "fill": "$t:ink-60",
                                                       "textGrowth": "fixed-width",
                                                       "width": "fill_container",
-                                                      "content": "Для физлиц и компаний",
+                                                      "content": "Какие у меня задачи на сегодня?",
                                                       "fontFamily": "Inter",
                                                       "fontSize": 13,
                                                       "fontWeight": "normal"
@@ -210147,7 +210149,7 @@
                                           "fill": "$t:ink-60",
                                           "textGrowth": "fixed-width",
                                           "width": "fill_container",
-                                          "content": "Начните новый чат по любой теме: цены, программы, документы",
+                                          "content": "Программы, поступление и задачи",
                                           "lineHeight": 1.45,
                                           "textAlign": "center",
                                           "fontFamily": "$t:font-ui",
@@ -210174,7 +210176,7 @@
                                             {
                                               "type": "frame",
                                               "id": "XIzaE",
-                                              "name": "Suggestion · Цены на программу",
+                                              "name": "Suggestion · Подобрать программу",
                                               "width": "fill_container",
                                               "fill": "$t:surface-alt",
                                               "cornerRadius": 16,
@@ -210192,7 +210194,7 @@
                                                   "fill": "$t:ink",
                                                   "textGrowth": "fixed-width",
                                                   "width": "fill_container",
-                                                  "content": "Цены на программу",
+                                                  "content": "Подобрать программу",
                                                   "fontFamily": "Inter",
                                                   "fontSize": 14,
                                                   "fontWeight": "600"
@@ -210204,7 +210206,7 @@
                                                   "fill": "$t:ink-60",
                                                   "textGrowth": "fixed-width",
                                                   "width": "fill_container",
-                                                  "content": "МВА «Маркетинг», очно, Москва",
+                                                  "content": "Подбери бакалавриат по дизайну после 11 класса, дистанционно",
                                                   "fontFamily": "Inter",
                                                   "fontSize": 13,
                                                   "fontWeight": "normal"
@@ -210223,7 +210225,7 @@
                                             {
                                               "type": "frame",
                                               "id": "MfPGq",
-                                              "name": "Suggestion · Сравнить программы",
+                                              "name": "Suggestion · Поступление",
                                               "width": "fill_container",
                                               "fill": "$t:surface-alt",
                                               "cornerRadius": 16,
@@ -210241,7 +210243,7 @@
                                                   "fill": "$t:ink",
                                                   "textGrowth": "fixed-width",
                                                   "width": "fill_container",
-                                                  "content": "Сравнить программы",
+                                                  "content": "Поступление",
                                                   "fontFamily": "Inter",
                                                   "fontSize": 14,
                                                   "fontWeight": "600"
@@ -210253,7 +210255,7 @@
                                                   "fill": "$t:ink-60",
                                                   "textGrowth": "fixed-width",
                                                   "width": "fill_container",
-                                                  "content": "Бакалавриат или ДПО по HR",
+                                                  "content": "Какие вступительные испытания на психологию после колледжа?",
                                                   "fontFamily": "Inter",
                                                   "fontSize": 13,
                                                   "fontWeight": "normal"
@@ -210272,7 +210274,7 @@
                                             {
                                               "type": "frame",
                                               "id": "hGrZl",
-                                              "name": "Suggestion · Условия рассрочки",
+                                              "name": "Suggestion · Мои задачи",
                                               "width": "fill_container",
                                               "fill": "$t:surface-alt",
                                               "cornerRadius": 16,
@@ -210290,7 +210292,7 @@
                                                   "fill": "$t:ink",
                                                   "textGrowth": "fixed-width",
                                                   "width": "fill_container",
-                                                  "content": "Условия рассрочки",
+                                                  "content": "Мои задачи",
                                                   "fontFamily": "Inter",
                                                   "fontSize": 14,
                                                   "fontWeight": "600"
@@ -210302,7 +210304,7 @@
                                                   "fill": "$t:ink-60",
                                                   "textGrowth": "fixed-width",
                                                   "width": "fill_container",
-                                                  "content": "Для физлиц и компаний",
+                                                  "content": "Какие у меня задачи на сегодня?",
                                                   "fontFamily": "Inter",
                                                   "fontSize": 13,
                                                   "fontWeight": "normal"
@@ -219423,7 +219425,7 @@
                                               "fill": "$t:ink-60",
                                               "textGrowth": "fixed-width",
                                               "width": "fill_container",
-                                              "content": "Начните новый чат по любой теме: цены, программы, документы",
+                                              "content": "Звонки, задачи, встречи и документы",
                                               "lineHeight": 1.45,
                                               "textAlign": "center",
                                               "fontFamily": "$t:font-ui",
@@ -219450,7 +219452,7 @@
                                                 {
                                                   "type": "frame",
                                                   "id": "u7xckk",
-                                                  "name": "Suggestion · Цены на программу",
+                                                  "name": "Suggestion · Качество звонков",
                                                   "width": "fill_container",
                                                   "fill": "$t:surface-alt",
                                                   "cornerRadius": 16,
@@ -219468,7 +219470,7 @@
                                                       "fill": "$t:ink",
                                                       "textGrowth": "fixed-width",
                                                       "width": "fill_container",
-                                                      "content": "Цены на программу",
+                                                      "content": "Качество звонков",
                                                       "fontFamily": "Inter",
                                                       "fontSize": 14,
                                                       "fontWeight": "600"
@@ -219480,7 +219482,7 @@
                                                       "fill": "$t:ink-60",
                                                       "textGrowth": "fixed-width",
                                                       "width": "fill_container",
-                                                      "content": "МВА «Маркетинг», очно, Москва",
+                                                      "content": "Покажи средний балл звонков по сотрудникам за прошлую неделю",
                                                       "fontFamily": "Inter",
                                                       "fontSize": 13,
                                                       "fontWeight": "normal"
@@ -219490,8 +219492,9 @@
                                                 {
                                                   "type": "frame",
                                                   "id": "qqlxG",
-                                                  "name": "Suggestion · Сравнить программы",
+                                                  "name": "Suggestion · Задачи команды",
                                                   "width": "fill_container",
+                                                  "height": "fill_container",
                                                   "fill": "$t:surface-alt",
                                                   "cornerRadius": 16,
                                                   "layout": "vertical",
@@ -219508,7 +219511,7 @@
                                                       "fill": "$t:ink",
                                                       "textGrowth": "fixed-width",
                                                       "width": "fill_container",
-                                                      "content": "Сравнить программы",
+                                                      "content": "Задачи команды",
                                                       "fontFamily": "Inter",
                                                       "fontSize": 14,
                                                       "fontWeight": "600"
@@ -219520,7 +219523,7 @@
                                                       "fill": "$t:ink-60",
                                                       "textGrowth": "fixed-width",
                                                       "width": "fill_container",
-                                                      "content": "Бакалавриат или ДПО по HR",
+                                                      "content": "Какие задачи просрочены и кто за них отвечает?",
                                                       "fontFamily": "Inter",
                                                       "fontSize": 13,
                                                       "fontWeight": "normal"
@@ -219539,8 +219542,9 @@
                                                 {
                                                   "type": "frame",
                                                   "id": "s4amr",
-                                                  "name": "Suggestion · Условия рассрочки",
+                                                  "name": "Suggestion · Итоги встречи",
                                                   "width": "fill_container",
+                                                  "height": "fill_container",
                                                   "fill": "$t:surface-alt",
                                                   "cornerRadius": 16,
                                                   "layout": "vertical",
@@ -219557,7 +219561,7 @@
                                                       "fill": "$t:ink",
                                                       "textGrowth": "fixed-width",
                                                       "width": "fill_container",
-                                                      "content": "Условия рассрочки",
+                                                      "content": "Итоги встречи",
                                                       "fontFamily": "Inter",
                                                       "fontSize": 14,
                                                       "fontWeight": "600"
@@ -219569,7 +219573,7 @@
                                                       "fill": "$t:ink-60",
                                                       "textGrowth": "fixed-width",
                                                       "width": "fill_container",
-                                                      "content": "Для физлиц и компаний",
+                                                      "content": "Сделай расшифровку записи и выдели задачи",
                                                       "fontFamily": "Inter",
                                                       "fontSize": 13,
                                                       "fontWeight": "normal"
@@ -219579,7 +219583,7 @@
                                                 {
                                                   "type": "frame",
                                                   "id": "pOto2",
-                                                  "name": "Suggestion · Найти в таблицах",
+                                                  "name": "Suggestion · Таблица из данных",
                                                   "width": "fill_container",
                                                   "fill": "$t:surface-alt",
                                                   "cornerRadius": 16,
@@ -219597,7 +219601,7 @@
                                                       "fill": "$t:ink",
                                                       "textGrowth": "fixed-width",
                                                       "width": "fill_container",
-                                                      "content": "Найти в таблицах",
+                                                      "content": "Таблица из данных",
                                                       "fontFamily": "Inter",
                                                       "fontSize": 14,
                                                       "fontWeight": "600"
@@ -219609,7 +219613,7 @@
                                                       "fill": "$t:ink-60",
                                                       "textGrowth": "fixed-width",
                                                       "width": "fill_container",
-                                                      "content": "Свободные места на март",
+                                                      "content": "Собери таблицу Excel из приложенного документа",
                                                       "fontFamily": "Inter",
                                                       "fontSize": 13,
                                                       "fontWeight": "normal"
