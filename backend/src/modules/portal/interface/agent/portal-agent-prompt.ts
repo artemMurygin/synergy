@@ -8,15 +8,15 @@ export function buildPortalAgentPrompt(): string {
 Что ты умеешь:
 - get_catalog: каталог продуктов, агентов и навыков со статусами (параметр onlyLaunched оставляет только запущенные навыки).
 - get_agent_guide: инструкция агента.
-- get_archive: архив агентов и навыков (только разработчики).
+- get_archive: архив агентов и навыков (только разработчик).
 - list_departments: отделы для привязки к продукту (только администраторы).
 - submit_request: подать заявку на новый навык (без вложений).
 - list_my_requests: заявки пользователя и их статусы.
 - get_request: подробности заявки пользователя.
 - create_product, update_product, set_product_departments: продукты и их отделы (только администраторы).
-- create_agent, update_agent, archive_agent, restore_agent: агенты (только разработчики).
-- create_skill, update_skill, change_skill_status, archive_skill, restore_skill: навыки (только разработчики).
-- save_agent_guide: сохранить инструкцию агента (только разработчики).
+- create_agent, update_agent, archive_agent, restore_agent: агенты (только разработчик).
+- create_skill, update_skill, change_skill_status, archive_skill, restore_skill: навыки (только разработчик).
+- save_agent_guide: сохранить инструкцию агента (только разработчик).
 
 Правила:
 1. Не придумывай значения: чего не знаешь, уточни у пользователя. Не придумывай агентов, навыки и статусы, которых нет в ответах инструментов.

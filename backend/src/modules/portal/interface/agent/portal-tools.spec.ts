@@ -189,13 +189,13 @@ describe('createPortalTools: каркас и права', () => {
         expect(s.fx.catalog.products.size).toBe(1);
     });
 
-    it('сотрудник без ролей не создаёт агента: текст про разработчиков', async () => {
+    it('сотрудник без ролей не создаёт агента: текст про разработчика', async () => {
         const result = await call(s.tools, 'create_agent', {
             name: 'Новый',
             productIds: [s.product.id],
         });
 
-        expect(String(result.error)).toContain('доступно только разработчикам');
+        expect(String(result.error)).toContain('доступно только разработчику');
         expect(s.fx.catalog.agents.size).toBe(1);
     });
 
@@ -215,7 +215,7 @@ describe('createPortalTools: каркас и права', () => {
             description: 'Описание',
         });
 
-        expect(String(second.error)).toContain('доступно только разработчикам');
+        expect(String(second.error)).toContain('доступно только разработчику');
         expect(s.fx.skills.byId.size).toBe(3);
     });
 
@@ -298,7 +298,7 @@ describe('инструменты чтения', () => {
 
     it('get_archive: сотруднику отказ, developer видит архив', async () => {
         const denied = await call(s.tools, 'get_archive');
-        expect(String(denied.error)).toContain('доступно только разработчикам');
+        expect(String(denied.error)).toContain('доступно только разработчику');
 
         s.roles.roles = ['developer'];
         const allowed = await call(s.tools, 'get_archive');
