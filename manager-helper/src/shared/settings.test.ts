@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { setAccessToken, getAccessToken, clearAccessToken } from './auth/access-token-store'
 import { getAuthState, resetAuthState, setAuthState } from './auth/auth-state'
-import { getBackendUrl, getPortalUrl, setBackendUrl, setPortalUrl } from './settings'
+import { DEFAULT_BACKEND_URL, getBackendUrl, getPortalUrl, setBackendUrl, setPortalUrl } from './settings'
 
 let store: Record<string, unknown>
 let request: ReturnType<typeof vi.fn<(p: { origins: string[] }) => Promise<boolean>>>
@@ -42,7 +42,7 @@ describe('setBackendUrl', () => {
   it('does not save or reset the session when permission is denied', async () => {
     request.mockResolvedValue(false)
     await expect(setBackendUrl('https://api.example.com')).resolves.toBe(false)
-    expect(await getBackendUrl()).toBe('http://localhost:3000')
+    expect(await getBackendUrl()).toBe(DEFAULT_BACKEND_URL)
     expect(getAccessToken()).toBe('tok')
     expect(getAuthState().status).toBe('authenticated')
   })
@@ -54,7 +54,7 @@ describe('setBackendUrl', () => {
   })
 
   it('keeps the session when the address is unchanged', async () => {
-    await setBackendUrl('http://localhost:3000/')
+    await setBackendUrl(`${DEFAULT_BACKEND_URL}/`)
     expect(getAccessToken()).toBe('tok')
     expect(getAuthState().status).toBe('authenticated')
   })
@@ -73,7 +73,7 @@ describe('setBackendUrl', () => {
     async (url) => {
       await expect(setBackendUrl(url)).resolves.toBe(false)
       expect(request).not.toHaveBeenCalled()
-      expect(await getBackendUrl()).toBe('http://localhost:3000')
+      expect(await getBackendUrl()).toBe(DEFAULT_BACKEND_URL)
       expect(getAuthState().status).toBe('authenticated')
     },
   )

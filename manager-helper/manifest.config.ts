@@ -37,6 +37,6 @@ export default defineManifest({
     },
   ],
   permissions: ['storage', 'sidePanel', 'notifications', 'alarms', 'downloads'],
-  host_permissions: ['http://localhost/*', 'http://127.0.0.1/*', 'http://77.105.146.171/*'],
+  host_permissions: ['http://localhost/*', 'http://127.0.0.1/*', 'http://77.105.146.171/*', 'https://develop-6398.c14.syndev.ru/*'],
   optional_host_permissions: ['https://*/*', 'http://*/*'],
 })
