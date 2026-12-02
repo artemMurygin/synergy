@@ -18,11 +18,7 @@ import { DailyDigestRepositoryPort } from '../domain/ports/daily-digest-reposito
 import { ReportDate } from '../domain/report-date';
 import { type SiteMonitorDigestSettings } from './ports/site-monitor-digest-settings.port';
 import { SiteMonitorReportQueryPort } from './ports/site-monitor-report-query.port';
-import type {
-    CardListView,
-    ReliabilityView,
-    RunOverviewView,
-} from './views/site-monitor-report.views';
+import type { RunOverviewView } from './views/site-monitor-report.views';
 import { SendDailyDigestUseCase } from './send-daily-digest.use-case';
 import { FixedClock, NOW } from './test-doubles';
 
@@ -102,11 +98,6 @@ const overview = {
     descriptions: { model: 1, template: 0, none: 0 },
 } as unknown as RunOverviewView;
 
-const reliability = {
-    notDownloaded: [{ url: 'u', title: null, result: null, httpStatus: null }],
-    doubtful: [{ url: 'a', title: null, reasons: [] }],
-} as unknown as ReliabilityView;
-
 class FakeQuery extends SiteMonitorReportQueryPort {
     searchChangesInPeriod(): never {
         throw new Error('not used');
@@ -114,10 +105,6 @@ class FakeQuery extends SiteMonitorReportQueryPort {
     pageHistory(): never {
         throw new Error('not used');
     }
-    listCardsFilter: unknown = null;
-
-    pageArg: unknown = null;
-
     overviewResult: RunOverviewView | null = overview;
 
     overviewRunIds: string[] = [];
@@ -127,19 +114,9 @@ class FakeQuery extends SiteMonitorReportQueryPort {
         return Promise.resolve(this.overviewResult);
     }
 
-    async listCards(_runId: string, filter: unknown, page: unknown): Promise<CardListView> {
-        this.listCardsFilter = filter;
-        this.pageArg = page;
-        return Promise.resolve({
-            items: [{ title: 'Бакалавриат', summary: 'Сроки' }],
-            total: 1,
-            totalAll: 1,
-        } as unknown as CardListView);
-    }
+    listCards = vi.fn();
 
-    async reliability(): Promise<ReliabilityView | null> {
-        return Promise.resolve(reliability);
-    }
+    reliability = vi.fn();
 
     listRuns = vi.fn();
 
@@ -202,18 +179,14 @@ const command = { runId: RUN_ID, date: '2026-11-26' };
 
 describe('SendDailyDigestUseCase', () => {
     it('sends the digest and records sent with the message id', async () => {
-        const { digests, messenger, query, useCase } = setup();
+        const { digests, messenger, useCase } = setup();
         await expect(useCase.execute(command)).resolves.toEqual({ outcome: 'sent' });
         expect(messenger.sent).toHaveLength(1);
         expect(messenger.sent[0].chatId).toBe(-1001234n);
         expect(messenger.sent[0].html).toContain('26 ноября 2026');
-        expect(messenger.sent[0].html).toContain('Бакалавриат');
-        expect(messenger.sent[0].html).toContain('1 не скачалась, 1 под сомнением');
         expect(messenger.sent[0].html).toContain(
             'https://portal.example.ru/site-monitor/2026-11-26',
         );
-        expect(query.listCardsFilter).toEqual({ substantive: true });
-        expect(query.pageArg).toEqual({ page: 1, pageSize: 3 });
         expect(digests.digest?.status).toBe('sent');
         expect(digests.digest?.telegramMessageId).toBe(777n);
     });

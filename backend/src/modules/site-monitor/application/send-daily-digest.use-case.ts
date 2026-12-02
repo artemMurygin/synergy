@@ -24,7 +24,6 @@ export type SendDailyDigestOutcome = 'sent' | 'already_handled' | 'skipped' | 'f
 
 /** Пауза перед повтором, если Telegram не назвал `retry_after`. */
 const DEFAULT_RETRY_AFTER_MS = 30_000;
-const TOP_CARDS = 3;
 /** Попытки сохранить `sent` после успешной отправки. */
 const SAVE_AFTER_SEND_ATTEMPTS = 3;
 /** Базовая пауза между попытками сохранения (растёт линейно). */
@@ -109,22 +108,13 @@ export class SendDailyDigestUseCase {
             return this.failPermanently(digest, `Published run for ${date} not found`);
         }
         const runId = published.runId;
-        const [overview, cards, reliability] = await Promise.all([
-            this.reports.overview(runId),
-            this.reports.listCards(runId, { substantive: true }, { page: 1, pageSize: TOP_CARDS }),
-            this.reports.reliability(runId),
-        ]);
-        if (overview === null || reliability === null) {
+        const overview = await this.reports.overview(runId);
+        if (overview === null) {
             return this.failPermanently(digest, `Published run ${runId} not found`);
         }
         const base = this.settings.portalUrl ?? '';
         return formatDigest({
             overview,
-            topCards: cards.items.map((card) => ({ title: card.title, summary: card.summary })),
-            reliability: {
-                notDownloaded: reliability.notDownloaded.length,
-                doubtful: reliability.doubtful.length,
-            },
             reportUrl: `${base}/site-monitor/${date}`,
         });
     }
