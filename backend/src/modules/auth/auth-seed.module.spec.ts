@@ -5,6 +5,11 @@ import { SeedDirectoryUseCase } from './application/seed-users.use-case';
 import { AuthSeedModule } from './auth-seed.module';
 import { AUTH_REDIS } from './auth.tokens';
 
+vi.hoisted(() => {
+    // ConfigModule читает backend/.env при импорте модуля; тест не должен зависеть от локального AUTH_SEED_USERS
+    process.env.AUTH_SEED_USERS = '';
+});
+
 const env: Record<string, string> = {
     POSTGRES_URL: 'postgresql://user:pass@127.0.0.1:1/none',
     JWT_SECRET: 's'.repeat(40),
