@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { CATALOG_AGENT_SYSTEM_PROMPT as PROMPT } from './catalog-agent-prompt';
+import { ABBREVIATIONS_PROMPT } from '../../../../shared/glossary/abbreviations';
 
 const section = (title: string): string => {
     const start = PROMPT.indexOf(`${title}\n`);
@@ -116,5 +117,11 @@ describe('CATALOG_AGENT_SYSTEM_PROMPT: заголовки секций карт�
         expect(card).toContain('«Документы»');
         expect(card).toContain('prices');
         expect(card).toContain('admission_documents');
+    });
+});
+
+describe('CATALOG_AGENT_SYSTEM_PROMPT: сокращения', () => {
+    it('содержит словарь сокращений', () => {
+        expect(PROMPT).toContain(ABBREVIATIONS_PROMPT);
     });
 });

@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { AgentCapability, AgentCapabilityMode } from '../../../shared/agent-capability';
 import { buildOrchestratorPrompt, PROGRAM_LIST_COLUMNS } from './orchestrator-prompt';
 import { SPEC_WIDGETS_PROMPT } from './spec-widgets-prompt';
+import { ABBREVIATIONS_PROMPT } from '../../../shared/glossary/abbreviations';
 
 function capability(name: string, mode: AgentCapabilityMode): AgentCapability {
     return {
@@ -23,6 +24,29 @@ describe('buildOrchestratorPrompt', () => {
         expect(prompt).toContain('catalog');
         expect(prompt).toContain('Описание catalog');
         expect(prompt).toContain('Описание tasks');
+    });
+
+    describe('abbreviations', () => {
+        const prompt = buildOrchestratorPrompt([capability('catalog', 'isolated')]);
+
+        it('includes the glossary', () => {
+            expect(prompt).toContain(ABBREVIATIONS_PROMPT);
+        });
+
+        it('answers what an abbreviation means by itself instead of refusing', () => {
+            expect(prompt).toMatch(/что означает сокращение[^\n]*отвечай сам по словарю/i);
+            expect(prompt).toMatch(/ни к сокращениям из словаря[^.\n]*коротко скажи/i);
+        });
+
+        it('spells out abbreviations in the task for the specialist', () => {
+            expect(prompt).toMatch(/В поручении специалисту[^.\n]*сокращени[^.\n]*расшифровк/i);
+        });
+
+        it('keeps the glossary with spec widgets on', () => {
+            expect(
+                buildOrchestratorPrompt([capability('catalog', 'isolated')], { specWidgets: true }),
+            ).toContain(ABBREVIATIONS_PROMPT);
+        });
     });
 
     describe('site monitor', () => {
@@ -176,7 +200,9 @@ describe('buildOrchestratorPrompt', () => {
 
             expect(buildOrchestratorPrompt(capabilities, { specWidgets: false })).toBe(base);
             expect(base).not.toContain(SPEC_WIDGETS_PROMPT);
-            expect(base.endsWith('Не упоминай специалистов и инструменты.')).toBe(true);
+            expect(
+                base.endsWith(`Не упоминай специалистов и инструменты.\n\n${ABBREVIATIONS_PROMPT}`),
+            ).toBe(true);
         });
 
         it('appends the spec instruction after the base prompt when spec widgets are on', () => {

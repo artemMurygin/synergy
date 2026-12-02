@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { buildTasksAgentPrompt } from './tasks-agent-prompt';
+import { ABBREVIATIONS_PROMPT } from '../../../../shared/glossary/abbreviations';
 
 describe('buildTasksAgentPrompt(now)', () => {
     it('states the weekday, date and time in Europe/Moscow', () => {
@@ -49,5 +50,13 @@ describe('buildTasksAgentPrompt(now)', () => {
         const prompt = buildTasksAgentPrompt(new Date('2026-11-11T09:05:00.000Z'));
 
         expect(prompt).toMatch(/total больше числа показанных задач/);
+    });
+});
+
+describe('buildTasksAgentPrompt: сокращения', () => {
+    it('содержит словарь сокращений', () => {
+        expect(buildTasksAgentPrompt(new Date('2026-12-02T09:00:00Z'))).toContain(
+            ABBREVIATIONS_PROMPT,
+        );
     });
 });
