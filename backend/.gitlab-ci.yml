@@ -155,7 +155,7 @@ test:prod:
       exit 1
     fi
     export ENV_NAME="prod"
-    export ENV_FULL_NAME="production"
+    export ENV_NAME_FULL="production"
     export KUBE_CONTEXT="${KUBE_CONTEXT_PROD}"
     export APP_NAMESPACE="${CI_PROJECT_PATH_SLUG}"
     export APP_URL="${PRODUCTION_URL}${PRODUCTION_PATH}"
@@ -169,7 +169,7 @@ test:prod:
     if [ "${DEVS}" -eq 1 ]
     then
       export ENV_NAME="dev"
-      export ENV_FULL_NAME="development"
+      export ENV_NAME_FULL="development"
       export KUBE_CONTEXT="${KUBE_CONTEXT_DEV}"
       export APP_NAMESPACE="${CI_COMMIT_REF_SLUG}-${CI_PROJECT_PATH_SLUG}"
       export APP_URL="https://${CI_COMMIT_REF_SLUG}-${CI_PROJECT_ID}.${DEV_DOMAIN}${PRODUCTION_PATH}"

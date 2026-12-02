@@ -8,4 +8,4 @@ config:
       - NPM_REGISTRY_GROUP
       - NPM_AUTH
       - CI_COMMIT_BRANCH
-
+      - ENV_NAME_FULL

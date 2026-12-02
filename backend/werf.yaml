@@ -2,7 +2,7 @@
 {{ $_ := env "NPM_REGISTRY_GROUP" | set . "NpmRegistryGroup" }}
 {{ $_ := env "NPM_AUTH" | set . "NpmAuth" }}
 {{ $_ := env "CI_COMMIT_BRANCH" | set . "CiCommitBranch" }}
-
+{{ $_ := env "ENV_NAME_FULL"  | trunc 49 | trimSuffix "-" | set . "EnvName" }}
 
 ---
 configVersion: 1
