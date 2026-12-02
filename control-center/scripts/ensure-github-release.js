@@ -36,7 +36,11 @@ async function main() {
 
   const created = await fetch(`https://api.github.com/repos/${owner}/${repo}/releases`, {
     method: 'POST',
-    headers: { Authorization: `Bearer ${token}`, Accept: 'application/vnd.github+json' },
+    headers: {
+      Authorization: `Bearer ${token}`,
+      Accept: 'application/vnd.github+json',
+      'Content-Type': 'application/json'
+    },
     body: JSON.stringify({ tag_name: tag, target_commitish: sha, name: version, draft: false, prerelease: false })
   })
   if (!created.ok) {
