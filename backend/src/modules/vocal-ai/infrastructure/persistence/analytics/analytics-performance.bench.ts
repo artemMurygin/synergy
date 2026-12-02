@@ -15,11 +15,13 @@ import { CallFilter } from '../../../domain/analytics/call-filter.value-object';
 import { EmployeeKey } from '../../../domain/analytics/employee-key.value-object';
 import { OrgSnapshot } from '../../../domain/analytics/org-snapshot';
 import { SearchSpec } from '../../../domain/analytics/search-spec.value-object';
+import { METRIC_CANDIDATES_LIMIT } from './analytics-lookup.query';
 import { SlonikCallAnalyticsRepository } from './slonik-call-analytics.repository';
 
 const CALLS = Number(process.env.BENCH_CALLS ?? '200000');
 const METRICS_PER_CALL = 16;
 const TRANSCRIPT_LINES_PER_CALL = 10;
+const EXTRA_METRICS = 400;
 const EMPLOYEES = 200;
 const DEPARTMENTS = 20;
 const KEY_SET_SIZE = 500;
@@ -89,6 +91,8 @@ async function seed(db: BenchDb): Promise<void> {
          SELECT g, 'p1', 'Группа ' || g FROM generate_series(1, 4) g;
          INSERT INTO vocal_ai_metrics (metric_id, project_id, group_id, title, min_score, max_score)
          SELECT m, 'p1', (m + 3) / 4, 'Метрика ' || m, 0, 10 FROM generate_series(1, ${String(METRICS_PER_CALL)}) m;
+         INSERT INTO vocal_ai_metrics (metric_id, project_id, group_id, title, min_score, max_score)
+         SELECT 1000 + m, 'p1', 1, 'Метрика справочная ' || m, 0, 10 FROM generate_series(1, ${String(EXTRA_METRICS)}) m;
          INSERT INTO vocal_ai_summary_types (summary_type_id, project_id, title) VALUES (1, 'p1', 'Итог');
          INSERT INTO vocal_ai_tags (tag_id, project_id, title) VALUES (1, 'p1', 'Тег');
          INSERT INTO vocal_ai_tag_values (tag_value_id, tag_id, value)
@@ -212,6 +216,29 @@ async function main(): Promise<void> {
             (_, i) => new EmployeeKey(`emp${String(i)}@example.test`),
         );
         const scenarios: { name: string; run: () => Promise<unknown> }[] = [
+            {
+                name: `lookup метрик: окно ${String(METRIC_CANDIDATES_LIMIT)} кандидатов с подсчётом оценок`,
+                run: () =>
+                    repository.findMetricCandidates(
+                        'метрика',
+                        undefined,
+                        'all',
+                        METRIC_CANDIDATES_LIMIT,
+                    ),
+            },
+            {
+                name: 'aggregate: metricIds из 4 id, сотрудник, квартал',
+                run: () =>
+                    repository.aggregate(
+                        CallFilter.create({ period: quarter }),
+                        AggregationSpec.create({
+                            groupBy: ['employee'],
+                            measures: ['calls', 'metric_avg_pct', 'metric_fail_share'],
+                            metricIds: ['3', '5', '9', '12'],
+                        }),
+                        null,
+                    ),
+            },
             {
                 name: 'aggregate: сотрудник x метрика, месяц',
                 run: () =>

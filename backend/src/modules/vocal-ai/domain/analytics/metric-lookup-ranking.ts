@@ -24,8 +24,12 @@ function tierOf(
     const words = new Set(wordsOf(title));
     if (tokens.every((t) => words.has(t))) return 1;
     if (tokens.every((t) => title.includes(t))) return 2;
-    const matched = tokens.filter((t) => title.includes(t)).length;
-    return 3 + (tokens.length - matched);
+    // целое слово весит 2, подстрока внутри слова - 1: «ЦИ» целым словом выше «рекомендации»
+    const weight = tokens.reduce(
+        (sum, t) => sum + (words.has(t) ? 2 : title.includes(t) ? 1 : 0),
+        0,
+    );
+    return 3 + 2 * tokens.length - weight;
 }
 
 /**
