@@ -24,6 +24,26 @@
   - проверка сервера: `SELECT name, default_version FROM pg_available_extensions WHERE name IN ('vector','pg_search');`. Если база не отвечает или расширений нет — не подбирай другие URL: верни, что DB-тесты не прогнаны.
 - Порядок проверки: `npx vitest run <свои файлы>` → `npm run typecheck` → `npm run lint`; полный `npm test` — один раз в конце.
 
+## Ветки и деплой в GitLab
+
+GitLab: `lab.syndev.ru/webdevelopers/kd-ai-agents/backend`, remote `backend` (корень репозитория — эта папка). Правила относятся к GitLab, не к веткам монорепозитория в GitHub.
+
+Порядок: `ITSYNRU-*` -> `develop` -> `master`. **Никогда не вливать `ITSYNRU-*` сразу в `master`.**
+
+| Ветка | Назначение | Пуш запускает |
+|---|---|---|
+| `ITSYNRU-<номер>` | одна задача, ветки ведутся параллельно | деплой на отдельный стенд ветки |
+| `develop` | общая ветка готовых задач | деплой на общий dev-стенд |
+| `master` | production | деплой на prod |
+| `release-*`, `hotfix-*` | разрешены пайплайном; в обычной работе хватает `develop` и `master` | деплой на отдельный стенд ветки |
+
+- Новая задача: ветка `ITSYNRU-<номер>` от свежего `develop`, merge request в `develop`, проверка на dev-стенде, затем merge request `develop` -> `master`.
+- Имя начинается ровно с `ITSYNRU-`, `release-` или `hotfix-` (регистр важен). Для других имён (`dev`, `feature/*`) пайплайн не запускается.
+- Пуш в `develop` и `master` — это деплой: только по явной просьбе пользователя.
+- Стенд ненужной ветки удаляется вручную: job `destroy:dev`.
+- Ветки GitLab не отправлять в GitHub (`origin`): в них `.helm/values.yaml` и `.helm/secret-values.yaml` с секретами. Эти файлы в монорепозиторий не коммитить.
+- В коммиты для GitLab не добавлять `Co-Authored-By: Claude`.
+
 ## Баги портала (`src/modules/portal`)
 
 Сотрудник сообщает о проблеме агента, разработчик ведёт баг по статусам. Таблицы `portal_bugs`, `portal_bug_comments` (миграция 037; откат: `DROP TABLE portal_bug_comments; DROP TABLE portal_bugs;`).
