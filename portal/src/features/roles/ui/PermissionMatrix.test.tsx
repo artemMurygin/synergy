@@ -24,6 +24,15 @@ describe('PermissionMatrix', () => {
     expect(within(transcripts).queryAllByRole('switch')).toHaveLength(0)
   })
 
+  it('shows site_monitor.read under "Монитор сайта" as a switch and toggles it', async () => {
+    const { onChange } = setup([])
+    const group = screen.getByRole('group', { name: 'Монитор сайта' })
+    expect(within(group).queryAllByRole('combobox')).toHaveLength(0)
+    const sw = within(group).getByRole('switch', { name: 'Монитор сайта: Читать' })
+    await userEvent.click(sw)
+    expect(onChange).toHaveBeenCalledWith([{ permission: 'site_monitor.read' }])
+  })
+
   it('shows the scope of each grant and "Нет" for absent ones', () => {
     setup([{ permission: 'tasks.read', scope: 'department' }])
     expect(screen.getByRole('combobox', { name: 'Задачи: Читать' }).textContent).toContain('Отдела')

@@ -14,7 +14,8 @@ const SCOPES: readonly PermissionScope[] = ['own', 'department', 'subordinates',
 
 const GROUPS = [
   { id: 'tasks', title: 'Задачи' },
-  { id: 'transcripts', title: 'Расшифровки встреч' }
+  { id: 'transcripts', title: 'Расшифровки встреч' },
+  { id: 'site_monitor', title: 'Монитор сайта' }
 ] as const
 
 const ACTION_LABEL: Record<string, string> = { read: 'Читать', update: 'Изменять', delete: 'Удалять', create: 'Создавать' }
