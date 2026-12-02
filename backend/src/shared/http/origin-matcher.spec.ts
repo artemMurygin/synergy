@@ -30,4 +30,30 @@ describe('isOriginAllowed', () => {
     it('rejects everything for an empty list', () => {
         expect(isOriginAllowed('chrome-extension://abc', [])).toBe(false);
     });
+
+    it.each(['https://itsynru-003.synergy.ru', 'https://123.synergy.ru', 'https://a.b.synergy.ru'])(
+        'accepts a subdomain for a subdomain wildcard: %s',
+        (origin) => {
+            expect(isOriginAllowed(origin, ['https://*.synergy.ru'])).toBe(true);
+        },
+    );
+
+    it.each([
+        'https://synergy.ru',
+        'https://.synergy.ru',
+        'http://123.synergy.ru',
+        'https://evilsynergy.ru',
+        'https://synergy.ru.evil.ru',
+        'https://123.synergy.ru.evil.ru',
+        'https://evil.ru/.synergy.ru',
+        'https://evil.ru#.synergy.ru',
+        'https://user@evil.synergy.ru',
+        'https://123.synergy.ru:8443',
+    ])('rejects a foreign origin for a subdomain wildcard: %s', (origin) => {
+        expect(isOriginAllowed(origin, ['https://*.synergy.ru'])).toBe(false);
+    });
+
+    it('matches nothing for a subdomain wildcard without a domain', () => {
+        expect(isOriginAllowed('https://evil.', ['https://*.'])).toBe(false);
+    });
 });
