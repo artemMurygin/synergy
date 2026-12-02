@@ -1,1 +1,1 @@
-console.info('Manager Helper content script loaded')
+console.info('Помощник МП content script loaded')

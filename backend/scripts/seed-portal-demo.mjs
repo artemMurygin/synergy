@@ -14,7 +14,7 @@ const daysAgo = (days) => new Date(Date.now() - days * DAY_MS);
 
 const PRODUCTS = [
     { slug: 'control-center', name: 'Control Center' },
-    { slug: 'manager-helper', name: 'Manager Helper' },
+    { slug: 'manager-helper', name: 'Помощник МП' },
     { slug: 'telegram-bot', name: 'Telegram-бот' },
     { slug: 'web', name: 'Веб' },
 ];

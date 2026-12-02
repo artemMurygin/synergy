@@ -1,4 +1,4 @@
-# Manager Helper
+# Помощник МП
 
 Расширение Google Chrome (Manifest V3) на React + TypeScript + Vite + [@crxjs/vite-plugin](https://crxjs.dev).
 

@@ -17,7 +17,7 @@ export const PORTAL_CATALOG: readonly CatalogSeedProduct[] = [
     },
     {
         slug: 'manager-helper',
-        name: 'Manager Helper',
+        name: 'Помощник МП',
         agents: [{ slug: 'deal-audit', name: 'Аудит сделок' }],
     },
     {

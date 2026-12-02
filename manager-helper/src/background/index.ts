@@ -4,7 +4,7 @@ import { startBackgroundNotifications } from './notifications'
 
 chrome.runtime.onInstalled.addListener(() => {
   void chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: true })
-  console.info('Manager Helper installed')
+  console.info('Помощник МП installed')
 })
 
 chrome.runtime.onMessage.addListener(

@@ -34,9 +34,9 @@ export const BotReplies = {
         `Аккаунт ${escapeHtml(login)} подключён. Сюда будут приходить уведомления о задачах.\n\n${LINKED_COMMANDS}`,
     unlinked: (): string => 'Аккаунт отключён',
     notLinked: (): string =>
-        'Аккаунт не подключён. Откройте control-center или manager-helper, раздел «Telegram», и нажмите «Подключить».',
+        'Аккаунт не подключён. Откройте Центр Управления или Помощник МП, раздел «Telegram», и нажмите «Подключить».',
     invalidLinkToken: (): string =>
-        'Ссылка недействительна или устарела. Выпустите новую в control-center или manager-helper, раздел «Telegram».',
+        'Ссылка недействительна или устарела. Выпустите новую в Центр Управления или Помощник МП, раздел «Telegram».',
     accountTaken: (): string =>
         'Этот Telegram уже подключён к другой учётной записи. Сначала отвяжите его там командой /unlink или в приложении.',
     help: (login: string): string =>

@@ -9,7 +9,7 @@ export default defineManifest({
   manifest_version: 3,
   minimum_chrome_version: '116',
   key: EXTENSION_PUBLIC_KEY,
-  name: 'Manager Helper',
+  name: 'Помощник МП',
   description: packageJson.description,
   version: packageJson.version,
   icons: {
@@ -19,7 +19,7 @@ export default defineManifest({
     128: 'public/icons/icon-128.png',
   },
   action: {
-    default_title: 'Manager Helper',
+    default_title: 'Помощник МП',
   },
   side_panel: {
     default_path: 'src/sidepanel/index.html',

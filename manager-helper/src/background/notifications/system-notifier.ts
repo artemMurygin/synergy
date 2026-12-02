@@ -9,7 +9,7 @@ import type {
 import type { SeenStore } from './seen-store'
 
 export const SUMMARY_NOTIFICATION_ID = 'notifications-summary'
-const APP_TITLE = 'Manager Helper'
+const APP_TITLE = 'Помощник МП'
 const ICON_PATH = 'public/icons/icon-128.png'
 
 export interface SystemNotifierDeps {

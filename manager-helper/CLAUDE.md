@@ -1,4 +1,4 @@
-# manager-helper (расширение Chrome)
+# manager-helper — «Помощник МП» (расширение Chrome)
 
 Стек: Vite + CRX (`manifest.config.ts`), React, assistant-ui (AG-UI), socket.io-client, Zod.
 

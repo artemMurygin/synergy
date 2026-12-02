@@ -359,7 +359,7 @@
                                   "fill": "$t:ink-60",
                                   "textGrowth": "fixed-width",
                                   "width": "fill_container",
-                                  "content": "Учётная запись Synergy — та же, что в Control Center и расширении Manager Helper.",
+                                  "content": "Учётная запись Synergy — та же, что в Control Center и расширении «Помощник МП».",
                                   "lineHeight": 1.45,
                                   "fontFamily": "$t:font-ui",
                                   "fontSize": 14,
@@ -716,7 +716,7 @@
                                   "fill": "$t:ink-60",
                                   "textGrowth": "fixed-width",
                                   "width": "fill_container",
-                                  "content": "Учётная запись Synergy — та же, что в Control Center и расширении Manager Helper.",
+                                  "content": "Учётная запись Synergy — та же, что в Control Center и расширении «Помощник МП».",
                                   "lineHeight": 1.45,
                                   "fontFamily": "$t:font-ui",
                                   "fontSize": 14,
@@ -5388,7 +5388,7 @@
                                       "id": "zQUOq",
                                       "name": "Agent",
                                       "fill": "$t:ink-60",
-                                      "content": "Manager Helper",
+                                      "content": "Помощник МП",
                                       "fontFamily": "$t:font-ui",
                                       "fontSize": 12,
                                       "fontWeight": "normal"
@@ -5835,7 +5835,7 @@
                                       "id": "VJVsY",
                                       "name": "Agent",
                                       "fill": "$t:ink-60",
-                                      "content": "Manager Helper",
+                                      "content": "Помощник МП",
                                       "fontFamily": "$t:font-ui",
                                       "fontSize": 12,
                                       "fontWeight": "normal"
@@ -21045,7 +21045,7 @@
                                       "id": "ZWweH",
                                       "name": "Product",
                                       "fill": "$t:ink-60",
-                                      "content": "Manager Helper",
+                                      "content": "Помощник МП",
                                       "fontFamily": "$t:font-ui",
                                       "fontSize": 12,
                                       "fontWeight": "normal"
@@ -21478,7 +21478,7 @@
                                       "id": "km1LT",
                                       "name": "Product",
                                       "fill": "$t:ink-60",
-                                      "content": "Manager Helper",
+                                      "content": "Помощник МП",
                                       "fontFamily": "$t:font-ui",
                                       "fontSize": 12,
                                       "fontWeight": "normal"
@@ -23004,7 +23004,7 @@
                                       "id": "M8ca0",
                                       "name": "Product",
                                       "fill": "$t:ink-60",
-                                      "content": "Manager Helper",
+                                      "content": "Помощник МП",
                                       "fontFamily": "$t:font-ui",
                                       "fontSize": 12,
                                       "fontWeight": "normal"
@@ -23438,7 +23438,7 @@
                                       "id": "AsTOc",
                                       "name": "Product",
                                       "fill": "$t:ink-60",
-                                      "content": "Manager Helper",
+                                      "content": "Помощник МП",
                                       "fontFamily": "$t:font-ui",
                                       "fontSize": 12,
                                       "fontWeight": "normal"
@@ -49389,7 +49389,7 @@
                                         },
                                         "HxCay": {
                                           "enabled": true,
-                                          "content": "Также в: Manager Helper, Telegram-бот"
+                                          "content": "Также в: Помощник МП, Telegram-бот"
                                         },
                                         "swprB": {
                                           "content": "3 навыка"
@@ -49427,7 +49427,7 @@
                             {
                               "type": "frame",
                               "id": "aq6XJ",
-                              "name": "Product · Manager Helper",
+                              "name": "Product · Помощник МП",
                               "width": "fill_container",
                               "layout": "vertical",
                               "gap": 14,
@@ -49470,7 +49470,7 @@
                                       "id": "EDZyC",
                                       "name": "Product Name",
                                       "fill": "$t:ink",
-                                      "content": "Manager Helper",
+                                      "content": "Помощник МП",
                                       "fontFamily": "$t:font-display",
                                       "fontSize": 20,
                                       "fontWeight": "700"
@@ -49677,7 +49677,7 @@
                                         },
                                         "HxCay": {
                                           "enabled": true,
-                                          "content": "Также в: Control Center, Manager Helper"
+                                          "content": "Также в: Control Center, Помощник МП"
                                         },
                                         "swprB": {
                                           "content": "3 навыка"
@@ -50085,7 +50085,7 @@
                                             },
                                             "HxCay": {
                                               "enabled": true,
-                                              "content": "Также в: Manager Helper, Telegram-бот"
+                                              "content": "Также в: Помощник МП, Telegram-бот"
                                             },
                                             "swprB": {
                                               "content": "3 навыка"
@@ -50124,7 +50124,7 @@
                                 {
                                   "type": "frame",
                                   "id": "cz1Mj",
-                                  "name": "Product · Manager Helper",
+                                  "name": "Product · Помощник МП",
                                   "width": "fill_container",
                                   "layout": "vertical",
                                   "gap": 12,
@@ -50167,7 +50167,7 @@
                                           "id": "Fl9R6",
                                           "name": "Product Name",
                                           "fill": "$t:ink",
-                                          "content": "Manager Helper",
+                                          "content": "Помощник МП",
                                           "fontFamily": "$t:font-display",
                                           "fontSize": 18,
                                           "fontWeight": "700"
@@ -50382,7 +50382,7 @@
                                             },
                                             "HxCay": {
                                               "enabled": true,
-                                              "content": "Также в: Control Center, Manager Helper"
+                                              "content": "Также в: Control Center, Помощник МП"
                                             },
                                             "swprB": {
                                               "content": "3 навыка"
@@ -53563,7 +53563,7 @@
                                               "id": "fQRWN",
                                               "name": "Product Name",
                                               "fill": "$t:ink-60",
-                                              "content": "Manager Helper",
+                                              "content": "Помощник МП",
                                               "fontFamily": "$t:font-ui",
                                               "fontSize": 14,
                                               "fontWeight": "500"
@@ -54227,11 +54227,11 @@
                               "id": "LSzFF",
                               "type": "ref",
                               "ref": "t:GmFvj",
-                              "name": "Chip · Manager Helper",
+                              "name": "Chip · Помощник МП",
                               "height": 36,
                               "descendants": {
                                 "t:tUks2": {
-                                  "content": "Manager Helper",
+                                  "content": "Помощник МП",
                                   "fill": "$t:ink"
                                 }
                               }
@@ -54339,7 +54339,7 @@
                                       "content": "Помощник"
                                     },
                                     "Hto96": {
-                                      "content": "Manager Helper"
+                                      "content": "Помощник МП"
                                     }
                                   }
                                 },
@@ -54449,7 +54449,7 @@
                                       "content": "Помощник"
                                     },
                                     "Hto96": {
-                                      "content": "Manager Helper"
+                                      "content": "Помощник МП"
                                     }
                                   }
                                 },
@@ -54725,7 +54725,7 @@
                                       "content": "Помощник"
                                     },
                                     "Hto96": {
-                                      "content": "Manager Helper"
+                                      "content": "Помощник МП"
                                     }
                                   }
                                 },
@@ -54743,7 +54743,7 @@
                                       "content": "Аудитор встреч"
                                     },
                                     "Hto96": {
-                                      "content": "Control Center, Manager Helper, Telegram-бот"
+                                      "content": "Control Center, Помощник МП, Telegram-бот"
                                     }
                                   }
                                 }
@@ -55016,7 +55016,7 @@
                                           "content": "Помощник"
                                         },
                                         "Hto96": {
-                                          "content": "Manager Helper"
+                                          "content": "Помощник МП"
                                         }
                                       }
                                     },
@@ -55116,7 +55116,7 @@
                                           "content": "Помощник"
                                         },
                                         "Hto96": {
-                                          "content": "Manager Helper"
+                                          "content": "Помощник МП"
                                         }
                                       }
                                     },
@@ -55362,7 +55362,7 @@
                                           "content": "Помощник"
                                         },
                                         "Hto96": {
-                                          "content": "Manager Helper"
+                                          "content": "Помощник МП"
                                         }
                                       }
                                     },
@@ -55380,7 +55380,7 @@
                                           "content": "Аудитор встреч"
                                         },
                                         "Hto96": {
-                                          "content": "Control Center, Manager Helper, Telegram-бот"
+                                          "content": "Control Center, Помощник МП, Telegram-бот"
                                         }
                                       }
                                     }
@@ -55395,7 +55395,7 @@
                     {
                       "type": "frame",
                       "id": "giz1F",
-                      "name": "Роадмап · 360 · фильтр Manager Helper",
+                      "name": "Роадмап · 360 · фильтр Помощник МП",
                       "clip": true,
                       "width": 360,
                       "fill": "$t:surface-alt",
@@ -55552,7 +55552,7 @@
                               "height": 48,
                               "descendants": {
                                 "t:Ay5hx": {
-                                  "content": "Manager Helper",
+                                  "content": "Помощник МП",
                                   "fill": "$t:ink"
                                 },
                                 "t:fVjbt": {
@@ -55626,7 +55626,7 @@
                                           "content": "Помощник"
                                         },
                                         "Hto96": {
-                                          "content": "Manager Helper"
+                                          "content": "Помощник МП"
                                         }
                                       }
                                     }
@@ -55690,7 +55690,7 @@
                                           "content": "Помощник"
                                         },
                                         "Hto96": {
-                                          "content": "Manager Helper"
+                                          "content": "Помощник МП"
                                         }
                                       }
                                     }
@@ -55922,7 +55922,7 @@
                                           "content": "Помощник"
                                         },
                                         "Hto96": {
-                                          "content": "Manager Helper"
+                                          "content": "Помощник МП"
                                         }
                                       }
                                     },
@@ -55940,7 +55940,7 @@
                                           "content": "Аудитор встреч"
                                         },
                                         "Hto96": {
-                                          "content": "Control Center, Manager Helper, Telegram-бот"
+                                          "content": "Control Center, Помощник МП, Telegram-бот"
                                         }
                                       }
                                     }
@@ -56007,7 +56007,7 @@
                               "id": "aONQv",
                               "name": "Label",
                               "fill": "$t:ink-60",
-                              "content": "ФИЛЬТР MANAGER HELPER · ПУСТЫЕ КОЛОНКИ «ТЕСТИРУЕТСЯ» И «ДОРАБОТКА»",
+                              "content": "ФИЛЬТР ПОМОЩНИК МП · ПУСТЫЕ КОЛОНКИ «ТЕСТИРУЕТСЯ» И «ДОРАБОТКА»",
                               "fontFamily": "$t:font-ui",
                               "fontSize": 12,
                               "fontWeight": "700"
@@ -56051,13 +56051,13 @@
                               "id": "dqdAn",
                               "type": "ref",
                               "ref": "t:GmFvj",
-                              "name": "Chip · Manager Helper",
+                              "name": "Chip · Помощник МП",
                               "height": 36,
                               "fill": "$t:ink",
                               "stroke": "$t:ink",
                               "descendants": {
                                 "t:tUks2": {
-                                  "content": "Manager Helper",
+                                  "content": "Помощник МП",
                                   "fill": "$t:surface"
                                 }
                               }
@@ -56165,7 +56165,7 @@
                                       "content": "Помощник"
                                     },
                                     "Hto96": {
-                                      "content": "Manager Helper"
+                                      "content": "Помощник МП"
                                     }
                                   }
                                 }
@@ -56239,7 +56239,7 @@
                                       "content": "Помощник"
                                     },
                                     "Hto96": {
-                                      "content": "Manager Helper"
+                                      "content": "Помощник МП"
                                     }
                                   }
                                 }
@@ -56501,7 +56501,7 @@
                                       "content": "Помощник"
                                     },
                                     "Hto96": {
-                                      "content": "Manager Helper"
+                                      "content": "Помощник МП"
                                     }
                                   }
                                 },
@@ -56519,7 +56519,7 @@
                                       "content": "Аудитор встреч"
                                     },
                                     "Hto96": {
-                                      "content": "Control Center, Manager Helper, Telegram-бот"
+                                      "content": "Control Center, Помощник МП, Telegram-бот"
                                     }
                                   }
                                 }
@@ -57646,7 +57646,7 @@
                                           "fill": "$t:ink-60",
                                           "textGrowth": "fixed-width",
                                           "width": "fill_container",
-                                          "content": "Manager Helper, Control Center",
+                                          "content": "Помощник МП, Control Center",
                                           "fontFamily": "$t:font-ui",
                                           "fontSize": 13,
                                           "fontWeight": "500"
@@ -58116,7 +58116,7 @@
                                           "id": "VZx0S",
                                           "name": "Sub",
                                           "fill": "$t:ink-60",
-                                          "content": "Manager Helper, Control Center",
+                                          "content": "Помощник МП, Control Center",
                                           "fontFamily": "$t:font-ui",
                                           "fontSize": 12,
                                           "fontWeight": "normal"
@@ -58298,7 +58298,7 @@
                                           "id": "L4Ikj",
                                           "name": "Sub",
                                           "fill": "$t:ink-60",
-                                          "content": "Manager Helper",
+                                          "content": "Помощник МП",
                                           "fontFamily": "$t:font-ui",
                                           "fontSize": 12,
                                           "fontWeight": "normal"
@@ -58827,7 +58827,7 @@
                                       "fill": "$t:ink-60",
                                       "textGrowth": "fixed-width",
                                       "width": "fill_container",
-                                      "content": "Manager Helper, Control Center",
+                                      "content": "Помощник МП, Control Center",
                                       "fontFamily": "$t:font-ui",
                                       "fontSize": 13,
                                       "fontWeight": "normal"
@@ -59070,7 +59070,7 @@
                                       "fill": "$t:ink-60",
                                       "textGrowth": "fixed-width",
                                       "width": "fill_container",
-                                      "content": "Сводка продаж · Manager Helper, Control Center",
+                                      "content": "Сводка продаж · Помощник МП, Control Center",
                                       "fontFamily": "$t:font-ui",
                                       "fontSize": 13,
                                       "fontWeight": "normal"
@@ -59176,7 +59176,7 @@
                                       "fill": "$t:ink-60",
                                       "textGrowth": "fixed-width",
                                       "width": "fill_container",
-                                      "content": "Помощник · Manager Helper",
+                                      "content": "Помощник · Помощник МП",
                                       "fontFamily": "$t:font-ui",
                                       "fontSize": 13,
                                       "fontWeight": "normal"
@@ -59582,7 +59582,7 @@
                                       "fill": "$t:ink-60",
                                       "textGrowth": "fixed-width",
                                       "width": "fill_container",
-                                      "content": "Manager Helper, Control Center",
+                                      "content": "Помощник МП, Control Center",
                                       "fontFamily": "$t:font-ui",
                                       "fontSize": 13,
                                       "fontWeight": "normal"
@@ -59842,7 +59842,7 @@
                                       "fill": "$t:ink-60",
                                       "textGrowth": "fixed-width",
                                       "width": "fill_container",
-                                      "content": "Сводка продаж · Manager Helper, Control Center",
+                                      "content": "Сводка продаж · Помощник МП, Control Center",
                                       "fontFamily": "$t:font-ui",
                                       "fontSize": 13,
                                       "fontWeight": "normal"
@@ -59948,7 +59948,7 @@
                                       "fill": "$t:ink-60",
                                       "textGrowth": "fixed-width",
                                       "width": "fill_container",
-                                      "content": "Помощник · Manager Helper",
+                                      "content": "Помощник · Помощник МП",
                                       "fontFamily": "$t:font-ui",
                                       "fontSize": 13,
                                       "fontWeight": "normal"
@@ -60483,7 +60483,7 @@
                                       "id": "oJQ62",
                                       "name": "Sub",
                                       "fill": "$t:ink-60",
-                                      "content": "Сводка продаж · Manager Helper, Control Center",
+                                      "content": "Сводка продаж · Помощник МП, Control Center",
                                       "fontFamily": "$t:font-ui",
                                       "fontSize": 12,
                                       "fontWeight": "normal"
@@ -60581,7 +60581,7 @@
                                       "id": "G8e1Se",
                                       "name": "Sub",
                                       "fill": "$t:ink-60",
-                                      "content": "Помощник · Manager Helper",
+                                      "content": "Помощник · Помощник МП",
                                       "fontFamily": "$t:font-ui",
                                       "fontSize": 12,
                                       "fontWeight": "normal"
@@ -61933,7 +61933,7 @@
                                       "fill": "$t:ink-60",
                                       "textGrowth": "fixed-width",
                                       "width": "fill_container",
-                                      "content": "Manager Helper",
+                                      "content": "Помощник МП",
                                       "fontFamily": "$t:font-ui",
                                       "fontSize": 12,
                                       "fontWeight": "normal"
@@ -71419,7 +71419,7 @@
                                                   "id": "mCOi2",
                                                   "type": "ref",
                                                   "ref": "F0rv3",
-                                                  "name": "Checkbox · Manager Helper",
+                                                  "name": "Checkbox · Помощник МП",
                                                   "width": "fill_container",
                                                   "padding": [
                                                     6,
@@ -71435,7 +71435,7 @@
                                                       "enabled": false
                                                     },
                                                     "Q5ZC0p": {
-                                                      "content": "Manager Helper",
+                                                      "content": "Помощник МП",
                                                       "fontWeight": "500"
                                                     },
                                                     "AGhUN": {
@@ -79116,7 +79116,7 @@
                                               "id": "EervL",
                                               "type": "ref",
                                               "ref": "F0rv3",
-                                              "name": "Checkbox · Manager Helper",
+                                              "name": "Checkbox · Помощник МП",
                                               "width": "fill_container",
                                               "padding": [
                                                 6,
@@ -79132,7 +79132,7 @@
                                                   "enabled": false
                                                 },
                                                 "Q5ZC0p": {
-                                                  "content": "Manager Helper",
+                                                  "content": "Помощник МП",
                                                   "fontWeight": "500"
                                                 },
                                                 "AGhUN": {
@@ -80912,7 +80912,7 @@
                                               "id": "B5yaw",
                                               "type": "ref",
                                               "ref": "F0rv3",
-                                              "name": "Checkbox · Manager Helper",
+                                              "name": "Checkbox · Помощник МП",
                                               "width": "fill_container",
                                               "padding": [
                                                 6,
@@ -80928,7 +80928,7 @@
                                                   "enabled": false
                                                 },
                                                 "Q5ZC0p": {
-                                                  "content": "Manager Helper",
+                                                  "content": "Помощник МП",
                                                   "fontWeight": "500"
                                                 },
                                                 "AGhUN": {
@@ -91112,7 +91112,7 @@
                                           "width": "fill_container",
                                           "descendants": {
                                             "t:Ay5hx": {
-                                              "content": "Manager Helper",
+                                              "content": "Помощник МП",
                                               "fill": "$t:ink"
                                             },
                                             "t:fVjbt": {
@@ -92170,7 +92170,7 @@
                                       "width": "fill_container",
                                       "descendants": {
                                         "t:Ay5hx": {
-                                          "content": "Manager Helper",
+                                          "content": "Помощник МП",
                                           "fill": "$t:ink"
                                         },
                                         "t:fVjbt": {
@@ -92643,7 +92643,7 @@
                                         {
                                           "type": "frame",
                                           "id": "UjLPa",
-                                          "name": "Option · Manager Helper",
+                                          "name": "Option · Помощник МП",
                                           "width": "fill_container",
                                           "height": 40,
                                           "fill": "$t:surface-alt",
@@ -92659,7 +92659,7 @@
                                               "id": "xW14Y",
                                               "name": "Label",
                                               "fill": "$t:ink",
-                                              "content": "Manager Helper",
+                                              "content": "Помощник МП",
                                               "fontFamily": "$t:font-ui",
                                               "fontSize": 14,
                                               "fontWeight": "500"
@@ -93068,7 +93068,7 @@
                                       "width": "fill_container",
                                       "descendants": {
                                         "t:Ay5hx": {
-                                          "content": "Manager Helper",
+                                          "content": "Помощник МП",
                                           "fill": "$t:ink"
                                         },
                                         "t:fVjbt": {
@@ -93818,7 +93818,7 @@
                                       "id": "o4FVU",
                                       "name": "Meta",
                                       "fill": "$t:ink-60",
-                                      "content": "Manager Helper · Ассистент",
+                                      "content": "Помощник МП · Ассистент",
                                       "fontFamily": "$t:font-ui",
                                       "fontSize": 12,
                                       "fontWeight": "normal"
@@ -95028,7 +95028,7 @@
                                               "fill": "$t:ink-60",
                                               "textGrowth": "fixed-width",
                                               "width": "fill_container",
-                                              "content": "Manager Helper · Ассистент",
+                                              "content": "Помощник МП · Ассистент",
                                               "fontFamily": "$t:font-ui",
                                               "fontSize": 12,
                                               "fontWeight": "normal"
@@ -97309,7 +97309,7 @@
                                       "id": "ddlbN",
                                       "name": "Meta",
                                       "fill": "$t:ink-60",
-                                      "content": "Manager Helper · Ассистент",
+                                      "content": "Помощник МП · Ассистент",
                                       "fontFamily": "$t:font-ui",
                                       "fontSize": 12,
                                       "fontWeight": "normal"
@@ -97466,7 +97466,7 @@
                                       "id": "lJvvR",
                                       "name": "Meta",
                                       "fill": "$t:ink-60",
-                                      "content": "Manager Helper · Секретарь",
+                                      "content": "Помощник МП · Секретарь",
                                       "fontFamily": "$t:font-ui",
                                       "fontSize": 12,
                                       "fontWeight": "normal"
@@ -100432,7 +100432,7 @@
                                           "id": "Weplv",
                                           "name": "Value",
                                           "fill": "$t:ink",
-                                          "content": "Manager Helper",
+                                          "content": "Помощник МП",
                                           "fontFamily": "$t:font-ui",
                                           "fontSize": 14,
                                           "fontWeight": "600"
@@ -117692,7 +117692,7 @@
                                         },
                                         "HxCay": {
                                           "enabled": true,
-                                          "content": "Также в: Manager Helper, Telegram-бот"
+                                          "content": "Также в: Помощник МП, Telegram-бот"
                                         },
                                         "swprB": {
                                           "content": "3 навыка"
@@ -117730,7 +117730,7 @@
                             {
                               "type": "frame",
                               "id": "puKjb",
-                              "name": "Product · Manager Helper",
+                              "name": "Product · Помощник МП",
                               "width": "fill_container",
                               "layout": "vertical",
                               "gap": 14,
@@ -117787,7 +117787,7 @@
                                               "id": "mGF1P",
                                               "name": "Product Name",
                                               "fill": "$t:ink",
-                                              "content": "Manager Helper",
+                                              "content": "Помощник МП",
                                               "fontFamily": "$t:font-display",
                                               "fontSize": 20,
                                               "fontWeight": "700"
@@ -118027,7 +118027,7 @@
                                         },
                                         "HxCay": {
                                           "enabled": true,
-                                          "content": "Также в: Control Center, Manager Helper"
+                                          "content": "Также в: Control Center, Помощник МП"
                                         },
                                         "swprB": {
                                           "content": "3 навыка"
@@ -118733,7 +118733,7 @@
                                         },
                                         "HxCay": {
                                           "enabled": true,
-                                          "content": "Также в: Manager Helper, Telegram-бот"
+                                          "content": "Также в: Помощник МП, Telegram-бот"
                                         },
                                         "swprB": {
                                           "content": "3 навыка"
@@ -118771,7 +118771,7 @@
                             {
                               "type": "frame",
                               "id": "HZKEf",
-                              "name": "Product · Manager Helper",
+                              "name": "Product · Помощник МП",
                               "width": "fill_container",
                               "layout": "vertical",
                               "gap": 14,
@@ -118829,7 +118829,7 @@
                                               "id": "a3CgZ",
                                               "name": "Product Name",
                                               "fill": "$t:ink",
-                                              "content": "Manager Helper",
+                                              "content": "Помощник МП",
                                               "fontFamily": "$t:font-display",
                                               "fontSize": 20,
                                               "fontWeight": "700"
@@ -119140,7 +119140,7 @@
                                         },
                                         "HxCay": {
                                           "enabled": true,
-                                          "content": "Также в: Control Center, Manager Helper"
+                                          "content": "Также в: Control Center, Помощник МП"
                                         },
                                         "swprB": {
                                           "content": "3 навыка"
@@ -119613,7 +119613,7 @@
                                             },
                                             "HxCay": {
                                               "enabled": true,
-                                              "content": "Также в: Manager Helper, Telegram-бот"
+                                              "content": "Также в: Помощник МП, Telegram-бот"
                                             },
                                             "swprB": {
                                               "content": "3 навыка"
@@ -119652,7 +119652,7 @@
                                 {
                                   "type": "frame",
                                   "id": "Yoety",
-                                  "name": "Product · Manager Helper",
+                                  "name": "Product · Помощник МП",
                                   "width": "fill_container",
                                   "layout": "vertical",
                                   "gap": 12,
@@ -119709,7 +119709,7 @@
                                                   "id": "Vug8z",
                                                   "name": "Product Name",
                                                   "fill": "$t:ink",
-                                                  "content": "Manager Helper",
+                                                  "content": "Помощник МП",
                                                   "fontFamily": "$t:font-display",
                                                   "fontSize": 18,
                                                   "fontWeight": "700"
@@ -119959,7 +119959,7 @@
                                             },
                                             "HxCay": {
                                               "enabled": true,
-                                              "content": "Также в: Control Center, Manager Helper"
+                                              "content": "Также в: Control Center, Помощник МП"
                                             },
                                             "swprB": {
                                               "content": "3 навыка"
@@ -123292,7 +123292,7 @@
                                       "id": "r4HuuN",
                                       "name": "Agent",
                                       "fill": "$t:ink-60",
-                                      "content": "Manager Helper",
+                                      "content": "Помощник МП",
                                       "fontFamily": "$t:font-ui",
                                       "fontSize": 12,
                                       "fontWeight": "normal"
@@ -123739,7 +123739,7 @@
                                       "id": "YnNRb",
                                       "name": "Agent",
                                       "fill": "$t:ink-60",
-                                      "content": "Manager Helper",
+                                      "content": "Помощник МП",
                                       "fontFamily": "$t:font-ui",
                                       "fontSize": 12,
                                       "fontWeight": "normal"
@@ -124889,7 +124889,7 @@
                                       "fill": "$t:ink-60",
                                       "textGrowth": "fixed-width",
                                       "width": "fill_container",
-                                      "content": "Manager Helper",
+                                      "content": "Помощник МП",
                                       "fontFamily": "$t:font-ui",
                                       "fontSize": 12,
                                       "fontWeight": "normal"
@@ -132103,11 +132103,11 @@
                                   "id": "wu1ki",
                                   "type": "ref",
                                   "ref": "t:GmFvj",
-                                  "name": "Chip · Manager Helper",
+                                  "name": "Chip · Помощник МП",
                                   "height": 36,
                                   "descendants": {
                                     "t:tUks2": {
-                                      "content": "Manager Helper",
+                                      "content": "Помощник МП",
                                       "fill": "$t:ink"
                                     }
                                   }
@@ -132401,7 +132401,7 @@
                                   "content": "Аудитор встреч"
                                 },
                                 "hbuX8": {
-                                  "content": "Control Center, Manager Helper, Telegram-бот"
+                                  "content": "Control Center, Помощник МП, Telegram-бот"
                                 },
                                 "XBl6J": {
                                   "fill": "$success-soft"
@@ -132464,7 +132464,7 @@
                                   "content": "Помощник"
                                 },
                                 "hbuX8": {
-                                  "content": "Manager Helper"
+                                  "content": "Помощник МП"
                                 },
                                 "XBl6J": {
                                   "fill": "$success-soft"
@@ -133252,7 +133252,7 @@
                                       "content": "Аудитор встреч"
                                     },
                                     "U8Gnc1": {
-                                      "content": "Control Center, Manager Helper, Telegram-бот"
+                                      "content": "Control Center, Помощник МП, Telegram-бот"
                                     },
                                     "zeqr4": {
                                       "fill": "$success-soft"
@@ -133298,7 +133298,7 @@
                                       "content": "Помощник"
                                     },
                                     "U8Gnc1": {
-                                      "content": "Manager Helper"
+                                      "content": "Помощник МП"
                                     },
                                     "zeqr4": {
                                       "fill": "$success-soft"
@@ -135237,7 +135237,7 @@
                                   "content": "Аудитор встреч"
                                 },
                                 "Hx64S": {
-                                  "content": "Control Center, Manager Helper, Telegram-бот"
+                                  "content": "Control Center, Помощник МП, Telegram-бот"
                                 },
                                 "N4BqoY": {
                                   "content": "· 1 навык"
@@ -135288,7 +135288,7 @@
                                   "content": "Помощник"
                                 },
                                 "Hx64S": {
-                                  "content": "Manager Helper"
+                                  "content": "Помощник МП"
                                 },
                                 "N4BqoY": {
                                   "content": "· 3 навыка"
@@ -136858,7 +136858,7 @@
                                           "id": "tvPd6",
                                           "name": "Product",
                                           "fill": "$t:ink-60",
-                                          "content": "Manager Helper",
+                                          "content": "Помощник МП",
                                           "fontFamily": "$t:font-ui",
                                           "fontSize": 12,
                                           "fontWeight": "normal"
@@ -137608,7 +137608,7 @@
                                           "id": "NIH0k",
                                           "name": "Product",
                                           "fill": "$t:ink-60",
-                                          "content": "Control Center, Manager Helper…",
+                                          "content": "Control Center, Помощник МП…",
                                           "fontFamily": "$t:font-ui",
                                           "fontSize": 12,
                                           "fontWeight": "normal"
@@ -138463,7 +138463,7 @@
                                               "id": "KX8j0",
                                               "name": "Agent · Product",
                                               "fill": "$t:ink-60",
-                                              "content": "Помощник · Manager Helper",
+                                              "content": "Помощник · Помощник МП",
                                               "fontFamily": "$t:font-ui",
                                               "fontSize": 12,
                                               "fontWeight": "normal"
@@ -139624,7 +139624,7 @@
                                       "fill": "$t:info"
                                     },
                                     "YZLFY": {
-                                      "content": "Помощник · Manager Helper"
+                                      "content": "Помощник · Помощник МП"
                                     },
                                     "NJwQh": {
                                       "content": "4 заявки"
@@ -139724,7 +139724,7 @@
                                       "fill": "$t:success"
                                     },
                                     "YZLFY": {
-                                      "content": "Аудитор встреч · Control Center, Manager Helper, Telegram-бот"
+                                      "content": "Аудитор встреч · Control Center, Помощник МП, Telegram-бот"
                                     },
                                     "NJwQh": {
                                       "content": "4 заявки"
@@ -140535,7 +140535,7 @@
                                           "fill": "$t:ink-60",
                                           "textGrowth": "fixed-width",
                                           "width": "fill_container",
-                                          "content": "Control Center, Manager Helper, Telegram-бот",
+                                          "content": "Control Center, Помощник МП, Telegram-бот",
                                           "fontFamily": "$t:font-ui",
                                           "fontSize": 12,
                                           "fontWeight": "normal"
@@ -142376,7 +142376,7 @@
                                       "content": "Аудитор встреч"
                                     },
                                     "Hx64S": {
-                                      "content": "Control Center, Manager Helper, Telegram-бот"
+                                      "content": "Control Center, Помощник МП, Telegram-бот"
                                     },
                                     "N4BqoY": {
                                       "content": "· 1 навык"
@@ -142427,7 +142427,7 @@
                                       "content": "Помощник"
                                     },
                                     "Hx64S": {
-                                      "content": "Manager Helper"
+                                      "content": "Помощник МП"
                                     },
                                     "N4BqoY": {
                                       "content": "· 3 навыка"
@@ -144026,11 +144026,11 @@
                                       "id": "ebW4H",
                                       "type": "ref",
                                       "ref": "t:GmFvj",
-                                      "name": "Chip · Manager Helper",
+                                      "name": "Chip · Помощник МП",
                                       "height": 36,
                                       "descendants": {
                                         "t:tUks2": {
-                                          "content": "Manager Helper",
+                                          "content": "Помощник МП",
                                           "fill": "$t:ink"
                                         }
                                       }
@@ -144324,7 +144324,7 @@
                                       "content": "Аудитор встреч"
                                     },
                                     "hbuX8": {
-                                      "content": "Control Center, Manager Helper, Telegram-бот"
+                                      "content": "Control Center, Помощник МП, Telegram-бот"
                                     },
                                     "XBl6J": {
                                       "fill": "$success-soft"
@@ -144387,7 +144387,7 @@
                                       "content": "Помощник"
                                     },
                                     "hbuX8": {
-                                      "content": "Manager Helper"
+                                      "content": "Помощник МП"
                                     },
                                     "XBl6J": {
                                       "fill": "$success-soft"
@@ -145478,7 +145478,7 @@
                                       "content": "Аудитор встреч"
                                     },
                                     "U8Gnc1": {
-                                      "content": "Control Center, Manager Helper, Telegram-бот"
+                                      "content": "Control Center, Помощник МП, Telegram-бот"
                                     },
                                     "zeqr4": {
                                       "fill": "$success-soft"
@@ -145524,7 +145524,7 @@
                                       "content": "Помощник"
                                     },
                                     "U8Gnc1": {
-                                      "content": "Manager Helper"
+                                      "content": "Помощник МП"
                                     },
                                     "zeqr4": {
                                       "fill": "$success-soft"
@@ -146256,7 +146256,7 @@
                                       "fill": "$t:info"
                                     },
                                     "YZLFY": {
-                                      "content": "Помощник · Manager Helper"
+                                      "content": "Помощник · Помощник МП"
                                     },
                                     "NJwQh": {
                                       "content": "4 заявки"
@@ -146356,7 +146356,7 @@
                                       "fill": "$t:success"
                                     },
                                     "YZLFY": {
-                                      "content": "Аудитор встреч · Control Center, Manager Helper, Telegram-бот"
+                                      "content": "Аудитор встреч · Control Center, Помощник МП, Telegram-бот"
                                     },
                                     "NJwQh": {
                                       "content": "4 заявки"
@@ -148869,7 +148869,7 @@
                                       "content": "Аудитор встреч"
                                     },
                                     "Hx64S": {
-                                      "content": "Control Center, Manager Helper, Telegram-бот"
+                                      "content": "Control Center, Помощник МП, Telegram-бот"
                                     },
                                     "N4BqoY": {
                                       "content": "· 1 навык"
@@ -148920,7 +148920,7 @@
                                       "content": "Помощник"
                                     },
                                     "Hx64S": {
-                                      "content": "Manager Helper"
+                                      "content": "Помощник МП"
                                     },
                                     "N4BqoY": {
                                       "content": "· 3 навыка"
@@ -152144,7 +152144,7 @@
                                       "content": "Аудитор встреч"
                                     },
                                     "Hx64S": {
-                                      "content": "Control Center, Manager Helper, Telegram-бот"
+                                      "content": "Control Center, Помощник МП, Telegram-бот"
                                     },
                                     "N4BqoY": {
                                       "content": "· 1 навык"
@@ -152195,7 +152195,7 @@
                                       "content": "Помощник"
                                     },
                                     "Hx64S": {
-                                      "content": "Manager Helper"
+                                      "content": "Помощник МП"
                                     },
                                     "N4BqoY": {
                                       "content": "· 3 навыка"
@@ -170760,7 +170760,7 @@
                                   "fill": "$t:ink-60",
                                   "textGrowth": "fixed-width",
                                   "width": "fill_container",
-                                  "content": "Учётная запись Synergy — та же, что в Control Center и расширении Manager Helper.",
+                                  "content": "Учётная запись Synergy — та же, что в Control Center и расширении «Помощник МП».",
                                   "lineHeight": 1.45,
                                   "fontFamily": "$t:font-ui",
                                   "fontSize": 14,
@@ -204409,7 +204409,7 @@
               "id": "NsHDj",
               "name": "Caption",
               "fill": "$t:ink-60",
-              "content": "Один набор компонентов UI Kit, три компоновки: Desktop (control-center), Tablet и Mobile (side panel manager-helper)",
+              "content": "Один набор компонентов UI Kit, три компоновки: Desktop (control-center), Tablet и Mobile (side panel Помощник МП)",
               "fontFamily": "$t:font-ui",
               "fontSize": 16,
               "fontWeight": "normal"
@@ -233063,7 +233063,7 @@
                       "id": "tywV1",
                       "name": "Format Label",
                       "fill": "$t:ink-60",
-                      "content": "Tablet · 720 × 900 · manager-helper ≥ 640 px",
+                      "content": "Tablet · 720 × 900 · Помощник МП ≥ 640 px",
                       "fontFamily": "$t:font-ui",
                       "fontSize": 14,
                       "fontWeight": "600"
@@ -234879,7 +234879,7 @@
                       "id": "GEL7a",
                       "name": "Format Label",
                       "fill": "$t:ink-60",
-                      "content": "Mobile · 400 × 900 · manager-helper < 640 px · список",
+                      "content": "Mobile · 400 × 900 · Помощник МП < 640 px · список",
                       "fontFamily": "$t:font-ui",
                       "fontSize": 14,
                       "fontWeight": "600"
@@ -261494,7 +261494,7 @@
                       "id": "TGHNr",
                       "name": "Format Label",
                       "fill": "$t:ink-60",
-                      "content": "Tablet · 720 × 900 · manager-helper ≥ 640",
+                      "content": "Tablet · 720 × 900 · Помощник МП ≥ 640",
                       "fontFamily": "$t:font-ui",
                       "fontSize": 14,
                       "fontWeight": "600"
@@ -262274,7 +262274,7 @@
                       "id": "hoBv7",
                       "name": "Format Label",
                       "fill": "$t:ink-60",
-                      "content": "Mobile · 400 × 900 · manager-helper < 640",
+                      "content": "Mobile · 400 × 900 · Помощник МП < 640",
                       "fontFamily": "$t:font-ui",
                       "fontSize": 14,
                       "fontWeight": "600"
@@ -263572,7 +263572,7 @@
                       "id": "zTyOq",
                       "name": "Format Label",
                       "fill": "$t:ink-60",
-                      "content": "Tablet · 720 × 900 · manager-helper ≥ 640",
+                      "content": "Tablet · 720 × 900 · Помощник МП ≥ 640",
                       "fontFamily": "$t:font-ui",
                       "fontSize": 14,
                       "fontWeight": "600"
@@ -264349,7 +264349,7 @@
                       "id": "T1SEEL",
                       "name": "Format Label",
                       "fill": "$t:ink-60",
-                      "content": "Mobile · 400 × 900 · manager-helper < 640",
+                      "content": "Mobile · 400 × 900 · Помощник МП < 640",
                       "fontFamily": "$t:font-ui",
                       "fontSize": 14,
                       "fontWeight": "600"
@@ -266101,7 +266101,7 @@
                       "id": "BugCv",
                       "name": "Format Label",
                       "fill": "$t:ink-60",
-                      "content": "Tablet · 720 × 900 · manager-helper ≥ 640",
+                      "content": "Tablet · 720 × 900 · Помощник МП ≥ 640",
                       "fontFamily": "$t:font-ui",
                       "fontSize": 14,
                       "fontWeight": "600"
@@ -267048,7 +267048,7 @@
                       "id": "dxR3a",
                       "name": "Format Label",
                       "fill": "$t:ink-60",
-                      "content": "Mobile · 400 × 900 · manager-helper < 640",
+                      "content": "Mobile · 400 × 900 · Помощник МП < 640",
                       "fontFamily": "$t:font-ui",
                       "fontSize": 14,
                       "fontWeight": "600"
@@ -291707,7 +291707,7 @@
               "id": "y8UT1",
               "name": "Caption",
               "fill": "$t:ink-60",
-              "content": "Экраны до входа без рейла и нижнего меню. Desktop — control-center, Tablet и Mobile — side panel manager-helper. Формы собраны из компонентов UI Kit.",
+              "content": "Экраны до входа без рейла и нижнего меню. Desktop — control-center, Tablet и Mobile — side panel Помощник МП. Формы собраны из компонентов UI Kit.",
               "fontFamily": "$t:font-ui",
               "fontSize": 16,
               "fontWeight": "normal"
@@ -291856,7 +291856,7 @@
                               "name": "Login Form",
                               "descendants": {
                                 "t:PjzbD": {
-                                  "content": "Вход в Manager Helper"
+                                  "content": "Вход в Помощник МП"
                                 },
                                 "t:L77hG": {
                                   "content": "Войдите, чтобы работать с чатами"
@@ -291914,7 +291914,7 @@
                           "width": "fill_container",
                           "descendants": {
                             "t:PjzbD": {
-                              "content": "Вход в Manager Helper"
+                              "content": "Вход в Помощник МП"
                             },
                             "t:L77hG": {
                               "content": "Войдите, чтобы работать с чатами"
@@ -291997,7 +291997,7 @@
                           "width": "fill_container",
                           "descendants": {
                             "t:PjzbD": {
-                              "content": "Вход в Manager Helper"
+                              "content": "Вход в Помощник МП"
                             },
                             "t:L77hG": {
                               "content": "Войдите, чтобы работать с чатами"
@@ -292073,7 +292073,7 @@
                           "width": "fill_container",
                           "descendants": {
                             "t:PjzbD": {
-                              "content": "Вход в Manager Helper"
+                              "content": "Вход в Помощник МП"
                             },
                             "t:L77hG": {
                               "content": "Войдите, чтобы работать с чатами"
@@ -292152,7 +292152,7 @@
                           "width": "fill_container",
                           "descendants": {
                             "t:PjzbD": {
-                              "content": "Вход в Manager Helper"
+                              "content": "Вход в Помощник МП"
                             },
                             "t:L77hG": {
                               "content": "Войдите, чтобы работать с чатами"
@@ -292224,7 +292224,7 @@
                           "width": "fill_container",
                           "descendants": {
                             "t:PjzbD": {
-                              "content": "Вход в Manager Helper"
+                              "content": "Вход в Помощник МП"
                             },
                             "t:L77hG": {
                               "content": "Войдите, чтобы работать с чатами"
@@ -299265,7 +299265,7 @@
                       "id": "O0Gl9",
                       "name": "Title",
                       "fill": "$t:ink",
-                      "content": "Настройки Manager Helper",
+                      "content": "Настройки Помощник МП",
                       "fontFamily": "$t:font-ui",
                       "fontSize": 24,
                       "fontWeight": "600"
@@ -299426,7 +299426,7 @@
                       "id": "dqKmN",
                       "name": "Title",
                       "fill": "$t:ink",
-                      "content": "Настройки Manager Helper",
+                      "content": "Настройки Помощник МП",
                       "fontFamily": "$t:font-ui",
                       "fontSize": 24,
                       "fontWeight": "600"
@@ -299562,7 +299562,7 @@
               "id": "gt1H1",
               "name": "Title",
               "fill": "$t:ink",
-              "content": "07 · Быстрый подбор программы — кнопка и шторка (manager-helper)",
+              "content": "07 · Быстрый подбор программы — кнопка и шторка (Помощник МП)",
               "fontFamily": "$t:font-display",
               "fontSize": 32,
               "fontWeight": "700"
@@ -318585,7 +318585,7 @@
         {
           "type": "frame",
           "id": "S7rkK",
-          "name": "Секция · 5 · Узкая боковая панель (Manager Helper) — таблица с прокруткой и карточка",
+          "name": "Секция · 5 · Узкая боковая панель (Помощник МП) — таблица с прокруткой и карточка",
           "layout": "vertical",
           "gap": 20,
           "children": [
@@ -318594,7 +318594,7 @@
               "id": "kWcY0",
               "name": "Section Label",
               "fill": "$t:ink-60",
-              "content": "5 · Узкая боковая панель (Manager Helper) — таблица с прокруткой и карточка",
+              "content": "5 · Узкая боковая панель (Помощник МП) — таблица с прокруткой и карточка",
               "fontFamily": "$t:font-ui",
               "fontSize": 14,
               "fontWeight": "600"

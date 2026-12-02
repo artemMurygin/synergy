@@ -48,7 +48,7 @@ export function App() {
     <LayoutModeProvider mode="desktop">
       <div className="min-h-screen bg-surface-sunken text-ink">
         <main className="mx-auto flex max-w-2xl flex-col gap-5 p-6">
-          <h1 className="font-display text-2xl font-bold text-ink">Настройки Manager Helper</h1>
+          <h1 className="font-display text-2xl font-bold text-ink">Настройки Помощника МП</h1>
           <section className="flex flex-col gap-5 rounded-xl bg-surface p-5 shadow-panel">
             <div className="flex flex-col gap-1.5">
               <label htmlFor="backend-url" className="text-[13px] font-semibold text-ink">

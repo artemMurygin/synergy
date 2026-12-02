@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Manager Helper Chrome extension",
+  "description": "Помощник МП Chrome extension",
   "scripts": {
     "dev": "vite",
     "build": "npm run typecheck && vite build",

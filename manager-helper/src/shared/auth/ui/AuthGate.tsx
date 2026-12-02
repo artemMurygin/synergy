@@ -118,7 +118,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
     case 'anonymous':
       return (
         <LoginForm
-          title="Manager Helper"
+          title="Помощник МП"
           subtitle="Войдите, чтобы работать с чатами"
           onSubmit={(credentials) => void login(credentials)}
           error={

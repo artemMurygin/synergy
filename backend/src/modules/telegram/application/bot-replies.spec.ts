@@ -47,8 +47,8 @@ describe('BotReplies', () => {
 
     it('tells an unlinked chat how to connect from the apps', () => {
         const text = BotReplies.notLinked();
-        expect(text).toContain('control-center');
-        expect(text).toContain('manager-helper');
+        expect(text).toContain('Центр Управления');
+        expect(text).toContain('Помощник МП');
         expect(text).toContain('«Telegram»');
         expect(text).toContain('«Подключить»');
     });
