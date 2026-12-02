@@ -6,6 +6,7 @@ import type {
     EmployeeCandidate,
     LookupItem,
     LookupKind,
+    MetricCandidate,
 } from '../analytics/analytics-results';
 import type { AggregationSpec } from '../analytics/aggregation-spec.value-object';
 import type { CallFilter } from '../analytics/call-filter.value-object';
@@ -29,11 +30,18 @@ export interface CallAnalyticsQueryPort {
     /** Какие из ключей (email lower-case) встречаются в звонках. */
     knownEmployeeKeys(keys: readonly string[]): Promise<string[]>;
     lookupReference(
-        kind: Exclude<LookupKind, 'employee' | 'department'>,
+        kind: Exclude<LookupKind, 'employee' | 'department' | 'metric'>,
         query: string,
         projectId: string | undefined,
         limit: number,
     ): Promise<LookupItem[]>;
+    /** Кандидаты-метрики (до `limit`, окно по числу оценок) для `rankMetricCandidates`. */
+    findMetricCandidates(
+        query: string,
+        projectId: string | undefined,
+        match: 'all' | 'any',
+        limit: number,
+    ): Promise<MetricCandidate[]>;
     unsupportedProblemRuleProjects(
         filter: CallFilter,
     ): Promise<{ projectId: string; title: string }[]>;

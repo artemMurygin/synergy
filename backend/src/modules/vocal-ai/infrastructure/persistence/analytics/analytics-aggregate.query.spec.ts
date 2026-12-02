@@ -135,6 +135,53 @@ describeWithAnalyticsDb('aggregateCalls', (getDb) => {
         expect(result.totals.calls).toBe(3);
     });
 
+    it('рейтинг по сотрудникам по набору метрик разных проектов', async () => {
+        const db = getDb();
+        await db.project({ projectId: 'p2', title: 'Проект два' });
+        await db.metric({ metricId: 30, projectId: 'p2', title: 'Возражения' });
+        for (const [callId, email] of [
+            [6, 'anna@example.test'],
+            [7, 'boris@example.test'],
+        ] as const) {
+            await db.call({
+                callId,
+                projectId: 'p2',
+                managerExternalId: email,
+                manager: email,
+                totalScore: 50,
+                maxScore: 100,
+                durationSeconds: 60,
+            });
+        }
+        await db.metricScore({ callId: 6, metricId: 30, scoreValue: 10, maxScore: 10 });
+        await db.metricScore({ callId: 7, metricId: 30, scoreValue: 0, maxScore: 10 });
+        const result = await run({
+            groupBy: ['employee'],
+            measures: ['calls', 'metric_avg_pct', 'metric_fail_share'],
+            metricIds: ['10', '30'],
+            minCalls: 2,
+            sort: { by: 'metric_avg_pct', dir: 'asc' },
+        });
+        expect(result.rows.map((r) => r.dimensions.employee)).toEqual([
+            'boris@example.test',
+            'anna@example.test',
+        ]);
+        expect(result.rows[0].measures.metric_avg_pct).toBeCloseTo(30);
+        expect(result.rows[1].measures.metric_avg_pct).toBeCloseTo(((10 / 10 + 0 + 1) / 3) * 100);
+        expect(result.rows[0].measures.metric_fail_share).toBeDefined();
+        expect(result.totals.calls).toBeGreaterThan(0);
+    });
+
+    it('metricIds из одного id совпадает с прежним metricId', async () => {
+        const base = {
+            groupBy: ['employee' as const],
+            measures: ['calls' as const, 'metric_avg_pct' as const],
+        };
+        const one = await run({ ...base, metricId: '10' });
+        const set = await run({ ...base, metricIds: ['10'] });
+        expect(set).toEqual(one);
+    });
+
     it('группировка по отделу: названия и счётчик звонков без сопоставления', async () => {
         const result = await run(
             { groupBy: ['department'], measures: ['calls', 'avg_score_pct'] },

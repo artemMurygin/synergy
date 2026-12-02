@@ -11,6 +11,7 @@ import {
 export const AGGREGATION_DEFAULT_LIMIT = 50;
 export const AGGREGATION_MAX_LIMIT = 500;
 export const AGGREGATION_MAX_GROUP_BY = 2;
+export const AGGREGATION_MAX_METRIC_IDS = 50;
 
 export type SortDirection = 'asc' | 'desc';
 export interface HavingCondition {
@@ -27,6 +28,7 @@ export interface AggregationSpecProps {
     groupBy?: Dimension[];
     measures?: Measure[];
     metricId?: string;
+    metricIds?: string[];
     tagId?: string;
     having?: HavingCondition[];
     sort?: AggregationSort;
@@ -41,7 +43,7 @@ const unsuitable = (detail: string): ArgumentInvalidError =>
 export class AggregationSpec {
     readonly groupBy: readonly Dimension[];
     readonly measures: readonly Measure[];
-    readonly metricId?: string;
+    readonly metricIds: readonly string[];
     readonly tagId?: string;
     readonly having: readonly HavingCondition[];
     readonly sort: AggregationSort;
@@ -55,7 +57,9 @@ export class AggregationSpec {
                 ? props.measures
                 : ['calls' as Measure]),
         ];
-        this.metricId = props.metricId;
+        this.metricIds = [
+            ...new Set(props.metricIds ?? (props.metricId === undefined ? [] : [props.metricId])),
+        ];
         this.tagId = props.tagId;
         this.having = (props.having ?? []).map((h) => ({ ...h }));
         this.sort = props.sort ? { ...props.sort } : { by: this.measures[0], dir: 'desc' };
@@ -96,7 +100,23 @@ export class AggregationSpec {
                 throw new ArgumentInvalidError(`measures: неизвестный показатель ${String(m)}`);
         }
 
-        const hasMetricScope = groupBy.includes('metric') || props.metricId !== undefined;
+        if (props.metricId !== undefined && props.metricIds !== undefined) {
+            throw new ArgumentInvalidError('передайте metricId или metricIds, не оба');
+        }
+        if (props.metricIds !== undefined) {
+            if (props.metricIds.length === 0) {
+                throw new ArgumentInvalidError('metricIds: набор не должен быть пустым');
+            }
+            if (props.metricIds.length > AGGREGATION_MAX_METRIC_IDS) {
+                throw new ArgumentInvalidError(
+                    `metricIds: не более ${String(AGGREGATION_MAX_METRIC_IDS)} показателей, получено ${String(props.metricIds.length)}`,
+                );
+            }
+        }
+        const hasMetricScope =
+            groupBy.includes('metric') ||
+            props.metricId !== undefined ||
+            props.metricIds !== undefined;
         const metricMeasure = measures.find(isMetricMeasure);
         if (metricMeasure && !hasMetricScope) {
             throw unsuitable(`${metricMeasure} требует groupBy metric или metricId`);

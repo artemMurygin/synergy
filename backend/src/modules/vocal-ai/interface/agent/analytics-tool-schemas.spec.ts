@@ -138,6 +138,28 @@ describe('спецификации и ошибки домена', () => {
         expect(message).toContain('Неподходящий показатель');
     });
 
+    it('metricIds: 1..50 числовых id, конфликт с metricId возвращается текстом', () => {
+        expect(AggregateInput.safeParse({ metricIds: ['1', '2'] }).success).toBe(true);
+        expect(AggregateInput.safeParse({ metricIds: [] }).success).toBe(false);
+        expect(
+            AggregateInput.safeParse({
+                metricIds: Array.from({ length: 51 }, (_, i) => String(i + 1)),
+            }).success,
+        ).toBe(false);
+        expect(AggregateInput.safeParse({ metricIds: ['abc'] }).success).toBe(false);
+        const ok = toAggregationSpec(
+            AggregateInput.parse({ measures: ['metric_avg_pct'], metricIds: ['1', '2'] }),
+        );
+        expect(ok.metricIds).toEqual(['1', '2']);
+        let message: string | null = null;
+        try {
+            toAggregationSpec(AggregateInput.parse({ metricId: '1', metricIds: ['2'] }));
+        } catch (error) {
+            message = describeDomainError(error);
+        }
+        expect(message).toContain('передайте metricId или metricIds, не оба');
+    });
+
     it('описание не глотает посторонние ошибки', () => {
         expect(describeDomainError(new Error('boom'))).toBeNull();
         expect(describeDomainError(new ArgumentInvalidError('x'))).toBe('x');

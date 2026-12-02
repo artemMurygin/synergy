@@ -45,8 +45,36 @@ describe('AggregationSpec', () => {
             AggregationSpec.create({ measures: ['metric_avg_pct'], groupBy: ['metric'] }).measures,
         ).toEqual(['metric_avg_pct']);
         expect(
-            AggregationSpec.create({ measures: ['metric_fail_share'], metricId: 'm1' }).metricId,
-        ).toBe('m1');
+            AggregationSpec.create({ measures: ['metric_fail_share'], metricId: 'm1' }).metricIds,
+        ).toEqual(['m1']);
+    });
+
+    it('metricIds: набор метрик, без дублей, metricId превращается в набор из одного', () => {
+        const s = AggregationSpec.create({
+            measures: ['metric_avg_pct'],
+            metricIds: ['1', '2', '1'],
+        });
+        expect(s.metricIds).toEqual(['1', '2']);
+        expect('metricId' in s).toBe(false);
+        expect(AggregationSpec.create({}).metricIds).toEqual([]);
+    });
+
+    it('metricIds: конфликт с metricId, пустой набор и больше 50', () => {
+        bad({ metricId: '1', metricIds: ['2'] }, 'передайте metricId или metricIds, не оба');
+        bad({ metricIds: [] });
+        bad({ metricIds: Array.from({ length: 51 }, (_, i) => String(i + 1)) });
+        expect(
+            AggregationSpec.create({
+                metricIds: Array.from({ length: 50 }, (_, i) => String(i + 1)),
+            }).metricIds,
+        ).toHaveLength(50);
+    });
+
+    it('metricIds снимает требование groupBy metric для показателей метрики', () => {
+        expect(
+            AggregationSpec.create({ measures: ['metric_avg_pct'], metricIds: ['1', '2'] })
+                .measures,
+        ).toEqual(['metric_avg_pct']);
     });
 
     it('groupBy tag and tag measures need tagId', () => {

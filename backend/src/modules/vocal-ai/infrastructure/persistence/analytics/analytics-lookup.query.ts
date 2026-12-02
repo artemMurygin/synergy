@@ -4,6 +4,7 @@ import type {
     EmployeeCandidate,
     LookupItem,
     LookupKind,
+    MetricCandidate,
 } from '../../../domain/analytics/analytics-results';
 
 const EMPLOYEE_ROW = z.object({
@@ -115,7 +116,7 @@ export async function knownEmployeeKeys(
     return keys.filter((key) => found.has(key));
 }
 
-type ReferenceKind = Exclude<LookupKind, 'employee' | 'department'>;
+type ReferenceKind = Exclude<LookupKind, 'employee' | 'department' | 'metric'>;
 
 /** Совпадение по точному id справочника либо по всем токенам названия (id берёт ResolveCallFilterUseCase). */
 function byIdOrTokens(
@@ -128,7 +129,7 @@ function byIdOrTokens(
 }
 
 /**
- * Поиск по справочникам: метрики, группы метрик, теги (значения тегов), типы саммари,
+ * Поиск по справочникам: группы метрик, теги (значения тегов), типы саммари,
  * подписи полей подключения проекта, проекты. Все токены запроса через ILIKE; `projectId` сужает область.
  */
 export async function lookupReference(
@@ -146,14 +147,6 @@ export async function lookupReference(
 
     let statement;
     switch (kind) {
-        case 'metric':
-            statement = sql.type(LOOKUP_ROW)`
-                SELECT m.metric_id::text AS id, m.title AS name,
-                       jsonb_build_object('projectId', m.project_id, 'groupId', m.group_id) AS extra
-                FROM vocal_ai_metrics m
-                WHERE ${byIdOrTokens(sql.fragment`m.metric_id`, sql.fragment`m.title`, query, tokens)} AND ${inProject(sql.fragment`m.project_id`)}
-                ORDER BY m.title, m.metric_id LIMIT ${max}`;
-            break;
         case 'metric_group':
             statement = sql.type(LOOKUP_ROW)`
                 SELECT g.group_id::text AS id, g.name AS name,
@@ -216,5 +209,57 @@ export async function lookupReference(
         name: r.name,
         kind,
         ...(r.extra === null ? {} : { extra: r.extra }),
+    }));
+}
+
+/** Окно кандидатов-метрик, которое SQL отдаёт на ранжирование в домене. */
+export const METRIC_CANDIDATES_LIMIT = 200;
+
+const METRIC_ROW = z.object({
+    metric_id: z.string(),
+    title: z.string(),
+    project_id: z.string(),
+    project_title: z.string().nullable(),
+    group_id: z.string().nullable(),
+    scores: z.number(),
+});
+
+/**
+ * Кандидаты-метрики для ранжирования: совпадение по id либо по токенам названия
+ * (`all` - все через AND, `any` - любой через OR). Окно по `scores DESC`, чтобы при переполнении
+ * не терялись метрики с оценками; точный порядок задаёт `rankMetricCandidates`.
+ */
+export async function findMetricCandidates(
+    connection: CommonQueryMethods,
+    query: string,
+    projectId: string | undefined,
+    match: 'all' | 'any',
+    limit: number,
+): Promise<MetricCandidate[]> {
+    const tokens = tokensOf(query);
+    if (tokens.length === 0) return [];
+    const title = sql.fragment`replace(lower(m.title), 'ё', 'е')`;
+    const likes = tokens.map((t) => sql.fragment`${title} LIKE ${`%${escapeLike(t)}%`}`);
+    const byTitle = sql.fragment`(${sql.join(likes, match === 'all' ? sql.fragment` AND ` : sql.fragment` OR `)})`;
+    const rows = await connection.any(
+        sql.type(METRIC_ROW)`
+            SELECT m.metric_id::text AS metric_id, m.title, m.project_id,
+                   p.title AS project_title, m.group_id::text AS group_id,
+                   (SELECT count(*)::int FROM vocal_ai_call_metric_scores s
+                    WHERE s.metric_id = m.metric_id) AS scores
+            FROM vocal_ai_metrics m
+            LEFT JOIN vocal_ai_projects p ON p.project_id = m.project_id
+            WHERE (m.metric_id::text = ${query.trim()} OR ${byTitle})
+              AND ${projectId === undefined ? sql.fragment`TRUE` : sql.fragment`m.project_id = ${projectId}`}
+            ORDER BY scores DESC, m.metric_id
+            LIMIT ${Math.min(limit, METRIC_CANDIDATES_LIMIT)}`,
+    );
+    return rows.map((r) => ({
+        metricId: r.metric_id,
+        title: r.title,
+        projectId: r.project_id,
+        projectTitle: r.project_title,
+        groupId: r.group_id,
+        scores: r.scores,
     }));
 }

@@ -1,5 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { EmployeeCandidate, LookupItem } from '../../domain/analytics/analytics-results';
+import type {
+    EmployeeCandidate,
+    LookupItem,
+    MetricCandidate,
+} from '../../domain/analytics/analytics-results';
 import { OrgSnapshot } from '../../domain/analytics/org-snapshot';
 import { FakeCallAnalyticsQuery, FakeOrgStructure } from './analytics-test-doubles';
 import { LookupReferenceUseCase } from './lookup-reference.use-case';
@@ -58,13 +62,70 @@ describe('LookupReferenceUseCase', () => {
     });
 
     it('остальные виды идут через lookupReference с projectId', async () => {
-        const items: LookupItem[] = [{ id: 'm1', name: 'Приветствие', kind: 'metric' }];
-        const query = new FakeCallAnalyticsQuery({ reference: { metric: items } });
+        const items: LookupItem[] = [{ id: 'g1', name: 'Возражения', kind: 'metric_group' }];
+        const query = new FakeCallAnalyticsQuery({ reference: { metric_group: items } });
         const spy = vi.spyOn(query, 'lookupReference');
         const useCase = new LookupReferenceUseCase(query, new FakeOrgStructure(ORG));
-        const res = await useCase.execute('metric', 'приветствие', 'p1');
+        const res = await useCase.execute('metric_group', 'возражения', 'p1');
         expect(res).toEqual(items);
-        expect(spy).toHaveBeenCalledWith('metric', 'приветствие', 'p1', 20);
+        expect(spy).toHaveBeenCalledWith('metric_group', 'возражения', 'p1', 20);
+    });
+
+    describe('metric', () => {
+        const cand = (metricId: string, title: string, scores: number): MetricCandidate => ({
+            metricId,
+            title,
+            projectId: 'p1',
+            projectTitle: 'Проект',
+            groupId: null,
+            scores,
+        });
+
+        it('кандидаты all ранжируются, projectId передаётся', async () => {
+            const query = new FakeCallAnalyticsQuery({
+                metrics: [
+                    cand('1', 'Приветствие и представление', 90),
+                    cand('2', 'Приветствие', 3),
+                ],
+            });
+            const spy = vi.spyOn(query, 'findMetricCandidates');
+            const useCase = new LookupReferenceUseCase(query, new FakeOrgStructure(ORG));
+            const res = await useCase.execute('metric', 'приветствие', 'p1');
+            expect(res.map((i) => i.id)).toEqual(['2', '1']);
+            expect(spy).toHaveBeenCalledTimes(1);
+            expect(spy).toHaveBeenCalledWith('приветствие', 'p1', 'all', expect.any(Number));
+        });
+
+        it('«озвучивание ЦИ»: all пусто - повтор any, «Продажа ЦИ» первой', async () => {
+            const query = new FakeCallAnalyticsQuery({
+                metrics: [cand('1', 'Озвучивание цены', 10), cand('2', 'Продажа ЦИ', 50)],
+            });
+            const spy = vi.spyOn(query, 'findMetricCandidates');
+            const useCase = new LookupReferenceUseCase(query, new FakeOrgStructure(ORG));
+            const res = await useCase.execute('metric', 'озвучивание ЦИ');
+            expect(res.length).toBeGreaterThan(0);
+            expect(spy.mock.calls.map((c) => c[2])).toEqual(['all', 'any']);
+            expect(res[0]?.id).toBe('2');
+        });
+
+        it('однословный пустой запрос повторно не выполняется', async () => {
+            const query = new FakeCallAnalyticsQuery({ metrics: [] });
+            const spy = vi.spyOn(query, 'findMetricCandidates');
+            const useCase = new LookupReferenceUseCase(query, new FakeOrgStructure(ORG));
+            expect(await useCase.execute('metric', 'несуществующая')).toEqual([]);
+            expect(spy).toHaveBeenCalledTimes(1);
+        });
+
+        it('ограничивает ответ LOOKUP_LIMIT', async () => {
+            const many = Array.from({ length: 30 }, (_, i) =>
+                cand(String(i), `ЦИ ${String(i)}`, i),
+            );
+            const useCase = new LookupReferenceUseCase(
+                new FakeCallAnalyticsQuery({ metrics: many }),
+                new FakeOrgStructure(ORG),
+            );
+            expect(await useCase.execute('metric', 'ци')).toHaveLength(20);
+        });
     });
 
     it('ограничивает результат 20 записями', async () => {

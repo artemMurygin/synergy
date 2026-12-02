@@ -221,6 +221,18 @@ export class ResolveCallFilterUseCase {
         return { keys, names: withEmail.map((e) => e.name), unlinked };
     }
 
+    private async findReference(kind: ReferenceKind, id: string): Promise<LookupItem | undefined> {
+        if (kind === 'metric') {
+            const found = await this.query.findMetricCandidates(id, undefined, 'all', LOOKUP_LIMIT);
+            const metric = found.find((m) => m.metricId === id);
+            return metric === undefined
+                ? undefined
+                : { id, name: metric.title, kind: 'metric' as const };
+        }
+        const items = await this.query.lookupReference(kind, id, undefined, LOOKUP_LIMIT);
+        return items.find((i: LookupItem) => i.id === id);
+    }
+
     private async resolveReference(
         kind: ReferenceKind,
         ids: readonly string[],
@@ -228,8 +240,7 @@ export class ResolveCallFilterUseCase {
         const names: string[] = [];
         const missing: string[] = [];
         for (const id of ids) {
-            const items = await this.query.lookupReference(kind, id, undefined, LOOKUP_LIMIT);
-            const item = items.find((i: LookupItem) => i.id === id);
+            const item = await this.findReference(kind, id);
             if (item === undefined) missing.push(id);
             else names.push(displayName(kind, item));
         }

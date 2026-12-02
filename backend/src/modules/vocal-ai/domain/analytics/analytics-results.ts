@@ -69,6 +69,16 @@ export interface LookupItem {
     extra?: Record<string, string | number | null>;
 }
 
+/** Кандидат-метрика для ранжирования справочника: число оценок и проект приходят из хранилища. */
+export interface MetricCandidate {
+    metricId: string;
+    title: string;
+    projectId: string;
+    projectTitle: string | null;
+    groupId: string | null;
+    scores: number;
+}
+
 export interface EmployeeCandidate {
     key: string;
     fullName: string;

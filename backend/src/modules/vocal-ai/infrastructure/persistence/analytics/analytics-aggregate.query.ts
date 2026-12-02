@@ -64,7 +64,9 @@ interface Plan {
 
 /** `metric_scores` для метрики из спеки; без метрики - все оценки. */
 const metricCondition = (spec: AggregationSpec): FragmentSqlToken[] =>
-    spec.metricId === undefined ? [] : [sql.fragment`ms.metric_id = ${spec.metricId}::bigint`];
+    spec.metricIds.length === 0
+        ? []
+        : [sql.fragment`ms.metric_id = ANY(${sql.array(spec.metricIds, 'int8')})`];
 
 /**
  * Серверная агрегация звонков: `groupBy` (до двух измерений), показатели, `having`, `sort`,
@@ -192,7 +194,7 @@ function buildPlan(
         grouped &&
         spec.groupBy.includes('metric_group') &&
         !spec.groupBy.includes('metric') &&
-        spec.metricId === undefined;
+        spec.metricIds.length === 0;
     let joins: FragmentSqlToken[];
     if (dedupeGroups) {
         const rest = ids.filter((id) => id !== 'metricScores' && id !== 'metricGroup');
@@ -295,7 +297,7 @@ async function loadTotals(
 ): Promise<AggregateRow> {
     const callLevel = spec.measures.some((m) => CALL_LEVEL_MEASURES.includes(m));
     const multiplying = (m: Measure): boolean =>
-        isTagMeasure(m) || (isMetricMeasure(m) && spec.metricId === undefined);
+        isTagMeasure(m) || (isMetricMeasure(m) && spec.metricIds.length === 0);
     const skipped = new Set(callLevel ? spec.measures.filter(multiplying) : []);
     const active = spec.measures
         .filter((m) => m !== 'calls' && !skipped.has(m))

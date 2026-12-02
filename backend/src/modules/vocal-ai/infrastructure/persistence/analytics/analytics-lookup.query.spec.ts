@@ -1,5 +1,11 @@
-import { beforeEach, expect, it } from 'vitest';
-import { findEmployees, knownEmployeeKeys, lookupReference } from './analytics-lookup.query';
+import { beforeEach, describe, expect, it } from 'vitest';
+import {
+    findEmployees,
+    findMetricCandidates,
+    knownEmployeeKeys,
+    lookupReference,
+    METRIC_CANDIDATES_LIMIT,
+} from './analytics-lookup.query';
 import { describeWithAnalyticsDb } from './analytics-test-db';
 
 describeWithAnalyticsDb('analytics lookup', (getDb) => {
@@ -86,9 +92,6 @@ describeWithAnalyticsDb('analytics lookup', (getDb) => {
 
     it('метрика, группа, саммари, поле, проект; фильтр по projectId', async () => {
         const pool = getDb().pool;
-        expect((await lookupReference(pool, 'metric', 'приветств', undefined, 20))[0]).toEqual(
-            expect.objectContaining({ id: '10', name: 'Приветствие' }),
-        );
         expect(
             (await lookupReference(pool, 'metric_group', 'возражен', undefined, 20))[0]?.id,
         ).toBe('5');
@@ -100,7 +103,81 @@ describeWithAnalyticsDb('analytics lookup', (getDb) => {
         expect(
             (await lookupReference(pool, 'project', 'бета', undefined, 20)).map((i) => i.id),
         ).toEqual(['p2']);
-        expect(await lookupReference(pool, 'metric', 'приветств', 'p2', 20)).toEqual([]);
+    });
+
+    describe('findMetricCandidates', () => {
+        beforeEach(async () => {
+            const db = getDb();
+            await db.metric({ metricId: 11, projectId: 'p1', title: 'Продажа ЦИ', groupId: 5 });
+            await db.metric({ metricId: 12, projectId: 'p2', title: '[OLD] Продажа ЦИ' });
+            await db.metric({ metricId: 13, projectId: 'p1', title: 'Озвучивание цены' });
+            for (const callId of [1, 3, 5]) {
+                await db.metricScore({ callId, metricId: 11, scoreValue: 5, maxScore: 10 });
+            }
+            await db.metricScore({ callId: 2, metricId: 12, scoreValue: 5, maxScore: 10 });
+        });
+
+        it('считает оценки, отдаёт проект и группу; ё=е и регистр не важны', async () => {
+            const res = await findMetricCandidates(
+                getDb().pool,
+                'ПРОДАЖА ци',
+                undefined,
+                'all',
+                50,
+            );
+            expect(res).toEqual([
+                {
+                    metricId: '11',
+                    title: 'Продажа ЦИ',
+                    projectId: 'p1',
+                    projectTitle: 'Проект Альфа',
+                    groupId: '5',
+                    scores: 3,
+                },
+                expect.objectContaining({ metricId: '12', scores: 1, groupId: null }),
+            ]);
+        });
+
+        it('all требует все слова, any - любое; совпадение по id', async () => {
+            const pool = getDb().pool;
+            expect(
+                await findMetricCandidates(pool, 'озвучивание ци', undefined, 'all', 50),
+            ).toEqual([]);
+            const any = await findMetricCandidates(pool, 'озвучивание ци', undefined, 'any', 50);
+            expect(any.map((m) => m.metricId).sort()).toEqual(['11', '12', '13']);
+            const byId = await findMetricCandidates(pool, '13', undefined, 'all', 50);
+            expect(byId.map((m) => m.metricId)).toEqual(['13']);
+        });
+
+        it('экранирует % и _ в запросе', async () => {
+            expect(await findMetricCandidates(getDb().pool, '%', undefined, 'all', 50)).toEqual([]);
+        });
+
+        it('фильтр projectId', async () => {
+            const res = await findMetricCandidates(getDb().pool, 'ци', 'p2', 'all', 50);
+            expect(res.map((m) => m.metricId)).toEqual(['12']);
+            expect(await findMetricCandidates(getDb().pool, 'приветств', 'p2', 'all', 50)).toEqual(
+                [],
+            );
+        });
+
+        it('при переполнении окна сначала отдаёт метрики с оценками', async () => {
+            const db = getDb();
+            await db.exec(
+                `INSERT INTO vocal_ai_metrics (metric_id, project_id, title, min_score, max_score)
+                 SELECT 1000 + g, 'p1', 'Шумная ЦИ ' || g, 0, 10
+                 FROM generate_series(1, ${String(METRIC_CANDIDATES_LIMIT + 20)}) g`,
+            );
+            const res = await findMetricCandidates(
+                db.pool,
+                'ци',
+                undefined,
+                'all',
+                METRIC_CANDIDATES_LIMIT,
+            );
+            expect(res).toHaveLength(METRIC_CANDIDATES_LIMIT);
+            expect(res.slice(0, 2).map((m) => m.metricId)).toEqual(['11', '12']);
+        });
     });
 
     it('limit ограничивает число записей', async () => {

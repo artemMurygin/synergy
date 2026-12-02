@@ -58,7 +58,7 @@ describeWithAnalyticsDb('SlonikCallAnalyticsRepository', (getDb) => {
         expect(sections).not.toBeNull();
 
         expect(await r.findEmployees('Иванов', 10)).toHaveLength(1);
-        expect(await r.lookupReference('metric', 'Приветствие', undefined, 10)).toHaveLength(1);
+        expect(await r.findMetricCandidates('Приветствие', undefined, 'all', 10)).toHaveLength(1);
         expect(await r.unsupportedProblemRuleProjects(CallFilter.empty())).toEqual([]);
     });
 

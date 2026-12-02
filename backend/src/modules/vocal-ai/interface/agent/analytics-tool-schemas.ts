@@ -8,6 +8,7 @@ import { CALL_FILTER_MAX_ARRAY } from '../../domain/analytics/call-filter.value-
 import { DIMENSIONS, MEASURES } from '../../domain/analytics/dimensions';
 import {
     AGGREGATION_MAX_GROUP_BY,
+    AGGREGATION_MAX_METRIC_IDS,
     AGGREGATION_MAX_LIMIT,
 } from '../../domain/analytics/aggregation-spec.value-object';
 import {
@@ -147,6 +148,7 @@ export const AggregateInput = z.strictObject({
     groupBy: z.array(z.enum(DIMENSIONS)).max(AGGREGATION_MAX_GROUP_BY).optional(),
     measures: z.array(z.enum(MEASURES)).max(MEASURES.length).optional(),
     metricId: numericId.optional(),
+    metricIds: z.array(numericId).min(1).max(AGGREGATION_MAX_METRIC_IDS).optional(),
     tagId: numericId.optional(),
     having: list(
         z.strictObject({
@@ -200,6 +202,7 @@ export function toAggregationSpec(input: z.infer<typeof AggregateInput>): Aggreg
             groupBy: input.groupBy,
             measures: input.measures,
             metricId: input.metricId,
+            metricIds: input.metricIds,
             tagId: input.tagId,
             having: input.having?.map((h) => stripUndefined(h)),
             sort: input.sort,

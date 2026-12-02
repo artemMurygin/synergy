@@ -26,8 +26,18 @@ const EMPLOYEES = [
     emp('Козлов Олег Петрович', 'kozlov2@example.test'),
 ];
 
+const METRICS = [
+    {
+        metricId: 'm1',
+        title: 'Приветствие',
+        projectId: 'p1',
+        projectTitle: null,
+        groupId: null,
+        scores: 1,
+    },
+];
+
 const REFERENCE = {
-    metric: [{ id: 'm1', name: 'Приветствие', kind: 'metric' as const }],
     tag: [{ id: 'tv1', name: 'Цена', kind: 'tag' as const, extra: { tag: 'Возражение' } }],
     summary_type: [{ id: 's1', name: 'Итог звонка', kind: 'summary_type' as const }],
 };
@@ -74,7 +84,11 @@ function runner(useCase: ResolveCallFilterUseCase): Runner {
 }
 
 function setup(org = ORG): Runner {
-    const query = new FakeCallAnalyticsQuery({ employees: EMPLOYEES, reference: REFERENCE });
+    const query = new FakeCallAnalyticsQuery({
+        employees: EMPLOYEES,
+        reference: REFERENCE,
+        metrics: METRICS,
+    });
     return runner(new ResolveCallFilterUseCase(query, new FakeOrgStructure(org)));
 }
 
@@ -200,7 +214,11 @@ describe('ResolveCallFilterUseCase: справочники и эхо', () => {
 
 describe('ResolveCallFilterUseCase: поиск по номеру телефона', () => {
     it('отказ ArgumentInvalidError без обращения к порту звонков', async () => {
-        const query = new FakeCallAnalyticsQuery({ employees: EMPLOYEES, reference: REFERENCE });
+        const query = new FakeCallAnalyticsQuery({
+            employees: EMPLOYEES,
+            reference: REFERENCE,
+            metrics: METRICS,
+        });
         const useCase = new ResolveCallFilterUseCase(query, new FakeOrgStructure(ORG));
         await expect(
             useCase.execute({ text: { query: '+7 (900) 000-00-00', in: ['summaries'] } }, ACTOR),
