@@ -154,7 +154,7 @@ describe.each([
 
 describe('decisionErrorMessage by code', () => {
   it.each([
-    ['PORTAL_REQUEST_ALREADY_TAKEN', /уже взял/i],
+    ['PORTAL_REQUEST_ALREADY_TAKEN', /уже в работе/i],
     ['PORTAL_REQUEST_NOT_TAKEN', /сначала возьмите/i],
     ['PORTAL_REQUEST_ALREADY_DECIDED', /уже принято/i],
     ['PORTAL_SKILL_ARCHIVED', /навык.*архив/i],

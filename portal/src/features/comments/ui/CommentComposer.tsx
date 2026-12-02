@@ -40,7 +40,7 @@ export function CommentComposer({ subject, subjectId }: { subject: CommentSubjec
         {tooLong ? (
           <p className="text-xs font-medium text-brand-red">{LIMIT_MESSAGE}</p>
         ) : null}
-        <p className="hidden text-xs text-ink-60 sm:block">Комментарий увидят {subject === 'bugs' ? 'автор обращения' : 'автор заявки'} и разработчики</p>
+        <p className="hidden text-xs text-ink-60 sm:block">Комментарий увидят {subject === 'bugs' ? 'автор обращения' : 'автор заявки'} и разработчик</p>
         <div className="hidden flex-1 sm:block" />
         {tooLong ? (
           <span className="text-xs font-semibold text-brand-red">{`${text.length.toLocaleString('ru-RU')} / ${String(COMMENT_MAX_LENGTH)}`}</span>

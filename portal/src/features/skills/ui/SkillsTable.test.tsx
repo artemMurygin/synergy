@@ -107,7 +107,7 @@ describe('SkillsTable', () => {
     renderTable({ counts: { total: 5, byStatus: { planned: 1, in_dev: 1, testing: 1, launched: 1, rework: 1 } } })
     const tiles = within(screen.getByRole('list', { name: 'Сводка по статусам' }))
     expect(tiles.getByText('Доработка')).toBeTruthy()
-    expect(tiles.getByText('вернули после проверки')).toBeTruthy()
+    expect(tiles.getByText('возвращены после проверки')).toBeTruthy()
   })
 
   it('puts the "more" menu with "Архивировать" into every row', async () => {

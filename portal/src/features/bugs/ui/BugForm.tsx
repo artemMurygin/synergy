@@ -12,7 +12,7 @@ import { useReportBug } from '../model/use-report-bug'
 const STEPS = [
   { title: 'Разработчик возьмёт обращение в работу', note: 'Статус сменится на «В работе»' },
   { title: 'Уточнит детали в комментариях', note: 'Ответить можно на экране обращения' },
-  { title: 'Сообщим, когда проблему исправят', note: 'В портале и в Telegram' }
+  { title: 'Придёт уведомление об исправлении', note: 'В портале и в Telegram' }
 ]
 
 export interface BugFormProps {
@@ -138,7 +138,7 @@ export function BugForm({ products, initialAgentId, onReported, onCancel }: BugF
               <rect width="18" height="11" x="3" y="11" rx="2" ry="2" />
               <path d="M7 11V7a5 5 0 0 1 10 0v4" />
             </Icon>
-            Обращение увидят только вы и разработчики
+            Обращение увидят только вы и разработчик
           </p>
           <Button type="submit" disabled={report.isPending} className="max-[639px]:order-1 max-[639px]:w-full min-[640px]:order-2">
             {report.isPending ? 'Отправляем…' : 'Отправить'}

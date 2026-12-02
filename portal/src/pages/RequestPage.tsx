@@ -50,7 +50,7 @@ export function RequestPage() {
       <div className="flex flex-col gap-3.5">
         {conflict ? (
           <Alert title="Заявку уже взяли в работу">
-            {reviewerName ? `${reviewerName} взял(а) её в работу. ` : ''}Решение может принять любой разработчик.
+            {reviewerName ? `${reviewerName} взял(а) её в работу. ` : ''}Теперь по ней можно принять решение.
           </Alert>
         ) : null}
         <DecisionPanel request={request} products={catalog.data?.products} onDecided={() => void query.refetch()} />

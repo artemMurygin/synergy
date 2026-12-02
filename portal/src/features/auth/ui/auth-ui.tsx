@@ -233,9 +233,8 @@ export function AuthShell({ children }: { children: ReactNode }) {
           </div>
         </div>
         <div className="flex flex-col gap-5">
-          <p className="hidden text-[13px] font-bold tracking-[0.4px] text-brand-red min-[900px]:block">Рутина → навык ИИ</p>
           <p className="font-display text-[24px] font-semibold leading-[29px] tracking-[-0.5px] text-white min-[900px]:text-[40px] min-[900px]:leading-[1.15] min-[900px]:tracking-[-1px]">
-            Расскажите, что съедает ваше время. Мы научим агентов делать это за вас.
+            Расскажите, что съедает ваше время. Агенты научатся делать это за вас.
           </p>
           <p className="hidden w-[375px] text-[16px] leading-normal text-ink-40 min-[900px]:block">
             Подайте идею и следите, как она проходит путь от рассмотрения до запуска.

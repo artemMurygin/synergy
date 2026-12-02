@@ -301,7 +301,7 @@ export function RequestForm({ onSubmitted, onCancel }: { onSubmitted: (request: 
               ? 'Дождитесь загрузки файлов — потом можно отправить'
               : hasFailedFiles
                 ? 'Файлы с ошибкой не уйдут в заявку'
-                : 'Заявку увидят только вы и разработчики'}
+                : 'Заявку увидят только вы и разработчик'}
           </p>
           <Button
             type="submit"
@@ -329,7 +329,7 @@ export function RequestForm({ onSubmitted, onCancel }: { onSubmitted: (request: 
           <div className="flex flex-col gap-1 rounded-lg bg-brand-red-soft p-5">
             <p className="font-display text-[40px] font-medium leading-none text-brand-red">{formatHours(savings)}</p>
             <p className="text-sm font-semibold text-ink">в месяц на всю команду</p>
-            <p className="text-xs leading-[1.45] text-ink-60">{savings ? savings.formula : 'Заполните цифры ниже, и мы посчитаем'}</p>
+            <p className="text-xs leading-[1.45] text-ink-60">{savings ? savings.formula : 'Заполните цифры ниже, чтобы увидеть расчёт'}</p>
           </div>
           <p className="text-xs leading-[1.45] text-ink-60">
             Пересчитывается по мере заполнения анкеты. Разработчик уточнит оценку при рассмотрении.

@@ -9,7 +9,7 @@ export const DECISION_CONFLICT_MESSAGE = 'Решение по заявке уж�
 export const SKILL_ARCHIVED_MESSAGE = 'Навык в архиве. Заявка осталась на рассмотрении: верните навык из архива или выберите другой.'
 export const AGENT_ARCHIVED_MESSAGE = 'Агент этого навыка в архиве. Заявка осталась на рассмотрении: верните агента из архива или выберите другого.'
 
-export const REQUEST_ALREADY_TAKEN_MESSAGE = 'Заявку уже взял другой разработчик. Данные обновлены.'
+export const REQUEST_ALREADY_TAKEN_MESSAGE = 'Заявка уже в работе. Данные обновлены.'
 export const REQUEST_NOT_TAKEN_MESSAGE = 'Сначала возьмите заявку в работу.'
 export const AGENT_NAME_TAKEN_MESSAGE = 'Агент с таким названием уже есть'
 export const PRODUCT_NAME_TAKEN_MESSAGE = 'Продукт с таким названием уже есть'

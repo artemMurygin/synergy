@@ -28,7 +28,7 @@ describe('TakeRequestAction', () => {
     expect(screen.getByRole('heading', { name: 'Заявка ещё не в работе' })).toBeTruthy()
     expect(screen.getByText(/Возьмите заявку, чтобы оценить её и принять решение/)).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Взять в работу' })).toBeTruthy()
-    expect(screen.getByText('Решение сможет принять любой разработчик')).toBeTruthy()
+    expect(screen.getByText('После этого по заявке можно принять решение')).toBeTruthy()
     expect(screen.queryByRole('button', { name: /Принять|Отклонить/ })).toBeNull()
   })
 

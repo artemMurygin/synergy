@@ -85,6 +85,6 @@ describe('CommentsSection for a bug', () => {
     expect(await screen.findByText('Первый комментарий')).toBeTruthy()
     expect(calls[0]).toMatchObject({ method: 'GET', path: '/portal/bugs/b1/comments' })
     expect(screen.getByText('Автор обращения')).toBeTruthy()
-    expect(screen.getByText('Комментарий увидят автор обращения и разработчики')).toBeTruthy()
+    expect(screen.getByText('Комментарий увидят автор обращения и разработчик')).toBeTruthy()
   })
 })

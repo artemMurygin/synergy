@@ -94,9 +94,9 @@ export const STATUS_ORDER: SkillStatus[] = ['planned', 'in_dev', 'testing', 'rew
 
 const TILES: { status: SkillStatus; label: string; note: string; value: string }[] = [
   { status: 'planned', label: 'Запланировано', note: 'ждут старта', value: 'text-ink-80' },
-  { status: 'in_dev', label: 'В разработке', note: 'в работе у команды', value: 'text-info' },
-  { status: 'testing', label: 'Тестируется', note: 'проверяем с авторами', value: 'text-ink' },
-  { status: 'rework', label: 'Доработка', note: 'вернули после проверки', value: 'text-ink-80' },
+  { status: 'in_dev', label: 'В разработке', note: 'уже в работе', value: 'text-info' },
+  { status: 'testing', label: 'Тестируется', note: 'на проверке у авторов', value: 'text-ink' },
+  { status: 'rework', label: 'Доработка', note: 'возвращены после проверки', value: 'text-ink-80' },
   { status: 'launched', label: 'Запущено', note: 'уже работают', value: 'text-success' }
 ]
 

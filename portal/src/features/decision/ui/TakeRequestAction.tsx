@@ -61,7 +61,7 @@ export function TakeRequestAction({ request, onTaken, onConflict }: TakeRequestA
       </Button>
       <div className="flex items-center gap-2">
         <InfoIcon />
-        <p className="flex-1 font-sans text-xs text-ink-60">Решение сможет принять любой разработчик</p>
+        <p className="flex-1 font-sans text-xs text-ink-60">После этого по заявке можно принять решение</p>
       </div>
     </section>
   )

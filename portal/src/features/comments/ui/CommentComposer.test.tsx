@@ -89,7 +89,7 @@ describe('CommentComposer', () => {
 
   it('has no audience hint and a full-width send button on narrow screens', () => {
     renderComposer()
-    hasClasses(screen.getByText('Комментарий увидят автор заявки и разработчики'), 'hidden', 'sm:block')
+    hasClasses(screen.getByText('Комментарий увидят автор заявки и разработчик'), 'hidden', 'sm:block')
     hasClasses(send(), 'w-full', 'sm:w-auto')
   })
 })

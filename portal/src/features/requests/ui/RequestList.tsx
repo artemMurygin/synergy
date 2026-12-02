@@ -186,7 +186,7 @@ function EmptyState() {
         </div>
         <p className="font-display text-xl font-bold text-ink">Заявок пока нет</p>
         <p className="text-center text-sm leading-[1.45] text-ink-60">
-          У вас пока нет заявок. Расскажите, какая рутина отнимает время, — разработчики превратят её в навык агента.
+          У вас пока нет заявок. Расскажите, какая рутина отнимает время, — разработчик превратит её в навык агента.
         </p>
         <div className="flex flex-wrap justify-center gap-2">
           {['Сверка актов', 'Письма по шаблону', 'Еженедельный отчёт'].map((example) => (

@@ -99,7 +99,7 @@ export function MyRequestsPage() {
       </header>
       {submitted ? (
         <Alert tone="success" title="Идея отправлена">
-          Мы рассмотрим заявку и сообщим о решении.
+          Разработчик рассмотрит заявку, о решении придёт уведомление.
         </Alert>
       ) : null}
       {data && hasItems ? <Summary items={data.items} total={data.total} /> : null}

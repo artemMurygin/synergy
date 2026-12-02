@@ -97,7 +97,7 @@ export function AgentCard({ agent, actions, guide, skillHref, linkState }: { age
             </svg>
           </span>
           <p className="font-display text-[26px] font-bold text-ink">Навыков пока нет</p>
-          <p className="max-w-[420px] text-sm leading-[1.5] text-ink-60">Навыки появятся, когда разработчики примут первые заявки для этого агента</p>
+          <p className="max-w-[420px] text-sm leading-[1.5] text-ink-60">Навыки появятся, когда разработчик примет первые заявки для этого агента</p>
         </div>
       )}
     </div>

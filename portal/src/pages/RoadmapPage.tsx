@@ -125,7 +125,7 @@ export function RoadmapPage() {
           Роадмап
         </h1>
         <p className="text-[13px] leading-[1.4] text-ink-60 min-[768px]:text-sm min-[768px]:leading-[normal]">
-          Что команда планирует, делает и уже запустила — по всем агентам Синергии
+          Что запланировано, что в работе и что уже запущено — по всем агентам Синергии
         </p>
       </header>
       {query.isInitialLoad ? (

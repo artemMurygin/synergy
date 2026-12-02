@@ -52,7 +52,7 @@ function EmptyState() {
         </div>
         <p className="font-display text-[22px] font-bold text-ink min-[768px]:text-[26px]">Обращений пока нет</p>
         <p className="text-[13px] leading-[1.45] text-ink-60 min-[768px]:text-sm">
-          Если агент ответил неверно или перестал работать, расскажите об этом. Разработчики разберутся и ответят здесь же.
+          Если агент ответил неверно или перестал работать, расскажите об этом. Разработчик разберётся и ответит здесь же.
         </p>
         <ReportButton className="w-full min-[768px]:w-auto" />
       </div>

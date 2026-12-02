@@ -45,13 +45,7 @@ export function LoginPage() {
           onSubmit={handleSubmit}
           className="flex w-full flex-1 flex-col gap-[18px] min-[900px]:max-w-[400px] min-[900px]:flex-none min-[900px]:gap-6"
         >
-          <div className="flex flex-col gap-1.5 min-[900px]:gap-2">
-            <h1 className="font-display text-[24px] font-bold leading-[31px] tracking-[-0.4px] text-ink min-[900px]:text-[32px] min-[900px]:leading-[normal] min-[900px]:tracking-[-0.6px]">Вход в портал</h1>
-            <p className="text-[13px] leading-[19px] text-ink-60 min-[900px]:text-[14px] min-[900px]:leading-5">
-              <span className="min-[900px]:hidden">Учётная запись Synergy — та же, что в Control Center.</span>
-              <span className="hidden min-[900px]:inline">Учётная запись Synergy — та же, что в Control Center и расширении Manager Helper.</span>
-            </p>
-          </div>
+          <h1 className="font-display text-[24px] font-bold leading-[31px] tracking-[-0.4px] text-ink min-[900px]:text-[32px] min-[900px]:leading-[normal] min-[900px]:tracking-[-0.6px]">Вход в портал</h1>
           {login.isError ? (
             <Alert title={MESSAGE[login.error.code] ?? MESSAGE.UNEXPECTED}>
               {wrongCredentials ? 'Проверьте раскладку и Caps Lock.' : null}
