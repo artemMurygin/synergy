@@ -8,6 +8,7 @@ export const TaskErrorCode = {
     AttachmentTooLarge: 'TASK_ATTACHMENT_TOO_LARGE',
     AttachmentLinksUnavailable: 'TASK_ATTACHMENT_LINKS_UNAVAILABLE',
     AttachmentTokenInvalid: 'TASK_ATTACHMENT_TOKEN_INVALID',
+    DepartmentNotFound: 'TASK_DEPARTMENT_NOT_FOUND',
 } as const;
 
 export class TaskNotFoundError extends BaseError {
@@ -64,5 +65,14 @@ export class TaskAttachmentTokenInvalidError extends BaseError {
 
     constructor() {
         super('Attachment download token is invalid');
+    }
+}
+
+/** Отдел не существует или недоступен: поиск по людям не выполняется. */
+export class TaskDepartmentNotFoundError extends BaseError {
+    readonly code = TaskErrorCode.DepartmentNotFound;
+
+    constructor(readonly departmentIds: readonly string[]) {
+        super('Some departments do not exist or are not available');
     }
 }

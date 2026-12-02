@@ -26,6 +26,7 @@ import { FilesModule } from '../files/files.module';
 import { GetFileUseCase } from '../files/application/get-file.use-case';
 import { StoreGeneratedFileUseCase } from '../files/application/store-generated-file.use-case';
 import { ListTasksUseCase } from '../tasks/application/list-tasks.use-case';
+import { SearchPeopleTasksUseCase } from '../tasks/application/search-people-tasks.use-case';
 import {
     FakeUserDirectory,
     InMemoryAttachmentRepository,
@@ -63,6 +64,7 @@ import {
 } from './application/test-doubles';
 import { ACCESS_SCOPE_RESOLVER } from './auth.tokens';
 import { AuthModule } from './auth.module';
+import { ListDepartmentMembersUseCase } from './application/list-department-members.use-case';
 import { Department } from './domain/department';
 import { DepartmentName } from './domain/department-name';
 import { AccessRole } from './domain/access/access-role';
@@ -234,8 +236,12 @@ function addUser(id: string, roleIds: string[] = []) {
         { provide: APP_FILTER, useClass: HttpExceptionFilter },
         { provide: PinoLogger, useValue: fakeLogger },
         { provide: ACCESS_SCOPE_RESOLVER, useValue: resolver },
+        {
+            provide: ListDepartmentMembersUseCase,
+            useValue: { execute: () => Promise.resolve({ members: [], unknownDepartmentIds: [] }) },
+        },
     ],
-    exports: [AccessTokenService, ACCESS_SCOPE_RESOLVER],
+    exports: [AccessTokenService, ACCESS_SCOPE_RESOLVER, ListDepartmentMembersUseCase],
 })
 class AuthStubModule {}
 
@@ -315,10 +321,16 @@ describe('access flow: role of a department head, tasks over HTTP and through th
         const policy = new RoleBasedTaskAccessPolicy(new AuthTaskAccessScopes(resolver));
         const tools = createTaskTools(
             {
-                listTasks: new ListTasksUseCase(
-                    taskRepository,
-                    new InMemoryAttachmentRepository(),
-                    directory,
+                searchPeopleTasks: new SearchPeopleTasksUseCase(
+                    {
+                        resolve: () => Promise.resolve({ memberIds: [], unknownDepartmentIds: [] }),
+                    },
+                    new ListTasksUseCase(
+                        taskRepository,
+                        new InMemoryAttachmentRepository(),
+                        directory,
+                        policy,
+                    ),
                     policy,
                 ),
                 users: directory,

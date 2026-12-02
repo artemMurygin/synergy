@@ -90,14 +90,46 @@ describe('AuthOrgStructureAdapter', () => {
         expect(snap.departmentByEmail.get('maria@example.com')).toBe('d1');
     });
 
-    it('пропускает сотрудников без email и без отдела', async () => {
+    it('кладёт всех сотрудников, включая без email, без отдела и уволенных', async () => {
         const { adapter } = setup([
             emp(1, null, sales),
             emp(2, 'nodep@example.com', null),
-            emp(3, 'ok@example.com', support),
+            emp(3, 'OK@example.com ', support),
+            emp(4, '  ', sales, false),
         ]);
         const snap = await adapter.snapshot();
+        expect(snap.employees).toEqual([
+            {
+                userId: 'e1',
+                fullName: 'Сотрудник 1',
+                email: null,
+                departmentId: 'd1',
+                isActive: true,
+            },
+            {
+                userId: 'e2',
+                fullName: 'Сотрудник 2',
+                email: 'nodep@example.com',
+                departmentId: null,
+                isActive: true,
+            },
+            {
+                userId: 'e3',
+                fullName: 'Сотрудник 3',
+                email: 'ok@example.com',
+                departmentId: 'd2',
+                isActive: true,
+            },
+            {
+                userId: 'e4',
+                fullName: 'Сотрудник 4',
+                email: null,
+                departmentId: 'd1',
+                isActive: false,
+            },
+        ]);
         expect([...snap.departmentByEmail.keys()]).toEqual(['ok@example.com']);
+        expect(snap.activeWithoutEmailCount(['d1'])).toBe(1);
     });
 
     it('кэширует снимок на 5 минут и обновляет после TTL', async () => {

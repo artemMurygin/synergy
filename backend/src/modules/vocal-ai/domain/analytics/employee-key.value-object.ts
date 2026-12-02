@@ -1,6 +1,9 @@
 import { ValueObject } from '../../../../shared/ddd';
 import { ArgumentInvalidError } from '../../../../shared/errors';
 
+/** Ключ, не совпадающий ни с одним сотрудником: пустое пересечение условий (без NUL: PostgreSQL его не принимает). */
+export const NO_MATCH_EMPLOYEE_KEY = 'name:\u0001no-match';
+
 /** Единый ключ сотрудника: managerExternalId (lower-case) или `name:<фио lower, ё->е>`. */
 export class EmployeeKey extends ValueObject<string> {
     constructor(value: string) {

@@ -30,7 +30,15 @@ describeWithAnalyticsDb('VocalAI: утечка данных расшифровк
     const org = new FakeOrgStructure(
         OrgSnapshot.create({
             departments: [{ id: 'd1', name: 'Отдел продаж' }],
-            departmentByEmail: new Map([['alpha@example.test', 'd1']]),
+            employees: [
+                {
+                    userId: 'alpha',
+                    fullName: 'alpha',
+                    email: 'alpha@example.test',
+                    departmentId: 'd1',
+                    isActive: true,
+                },
+            ],
         }),
     );
     const responses: string[] = [];
@@ -46,6 +54,7 @@ describeWithAnalyticsDb('VocalAI: утечка данных расшифровк
                 getCallSections: new GetCallSectionsUseCase(query),
                 responseMaxChars: 200_000,
                 webBaseUrl: BASE_URL,
+                clock: { now: () => new Date() },
             },
             AgentRunContext.create({ userId: 'me', threadId: 'thread-1' }),
         );

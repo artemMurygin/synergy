@@ -1,6 +1,7 @@
 import type { AggregateRow } from '../../domain/analytics/analytics-results';
 import type { AggregationSpec } from '../../domain/analytics/aggregation-spec.value-object';
 import type { FilterEcho } from '../../domain/analytics/filter-echo';
+import type { UnlinkedEmployees } from '../../domain/analytics/unlinked-employees';
 import type { OrgSnapshot } from '../../domain/analytics/org-snapshot';
 import type { CallAnalyticsQueryPort } from '../../domain/ports/call-analytics-query.port';
 import type { OrgStructurePort } from '../../domain/ports/org-structure.port';
@@ -18,6 +19,7 @@ export type AggregateCallsResult =
           totalRows: number;
           unsupportedProblemRuleProjects: { projectId: string; title: string }[];
           echo: FilterEcho;
+          unlinked: UnlinkedEmployees;
       }
     | Exclude<ResolveCallFilterResult, { kind: 'ok' }>;
 
@@ -34,8 +36,9 @@ export class AggregateCallsUseCase {
     async execute(
         input: ResolveCallFilterInput,
         spec: AggregationSpec,
+        actorUserId: string,
     ): Promise<AggregateCallsResult> {
-        const resolved = await this.resolver.execute(input);
+        const resolved = await this.resolver.execute(input, actorUserId);
         if (resolved.kind !== 'ok') return resolved;
 
         const needsOrg =
@@ -43,8 +46,10 @@ export class AggregateCallsUseCase {
         let snapshot: OrgSnapshot | null = null;
         if (needsOrg) {
             snapshot = await this.org.snapshot();
-            const known = await this.query.anyEmployeeKnown([...snapshot.departmentByEmail.keys()]);
-            if (!known) return { kind: 'org_structure_missing' };
+            const known = await this.query.knownEmployeeKeys([
+                ...snapshot.departmentByEmail.keys(),
+            ]);
+            if (known.length === 0) return { kind: 'org_structure_missing' };
         }
 
         const { rows, totals, totalRows } = await this.query.aggregate(
@@ -62,6 +67,7 @@ export class AggregateCallsUseCase {
             totalRows,
             unsupportedProblemRuleProjects,
             echo: resolved.echo,
+            unlinked: resolved.unlinked,
         };
     }
 }

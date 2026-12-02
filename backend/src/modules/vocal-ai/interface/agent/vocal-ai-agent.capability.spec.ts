@@ -70,4 +70,41 @@ describe('VocalAiAgentCapability prompt and description', () => {
         expect(p).toMatch(/id звонка/i);
         expect(p).toMatch(/дословн/i);
     });
+
+    it('для относительного периода требует get_current_time и даты в ответе', () => {
+        const p = VOCAL_AI_AGENT_SYSTEM_PROMPT;
+        expect(p).toContain('get_current_time');
+        expect(p).toMatch(/относительн/i);
+        expect(p).toMatch(/даты периода/i);
+    });
+
+    it('предупреждает о несвязанных сотрудниках и не подбирает id по ФИО', () => {
+        const p = VOCAL_AI_AGENT_SYSTEM_PROMPT;
+        expect(p).toContain('unlinked');
+        expect(p).toContain('no_linked_employees');
+        expect(p).toContain('employeeIds');
+        expect(p).toMatch(/из поручения/i);
+        expect(p).toMatch(/не подбирай.*по ФИО/i);
+        expect(p).toContain('excludeMe');
+    });
+
+    it('период без года: последний начавшийся, текущая дата не из знаний, точные даты без изменений', () => {
+        const p = VOCAL_AI_AGENT_SYSTEM_PROMPT;
+        expect(p).toMatch(/если год не назван/i);
+        expect(p).toMatch(/последн\S* (такой )?период.*уже начал/i);
+        expect(p).toMatch(/не бери из своих знаний/i);
+        expect(p).toMatch(/точные даты.*без изменений/i);
+        expect(p).toMatch(/название месяца/i);
+    });
+
+    it('не подменяет несвязанного сотрудника найденным по ФИО и не утверждает, что звонков нет', () => {
+        const p = VOCAL_AI_AGENT_SYSTEM_PROMPT;
+        expect(p).toMatch(/не повторяй поиск по ФИО/i);
+        expect(p).toMatch(/без явной просьбы пользователя/i);
+        expect(p).toMatch(/не утверждай, что звонков нет/i);
+    });
+
+    it('описание capability упоминает get_current_time', () => {
+        expect(capability.description).toContain('get_current_time');
+    });
 });

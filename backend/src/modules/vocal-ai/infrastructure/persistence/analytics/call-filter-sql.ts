@@ -98,6 +98,12 @@ export class CallFilterSqlBuilder {
             const keys = filter.employeeKeys.map((key) => key.value);
             result.push(sql.fragment`${EMPLOYEE_KEY} = ANY(${textArray(keys)})`);
         }
+        if (filter.excludedEmployeeKeys.length > 0) {
+            const keys = filter.excludedEmployeeKeys.map((key) => key.value);
+            result.push(
+                sql.fragment`NOT (COALESCE(${EMPLOYEE_KEY}, '') = ANY(${textArray(keys)}))`,
+            );
+        }
         // Границы периода уже абсолютные моменты (Europe/Moscow считает разрешатель фильтра): [from, to).
         const periodColumn = PERIOD_COLUMN[filter.period.by];
         if (filter.period.from !== undefined) {

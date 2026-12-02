@@ -19,6 +19,7 @@ import {
 
 const MAX_ARRAY = CALL_FILTER_MAX_ARRAY;
 const ID_MAX = 100;
+const DEPARTMENTS_MAX = 100;
 const NAME_MAX = 200;
 const QUERY_MAX = 300;
 const MSK_OFFSET = '+03:00';
@@ -76,8 +77,10 @@ const range = z.strictObject({ min: z.number().optional(), max: z.number().optio
 
 export const CallFilterInput = z.strictObject({
     projectIds: list(id).optional(),
+    employeeIds: list(id).optional(),
     employees: list(name).optional(),
-    departments: list(name).optional(),
+    excludeMe: z.boolean().optional(),
+    departments: z.array(name).max(DEPARTMENTS_MAX).optional(),
     period: z
         .strictObject({
             from: isoDate.optional(),

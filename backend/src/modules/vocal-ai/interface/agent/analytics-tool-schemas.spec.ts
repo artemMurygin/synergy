@@ -161,3 +161,30 @@ describe('числовые id справочников', () => {
         expect(CallFilterInput.safeParse({ metrics: [{ metricId: '12' }] }).success).toBe(true);
     });
 });
+
+describe('отбор по людям и отделам', () => {
+    it('employeeIds до 50, 51 отклоняется', () => {
+        const ids = (n: number): string[] => Array.from({ length: n }, (_, i) => `u${String(i)}`);
+        expect(CallFilterInput.safeParse({ employeeIds: ids(50) }).success).toBe(true);
+        expect(fail(CallFilterInput, { employeeIds: ids(51) })).toContain('employeeIds');
+    });
+
+    it('departments до 100, 101 даёт понятную ошибку', () => {
+        const deps = (n: number): string[] => Array.from({ length: n }, (_, i) => `d${String(i)}`);
+        expect(CallFilterInput.safeParse({ departments: deps(100) }).success).toBe(true);
+        const text = fail(CallFilterInput, { departments: deps(101) });
+        expect(text).toContain('departments');
+        expect(text).toContain('100');
+    });
+
+    it('excludeMe принимает только boolean', () => {
+        expect(CallFilterInput.safeParse({ excludeMe: true }).success).toBe(true);
+        expect(CallFilterInput.safeParse({ excludeMe: 'да' }).success).toBe(false);
+    });
+
+    it('toResolveInput переносит employeeIds и excludeMe', () => {
+        const out = toResolveInput(CallFilterInput.parse({ employeeIds: ['u1'], excludeMe: true }));
+        expect(out.employeeIds).toEqual(['u1']);
+        expect(out.excludeMe).toBe(true);
+    });
+});

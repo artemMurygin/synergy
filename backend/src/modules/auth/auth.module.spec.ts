@@ -21,6 +21,10 @@ import { SeedDirectoryUseCase } from './application/seed-users.use-case';
 import { AUTH_CONFIG } from './auth.config';
 import { AuthModule } from './auth.module';
 import { ListDepartmentsUseCase } from './application/list-departments.use-case';
+import { GetOrgPositionUseCase } from './application/get-org-position.use-case';
+import { ListDepartmentMembersUseCase } from './application/list-department-members.use-case';
+import { ListOrgEmployeesUseCase } from './application/list-org-employees.use-case';
+import { OrgStructureReaderPort } from './domain/ports/org-structure-reader.port';
 import { ListEmployeesUseCase } from './application/list-employees.use-case';
 import { AccessScopeResolver } from './application/access-scope-resolver';
 import { ACCESS_SCOPE_RESOLVER, AUTH_REDIS } from './auth.tokens';
@@ -155,6 +159,20 @@ describe('AuthModule', () => {
         expect(exported).toEqual(
             expect.arrayContaining([ListEmployeesUseCase, ListDepartmentsUseCase]),
         );
+    });
+
+    it('exports the org structure use cases and resolves them with the reader', () => {
+        const exported = Reflect.getMetadata('exports', AuthModule) as unknown[];
+        const useCases = [
+            GetOrgPositionUseCase,
+            ListOrgEmployeesUseCase,
+            ListDepartmentMembersUseCase,
+        ];
+        expect(exported).toEqual(expect.arrayContaining(useCases));
+        for (const useCase of useCases) {
+            expect(moduleRef.get(useCase)).toBeInstanceOf(useCase);
+        }
+        expect(moduleRef.get(OrgStructureReaderPort)).toBeDefined();
     });
 
     it('exports the access scope facade under ACCESS_SCOPE_RESOLVER', () => {

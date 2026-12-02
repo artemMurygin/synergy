@@ -25,6 +25,20 @@ describe('TaskFilter', () => {
         expect(filter.titleContains).toBe('отчёт');
     });
 
+    it('keeps assigneeIds: undefined means no condition, empty set stays empty', () => {
+        expect(TaskFilter.of({}).assigneeIds).toBeUndefined();
+        expect(TaskFilter.of({ assigneeIds: [] }).assigneeIds).toEqual([]);
+        expect(TaskFilter.of({ assigneeIds: ['u1', 'u2'] }).assigneeIds).toEqual(['u1', 'u2']);
+    });
+
+    it('does not share the assigneeIds array with the caller', () => {
+        const ids = ['u1'];
+        const filter = TaskFilter.of({ assigneeIds: ids });
+        ids.push('u2');
+        expect(filter.assigneeIds).toEqual(['u1']);
+        expect(Object.isFrozen(filter.assigneeIds)).toBe(true);
+    });
+
     it('rejects an unknown status', () => {
         expect(() => TaskFilter.of({ status: 'blocked' })).toThrow(InvalidTaskFilterError);
     });

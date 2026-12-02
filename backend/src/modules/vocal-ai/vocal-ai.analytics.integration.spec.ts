@@ -22,12 +22,18 @@ describeWithAnalyticsDb('VocalAI analytics: сквозной сценарий', 
     const ORG = new FakeOrgStructure(
         OrgSnapshot.create({
             departments: [{ id: 'd1', name: 'Отдел продаж' }],
-            departmentByEmail: new Map([['alpha@example.test', 'd1']]),
+            employees: [
+                {
+                    userId: 'alpha',
+                    fullName: 'alpha',
+                    email: 'alpha@example.test',
+                    departmentId: 'd1',
+                    isActive: true,
+                },
+            ],
         }),
     );
-    const EMPTY_ORG = new FakeOrgStructure(
-        OrgSnapshot.create({ departments: [], departmentByEmail: new Map() }),
-    );
+    const EMPTY_ORG = new FakeOrgStructure(OrgSnapshot.create({ departments: [], employees: [] }));
 
     const repo = (): SlonikCallAnalyticsRepository =>
         new SlonikCallAnalyticsRepository(getDb().pool, createVocalAiSettings());
@@ -108,6 +114,7 @@ describeWithAnalyticsDb('VocalAI analytics: сквозной сценарий', 
                 groupBy: ['employee'],
                 measures: ['calls', 'avg_score_pct'],
             }),
+            'actor-user',
         );
         expect(agg.kind).toBe('ok');
         if (agg.kind !== 'ok') return;
@@ -121,6 +128,7 @@ describeWithAnalyticsDb('VocalAI analytics: сквозной сценарий', 
         const found = await search.execute(
             { text: { query: 'рассрочка', in: ['summaries', 'transcript'] } },
             SearchSpec.create({}),
+            'actor-user',
         );
         expect(found.kind).toBe('ok');
         if (found.kind !== 'ok') return;
@@ -140,6 +148,7 @@ describeWithAnalyticsDb('VocalAI analytics: сквозной сценарий', 
         const transcriptOnly = await search.execute(
             { text: { query: 'рассрочка', in: ['transcript'] } },
             SearchSpec.create({}),
+            'actor-user',
         );
         expect(transcriptOnly.kind).toBe('ok');
         if (transcriptOnly.kind !== 'ok') return;
@@ -169,6 +178,7 @@ describeWithAnalyticsDb('VocalAI analytics: сквозной сценарий', 
         const result = await new AggregateCallsUseCase(repo(), ORG).execute(
             { employees: ['Гаммов Глеб'] },
             AggregationSpec.create({ measures: ['calls'] }),
+            'actor-user',
         );
         expect(result.kind).toBe('ambiguous');
         if (result.kind !== 'ambiguous') return;
@@ -183,6 +193,7 @@ describeWithAnalyticsDb('VocalAI analytics: сквозной сценарий', 
         const result = await new AggregateCallsUseCase(repo(), EMPTY_ORG).execute(
             { departments: ['d1'] },
             AggregationSpec.create({ groupBy: ['department'], measures: ['calls'] }),
+            'actor-user',
         );
         expect(result.kind).toBe('org_structure_missing');
     });
@@ -191,6 +202,7 @@ describeWithAnalyticsDb('VocalAI analytics: сквозной сценарий', 
         const result = await new AggregateCallsUseCase(repo(), ORG).execute(
             {},
             AggregationSpec.create({ groupBy: ['department'], measures: ['calls'] }),
+            'actor-user',
         );
         expect(result.kind).toBe('ok');
         if (result.kind !== 'ok') return;

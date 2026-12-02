@@ -12,6 +12,7 @@ export function registerTaskErrorStatuses(): void {
         [TaskErrorCode.AttachmentTooLarge]: HttpStatus.PAYLOAD_TOO_LARGE,
         [TaskErrorCode.AttachmentLinksUnavailable]: HttpStatus.SERVICE_UNAVAILABLE,
         [TaskErrorCode.AttachmentTokenInvalid]: HttpStatus.FORBIDDEN,
+        [TaskErrorCode.DepartmentNotFound]: HttpStatus.UNPROCESSABLE_ENTITY,
         [TASK_ACCESS_DENIED]: HttpStatus.FORBIDDEN,
     });
 }

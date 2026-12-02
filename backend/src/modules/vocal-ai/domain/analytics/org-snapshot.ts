@@ -5,22 +5,37 @@ export interface OrgDepartment {
     name: string;
 }
 
-export interface OrgSnapshotProps {
-    departments: readonly OrgDepartment[];
-    /** email -> id отдела; ключи приводятся к нижнему регистру. */
-    departmentByEmail: ReadonlyMap<string, string>;
+export interface OrgEmployee {
+    userId: string;
+    fullName: string;
+    email: string | null;
+    departmentId: string | null;
+    isActive: boolean;
 }
 
-/** Снимок оргструктуры: отделы и сопоставление email сотрудника -> отдел. */
+export interface OrgSnapshotProps {
+    departments: readonly OrgDepartment[];
+    employees: readonly OrgEmployee[];
+}
+
+const normalizeEmail = (email: string): string => email.trim().toLowerCase();
+
+/** Снимок оргструктуры: отделы, сотрудники (включая без email и уволенных) и сопоставление email -> отдел. */
 export class OrgSnapshot {
     readonly departments: readonly OrgDepartment[];
+    readonly employees: readonly OrgEmployee[];
+    /** email (нижний регистр, без пробелов) -> id отдела; выводится из `employees`. */
     readonly departmentByEmail: ReadonlyMap<string, string>;
 
     private constructor(props: OrgSnapshotProps) {
         this.departments = [...props.departments];
+        this.employees = props.employees.map((e) => Object.freeze({ ...e }));
         const byEmail = new Map<string, string>();
-        for (const [email, departmentId] of props.departmentByEmail) {
-            byEmail.set(email.trim().toLowerCase(), departmentId);
+        for (const employee of this.employees) {
+            const email = employee.email === null ? '' : normalizeEmail(employee.email);
+            if (email !== '' && employee.departmentId !== null) {
+                byEmail.set(email, employee.departmentId);
+            }
         }
         this.departmentByEmail = byEmail;
         Object.freeze(this);
@@ -28,6 +43,24 @@ export class OrgSnapshot {
 
     static create(props: OrgSnapshotProps): OrgSnapshot {
         return new OrgSnapshot(props);
+    }
+
+    /** Сотрудник по id пользователя; `null`, если такого нет. */
+    findEmployee(userId: string): OrgEmployee | null {
+        return this.employees.find((e) => e.userId === userId) ?? null;
+    }
+
+    /** Все сотрудники указанных отделов (включая без email и уволенных). */
+    employeesOf(departmentIds: readonly string[]): OrgEmployee[] {
+        const wanted = new Set(departmentIds);
+        return this.employees.filter((e) => e.departmentId !== null && wanted.has(e.departmentId));
+    }
+
+    /** Число активных сотрудников указанных отделов без email. */
+    activeWithoutEmailCount(departmentIds: readonly string[]): number {
+        return this.employeesOf(departmentIds).filter(
+            (e) => e.isActive && (e.email === null || e.email.trim() === ''),
+        ).length;
     }
 
     /** Email (lower-case) всех сотрудников указанных отделов. */

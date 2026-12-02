@@ -26,8 +26,8 @@ export interface CallAnalyticsQueryPort {
     ): Promise<{ calls: CallSearchItem[]; total: number }>;
     getSections(callId: CallId, spec: CallSectionsSpec): Promise<CallSections | null>;
     findEmployees(query: string, limit: number): Promise<EmployeeCandidate[]>;
-    /** Есть ли среди звонков хоть один сотрудник с ключом из списка (email lower-case). */
-    anyEmployeeKnown(keys: readonly string[]): Promise<boolean>;
+    /** Какие из ключей (email lower-case) встречаются в звонках. */
+    knownEmployeeKeys(keys: readonly string[]): Promise<string[]>;
     lookupReference(
         kind: Exclude<LookupKind, 'employee' | 'department'>,
         query: string,

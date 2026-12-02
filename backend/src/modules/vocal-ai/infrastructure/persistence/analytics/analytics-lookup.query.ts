@@ -99,20 +99,20 @@ export async function findEmployees(
     }));
 }
 
-/** Есть ли звонки сотрудников с одним из ключей (email lower-case). */
-export async function anyEmployeeKnown(
+/** Какие из ключей (email lower-case) встречаются в звонках; порядок как во входном списке. */
+export async function knownEmployeeKeys(
     connection: CommonQueryMethods,
     keys: readonly string[],
-): Promise<boolean> {
-    if (keys.length === 0) return false;
-    const row = await connection.maybeOne(
-        sql.type(z.object({ found: z.boolean() }))`
-            SELECT EXISTS (
-                SELECT 1 FROM vocal_ai_calls c
-                WHERE ${EMPLOYEE_KEY} = ANY(${sql.array([...keys], 'text')})
-            ) AS found`,
+): Promise<string[]> {
+    if (keys.length === 0) return [];
+    const rows = await connection.any(
+        sql.type(z.object({ key: z.string() }))`
+            SELECT DISTINCT ${EMPLOYEE_KEY} AS key
+            FROM vocal_ai_calls c
+            WHERE ${EMPLOYEE_KEY} = ANY(${sql.array([...keys], 'text')})`,
     );
-    return row?.found === true;
+    const found = new Set(rows.map((r) => r.key));
+    return keys.filter((key) => found.has(key));
 }
 
 type ReferenceKind = Exclude<LookupKind, 'employee' | 'department'>;

@@ -2,6 +2,8 @@ import { ArgumentInvalidError } from '../../../../shared/errors';
 import type { EmployeeKey } from './employee-key.value-object';
 
 export const CALL_FILTER_MAX_ARRAY = 50;
+/** Раскрытые ключи сотрудников (отделы раскрываются в ключи) и исключённые ключи. */
+export const CALL_FILTER_MAX_EMPLOYEE_KEYS = 5000;
 
 export type PeriodBy = 'created' | 'completed' | 'scored';
 export type TextScope = 'summaries' | 'metric_reasons' | 'transcript';
@@ -50,6 +52,7 @@ export interface PeriodCondition {
 export interface CallFilterProps {
     projectIds?: string[];
     employeeKeys?: EmployeeKey[];
+    excludedEmployeeKeys?: EmployeeKey[];
     period?: { from?: Date; to?: Date; by?: PeriodBy };
     callTypes?: string[];
     durationSeconds?: NumberRange;
@@ -64,10 +67,14 @@ export interface CallFilterProps {
     text?: TextCondition;
 }
 
-function checkArray(name: string, values: readonly unknown[] | undefined): void {
-    if (values !== undefined && values.length > CALL_FILTER_MAX_ARRAY) {
+function checkArray(
+    name: string,
+    values: readonly unknown[] | undefined,
+    max = CALL_FILTER_MAX_ARRAY,
+): void {
+    if (values !== undefined && values.length > max) {
         throw new ArgumentInvalidError(
-            `${name}: не более ${String(CALL_FILTER_MAX_ARRAY)} значений, получено ${String(values.length)}`,
+            `${name}: не более ${String(max)} значений, получено ${String(values.length)}`,
         );
     }
 }
@@ -106,6 +113,7 @@ function looksLikePhone(query: string): boolean {
 export class CallFilter {
     readonly projectIds: readonly string[];
     readonly employeeKeys: readonly EmployeeKey[];
+    readonly excludedEmployeeKeys: readonly EmployeeKey[];
     readonly period: PeriodCondition;
     readonly callTypes: readonly string[];
     readonly durationSeconds?: NumberRange;
@@ -122,6 +130,7 @@ export class CallFilter {
     private constructor(props: CallFilterProps) {
         this.projectIds = [...(props.projectIds ?? [])];
         this.employeeKeys = [...(props.employeeKeys ?? [])];
+        this.excludedEmployeeKeys = [...(props.excludedEmployeeKeys ?? [])];
         this.period = {
             from: props.period?.from,
             to: props.period?.to,
@@ -161,6 +170,7 @@ export class CallFilter {
         return (
             this.projectIds.length === 0 &&
             this.employeeKeys.length === 0 &&
+            this.excludedEmployeeKeys.length === 0 &&
             this.period.from === undefined &&
             this.period.to === undefined &&
             this.callTypes.length === 0 &&
@@ -179,7 +189,8 @@ export class CallFilter {
 
     private static validate(props: CallFilterProps): void {
         checkArray('projectIds', props.projectIds);
-        checkArray('employees', props.employeeKeys);
+        checkArray('employees', props.employeeKeys, CALL_FILTER_MAX_EMPLOYEE_KEYS);
+        checkArray('excludedEmployees', props.excludedEmployeeKeys, CALL_FILTER_MAX_EMPLOYEE_KEYS);
         checkArray('callTypes', props.callTypes);
         checkArray('metrics', props.metrics);
         checkArray('metricGroups', props.metricGroups);

@@ -7,10 +7,12 @@ import { silentLogger } from '../../../files/application/test-doubles';
 import { CreateTaskUseCase, type CreateTaskInput } from '../../application/create-task.use-case';
 import { CreateTasksFromDraftUseCase } from '../../application/create-tasks-from-draft.use-case';
 import { ListTasksUseCase } from '../../application/list-tasks.use-case';
+import { SearchPeopleTasksUseCase } from '../../application/search-people-tasks.use-case';
 import { ProposeTasksUseCase } from '../../application/propose-tasks.use-case';
 import type { TasksReportDocument } from '../../application/tasks-report-document';
 import {
     FakeAccessPolicy,
+    FakeDepartmentMembers,
     FakeMeetingRecordings,
     FakeUserDirectory,
     InMemoryAttachmentRepository,
@@ -25,8 +27,13 @@ import { Actor } from '../../domain/actor';
 import { OwnerScope } from '../../domain/owner-scope';
 import { createTaskTools, type TaskTools } from './task-tools';
 
+const UUID_A = '5b9c1a52-3f0e-4a57-9d3a-0c2f4b7e1a01';
+const UUID_B = '5b9c1a52-3f0e-4a57-9d3a-0c2f4b7e1a02';
+
 const users = [
     { id: 'me', login: 'me' },
+    { id: UUID_A, login: 'uuid.a' },
+    { id: UUID_B, login: 'uuid.b' },
     { id: 'petr-1', login: 'petr.ivanov' },
     { id: 'petr-2', login: 'petr.sidorov' },
     { id: 'anna', login: 'anna' },
@@ -77,7 +84,16 @@ function build(userId = 'me', threadId = 'thread-1'): TaskTools {
                 { issue: issueReport } as unknown as TasksReportDocument,
                 silentLogger(),
             ),
-            listTasks: new ListTasksUseCase(tasks, attachments, directory, policy),
+            searchPeopleTasks: new SearchPeopleTasksUseCase(
+                new FakeDepartmentMembers(
+                    new Map([
+                        ['sales', ['me', 'petr-1', 'petr-2']],
+                        ['empty', []],
+                    ]),
+                ),
+                new ListTasksUseCase(tasks, attachments, directory, policy),
+                policy,
+            ),
             updateTask: new UpdateTaskUseCase(tasks, attachments, directory, policy, fakeClock),
             users: directory,
         },
@@ -519,6 +535,98 @@ describe('search_tasks', () => {
 
         expect(result.tasks as unknown[]).toHaveLength(1);
         expect(result.total).toBe(3);
+    });
+
+    it('filters by department ids', async () => {
+        const result = await call(tools.searchTasks, { departmentIds: ['sales'] });
+
+        expect((result.tasks as { title: string }[]).map((t) => t.title).sort()).toEqual([
+            'Закупка',
+            'Отчёт для Пети',
+        ]);
+        expect(result.partial).toBe(false);
+    });
+
+    it('filters by assignee ids', async () => {
+        await seed('me', { title: 'Для А', assigneeId: UUID_A });
+        await seed('me', { title: 'Для Б', assigneeId: UUID_B });
+
+        const result = await call(tools.searchTasks, {
+            assigneeIds: [UUID_A],
+        });
+
+        expect((result.tasks as { title: string }[]).map((t) => t.title)).toEqual(['Для А']);
+    });
+
+    it('excludes the tasks of the run user', async () => {
+        const result = await call(tools.searchTasks, {
+            departmentIds: ['sales'],
+            excludeMe: true,
+        });
+
+        expect((result.tasks as { title: string }[]).map((t) => t.title)).toEqual([
+            'Отчёт для Пети',
+        ]);
+    });
+
+    it('rejects an assignee id that is not a uuid and does not search', async () => {
+        const result = await call(tools.searchTasks, { assigneeIds: ['ivanov'] });
+
+        expect(String(result.error)).toMatch(/идентификатор/i);
+        expect(result.tasks).toBeUndefined();
+    });
+
+    it('returns an empty result for an empty department', async () => {
+        const result = await call(tools.searchTasks, { departmentIds: ['empty'] });
+
+        expect(result.total).toBe(0);
+        expect(result.tasks).toEqual([]);
+    });
+
+    it('explains an unknown department and does not search', async () => {
+        const result = await call(tools.searchTasks, { departmentIds: ['ghost'] });
+
+        expect(typeof result.error).toBe('string');
+        expect(result.tasks).toBeUndefined();
+    });
+
+    it('marks the answer as partial without revealing numbers', async () => {
+        await seed('anna', { title: 'Видимая', assigneeId: 'petr-2' });
+        policy.scope = OwnerScope.of(['anna']);
+
+        const result = await call(tools.searchTasks, { departmentIds: ['sales'] });
+
+        expect(result.partial).toBe(true);
+        expect(result.total).toBe(1);
+        expect(JSON.stringify(result)).not.toMatch(/hidden|unavailable|недоступн/i);
+    });
+
+    it('does not report partial for a search without people', async () => {
+        const result = await call(tools.searchTasks, { query: 'Закупка' });
+
+        expect(result.partial).toBeUndefined();
+    });
+
+    it('shows participants by full name, falling back to the login', async () => {
+        directory.users.set('petr-1', {
+            id: 'petr-1',
+            login: 'petr.ivanov',
+            fullName: 'Иванов Пётр',
+        });
+
+        const result = await call(tools.searchTasks, { query: 'отчёт' });
+
+        const [task] = result.tasks as Record<string, unknown>[];
+        expect(task).toMatchObject({ assignee: 'Иванов Пётр', creator: 'me' });
+    });
+
+    it('accepts up to 100 departments and 50 assignees, no more', () => {
+        const schema = toJSONSchema(tools.searchTasks.schema as never) as {
+            properties: Record<string, { maxItems?: number }>;
+        };
+
+        expect(schema.properties.departmentIds.maxItems).toBe(100);
+        expect(schema.properties.assigneeIds.maxItems).toBe(50);
     });
 
     it('explains an unknown status instead of failing', async () => {

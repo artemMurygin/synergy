@@ -18,6 +18,7 @@ describe('task domain errors', () => {
             AttachmentTooLarge: 'TASK_ATTACHMENT_TOO_LARGE',
             AttachmentLinksUnavailable: 'TASK_ATTACHMENT_LINKS_UNAVAILABLE',
             AttachmentTokenInvalid: 'TASK_ATTACHMENT_TOKEN_INVALID',
+            DepartmentNotFound: 'TASK_DEPARTMENT_NOT_FOUND',
         });
         expect(new TaskNotFoundError('t1').code).toBe('TASK_NOT_FOUND');
         expect(new AttachmentNotFoundError('a1').code).toBe('TASK_ATTACHMENT_NOT_FOUND');

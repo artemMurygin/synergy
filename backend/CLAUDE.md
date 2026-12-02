@@ -70,6 +70,15 @@
 - Проверка доступа сквозная: `src/modules/auth/access-flow.e2e.spec.ts`; контракт с порталом: `roles-contract.spec.ts` (`UPDATE_CONTRACT=1`). Любой e2e-тест, поднимающий `TasksModule` или модуль расшифровок с заглушкой `AuthModule`, обязан подставить провайдер `ACCESS_SCOPE_RESOLVER` в заглушку.
 - Замер: `PROGRAMS_ETL_TEST_ADMIN_URL=... node --import tsx scripts/access-bench/cli.ts`.
 
+## Оргструктура для агента (`auth`, `assistant`, `tasks`, `vocal-ai`)
+
+Подробности — `src/modules/auth/README.md`, `src/modules/assistant/README.md`, `src/modules/tasks/README.md`. Миграций и HTTP-изменений нет.
+
+- Инструменты `get_my_org_structure` и `list_org_employees` у роутера профиля «приложение» (`assistant/interface/agent/org-structure-tools.ts`), чтение через `OrgStructureReaderPort` в `auth` (use case'ы `GetOrgPositionUseCase`, `ListOrgEmployeesUseCase`, `ListDepartmentMembersUseCase` экспортируются из `AuthModule`; любая заглушка `AuthModule` в e2e обязана их подставить). Email не отдаётся.
+- `search_tasks` принимает `departmentIds`, `assigneeIds`, `excludeMe`; задача отдела = ответственный активный сотрудник отдела; видимость по `tasks.read`, при неполной области `partial: true` (`SearchPeopleTasksUseCase`).
+- `vocal_ai_aggregate` и `vocal_ai_search_calls` принимают `employeeIds`, `excludeMe` (по `ctx.userId`); ответ содержит `unlinked`, исход `no_linked_employees`; `get_current_time` (`ClockPort`, `MoscowCalendar`) даёт границы относительных периодов.
+- Сквозной тест без модели (нужна БД): `src/modules/assistant/org-structure-flow.e2e.spec.ts`.
+
 ## Каталог программ (`price-policy-rag`)
 
 Таблицы каталога программ и курсов и поисковые документы. Код загрузчика — в `src/modules/price-policy-rag/` (подраздел «Загрузчик»). Подробности: `openspec/changes/archive/2026-11-23-programs-catalog-core/design.md`, маппинг колонок листа — `openspec/changes/archive/2026-11-23-programs-catalog-core/field-mapping.md`.

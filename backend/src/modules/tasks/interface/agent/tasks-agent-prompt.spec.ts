@@ -28,4 +28,26 @@ describe('buildTasksAgentPrompt(now)', () => {
             buildTasksAgentPrompt(new Date('2026-11-12T09:05:00.000Z')),
         );
     });
+
+    it('takes people ids only from the history or the assignment', () => {
+        const prompt = buildTasksAgentPrompt(new Date('2026-11-11T09:05:00.000Z'));
+
+        expect(prompt).toContain('departmentIds');
+        expect(prompt).toContain('assigneeIds');
+        expect(prompt).toMatch(/только из истории диалога или из поручения/);
+    });
+
+    it('asks to mention a partial result without revealing hidden tasks', () => {
+        const prompt = buildTasksAgentPrompt(new Date('2026-11-11T09:05:00.000Z'));
+
+        expect(prompt).toContain('partial');
+        expect(prompt).toMatch(/видны только доступные тебе задачи/);
+        expect(prompt).toMatch(/не называй число недоступных/);
+    });
+
+    it('asks to report the overall total when it exceeds the shown tasks', () => {
+        const prompt = buildTasksAgentPrompt(new Date('2026-11-11T09:05:00.000Z'));
+
+        expect(prompt).toMatch(/total больше числа показанных задач/);
+    });
 });

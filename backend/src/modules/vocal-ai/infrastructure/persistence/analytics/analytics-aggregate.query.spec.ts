@@ -12,11 +12,29 @@ const ORG = OrgSnapshot.create({
         { id: 'dep-a', name: 'Отдел А' },
         { id: 'dep-b', name: 'Отдел Б' },
     ],
-    departmentByEmail: new Map([
-        ['anna@example.test', 'dep-a'],
-        ['boris@example.test', 'dep-a'],
-        ['clara@example.test', 'dep-b'],
-    ]),
+    employees: [
+        {
+            userId: 'anna',
+            fullName: 'anna',
+            email: 'anna@example.test',
+            departmentId: 'dep-a',
+            isActive: true,
+        },
+        {
+            userId: 'boris',
+            fullName: 'boris',
+            email: 'boris@example.test',
+            departmentId: 'dep-a',
+            isActive: true,
+        },
+        {
+            userId: 'clara',
+            fullName: 'clara',
+            email: 'clara@example.test',
+            departmentId: 'dep-b',
+            isActive: true,
+        },
+    ],
 });
 
 describeWithAnalyticsDb('aggregateCalls', (getDb) => {

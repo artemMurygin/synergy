@@ -41,7 +41,10 @@ import { RoleAudit } from './application/role-audit';
 import { UpdateRoleUseCase } from './application/update-role.use-case';
 import { DismissEmployeeUseCase } from './application/dismiss-employee.use-case';
 import { GetEmployeeUseCase } from './application/get-employee.use-case';
+import { GetOrgPositionUseCase } from './application/get-org-position.use-case';
+import { ListDepartmentMembersUseCase } from './application/list-department-members.use-case';
 import { ListDepartmentsUseCase } from './application/list-departments.use-case';
+import { ListOrgEmployeesUseCase } from './application/list-org-employees.use-case';
 import { ListEmployeesUseCase } from './application/list-employees.use-case';
 import { ReplaceEmployeeRolesUseCase } from './application/replace-employee-roles.use-case';
 import { ResetEmployeePasswordUseCase } from './application/reset-employee-password.use-case';
@@ -51,6 +54,8 @@ import { UpdateEmployeeProfileUseCase } from './application/update-employee-prof
 import { AdminLock } from './domain/ports/admin-lock.port';
 import { HierarchyQuery } from './domain/ports/hierarchy-query.port';
 import { PgAdminLock } from './infrastructure/pg-admin-lock';
+import { OrgStructureReaderPort } from './domain/ports/org-structure-reader.port';
+import { OrgStructureReader } from './infrastructure/org-structure-reader';
 import { SlonikHierarchyQuery } from './infrastructure/slonik-hierarchy.query';
 import { AdminDepartmentsController } from './interface/http/admin-departments.controller';
 import { AdminRolesController } from './interface/http/admin-roles.controller';
@@ -178,6 +183,9 @@ class RedisLifecycle implements OnApplicationShutdown {
                 new SeedPasswordVault(config.get('AUTH_SEED_PASSWORDS_FILE', { infer: true })),
         },
         ListDepartmentsUseCase,
+        GetOrgPositionUseCase,
+        ListOrgEmployeesUseCase,
+        ListDepartmentMembersUseCase,
         CreateDepartmentUseCase,
         UpdateDepartmentUseCase,
         DeleteDepartmentUseCase,
@@ -197,6 +205,7 @@ class RedisLifecycle implements OnApplicationShutdown {
         { provide: DepartmentRepository, useClass: SlonikDepartmentRepository },
         { provide: AdminLock, useClass: PgAdminLock },
         { provide: HierarchyQuery, useClass: SlonikHierarchyQuery },
+        { provide: OrgStructureReaderPort, useClass: OrgStructureReader },
         { provide: UserProfileRepository, useClass: SlonikUserProfileRepository },
         { provide: AuthSessionRepository, useClass: SlonikAuthSessionRepository },
         { provide: PasswordHasher, useClass: Argon2PasswordHasher },
@@ -255,6 +264,9 @@ class RedisLifecycle implements OnApplicationShutdown {
         RolesGuard,
         ListEmployeesUseCase,
         ListDepartmentsUseCase,
+        GetOrgPositionUseCase,
+        ListOrgEmployeesUseCase,
+        ListDepartmentMembersUseCase,
     ],
 })
 export class AuthModule implements OnModuleInit {

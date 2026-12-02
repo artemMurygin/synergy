@@ -24,7 +24,10 @@ import {
 } from '../../shared/testing/test-redis';
 import { PostgresModule } from '../../database/postgres/postgres.module';
 import { FindActiveUserUseCase } from '../auth/application/find-active-user.use-case';
+import { GetOrgPositionUseCase } from '../auth/application/get-org-position.use-case';
+import { ListDepartmentMembersUseCase } from '../auth/application/list-department-members.use-case';
 import { ListDepartmentsUseCase } from '../auth/application/list-departments.use-case';
+import { ListOrgEmployeesUseCase } from '../auth/application/list-org-employees.use-case';
 import { ListEmployeesUseCase } from '../auth/application/list-employees.use-case';
 import { AuthModule } from '../auth/auth.module';
 import { ACCESS_SCOPE_RESOLVER } from '../auth/auth.tokens';
@@ -100,6 +103,14 @@ const tokens = new JwtAccessTokenService({
             },
         },
         { provide: ListDepartmentsUseCase, useValue: { execute: () => Promise.resolve([]) } },
+        { provide: GetOrgPositionUseCase, useValue: { execute: () => Promise.resolve({}) } },
+        { provide: ListOrgEmployeesUseCase, useValue: { execute: () => Promise.resolve({}) } },
+        {
+            provide: ListDepartmentMembersUseCase,
+            useValue: {
+                execute: () => Promise.resolve({ memberIds: [], unknownDepartmentIds: [] }),
+            },
+        },
         { provide: APP_GUARD, useClass: JwtAuthGuard },
         { provide: APP_GUARD, useClass: PasswordChangeGuard },
         // Starting employee rights: only own objects.
@@ -113,6 +124,9 @@ const tokens = new JwtAccessTokenService({
         FindActiveUserUseCase,
         ListEmployeesUseCase,
         ListDepartmentsUseCase,
+        GetOrgPositionUseCase,
+        ListOrgEmployeesUseCase,
+        ListDepartmentMembersUseCase,
         ACCESS_SCOPE_RESOLVER,
     ],
 })
