@@ -102,35 +102,59 @@ describe('TelegramSettings', () => {
 
         expect(settings.botToken).toBe(BOT_TOKEN);
         expect(settings.botUsername).toBe('Synergy_kd_assistant_bot');
-        expect(settings.updatesMode).toBe('webhook');
-        expect(settings.webhook).toEqual({
-            url: 'https://api.example.com/telegram/webhook',
-            secret: 's'.repeat(32),
-        });
+        expect(settings.updatesMode).toBe('polling');
+        expect(settings.webhook).toBeNull();
         expect(settings.linkTokenTtlSeconds).toBe(600);
         expect(settings.deliveryReservationMs).toBe(120_000);
         expect(settings.apiBaseUrl).toBe('http://127.0.0.1:8081');
         expect(settings.isConfigured()).toBe(true);
     });
 
-    it.each(['TELEGRAM_WEBHOOK_URL', 'TELEGRAM_WEBHOOK_SECRET'])(
-        'fails in production without %s and names the variable',
-        (missing) => {
-            const full: Record<string, string> = {
+    it('does not require the webhook variables in production', () => {
+        const settings = TelegramSettings.fromConfig(
+            configFrom({
                 NODE_ENV: 'production',
                 SITE_MONITOR_SHOT_URL_SECRET: 'x'.repeat(32),
                 S3_ACCESS_KEY: 'key',
                 S3_SECRET_KEY: 'secret',
-                TELEGRAM_WEBHOOK_URL: 'https://api.example.com/telegram/webhook',
-                TELEGRAM_WEBHOOK_SECRET: 's'.repeat(32),
-            };
-            const raw = Object.fromEntries(Object.entries(full).filter(([k]) => k !== missing));
+                TELEGRAM_BOT_TOKEN: BOT_TOKEN,
+            }),
+            outboxSettings,
+        );
 
-            expect(() => TelegramSettings.fromConfig(configFrom(raw), outboxSettings)).toThrow(
-                missing,
-            );
-        },
-    );
+        expect(settings.webhook).toBeNull();
+        expect(settings.isConfigured()).toBe(true);
+    });
+
+    it.each<[string, Partial<TelegramSettingsValues>]>([
+        ['TELEGRAM_WEBHOOK_URL', { webhookUrl: undefined }],
+        ['TELEGRAM_WEBHOOK_SECRET', { webhookSecret: undefined }],
+    ])('fails in webhook mode without %s and names the variable', (missing, override) => {
+        expect(
+            () =>
+                new TelegramSettings({
+                    ...BASE_VALUES,
+                    updatesMode: 'webhook',
+                    webhookUrl: 'https://api.example.com/telegram/webhook',
+                    webhookSecret: 's'.repeat(32),
+                    ...override,
+                }),
+        ).toThrow(missing);
+    });
+
+    it('keeps the webhook values in webhook mode', () => {
+        const settings = new TelegramSettings({
+            ...BASE_VALUES,
+            updatesMode: 'webhook',
+            webhookUrl: 'https://api.example.com/telegram/webhook',
+            webhookSecret: 's'.repeat(32),
+        });
+
+        expect(settings.webhook).toEqual({
+            url: 'https://api.example.com/telegram/webhook',
+            secret: 's'.repeat(32),
+        });
+    });
 
     it('ignores webhook values outside webhook mode', () => {
         const settings = new TelegramSettings({

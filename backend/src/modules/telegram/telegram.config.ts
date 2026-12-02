@@ -22,5 +22,5 @@ export const TELEGRAM_CONFIG = defineModuleConfig({
         deliveryReservationMs: 120_000,
     },
     development: { updatesMode: 'off' },
-    production: { updatesMode: 'webhook' },
+    production: { updatesMode: 'polling' },
 });

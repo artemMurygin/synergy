@@ -13,7 +13,7 @@ describe('TELEGRAM_CONFIG', () => {
 
     it('differs between profiles only in updatesMode', () => {
         expect(TELEGRAM_CONFIG.forProfile('development').updatesMode).toBe('off');
-        expect(TELEGRAM_CONFIG.forProfile('production').updatesMode).toBe('webhook');
+        expect(TELEGRAM_CONFIG.forProfile('production').updatesMode).toBe('polling');
     });
 
     it.each(['development', 'production'] as const)(
