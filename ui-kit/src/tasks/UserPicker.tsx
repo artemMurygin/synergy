@@ -5,7 +5,7 @@ import { useOptionalLayoutMode } from '../layout/layout-mode'
 import { Button } from '../primitives/Button'
 import { Popover, PopoverContent, PopoverTrigger } from '../primitives/Popover'
 import { Sheet, SheetContent, SheetTrigger } from '../primitives/Sheet'
-import type { UserSummary } from './types'
+import { userNameOf, type UserSummary } from './types'
 import { UserAvatar } from './UserAvatar'
 
 export const WATCHERS_LIMIT = 50
@@ -99,8 +99,8 @@ function UserList({ search, selected, multiple, max, itemsLabel, meId, onDone, o
           aria-controls={listId}
           aria-activedescendant={items.length > 0 ? optionId(activeIndex) : undefined}
           aria-autocomplete="list"
-          aria-label="Поиск по логину"
-          placeholder="Поиск по логину"
+          aria-label="Поиск по имени"
+          placeholder="Поиск по имени"
           value={query}
           onChange={(event) => {
             setQuery(event.target.value)
@@ -160,8 +160,8 @@ function UserList({ search, selected, multiple, max, itemsLabel, meId, onDone, o
                 isBlocked(user) && 'cursor-not-allowed opacity-50',
               )}
             >
-              <UserAvatar login={user.login} size="sm" />
-              <span className="flex-1 truncate font-medium">{user.login}</span>
+              <UserAvatar name={userNameOf(user)} size="sm" />
+              <span className="flex-1 truncate font-medium">{userNameOf(user)}</span>
               {user.id === meId ? <span className="text-xs text-ink-60">это вы</span> : null}
               {isSelected(user) ? <Check size={16} className="text-brand-red" /> : null}
             </li>
@@ -198,7 +198,7 @@ function UserList({ search, selected, multiple, max, itemsLabel, meId, onDone, o
   )
 }
 
-/** Выбор пользователей по логину: одного или нескольких без повторов. */
+/** Выбор пользователей по имени: одного или нескольких без повторов. */
 export function UserPicker(props: UserPickerProps) {
   const { label, search, me, itemsLabel = 'наблюдателей' } = props
   const [open, setOpen] = useState(false)
@@ -240,7 +240,7 @@ export function UserPicker(props: UserPickerProps) {
             >
               <Icon aria-hidden="true" size={16} className="shrink-0 text-ink-40" />
               <span className={cn('flex-1 truncate', current ? 'font-medium text-ink' : 'text-ink-40')}>
-                {current ? current.login : (props.placeholder ?? (multiple ? 'Добавить наблюдателей' : 'Выберите'))}
+                {current ? userNameOf(current) : (props.placeholder ?? (multiple ? 'Добавить наблюдателей' : 'Выберите'))}
               </span>
               <ChevronDown aria-hidden="true" size={14} className="shrink-0 text-ink-40" />
             </button>
@@ -270,7 +270,7 @@ export function UserPicker(props: UserPickerProps) {
             >
               <Icon aria-hidden="true" size={16} className="shrink-0 text-ink-40" />
               <span className={cn('flex-1 truncate', current ? 'font-medium text-ink' : 'text-ink-40')}>
-                {current ? current.login : (props.placeholder ?? (multiple ? 'Добавить наблюдателей' : 'Выберите'))}
+                {current ? userNameOf(current) : (props.placeholder ?? (multiple ? 'Добавить наблюдателей' : 'Выберите'))}
               </span>
               <ChevronDown aria-hidden="true" size={14} className="shrink-0 text-ink-40" />
             </button>
@@ -307,10 +307,10 @@ export function UserPicker(props: UserPickerProps) {
               key={user.id}
               className="inline-flex h-7 items-center gap-1 rounded-full bg-surface-alt pr-1 pl-3 text-[13px] font-medium text-ink"
             >
-              {user.login}
+              {userNameOf(user)}
               <button
                 type="button"
-                aria-label={`Убрать ${user.login}`}
+                aria-label={`Убрать ${userNameOf(user)}`}
                 onClick={() => {
                   props.onChange(props.value.filter((s) => s.id !== user.id))
                 }}

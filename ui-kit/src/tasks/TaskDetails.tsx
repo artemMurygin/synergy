@@ -12,7 +12,7 @@ import { formatFullDateTime, formatRelativeDateTime, isOverdue } from './deadlin
 import { StatusBadge } from './StatusBadge'
 import { TaskDeleteConfirm } from './TaskDeleteConfirm'
 import { DESCRIPTION_MAX, TITLE_MAX } from './TaskFormFields'
-import { loginOf, STATUS_LABEL, TASK_STATUSES, type TaskDetailsData, type TaskStatus, type UserSummary } from './types'
+import { displayNameOf, nameOf, STATUS_LABEL, TASK_STATUSES, type TaskDetailsData, type TaskStatus, type UserSummary } from './types'
 import { UserAvatar } from './UserAvatar'
 import { UserPicker, type UserSearchProps } from './UserPicker'
 
@@ -63,14 +63,14 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
 function Person({ user }: { user: TaskDetailsData['creator'] | null }) {
   return (
     <span className="inline-flex min-w-0 items-center gap-1.5">
-      <UserAvatar login={user?.login ?? null} size="sm" />
-      <span className={cn('truncate text-[13px] font-medium', user ? 'text-ink' : 'text-ink-40')}>{loginOf(user)}</span>
+      <UserAvatar name={user && displayNameOf(user)} size="sm" />
+      <span className={cn('truncate text-[13px] font-medium', user ? 'text-ink' : 'text-ink-40')}>{nameOf(user)}</span>
     </span>
   )
 }
 
-const visible = (user: { id: string; login: string | null }): UserSummary[] =>
-  user.login === null ? [] : [{ id: user.id, login: user.login }]
+const visible = (user: TaskDetailsData['creator']): UserSummary[] =>
+  user.login === null ? [] : [{ ...user, login: user.login }]
 
 function EditableTitle({ title, onSave }: { title: string; onSave: (title: string) => void }) {
   const [editing, setEditing] = useState(false)

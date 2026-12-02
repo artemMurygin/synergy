@@ -24,11 +24,14 @@ export interface TaskUser {
   id: string
   /** null when the user has been deactivated. */
   login: string | null
+  /** Absent on a backend that does not return names yet: the login is shown instead. */
+  fullName?: string | null
 }
 
 export interface UserSummary {
   id: string
   login: string
+  fullName?: string | null
 }
 
 export interface Task {
@@ -125,14 +128,18 @@ function list(value: unknown): unknown[] {
   return Array.isArray(value) ? value.map((item: unknown) => item) : bad()
 }
 
+function fullNameOf(user: Record<string, unknown>): { fullName?: string } {
+  return typeof user.fullName === 'string' ? { fullName: user.fullName } : {}
+}
+
 function parseTaskUser(value: unknown): TaskUser {
   const user = rec(value)
-  return { id: str(user.id), login: nullableStr(user.login) }
+  return { id: str(user.id), login: nullableStr(user.login), ...fullNameOf(user) }
 }
 
 function parseUserSummary(value: unknown): UserSummary {
   const user = rec(value)
-  return { id: str(user.id), login: str(user.login) }
+  return { id: str(user.id), login: str(user.login), ...fullNameOf(user) }
 }
 
 function parseStatus(value: unknown): TaskStatus {

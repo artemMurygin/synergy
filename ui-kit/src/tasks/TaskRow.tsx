@@ -2,7 +2,7 @@ import { Check, Clock } from '../icons'
 import { cn } from '../lib/cn'
 import { DeadlineLabel } from './DeadlineLabel'
 import { StatusBadge } from './StatusBadge'
-import { loginOf, type TaskItem, type TaskStatus } from './types'
+import { displayNameOf, nameOf, type TaskItem, type TaskStatus } from './types'
 import { UserAvatar } from './UserAvatar'
 
 export type TaskRowProps = {
@@ -33,7 +33,7 @@ export function pluralizeAttachments(count: number): string {
 export function TaskRow({ task, selected = false, now, variant = 'compact', onOpen, onSetStatus }: TaskRowProps) {
   const done = task.status === 'done'
   const wide = variant === 'wide'
-  const meta = [`Создал ${loginOf(task.creator)}`, task.attachmentCount > 0 ? pluralizeAttachments(task.attachmentCount) : null]
+  const meta = [`Создал ${nameOf(task.creator)}`, task.attachmentCount > 0 ? pluralizeAttachments(task.attachmentCount) : null]
     .filter(Boolean)
     .join(' · ')
 
@@ -81,9 +81,9 @@ export function TaskRow({ task, selected = false, now, variant = 'compact', onOp
           <p className="truncate text-xs text-ink-60">{meta}</p>
         </div>
         <div className="flex w-[130px] shrink-0 items-center gap-2">
-          <UserAvatar login={task.assignee?.login ?? null} />
-          <span className={cn('truncate text-[13px] font-medium', task.assignee ? 'text-ink' : 'text-ink-40')}>
-            {loginOf(task.assignee)}
+          <UserAvatar name={task.assignee && displayNameOf(task.assignee)} />
+          <span title={nameOf(task.assignee)} className={cn('truncate text-[13px] font-medium', task.assignee ? 'text-ink' : 'text-ink-40')}>
+            {nameOf(task.assignee)}
           </span>
         </div>
         <div className="w-[170px] shrink-0">
@@ -106,7 +106,7 @@ export function TaskRow({ task, selected = false, now, variant = 'compact', onOp
           <DeadlineLabel deadline={task.deadline} status={task.status} now={now} className="text-xs" />
         </div>
       </div>
-      <UserAvatar login={task.assignee?.login ?? null} size="sm" />
+      <UserAvatar name={task.assignee && displayNameOf(task.assignee)} size="sm" />
     </li>
   )
 }

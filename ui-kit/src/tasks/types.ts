@@ -1,9 +1,9 @@
 export const TASK_STATUSES = ['todo', 'in_progress', 'done'] as const
 export type TaskStatus = (typeof TASK_STATUSES)[number]
 
-/** `login` равен null у деактивированного пользователя. */
-export type TaskUser = { id: string; login: string | null }
-export type UserSummary = { id: string; login: string }
+/** `login` равен null у деактивированного пользователя; без `fullName` показывается логин. */
+export type TaskUser = { id: string; login: string | null; fullName?: string | null }
+export type UserSummary = { id: string; login: string; fullName?: string | null }
 
 export type TaskItem = {
   id: string
@@ -38,5 +38,13 @@ export const STATUS_LABEL: Record<TaskStatus, string> = {
   done: 'Готово',
 }
 
-export const loginOf = (user: TaskUser | null): string =>
-  user === null ? 'Не назначен' : (user.login ?? 'Неактивный пользователь')
+/** Отображаемое имя: ФИО, а если его нет — логин. У деактивированного — null. */
+export const displayNameOf = (user: TaskUser): string | null => {
+  const name = user.fullName?.trim()
+  return name ? name : user.login
+}
+
+export const userNameOf = (user: UserSummary): string => displayNameOf(user) ?? user.login
+
+export const nameOf = (user: TaskUser | null): string =>
+  user === null ? 'Не назначен' : (displayNameOf(user) ?? 'Неактивный пользователь')

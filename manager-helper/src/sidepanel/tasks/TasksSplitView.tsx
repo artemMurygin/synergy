@@ -35,6 +35,7 @@ export function TasksSplitView(props: Props) {
 interface Props {
   userId: string
   login: string
+  fullName?: string
   requestedTaskId?: string | null
   onTaskRequestHandled?: () => void
   /** Notifications and profile for the top bar of a narrow panel. */
@@ -44,6 +45,7 @@ interface Props {
 function TasksSplitViewContent({
   userId,
   login,
+  fullName,
   requestedTaskId = null,
   onTaskRequestHandled,
   trailing,
@@ -248,7 +250,7 @@ function TasksSplitViewContent({
               <TaskDetailsPane
                 key={`${selectedId}:${String(detailsVersion)}`}
                 taskId={selectedId}
-                me={{ id: userId, login }}
+                me={{ id: userId, login, fullName }}
                 onClose={
                   panes.backToList
                     ? undefined
@@ -274,7 +276,7 @@ function TasksSplitViewContent({
       {creating &&
         (mobile ? (
           <TaskQuickCreateSheet
-            me={{ id: userId, login }}
+            me={{ id: userId, login, fullName }}
             onCreated={() => {
               setCreating(false)
               void reload()
@@ -285,7 +287,7 @@ function TasksSplitViewContent({
           />
         ) : (
           <TaskCreateDialog
-            me={{ id: userId, login }}
+            me={{ id: userId, login, fullName }}
             onCreated={() => {
               setCreating(false)
               void reload()

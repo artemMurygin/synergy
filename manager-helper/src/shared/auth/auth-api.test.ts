@@ -113,7 +113,12 @@ describe('auth-api', () => {
         department: { id: 'd1', name: 'Разработка' },
       }),
     )
-    expect(await meRequest('tok')).toEqual({ id: 'u1', login: 'ivan', mustChangePassword: false })
+    expect(await meRequest('tok')).toEqual({
+      id: 'u1',
+      login: 'ivan',
+      fullName: 'Иванов Иван Петрович',
+      mustChangePassword: false,
+    })
   })
 
   it('maps INVALID_CREDENTIALS', async () => {

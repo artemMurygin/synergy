@@ -10,6 +10,7 @@ export interface TokenResponse {
 export interface MeResponse {
   id: string
   login: string
+  fullName?: string
   mustChangePassword: boolean
 }
 
@@ -174,5 +175,10 @@ export async function meRequest(accessToken: string): Promise<MeResponse> {
       'UNEXPECTED',
     )
   }
-  return { id: body.id, login: body.login, mustChangePassword: body.mustChangePassword === true }
+  return {
+    id: body.id,
+    login: body.login,
+    ...(typeof body.fullName === 'string' ? { fullName: body.fullName } : {}),
+    mustChangePassword: body.mustChangePassword === true,
+  }
 }

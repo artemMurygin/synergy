@@ -28,6 +28,21 @@ function setup(over: Partial<TaskDetailsProps> = {}, mode: LayoutMode = 'desktop
   return props
 }
 
+describe('TaskDetails: имена', () => {
+  it('показывает имена участников вместо логинов', () => {
+    const named = (id: string, login: string, fullName: string) => ({ id, login, fullName })
+    setup({
+      task: makeDetails({
+        creator: named('u2', 'anna', 'Петрова Анна'),
+        assignee: named('u1', 'maria', 'Иванова Мария'),
+        watchers: [named('u3', 'ivan', 'Сидоров Иван')],
+      }),
+    })
+    for (const name of ['Петрова Анна', 'Иванова Мария', 'Сидоров Иван']) expect(screen.getByText(name)).toBeTruthy()
+    for (const login of ['anna', 'maria', 'ivan']) expect(screen.queryByText(login)).toBeNull()
+  })
+})
+
 describe('TaskDetails: onClose', () => {
   it('рисует «Закрыть» только с onClose', () => {
     const props = setup({ onClose: vi.fn() }, 'tablet')

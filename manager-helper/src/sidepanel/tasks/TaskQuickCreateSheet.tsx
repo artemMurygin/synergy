@@ -1,4 +1,4 @@
-import { Button, Input, Sheet, SheetContent, Textarea, UserPicker } from '@synergy/ui-kit'
+import { Button, Input, Sheet, SheetContent, Textarea, UserPicker, userNameOf } from '@synergy/ui-kit'
 import { ChevronDown, ChevronUp } from '@synergy/ui-kit/icons'
 import { useRef, useState } from 'react'
 import type { UserSummary } from '@/shared/tasks-api'
@@ -152,7 +152,7 @@ export function TaskQuickCreateSheet({ me, onCreated, onCancel }: Props) {
                 setValue({ ...value, assignee: me })
               }}
             >
-              Я · {me.login}
+              Я · {userNameOf(me)}
             </button>
             <button
               type="button"
@@ -162,7 +162,7 @@ export function TaskQuickCreateSheet({ me, onCreated, onCancel }: Props) {
                 setView('assignee')
               }}
             >
-              {assigneeChosen ? value.assignee?.login : 'Выбрать…'}
+              {assigneeChosen && value.assignee ? userNameOf(value.assignee) : 'Выбрать…'}
             </button>
           </div>
           {state.errors.assignee ? <p className="text-xs text-brand-red">{state.errors.assignee}</p> : null}

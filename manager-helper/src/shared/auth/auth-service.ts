@@ -14,8 +14,8 @@ import { endSession, startSession } from './session-channel'
 
 async function loadUser(token: string): Promise<AuthUser | null> {
   try {
-    const { id, login } = await meRequest(token)
-    return { id, login }
+    const { id, login, fullName } = await meRequest(token)
+    return fullName === undefined ? { id, login } : { id, login, fullName }
   } catch {
     return null
   }

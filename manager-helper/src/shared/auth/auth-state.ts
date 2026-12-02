@@ -7,6 +7,7 @@ export type AuthStatus =
 export interface AuthUser {
   id: string
   login: string
+  fullName?: string
 }
 
 export interface AuthState {

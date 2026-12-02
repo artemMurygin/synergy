@@ -1,12 +1,13 @@
 import { cn } from '../lib/cn'
 
-export function initialsOf(login: string | null): string {
-  const trimmed = login?.trim() ?? ''
-  return trimmed === '' ? '—' : trimmed.slice(0, 2).toUpperCase()
+export function initialsOf(name: string | null): string {
+  const [first = '', second = ''] = (name ?? '').trim().split(/\s+/)
+  if (first === '') return '—'
+  return (second === '' ? first.slice(0, 2) : first.slice(0, 1) + second.slice(0, 1)).toUpperCase()
 }
 
-/** Декоративный: логин всегда рядом текстом. */
-export function UserAvatar({ login, size = 'md', className }: { login: string | null; size?: 'sm' | 'md'; className?: string }) {
+/** Декоративный: имя всегда рядом текстом. */
+export function UserAvatar({ name, size = 'md', className }: { name: string | null; size?: 'sm' | 'md'; className?: string }) {
   return (
     <span
       aria-hidden="true"
@@ -16,7 +17,7 @@ export function UserAvatar({ login, size = 'md', className }: { login: string | 
         className,
       )}
     >
-      {initialsOf(login)}
+      {initialsOf(name)}
     </span>
   )
 }

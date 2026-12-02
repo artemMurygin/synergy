@@ -1,4 +1,4 @@
-import { Button, UserAvatar } from '@synergy/ui-kit'
+import { Button, UserAvatar, userNameOf } from '@synergy/ui-kit'
 import type { UserSearchProps } from '@synergy/ui-kit'
 import { Search } from '@synergy/ui-kit/icons'
 import { useState } from 'react'
@@ -15,7 +15,7 @@ interface Props {
   onBack: () => void
 }
 
-/** The nested sheet "Ответственный" of the quick create (AxP1M): search by login and the list. */
+/** The nested sheet "Ответственный" of the quick create (AxP1M): search by name and the list. */
 export function AssigneeSheet({ value, me, search, onPick, onBack }: Props) {
   const [picked, setPicked] = useState<UserSummary | null>(value)
   const pageSize = search.pageSize
@@ -29,8 +29,8 @@ export function AssigneeSheet({ value, me, search, onPick, onBack }: Props) {
         <input
           type="search"
           autoFocus
-          aria-label="Поиск по логину"
-          placeholder="Поиск по логину"
+          aria-label="Поиск по имени"
+          placeholder="Поиск по имени"
           onChange={(event) => {
             search.onSearch(event.target.value)
           }}
@@ -55,8 +55,8 @@ export function AssigneeSheet({ value, me, search, onPick, onBack }: Props) {
               picked?.id === user.id ? 'bg-brand-red-soft' : 'hover:bg-surface-alt'
             }`}
           >
-            <UserAvatar login={user.login} />
-            <span className="text-sm font-semibold text-ink">{user.login}</span>
+            <UserAvatar name={userNameOf(user)} />
+            <span className="text-sm font-semibold text-ink">{userNameOf(user)}</span>
             {user.id === me.id ? <span className="text-xs text-ink-40">это вы</span> : null}
           </button>
         ))}

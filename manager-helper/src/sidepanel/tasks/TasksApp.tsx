@@ -23,6 +23,7 @@ export function TasksApp({
       key={user.id}
       userId={user.id}
       login={user.login}
+      fullName={user.fullName}
       requestedTaskId={requestedTaskId}
       onTaskRequestHandled={onTaskRequestHandled}
       trailing={trailing}

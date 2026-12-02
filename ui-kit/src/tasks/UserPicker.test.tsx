@@ -18,7 +18,7 @@ describe('UserPicker (один пользователь)', () => {
     const s = search()
     render(<UserPicker label="Ответственный" search={s} value={null} onChange={onChange} />)
     await userEvent.click(screen.getByRole('button', { name: 'Ответственный' }))
-    await userEvent.type(await screen.findByRole('combobox', { name: 'Поиск по логину' }), 'iv')
+    await userEvent.type(await screen.findByRole('combobox', { name: 'Поиск по имени' }), 'iv')
     expect(s.onSearch).toHaveBeenLastCalledWith('iv')
     await userEvent.click(screen.getByRole('option', { name: /ivan/ }))
     expect(onChange).toHaveBeenCalledWith(ivan)

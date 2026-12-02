@@ -85,7 +85,7 @@ export type { TaskSearchEmptyProps } from './tasks/TaskSearchEmpty'
 export { MobileSearchBar } from './tasks/MobileSearchBar'
 export type { MobileSearchBarProps } from './tasks/MobileSearchBar'
 export { formatSize } from './tasks/format-size'
-export { STATUS_LABEL, TASK_STATUSES, loginOf } from './tasks/types'
+export { STATUS_LABEL, TASK_STATUSES, nameOf, userNameOf } from './tasks/types'
 export type {
   TaskAttachment,
   TaskDetailsData,
