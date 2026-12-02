@@ -70,16 +70,19 @@ const FILTER_DESCRIPTION =
 const LOOKUP_DESCRIPTION =
     'Справочник для разрешения имён в id: сотрудники (ФИО, managerId, проекты, число звонков), отделы (число сопоставленных сотрудников), проекты, метрики, группы метрик, теги и их значения, типы саммари, поля подключения. ' +
     'Вход: kind (employee|department|project|metric|metric_group|tag|summary_type|field), query (часть названия, может быть пустой), projectId (необязательно). До 20 записей. ' +
+    'Метрики (kind metric) отсортированы по релевантности названия запросу и числу оценок: сначала точное совпадение, затем все слова, затем часть слова; при равенстве выше метрика с большим числом оценок; архивные и метрики без оценок идут после рабочих. ' +
+    'Поля метрики: id, name, projectId, projectTitle, groupId, scores (число оценок; 0 = данных нет), archived: "yes" (только у архивных, иначе поля нет). Одноимённые метрики разных проектов приходят отдельными записями. ' +
     'Пример: {"kind":"employee","query":"Иванов"}. Внешний VocalAI API не вызывается.';
 
 const AGGREGATE_DESCRIPTION =
     'Серверная агрегация звонков с группировкой: считай статистику здесь, а не перебором звонков. ' +
     'Вход: filter, groupBy[] (до 2 без повторов: employee, department, project, day, week, month, call_type, metric, metric_group, tag, field1..field6, fieldAi), ' +
     'measures[] (calls, avg_score_pct, min_score_pct, max_score_pct, problem_share, avg_duration, sum_duration; для метрики: metric_avg_score, metric_avg_pct, metric_fail_share, exceptions, exceptions_share; для тега: tag_share), ' +
-    'metricId (нужен показателям метрики без groupBy metric), tagId (нужен groupBy tag и tag_share), having[] {measure,min,max}, sort {by,dir}, limit (по умолчанию 50, максимум 500), minCalls. ' +
+    'metricId (одна метрика) или metricIds[] (1-50 id; одна и та же метрика в нескольких проектах: показатели считаются по объединению оценок всех указанных метрик; передавай что-то одно из двух, не оба; нужны показателям метрики без groupBy metric; звонок с несколькими метриками набора из одного проекта учитывается в каждой), tagId (нужен groupBy tag и tag_share), having[] {measure,min,max}, sort {by,dir}, limit (по умолчанию 50, максимум 500), minCalls. ' +
     'Ответ: rows, totals (итог по всему набору), totalRows, echo (как понят фильтр), unsupportedProblemRuleProjects. ' +
     `${FILTER_DESCRIPTION} ` +
-    'Пример: {"filter":{"period":{"from":"2026-01-01","to":"2026-01-31"}},"groupBy":["employee"],"measures":["calls","avg_score_pct"],"sort":{"by":"avg_score_pct","dir":"asc"},"limit":10}. Внешний VocalAI API не вызывается.';
+    'Пример: {"filter":{"period":{"from":"2026-01-01","to":"2026-01-31"}},"groupBy":["employee"],"measures":["calls","avg_score_pct"],"sort":{"by":"avg_score_pct","dir":"asc"},"limit":10}. ' +
+    'Пример рейтинга сотрудников по метрике (худшие первыми): {"filter":{"period":{"from":"2026-01-01","to":"2026-01-31"}},"groupBy":["employee"],"measures":["calls","metric_avg_pct","metric_fail_share"],"metricIds":["10753","14067"],"sort":{"by":"metric_avg_pct","dir":"asc"},"minCalls":5,"limit":10}. Внешний VocalAI API не вызывается.';
 
 const SEARCH_DESCRIPTION =
     'Поиск звонков по фильтру с выбором полей и страницей. По умолчанию: id, дата, сотрудник, проект, балл %. ' +

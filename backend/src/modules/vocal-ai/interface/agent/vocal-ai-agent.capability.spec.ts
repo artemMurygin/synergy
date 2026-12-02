@@ -40,6 +40,26 @@ describe('VocalAiAgentCapability prompt and description', () => {
         expect(VOCAL_AI_AGENT_SYSTEM_PROMPT).toMatch(/проблемн/i);
     });
 
+    it('метрику ищет по ключевому слову или аббревиатуре, а не по фразе', () => {
+        expect(VOCAL_AI_AGENT_SYSTEM_PROMPT).toMatch(/ключев[а-яё]+ слов/i);
+        expect(VOCAL_AI_AGENT_SYSTEM_PROMPT).toMatch(/аббревиатур/i);
+        expect(VOCAL_AI_AGENT_SYSTEM_PROMPT).toMatch(/не по фраз/i);
+        expect(VOCAL_AI_AGENT_SYSTEM_PROMPT).toContain('озвучивание');
+    });
+
+    it('выбирает метрики с scores > 0 и не архивные, одноимённые передаёт вместе в metricIds', () => {
+        expect(VOCAL_AI_AGENT_SYSTEM_PROMPT).toContain('scores > 0');
+        expect(VOCAL_AI_AGENT_SYSTEM_PROMPT).toMatch(/архивн/i);
+        expect(VOCAL_AI_AGENT_SYSTEM_PROMPT).toMatch(
+            /одноимённ[а-яё]+ метрик[а-яё]* разных проектов/i,
+        );
+        expect(VOCAL_AI_AGENT_SYSTEM_PROMPT).toContain('metricIds');
+    });
+
+    it('при сомнении в выборе метрики показывает кандидатов', () => {
+        expect(VOCAL_AI_AGENT_SYSTEM_PROMPT).toMatch(/при сомнении[^.]*кандидат/i);
+    });
+
     it.each([
         ['prompt', VOCAL_AI_AGENT_SYSTEM_PROMPT],
         ['description', capability.description],

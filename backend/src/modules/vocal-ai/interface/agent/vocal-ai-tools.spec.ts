@@ -108,6 +108,107 @@ describe('vocal_ai_lookup', () => {
     });
 });
 
+describe('vocal_ai_lookup: метрики', () => {
+    it('отдаёт порядок и extra (scores, projectTitle, archived) из use case', async () => {
+        const f = createFixture();
+        f.lookupReference.execute.mockResolvedValue([
+            {
+                id: '10753',
+                name: 'Озвучивание ЦИ',
+                kind: 'metric',
+                extra: { projectId: 'p1', projectTitle: 'Проект А', groupId: 'g1', scores: 120 },
+            },
+            {
+                id: '9965',
+                name: '[OLD] Озвучивание ЦИ',
+                kind: 'metric',
+                extra: {
+                    projectId: 'p2',
+                    projectTitle: null,
+                    groupId: null,
+                    scores: 0,
+                    archived: 'yes',
+                },
+            },
+        ]);
+        const result = await call(f.tools.vocalAiLookup, { kind: 'metric', query: 'ЦИ' });
+        expect(f.lookupReference.execute).toHaveBeenCalledWith('metric', 'ЦИ', undefined);
+        expect(result.items).toEqual([
+            {
+                id: '10753',
+                name: 'Озвучивание ЦИ',
+                projectId: 'p1',
+                projectTitle: 'Проект А',
+                groupId: 'g1',
+                scores: 120,
+            },
+            {
+                id: '9965',
+                name: '[OLD] Озвучивание ЦИ',
+                projectId: 'p2',
+                projectTitle: null,
+                groupId: null,
+                scores: 0,
+                archived: 'yes',
+            },
+        ]);
+    });
+
+    it('описание объясняет порядок по релевантности и поля extra', () => {
+        const { tools } = createFixture();
+        const d = tools.vocalAiLookup.description;
+        expect(d).toMatch(/релевантност/i);
+        expect(d).toMatch(/числ[а-яё]* оценок/i);
+        for (const field of ['scores', 'projectTitle', 'archived']) expect(d).toContain(field);
+    });
+});
+
+describe('vocal_ai_aggregate: metricIds', () => {
+    it('передаёт metricIds в спеку и echo use case', async () => {
+        const f = createFixture();
+        f.aggregateCalls.execute.mockResolvedValue({
+            kind: 'ok',
+            rows: [row(3)],
+            totals: row(3),
+            totalRows: 1,
+            unsupportedProblemRuleProjects: [],
+            echo,
+            unlinked: UnlinkedEmployees.empty(),
+        });
+        const result = await call(f.tools.vocalAiAggregate, {
+            groupBy: ['employee'],
+            measures: ['calls', 'metric_avg_pct'],
+            metricIds: ['10753', '14067'],
+        });
+        expect(result.error).toBeUndefined();
+        const spec = f.aggregateCalls.execute.mock.calls[0][1];
+        expect(spec.metricIds).toEqual(['10753', '14067']);
+    });
+
+    it('конфликт metricId и metricIds: понятный текст, хранилище не вызывается', async () => {
+        const f = createFixture();
+        const result = await call(f.tools.vocalAiAggregate, {
+            measures: ['metric_avg_pct'],
+            metricId: '10753',
+            metricIds: ['14067'],
+        });
+        expect(String(result.error)).toContain('передайте metricId или metricIds, не оба');
+        expect(f.aggregateCalls.execute).not.toHaveBeenCalled();
+    });
+
+    it('описание: metricIds для одной метрики в нескольких проектах и пример рейтинга', () => {
+        const { tools } = createFixture();
+        const d = tools.vocalAiAggregate.description;
+        expect(d).toContain('metricIds');
+        expect(d).toMatch(/нескольк[а-яё]* проект/i);
+        expect(d).toContain('metric_fail_share');
+        expect(d).toContain('minCalls');
+        expect(d).toMatch(/"groupBy":\["employee"\]/);
+        expect(d).toContain('"dir":"asc"');
+        expect(d).toContain('"measures":["calls","metric_avg_pct","metric_fail_share"]');
+    });
+});
+
 describe('vocal_ai_aggregate', () => {
     it('calls the use case and returns rows, totals, totalRows and echo', async () => {
         const f = createFixture();
