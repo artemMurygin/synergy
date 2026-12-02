@@ -54,6 +54,9 @@ import { TasksModule } from '../tasks/tasks.module';
 import { BotReplies } from './application/bot-replies';
 import { BotApiStub, type BotApiStubReply } from './testing/bot-api-stub';
 import { TEST_BOT_TOKEN, TEST_BOT_USERNAME } from './testing/telegram-settings.fixture';
+import { TelegramSettingsPort } from './application/ports/telegram-settings.port';
+import { TelegramSettings } from './infrastructure/config/telegram-settings';
+import { TELEGRAM_CONFIG } from './telegram.config';
 import { TelegramModule } from './telegram.module';
 
 const adminUrl = process.env.PROGRAMS_ETL_TEST_ADMIN_URL;
@@ -467,6 +470,18 @@ describe.skipIf(adminUrl === undefined)('telegram flow (modules wired end to end
                 createDownloadLink: () => Promise.reject(new Error('not used in this test')),
                 delete: () => Promise.resolve(),
             })
+            .overrideProvider(TelegramSettingsPort)
+            .useValue(
+                new TelegramSettings({
+                    ...TELEGRAM_CONFIG.base,
+                    botToken: TEST_BOT_TOKEN,
+                    updatesMode: 'webhook',
+                    webhookUrl: 'https://backend.example.test/telegram/webhook',
+                    webhookSecret: WEBHOOK_SECRET,
+                    apiBaseUrl: stub.baseUrl,
+                    outboxHandlerTimeoutMs: HANDLER_TIMEOUT_MS,
+                }),
+            )
             .overrideProvider(OutboxSettings)
             .useValue(
                 new OutboxSettings({
@@ -503,7 +518,7 @@ describe.skipIf(adminUrl === undefined)('telegram flow (modules wired end to end
         await admin.connect();
         await admin.query(`DROP DATABASE IF EXISTS ${databaseName} WITH (FORCE)`);
         await admin.end();
-    });
+    }, 60_000);
 
     beforeEach((ctx) => {
         if (redis === null) {
