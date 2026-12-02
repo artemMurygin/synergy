@@ -1,6 +1,6 @@
 {
   "name": "control-center",
-  "version": "0.1.3",
+  "version": "0.1.4",
   "private": true,
   "description": "Control Center desktop app",
   "main": "./out/main/index.js",
