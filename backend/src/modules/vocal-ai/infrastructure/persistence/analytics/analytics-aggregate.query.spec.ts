@@ -182,6 +182,25 @@ describeWithAnalyticsDb('aggregateCalls', (getDb) => {
         expect(set).toEqual(one);
     });
 
+    it('несколько metricIds: показатели звонка вместе с показателями метрики отклоняются (иначе задвоение)', async () => {
+        await expect(
+            run({
+                groupBy: ['employee'],
+                measures: ['calls', 'sum_duration', 'metric_avg_pct'],
+                metricIds: ['10', '30'],
+            }),
+        ).rejects.toThrow(/нескольких метриках/i);
+    });
+
+    it('несколько metricIds: groupBy metric допускает показатели звонка', async () => {
+        const result = await run({
+            groupBy: ['metric'],
+            measures: ['calls', 'sum_duration', 'metric_avg_pct'],
+            metricIds: ['10', '30'],
+        });
+        expect(result.rows.length).toBeGreaterThan(0);
+    });
+
     it('группировка по отделу: названия и счётчик звонков без сопоставления', async () => {
         const result = await run(
             { groupBy: ['department'], measures: ['calls', 'avg_score_pct'] },

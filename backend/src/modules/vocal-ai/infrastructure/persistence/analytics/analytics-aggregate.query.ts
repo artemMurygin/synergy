@@ -92,6 +92,17 @@ export async function aggregateCalls(
         );
     }
 
+    if (
+        spec.metricIds.length > 1 &&
+        !spec.groupBy.includes('metric') &&
+        callLevel &&
+        spec.measures.some(isMetricMeasure)
+    ) {
+        throw new ArgumentInvalidError(
+            'Неподходящий набор: при нескольких метриках в metricIds показатели звонка (балл, длительность, доля проблемных) вместе с показателями метрики считаются по размноженным строкам; запросите их отдельно или добавьте groupBy metric',
+        );
+    }
+
     const ctx: CatalogContext = {
         periodBasis: filter.period.by,
         tagId: spec.tagId === undefined ? undefined : Number(spec.tagId),
@@ -297,7 +308,7 @@ async function loadTotals(
 ): Promise<AggregateRow> {
     const callLevel = spec.measures.some((m) => CALL_LEVEL_MEASURES.includes(m));
     const multiplying = (m: Measure): boolean =>
-        isTagMeasure(m) || (isMetricMeasure(m) && spec.metricIds.length === 0);
+        isTagMeasure(m) || (isMetricMeasure(m) && spec.metricIds.length !== 1);
     const skipped = new Set(callLevel ? spec.measures.filter(multiplying) : []);
     const active = spec.measures
         .filter((m) => m !== 'calls' && !skipped.has(m))
