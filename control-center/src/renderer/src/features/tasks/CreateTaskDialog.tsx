@@ -107,7 +107,7 @@ function CreateTaskContent({ onClose }: { onClose: () => void }) {
           onChange={setValue}
           errors={errors}
           userSearch={userSearch}
-          me={me ? { id: me.id, login: me.login } : undefined}
+          me={me ? { id: me.id, login: me.login, fullName: me.fullName } : undefined}
         />
       </form>
     </DialogContent>

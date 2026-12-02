@@ -120,7 +120,7 @@ describe('AuthApiClient', () => {
       expect(user).toEqual({ id: 'u1', login: 'anna' })
     })
 
-    it('reads the extended /auth/me profile without errors and keeps id and login', async () => {
+    it('reads the extended /auth/me profile without errors and keeps id, login and full name', async () => {
       fetchMock.mockResolvedValue(
         jsonResponse(200, {
           id: 'u1',
@@ -137,7 +137,11 @@ describe('AuthApiClient', () => {
       )
       const access = AccessToken.parse(makeJwt())
 
-      expect(await client.getCurrentUser(access)).toEqual({ id: 'u1', login: 'anna' })
+      expect(await client.getCurrentUser(access)).toEqual({
+        id: 'u1',
+        login: 'anna',
+        fullName: 'Иванова Анна Сергеевна'
+      })
     })
   })
 

@@ -22,6 +22,7 @@ export type AuthFailureCode =
 export interface SessionUserView {
   id: string
   login: string
+  fullName?: string
 }
 
 export interface SessionSnapshotView {

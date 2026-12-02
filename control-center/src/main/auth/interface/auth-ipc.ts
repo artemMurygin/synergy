@@ -32,6 +32,7 @@ function toView(snapshot: SessionSnapshot): SessionSnapshotView {
     state: snapshot.state,
     user: snapshot.user ? { id: snapshot.user.id, login: snapshot.user.login } : null
   }
+  if (view.user && snapshot.user?.fullName !== undefined) view.user.fullName = snapshot.user.fullName
   if (snapshot.warning !== undefined) view.warning = snapshot.warning
   if (snapshot.retryAfterSec !== undefined) view.retryAfterSec = snapshot.retryAfterSec
   return view

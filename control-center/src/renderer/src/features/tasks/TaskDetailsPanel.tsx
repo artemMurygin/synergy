@@ -183,7 +183,7 @@ function DetailsBody({ id, onOpen, onGone }: BodyProps) {
       {task && (
         <TaskDetails
           task={task}
-          me={me ? { id: me.id, login: me.login } : undefined}
+          me={me ? { id: me.id, login: me.login, fullName: me.fullName } : undefined}
           userSearch={userSearch}
           message={message}
           onPatch={patch}

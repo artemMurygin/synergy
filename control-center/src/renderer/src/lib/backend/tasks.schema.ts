@@ -7,6 +7,8 @@ export type TaskStatus = (typeof TASK_STATUSES)[number];
 export const TaskUserSchema = z.object({
   id: z.string(),
   login: z.string().nullable(),
+  /** Absent on a backend that does not return names yet: the login is shown instead. */
+  fullName: z.string().nullish(),
 });
 export type TaskUser = z.infer<typeof TaskUserSchema>;
 
@@ -53,10 +55,11 @@ const pageOf = <T extends z.ZodType>(item: T) =>
 export const TaskPageSchema = pageOf(TaskSchema);
 export type TaskPage = z.infer<typeof TaskPageSchema>;
 
-/** A user as returned by GET /users: id and login only. */
+/** A user as returned by GET /users: id, login and full name. */
 export const UserSummarySchema = z.object({
   id: z.string(),
   login: z.string(),
+  fullName: z.string().nullish(),
 });
 export type UserSummary = z.infer<typeof UserSummarySchema>;
 

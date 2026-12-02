@@ -15,7 +15,7 @@ const tokensSchema = z.object({
   mustChangePassword: z.boolean()
 })
 
-const currentUserSchema = z.object({ id: z.string(), login: z.string() })
+const currentUserSchema = z.object({ id: z.string(), login: z.string(), fullName: z.string().optional() })
 
 const errorBodySchema = z.object({ code: z.string().optional() })
 
@@ -66,7 +66,7 @@ export class AuthApiClient implements AuthApiPort {
     const response = await this.send('me', { method: 'GET', access })
     const parsed = currentUserSchema.safeParse(await this.readJson(response))
     if (!parsed.success) throw new AuthError('SERVER_ERROR')
-    return { id: parsed.data.id, login: parsed.data.login }
+    return parsed.data
   }
 
   private async send(
