@@ -1,5 +1,5 @@
 import type { AttachmentView } from './attachment-view';
-import type { UserDirectory } from '../domain/ports/user-directory.port';
+import type { DirectoryUser, UserDirectory } from '../domain/ports/user-directory.port';
 import { TaskUserNotFoundError } from '../domain/errors';
 import type { Task } from '../domain/task';
 import type { TaskStatus } from '../domain/task-status';
@@ -10,17 +10,22 @@ export interface TaskUserRef {
     login: string | null;
 }
 
+/** A participant of a task; `fullName` is null together with `login`. */
+export interface TaskParticipantRef extends TaskUserRef {
+    fullName: string | null;
+}
+
 export interface TaskView {
     id: string;
     title: string;
     description: string;
     status: TaskStatus;
     deadline: Date | null;
-    creator: TaskUserRef;
+    creator: TaskParticipantRef;
     /** Кто фактически создал задачу; у задач до появления поля равен создателю. */
-    initiator: TaskUserRef;
-    assignee: TaskUserRef | null;
-    watchers: TaskUserRef[];
+    initiator: TaskParticipantRef;
+    assignee: TaskParticipantRef | null;
+    watchers: TaskParticipantRef[];
     createdAt: Date;
     updatedAt: Date;
     completedAt: Date | null;
@@ -62,13 +67,16 @@ export async function toTaskViews(
         if (task.assigneeId !== null) ids.add(task.assigneeId);
         for (const id of task.watcherIds) ids.add(id);
     }
-    const logins = new Map<string, string>();
+    const users = new Map<string, DirectoryUser>();
     if (ids.size > 0) {
         for (const user of await directory.findActiveByIds([...ids])) {
-            logins.set(user.id, user.login);
+            users.set(user.id, user);
         }
     }
-    const ref = (id: string): TaskUserRef => ({ id, login: logins.get(id) ?? null });
+    const ref = (id: string): TaskParticipantRef => {
+        const user = users.get(id);
+        return { id, login: user?.login ?? null, fullName: user?.fullName ?? null };
+    };
     return tasks.map((task) => ({
         id: task.id,
         title: task.title.value,

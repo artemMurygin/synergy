@@ -26,7 +26,15 @@ describe('UsersController', () => {
     beforeEach(() => {
         vi.resetAllMocks();
         list.execute.mockResolvedValue({
-            items: [{ id: 'u1', login: 'anna', passwordHash: 'leak', isActive: true }],
+            items: [
+                {
+                    id: 'u1',
+                    login: 'anna',
+                    fullName: 'Петрова Анна',
+                    passwordHash: 'leak',
+                    isActive: true,
+                },
+            ],
             total: 1,
             limit: 20,
             page: 0,
@@ -36,11 +44,11 @@ describe('UsersController', () => {
     const get = (query = ''): Promise<Response> =>
         fetch(`${fixture.base}/users${query}`, { headers: fixture.bearer() });
 
-    it('returns 200 with only id and login and the default paging', async () => {
+    it('returns 200 with only id, login and full name and the default paging', async () => {
         const res = await get();
         expect(res.status).toBe(200);
         expect(await res.json()).toEqual({
-            items: [{ id: 'u1', login: 'anna' }],
+            items: [{ id: 'u1', login: 'anna', fullName: 'Петрова Анна' }],
             total: 1,
             limit: 20,
             page: 0,

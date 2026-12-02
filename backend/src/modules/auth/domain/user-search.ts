@@ -4,7 +4,7 @@ export const MAX_USER_SEARCH_LENGTH = 200;
 
 export class InvalidUserSearchError extends ArgumentInvalidError {}
 
-/** Login substring to look for: trimmed, at most 200 characters, `null` when empty. */
+/** Login or name substring to look for: trimmed, at most 200 characters, `null` when empty. */
 export class UserSearch {
     private constructor(readonly text: string | null) {
         Object.freeze(this);

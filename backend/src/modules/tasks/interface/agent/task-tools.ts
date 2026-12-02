@@ -348,7 +348,11 @@ export function createTaskTools(deps: TaskToolsDeps, ctx: AgentRunContext) {
         async (input) => {
             try {
                 const found = await deps.users.searchActive(input.query, USER_SEARCH_LIMIT);
-                const users = found.map((user) => ({ id: user.id, login: user.login }));
+                const users = found.map((user) => ({
+                    id: user.id,
+                    login: user.login,
+                    fullName: user.fullName,
+                }));
                 if (users.length === 0) {
                     return json({ users, ambiguous: false, message: 'Пользователь не найден' });
                 }
@@ -368,9 +372,13 @@ export function createTaskTools(deps: TaskToolsDeps, ctx: AgentRunContext) {
         {
             name: 'find_users',
             description:
-                'Find active users by a fragment of their name or login, to pick an assignee or a watcher. If several users match, ask the user who is meant; never choose on your own.',
+                'Find active users by a fragment of their full name (any word order) or login. Pass the name in the nominative case: «Мурыгин Артем», not «Мурыгина Артема». Use it to pick an assignee or a watcher. If several users match, ask the user who is meant; never choose on your own.',
             schema: z.object({
-                query: z.string().describe('Fragment of the user name or login'),
+                query: z
+                    .string()
+                    .describe(
+                        'Full name or its part in the nominative case, or a fragment of the login',
+                    ),
             }),
         },
     );

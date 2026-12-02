@@ -61,7 +61,7 @@ beforeEach(() => {
         attachments,
         new FakeUserDirectory([
             { id: 'anna', login: 'anna' },
-            { id: 'boris', login: 'boris' },
+            { id: 'boris', login: 'boris', fullName: 'Борисов Борис' },
         ]),
         policy,
     );
@@ -268,8 +268,8 @@ describe('ListTasksUseCase sorting and paging', () => {
 
         expect(result.items[0]).toMatchObject({
             creator: { id: 'anna', login: 'anna' },
-            assignee: { id: 'boris', login: 'boris' },
-            watchers: [{ id: 'anna', login: 'anna' }],
+            assignee: { id: 'boris', login: 'boris', fullName: 'Борисов Борис' },
+            watchers: [{ id: 'anna', login: 'anna', fullName: 'anna' }],
         });
     });
 });

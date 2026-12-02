@@ -9,9 +9,16 @@ export class UserSummaryResponse {
     @ApiProperty({ example: 'anna' })
     readonly login: string;
 
+    @ApiProperty({
+        example: 'Петрова Анна Сергеевна',
+        description: 'The login when the profile has no name',
+    })
+    readonly fullName: string;
+
     constructor(user: UserSummary) {
         this.id = user.id;
         this.login = user.login;
+        this.fullName = user.fullName;
     }
 }
 

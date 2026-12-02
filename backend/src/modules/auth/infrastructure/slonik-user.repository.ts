@@ -3,6 +3,7 @@ import { sql, UniqueIntegrityConstraintViolationError, type DatabasePool } from 
 import { z } from 'zod';
 import { PG_POOL } from '../../../database/postgres/database.constants';
 import { TransactionRunnerPort } from '../../../database/postgres/transaction-runner.port';
+import { formatFullName } from '../../../shared/people/full-name';
 import { LoginTakenError } from '../domain/errors';
 import { Login } from '../domain/login';
 import { PasswordHash } from '../domain/password-hash';
@@ -25,7 +26,25 @@ const userRow = z.object({
     role_ids: z.array(z.string()),
 });
 
-const summaryRow = z.object({ id: z.string(), login: z.string() });
+const summaryRow = z.object({
+    id: z.string(),
+    login: z.string(),
+    last_name: z.string().nullable(),
+    first_name: z.string().nullable(),
+    middle_name: z.string().nullable(),
+});
+
+function toSummary(raw: unknown): UserSummary {
+    const row = summaryRow.parse(raw);
+    return {
+        id: row.id,
+        login: row.login,
+        fullName: formatFullName(
+            { lastName: row.last_name, firstName: row.first_name, middleName: row.middle_name },
+            row.login,
+        ),
+    };
+}
 
 const COLUMNS = sql.fragment`
     id, login, password_hash, must_change_password, is_active,
@@ -169,19 +188,27 @@ export class SlonikUserRepository extends UserRepository {
         limit: number,
         offset: number,
     ): Promise<{ items: UserSummary[]; total: number }> {
+        const from = sql.fragment`
+            FROM auth_users u LEFT JOIN auth_user_profiles p ON p.user_id = u.id`;
         const pattern = search.likePattern;
         const where =
             pattern === null
-                ? sql.fragment`is_active`
-                : sql.fragment`is_active AND login ILIKE ${pattern} ESCAPE '\\'`;
+                ? sql.fragment`u.is_active`
+                : sql.fragment`u.is_active AND (
+                      u.login ILIKE ${pattern} ESCAPE '\\'
+                      OR concat_ws(' ', p.last_name, p.first_name, p.middle_name) ILIKE ${pattern} ESCAPE '\\'
+                      OR concat_ws(' ', p.first_name, p.last_name) ILIKE ${pattern} ESCAPE '\\')`;
         const executor = this.tx.executor();
         const rows = await executor.any(sql.unsafe`
-            SELECT id, login FROM auth_users WHERE ${where}
-            ORDER BY lower(login), id LIMIT ${limit} OFFSET ${offset}`);
+            SELECT u.id, u.login, p.last_name, p.first_name, p.middle_name
+            ${from} WHERE ${where}
+            ORDER BY lower(COALESCE(
+                NULLIF(concat_ws(' ', p.last_name, p.first_name, p.middle_name), ''), u.login)), u.id
+            LIMIT ${limit} OFFSET ${offset}`);
         const count = await executor.oneFirst(sql.unsafe`
-            SELECT count(*)::int FROM auth_users WHERE ${where}`);
+            SELECT count(*)::int ${from} WHERE ${where}`);
         return {
-            items: rows.map((row) => summaryRow.parse(row)),
+            items: rows.map(toSummary),
             total: z.number().parse(count),
         };
     }

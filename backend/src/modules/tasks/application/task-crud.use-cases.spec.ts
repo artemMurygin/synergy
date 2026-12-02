@@ -96,7 +96,7 @@ describe('CreateTaskUseCase', () => {
         expect(view.deadline).toBeNull();
         expect(view.assignee).toBeNull();
         expect(view.watchers).toEqual([]);
-        expect(view.creator).toEqual({ id: 'me', login: 'me' });
+        expect(view.creator).toEqual({ id: 'me', login: 'me', fullName: 'me' });
         expect(view.createdAt).toEqual(NOW);
         expect(tasks.byId.get(view.id)?.creatorId).toBe('me');
     });
@@ -110,16 +110,16 @@ describe('CreateTaskUseCase', () => {
     it('makes the actor both the creator and the initiator by default', async () => {
         const view = await create().execute(me, { title: 'Отчёт' });
 
-        expect(view.creator).toEqual({ id: 'me', login: 'me' });
-        expect(view.initiator).toEqual({ id: 'me', login: 'me' });
+        expect(view.creator).toEqual({ id: 'me', login: 'me', fullName: 'me' });
+        expect(view.initiator).toEqual({ id: 'me', login: 'me', fullName: 'me' });
         expect(tasks.byId.get(view.id)?.initiatorId).toBe('me');
     });
 
     it('keeps the actor as the initiator when a creator is given', async () => {
         const view = await create().execute(me, { title: 'Отчёт', creatorId: 'anna' });
 
-        expect(view.creator).toEqual({ id: 'anna', login: 'anna' });
-        expect(view.initiator).toEqual({ id: 'me', login: 'me' });
+        expect(view.creator).toEqual({ id: 'anna', login: 'anna', fullName: 'anna' });
+        expect(view.initiator).toEqual({ id: 'me', login: 'me', fullName: 'me' });
         const saved = tasks.byId.get(view.id);
         expect(saved?.creatorId).toBe('anna');
         expect(saved?.initiatorId).toBe('me');
@@ -155,7 +155,7 @@ describe('CreateTaskUseCase', () => {
             watcherIds: ['boris', 'carl', 'boris'],
         });
 
-        expect(view.assignee).toEqual({ id: 'anna', login: 'anna' });
+        expect(view.assignee).toEqual({ id: 'anna', login: 'anna', fullName: 'anna' });
         expect(view.watchers.map((w) => w.id)).toEqual(['boris', 'carl']);
         expect(view.description).toBe('Квартальный');
         expect(view.deadline).toEqual(deadline);
@@ -248,9 +248,9 @@ describe('GetTaskUseCase', () => {
         const view = await get().execute(me, 't1');
 
         expect(view.id).toBe('t1');
-        expect(view.creator).toEqual({ id: 'anna', login: 'anna' });
-        expect(view.assignee).toEqual({ id: 'boris', login: 'boris' });
-        expect(view.watchers).toEqual([{ id: 'carl', login: 'carl' }]);
+        expect(view.creator).toEqual({ id: 'anna', login: 'anna', fullName: 'anna' });
+        expect(view.assignee).toEqual({ id: 'boris', login: 'boris', fullName: 'boris' });
+        expect(view.watchers).toEqual([{ id: 'carl', login: 'carl', fullName: 'carl' }]);
     });
 
     it('reports attachmentCount equal to the number of attachments', async () => {
@@ -335,7 +335,7 @@ describe('GetTaskUseCase', () => {
 
         const view = await get().execute(me, 't1');
 
-        expect(view.assignee).toEqual({ id: 'ghost', login: null });
+        expect(view.assignee).toEqual({ id: 'ghost', login: null, fullName: null });
     });
 });
 
