@@ -20,6 +20,13 @@ if (!token) {
   process.exit(0)
 }
 
+// target_commitish must point at a commit GitHub already has, so the current
+// branch is pushed first — otherwise release creation fails with "tag_name is
+// not a valid tag" / "target_commitish invalid" on an unpushed HEAD.
+const branch = execSync('git rev-parse --abbrev-ref HEAD').toString().trim()
+console.log(`Пушу ${branch} в origin перед созданием релиза…`)
+execSync(`git push origin ${branch}`, { stdio: 'inherit' })
+
 const sha = execSync('git rev-parse HEAD').toString().trim()
 
 async function main() {
