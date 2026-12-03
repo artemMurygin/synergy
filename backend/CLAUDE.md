@@ -6,7 +6,8 @@
 
 - `src/modules/<module>/` — модули по DDD/hexagonal:
   - `domain/` — сущности, value objects, ошибки домена (`errors.ts`), порты (`domain/ports/*.port.ts`); без зависимостей от NestJS и инфраструктуры.
-  - `application/` — use cases (`*.use-case.ts`), test doubles для портов (`test-doubles.ts`).
+  - `application/` — use cases (`*.use-case.ts`).
+  - `spec/` — тесты модуля, повторяют его структуру; `spec/e2e/` — сквозные, `spec/support/` — test doubles и фикстуры (правило «Размещение тестов» в `.claude/rules/code-style.md`). Старые тесты рядом с кодом переносятся по мере правок модуля.
   - `infrastructure/` — адаптеры портов (`slonik-*.repository.ts`, клиенты внешних API).
   - `interface/` — HTTP (`interface/http/*.controller.ts`, `*.schemas.ts` на Zod), маппинг ошибок в статусы (`*-error-status.ts`).
   - `<module>.module.ts`, токены DI — `<module>.tokens.ts`.
@@ -16,7 +17,7 @@
 
 ## Тесты
 
-- Vitest, файлы `*.spec.ts` рядом с кодом. Один файл: `npx vitest run src/modules/auth/application/x.spec.ts`.
+- Vitest, файлы `*.spec.ts` в `src/modules/<module>/spec/` (новые тесты — только там). Один файл: `npx vitest run src/modules/auth/spec/application/x.spec.ts`.
 - Тесты с реальной БД (миграции, `postgres-*.repositories.spec.ts`) пропускаются без `PROGRAMS_ETL_TEST_ADMIN_URL`. Локально:
   - PostgreSQL поднят локально на `localhost:5432`. Admin URL — `POSTGRES_URL` из `backend/.env` с базой `/postgres` вместо рабочей;
   - запуск: `PROGRAMS_ETL_TEST_ADMIN_URL="$(grep '^POSTGRES_URL=' .env | cut -d= -f2- | sed -E 's#/[^/?]+(\?|$)#/postgres\1#')" npx vitest run <путь>`;

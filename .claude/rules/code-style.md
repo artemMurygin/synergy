@@ -9,6 +9,12 @@ paths:
 ## Комментарии в коде
 - Запрещается использовать комментарии в коде как часть документации. Разрешено использовать только в крайних случаях, когда это крайне необходимо.
 
+## Размещение тестов
+- Тесты не лежат рядом с кодом. У каждого модуля одна папка `spec/` в корне модуля: `src/modules/<module>/spec/`. Для `src/shared/<area>/` и `src/database/<area>/` — так же, `spec/` в корне области.
+- Внутри `spec/` повторяется структура модуля: тест `domain/chat-title.ts` лежит в `spec/domain/chat-title.spec.ts`, тест `interface/http/agent.controller.ts` — в `spec/interface/http/agent.controller.spec.ts`.
+- Сквозные тесты модуля — `spec/e2e/*.e2e.spec.ts`.
+- Test doubles, in-memory реализации портов, фикстуры и HTTP-хелперы для тестов — `spec/support/`. В production-папках (`domain`, `application`, `infrastructure`, `interface`) не должно быть ни `*.spec.ts`, ни `test-doubles.ts`, ни папок `testing/`.
+
 ## Именование
 - Файлы: `kebab-case` с суффиксом роли: `create-user.dto.ts`, `jwt-auth.guard.ts`, `orders.service.ts`.
 - Классы: `PascalCase` (`OrdersService`), интерфейсы без префикса `I`, enum — `PascalCase`, значения — `UPPER_SNAKE_CASE`.
@@ -42,7 +48,7 @@ paths:
 ## TypeScript
 - `strict: true`.
 - **Использование `any` запрещено** — ни явное (`: any`, `as any`, `<any>`, `any[]`, `Promise<any>`, `Record<string, any>`), ни неявное (параметры без типа, `noImplicitAny` включён).
-  - Неизвестный тип → `unknown` + сужение (type guard, `instanceof`, валидация через zod/class-validator).
+  - Неизвестный тип → `unknown` + сужение (type guard, `instanceof`, валидация через Zod).
   - Нужна гибкость → generics (`<T>`), union-типы, `Record<string, unknown>`.
   - Данные от внешних API, БД и очередей описывать интерфейсами/DTO и валидировать на границе системы.
   - Для `catch` использовать `catch (error: unknown)` и сужать тип перед использованием.
@@ -50,7 +56,7 @@ paths:
   - В ESLint включены правила `@typescript-eslint/no-explicit-any: error`, `no-unsafe-assignment`, `no-unsafe-member-access`, `no-unsafe-call`, `no-unsafe-return`, `no-unsafe-argument`.
 - **Использование `as` (приведение типов) запрещено** — ни `value as Type`, ни `<Type>value`, ни `as unknown as T`, ни non-null assertion `!`.
   - Сужение типа — через type guard (`typeof`, `instanceof`, `in`, пользовательские предикаты `value is T`), discriminated union и проверки на `null`/`undefined`.
-  - Данные из внешних источников (HTTP, БД, очереди, Redis, `JSON.parse`) валидировать на границе (class-validator, zod) и получать уже типизированный результат, а не приводить тип.
+  - Данные из внешних источников (HTTP, БД, очереди, Redis, `JSON.parse`) валидировать на границе Zod-схемой и получать уже типизированный результат, а не приводить тип.
   - Корректировать типы нужно в источнике: правильные generics (`repository.findOne<T>`, `Promise<T>`), точные сигнатуры, `satisfies` для проверки соответствия без приведения.
   - Допустимые исключения: `as const` и переименование в импортах (`import { a as b }`). Остальные случаи — только с комментарием-обоснованием и согласованием в code review.
   - В ESLint включены правила `@typescript-eslint/consistent-type-assertions` (`assertionStyle: 'never'`) и `@typescript-eslint/no-non-null-assertion`.
@@ -62,7 +68,12 @@ paths:
 
 ## Контроллеры
 - Контроллер тонкий: только маршрутизация, валидация входа и вызов сервиса. Бизнес-логики и работы с БД в нём нет.
-- Все входные данные описываются DTO с `class-validator` / `class-transformer`; глобальный `ValidationPipe` с `whitelist: true`, `forbidNonWhitelisted: true`, `transform: true`.
+- Вся валидация входных данных — только Zod. Тело, параметры пути и query описываются Zod-схемами в `interface/http/*.schemas.ts` и подключаются через `ZodValidationPipe` (`src/shared/http/zod-validation.pipe.ts`) в декораторе параметра: `@Body(new ZodValidationPipe(createTaskRequestSchema)) body: CreateTaskRequest`. Метод получает уже типизированное значение, `@Body() body: unknown` не используется.
+- Ручной `schema.safeParse(...)` / `schema.parse(...)` входа в методе контроллера запрещён. Производные значения (например, «последний вопрос пользователя») вычисляются в схеме через `.transform()`, кросс-полевые условия — через `.refine()`/`.superRefine()`.
+- Ошибку схемы в 400 превращает только `ZodValidationPipe` (`BadRequestException`). `ZodError` в глобальном фильтре не отображается в 400: Zod проверяет и данные БД/внешних API, и их сбой — это 500, а не ошибка клиента.
+- `class-validator`/`class-transformer` и `ValidationPipe` не используются.
+- Формат идентификаторов (`z.uuid()`, числовой id через `z.string().regex(...)`), длины, перечисления, обязательность — в схеме, а не регулярками и ручными `if` в контроллерах, use case или репозиториях. После схемы дальше по слоям передаются уже проверенные и нормализованные значения (`trim` и т. п. делает схема, а не проверка «сбоку»).
+- Данные из БД, очередей, Redis, внешних API и `JSON.parse` тоже проверяются Zod-схемами на границе адаптера. Инварианты домена (value objects) остаются в домене.
 - Ответы возвращаются через response-DTO, а не сырые entity (не светить внутренние поля).
 - Документировать эндпоинты через `@nestjs/swagger` (`@ApiTags`, `@ApiOperation`, `@ApiResponse`).
 - HTTP-коды задаются явно (`@HttpCode`), где отличаются от дефолтных.
@@ -86,7 +97,7 @@ paths:
 - Ключи Redis строятся по единой схеме `<service>:<entity>:<id>` и всегда с TTL, если это кэш.
 
 ## Конфигурация и секреты
-- Конфиг только через `@nestjs/config` с валидацией (Joi/zod) при старте. `process.env` напрямую не использовать.
+- Конфиг только через `@nestjs/config` с валидацией Zod при старте. `process.env` напрямую не использовать.
 - Секреты не попадают в код и логи. Все переменные окружения описаны в `.env.example`.
 - Env — только секреты, URL/параметры развёртывания и `NODE_ENV`. Лимиты, ретраи, интервалы, TTL, cron, модели и переключатели — в `<moduleName>.config.ts` модуля (`defineModuleConfig`: `base` + профили `development`/`production`); перенесённая в конфиг переменная в env игнорируется.
 - Профиль выбирается в DI-фабрике через `configProfile(ConfigService)` по `NODE_ENV` (`production` → `production`, `development` и `test` → `development`), не при импорте файла. Модуль объявляет нужные ему секреты типом `Pick<Env, …>`; условно обязательные секреты проверяет адаптер настроек модуля.
