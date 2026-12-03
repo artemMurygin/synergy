@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { catalogDictionariesFromSeed } from '../domain/catalog-dictionaries';
 
 import type { SourceGrid } from '../domain/catalog-source';
 import { buildCatalogPlan, type ParsedSources } from './build-catalog-plan';
@@ -14,6 +15,8 @@ const programsGrid: SourceGrid = programsGridJson;
 const coursesGrid: SourceGrid = coursesGridJson;
 const qualificationGrid: SourceGrid = qualificationGridJson;
 
+const SEED = catalogDictionariesFromSeed();
+
 function parsedFixtures(): ParsedSources {
     return {
         programs: parseSheet(programsGrid, PROGRAMS_SHEET),
@@ -23,7 +26,7 @@ function parsedFixtures(): ParsedSources {
 }
 
 describe('buildCatalogPlan на фикстурах', () => {
-    const { plan, glue } = buildCatalogPlan(parsedFixtures(), createSequentialIdGenerator());
+    const { plan, glue } = buildCatalogPlan(parsedFixtures(), createSequentialIdGenerator(), SEED);
 
     it('собирает строки всех таблиц и документы на каждую программу и курс', () => {
         expect(plan.programs.length).toBeGreaterThan(0);
@@ -38,7 +41,7 @@ describe('buildCatalogPlan на фикстурах', () => {
     });
 
     it('план фикстур проходит валидацию без блокирующих ошибок', () => {
-        expect(validateCatalogPlan(plan).errors).toEqual([]);
+        expect(validateCatalogPlan(plan, SEED).errors).toEqual([]);
     });
 
     it('программы и курсы делят один реестр организаций: имена уникальны', () => {
@@ -47,7 +50,7 @@ describe('buildCatalogPlan на фикстурах', () => {
     });
 
     it('один и тот же вход даёт те же summary и content_hash', () => {
-        const again = buildCatalogPlan(parsedFixtures(), createSequentialIdGenerator());
+        const again = buildCatalogPlan(parsedFixtures(), createSequentialIdGenerator(), SEED);
         expect(again.plan.searchDocuments).toEqual(plan.searchDocuments);
     });
 
@@ -63,6 +66,7 @@ describe('buildCatalogPlan на фикстурах', () => {
         const result = buildCatalogPlan(
             { ...parsed, programs: { ...parsed.programs, unknownColumns: ['mystery.col'] } },
             createSequentialIdGenerator(),
+            SEED,
         );
         expect(result.plan.warnings).toContainEqual({
             kind: 'unknown_column',
@@ -73,7 +77,7 @@ describe('buildCatalogPlan на фикстурах', () => {
 });
 
 describe('поисковые документы на фикстурах', () => {
-    const { plan } = buildCatalogPlan(parsedFixtures(), createSequentialIdGenerator());
+    const { plan } = buildCatalogPlan(parsedFixtures(), createSequentialIdGenerator(), SEED);
     const summaryOf = (sourceId: string): string | undefined => {
         const program = plan.programs.find((item) => item.sourceId === sourceId);
         const course = plan.courses.find((item) => item.sourceIds.includes(sourceId));

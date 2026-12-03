@@ -9,6 +9,7 @@ import {
     type CatalogKind,
 } from '../../domain/search/catalog-filter';
 import type { RankedCandidate } from '../../domain/search/rrf';
+import { CatalogDictionaryReader } from './catalog-dictionary-reader';
 import { CatalogSearchQuery } from './catalog-search-query';
 import { basis, CatalogSearchFixtures, MODEL } from './catalog-search.fixtures';
 
@@ -32,6 +33,7 @@ describe.skipIf(adminUrl === undefined)('CatalogSearchQuery', () => {
     let client: Client;
     let pool: DatabasePool;
     let query: CatalogSearchQuery;
+    let dictionaries: CatalogDictionaryReader;
     let fx: CatalogSearchFixtures;
 
     beforeAll(async () => {
@@ -44,7 +46,8 @@ describe.skipIf(adminUrl === undefined)('CatalogSearchQuery', () => {
         client = new Client({ connectionString: dbUrl });
         await client.connect();
         pool = await createPool(dbUrl);
-        query = new CatalogSearchQuery(pool);
+        dictionaries = new CatalogDictionaryReader(pool, 0);
+        query = new CatalogSearchQuery(pool, dictionaries);
         fx = new CatalogSearchFixtures(client);
     }, 120_000);
 

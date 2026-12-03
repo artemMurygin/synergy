@@ -1,3 +1,4 @@
+import type { CatalogDictionaries } from '../domain/catalog-dictionaries';
 import type {
     CatalogWarning,
     OfferPriceRow,
@@ -19,7 +20,7 @@ import { parsePrice } from '../domain/normalization/price';
 import type { IdGenerator } from './id-generator';
 import { mapProgramExams } from './map-program-exams';
 import { linkQualificationProject } from './map-qualification-projects';
-import { OrganisationRegistry } from './organisation-registry';
+import { type OrganisationRegistry } from './organisation-registry';
 
 export interface ProgramsPart {
     readonly organisations: OrganisationRegistry;
@@ -186,7 +187,8 @@ export function mapPrograms(
     records: readonly SourceRecord[],
     qualificationProjects: readonly QualificationProjectRow[],
     ids: IdGenerator,
-    organisations: OrganisationRegistry = new OrganisationRegistry(ids),
+    organisations: OrganisationRegistry,
+    dictionaries: CatalogDictionaries,
 ): ProgramsPart {
     const programInfos: ProgramInfoRow[] = [];
     const programs: ProgramRow[] = [];
@@ -206,7 +208,8 @@ export function mapPrograms(
         if (orgName !== null && orgAbout !== null) organisations.setNotes(orgName, orgAbout);
 
         const levelRaw = text(record, 'program.level');
-        const level = levelRaw === null ? null : mapProgramLevel(levelRaw);
+        const level =
+            levelRaw === null ? null : mapProgramLevel(levelRaw, dictionaries.codes.programLevels);
         let levelCode: string | null = null;
         if (level !== null) {
             if ('code' in level) {

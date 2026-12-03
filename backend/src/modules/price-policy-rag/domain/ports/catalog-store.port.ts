@@ -3,6 +3,8 @@ import type { SearchDocumentOwnerType } from '../search-document';
 
 export interface WritePlanOptions {
     readonly replace: boolean;
+    /** Разрешает --replace стереть отметки ручных правок редактора каталога. */
+    readonly overwriteEdits: boolean;
     readonly embeddingModel: string;
 }
 
@@ -27,7 +29,10 @@ export interface EmbeddingToSave {
 
 /** Хранилище каталога: запись плана одной транзакцией и эмбеддинги. */
 export abstract class CatalogStorePort {
-    /** Бросает CatalogNotEmptyError, если таблицы не пусты и replace=false. */
+    /**
+     * Бросает CatalogNotEmptyError, если таблицы не пусты и replace=false;
+     * CatalogHasManualEditsError, если replace=true без overwriteEdits и есть отметки правок записей.
+     */
     abstract writePlan(plan: CatalogPlan, options: WritePlanOptions): Promise<WritePlanResult>;
     abstract countCatalogRows(): Promise<TableCounts>;
     abstract findDocumentsWithoutEmbedding(model: string): Promise<DocumentToEmbed[]>;

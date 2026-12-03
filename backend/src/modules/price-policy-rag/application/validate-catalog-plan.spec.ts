@@ -1,7 +1,17 @@
 import { describe, expect, it } from 'vitest';
 
 import type { CatalogPlan } from '../domain/catalog-plan';
-import { validateCatalogPlan } from './validate-catalog-plan';
+import { catalogDictionariesFromSeed } from '../domain/catalog-dictionaries';
+import { createCatalogDictionaries } from '../domain/catalog-dictionaries';
+import { validateCatalogPlan as validateWith } from './validate-catalog-plan';
+
+const SEED = catalogDictionariesFromSeed();
+function validateCatalogPlan(
+    plan: CatalogPlan,
+    dictionaries = SEED,
+): ReturnType<typeof validateWith> {
+    return validateWith(plan, dictionaries);
+}
 
 function basePlan(): CatalogPlan {
     return {
@@ -380,5 +390,28 @@ describe('validateCatalogPlan', () => {
             const course = { ...plan.courses[0], sourceIds: ['ПРГ-0001'] };
             expect(rules({ ...plan, courses: [course] })).not.toContain('duplicate-source-id');
         });
+    });
+});
+
+describe('validateCatalogPlan: коды из переданных справочников', () => {
+    it('уровень, удалённый из справочника, даёт unknown-dictionary-code', () => {
+        const dictionaries = createCatalogDictionaries({
+            ...SEED,
+            programLevels: SEED.programLevels.filter((v) => v.code !== 'БАК'),
+        });
+        const result = validateCatalogPlan(basePlan(), dictionaries);
+        expect(result.errors.map((e) => e.rule)).toContain('unknown-dictionary-code');
+    });
+
+    it('код, добавленный в справочник, допустим', () => {
+        const plan = basePlan();
+        const dictionaries = createCatalogDictionaries({
+            ...SEED,
+            programLevels: [
+                ...SEED.programLevels.filter((v) => v.code !== 'БАК'),
+                { id: 99, code: 'БАК', name: 'Бак', sortOrder: 99 },
+            ],
+        });
+        expect(validateCatalogPlan(plan, dictionaries).errors).toEqual([]);
     });
 });

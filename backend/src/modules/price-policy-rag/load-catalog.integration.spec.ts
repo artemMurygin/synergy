@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { catalogDictionariesFromSeed } from './domain/catalog-dictionaries';
 import { Client } from 'pg';
 import { createPool, type DatabasePool } from 'slonik';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -105,7 +106,11 @@ describe.skipIf(adminUrl === undefined)('Загрузка каталога: ск
 
     it('load пишет в пустые таблицы: число строк равно счётчикам отчёта', async () => {
         dictionariesBefore = await dictionarySnapshot();
-        const report = await useCase.execute({ mode: 'load', skipEmbeddings: false });
+        const report = await useCase.execute({
+            mode: 'load',
+            skipEmbeddings: false,
+            dictionaries: catalogDictionariesFromSeed(),
+        });
 
         for (const table of TABLES) {
             const actual = await count(table);
@@ -147,14 +152,22 @@ describe.skipIf(adminUrl === undefined)('Загрузка каталога: ск
     it('второй load без --replace: CatalogNotEmptyError, данные не изменились', async () => {
         const before = await count('programs');
         await expect(
-            useCase.execute({ mode: 'load', skipEmbeddings: false }),
+            useCase.execute({
+                mode: 'load',
+                skipEmbeddings: false,
+                dictionaries: catalogDictionariesFromSeed(),
+            }),
         ).rejects.toBeInstanceOf(CatalogNotEmptyError);
         expect(await count('programs')).toBe(before);
         expect(await documents()).toEqual(documentsBefore);
     });
 
     it('replace: summary и content_hash совпадают, эмбеддинги переиспользованы без вызова клиента', async () => {
-        const report = await useCase.execute({ mode: 'replace', skipEmbeddings: false });
+        const report = await useCase.execute({
+            mode: 'replace',
+            skipEmbeddings: false,
+            dictionaries: catalogDictionariesFromSeed(),
+        });
         expect(report.embeddings?.reused).toBe(await count('search_documents'));
 
         const fakeAfter = new FakeEmbeddingClient();
@@ -195,7 +208,11 @@ describe.skipIf(adminUrl === undefined)('Загрузка каталога: ск
         expect(before.length).toBeGreaterThan(0);
         expect(before.every((id) => /^(ПРГ|КРС)-/.test(id))).toBe(true);
         const examsBefore = await count('program_exams');
-        await useCase.execute({ mode: 'replace', skipEmbeddings: false });
+        await useCase.execute({
+            mode: 'replace',
+            skipEmbeddings: false,
+            dictionaries: catalogDictionariesFromSeed(),
+        });
         expect(await ids()).toEqual(before);
         expect(await count('program_exams')).toBe(examsBefore);
     });

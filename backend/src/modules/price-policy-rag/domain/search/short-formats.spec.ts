@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { shortFormats } from './short-formats';
+import { catalogDictionariesFromSeed } from '../catalog-dictionaries';
+import { shortFormats as shortFormatsBy } from './short-formats';
+
+const seedGroups = catalogDictionariesFromSeed().formatGroups;
+const shortFormats = (formats: Parameters<typeof shortFormatsBy>[0]): readonly string[] =>
+    shortFormatsBy(formats, seedGroups);
 
 describe('shortFormats', () => {
     it('форма из группы заменяется подписью группы', () => {
@@ -50,5 +55,13 @@ describe('shortFormats', () => {
 
     it('пустой список', () => {
         expect(shortFormats([])).toEqual([]);
+    });
+
+    it('состав групп берётся из переданных formatGroups, а не из кода', () => {
+        const groups = { ...seedGroups, offline: ['distance'], distance: [] };
+        expect(shortFormatsBy([{ code: 'distance', name: 'Дистанционная' }], groups)).toEqual([
+            'Очно',
+        ]);
+        expect(shortFormatsBy([{ code: 'pko', name: 'ПКО' }], groups)).toEqual(['ПКО']);
     });
 });

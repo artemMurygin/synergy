@@ -46,9 +46,17 @@
 
 ## Подходящие курсы и короткие форматы
 
-- `formats_short` в карточке — подписи групп `FORMAT_GROUPS` («Дистанционно», «Очно», «Очно-заочно или заочно», «Вечером и в выходные»); форма вне групп — полное название. Полные `formats` остаются.
+- `formats_short` в карточке — подписи групп форм обучения («Дистанционно», «Очно», «Очно-заочно или заочно», «Вечером и в выходные»); форма вне групп — полное название. Полные `formats` остаются.
 - `related_courses` — подходящие курсы к любому запросу о программах (включая СПО; при `kind=course` поля нет). До `relatedCoursesLimit` (5) курсов выше порога, иначе до `relatedCoursesFallbackLimit` (3) ближайших. `total` и количества по фасетам агенту не передаются, есть `has_more`.
 - Порог `relatedCoursesMinScore` предварительный (0.3). Подбор — `npm run catalog:search-eval -- --related` (12 вопросов `scripts/catalog-search-eval/related-questions.json`; вывод оценок реранкера и итог по порогам: курсов на вопрос, вопросов с блоком, ложные блоки; отчёт `data/search-eval/related-<ISO>.json`). Платный, запускается вручную.
+
+## Справочники и группы форм из БД
+
+Уровни программ, формы обучения, основы приёма, виды курсов и состав групп форм (`study_format_groups`, группы `distance|offline|part_time|evening_weekend`) хранятся в БД (миграция 059) и правятся редактором каталога. Кодом заданы только четыре кода групп (`FORMAT_GROUP_CODES`) и их подписи (`FORMAT_GROUP_LABELS`).
+
+- `CatalogDictionaryReader.read()` отдаёт справочники из кеша в памяти с TTL `dictionaryCacheTtlMs` (30 с): правка в БД доходит до поиска агента не позже чем через 60 с. `readFresh(connection)` читает без кеша (загрузчик, редактор).
+- Фильтры `level`, `admission_base`, `course_kind` инструмента `search_catalog` в схеме - строки; допустимость кодов проверяет `SearchCatalogUseCase` по `read()`, при неизвестном коде - ошибка `CatalogFilterError` с перечнем допустимых. Состав групп для `format_group`, фасетов и `formats_short` берётся оттуда же.
+- `CatalogDictionaryReader` создаётся в `PricePolicyRagModule` (фабрика от `PG_POOL` и конфига); наружу модуль его не экспортирует.
 
 ## Агент
 

@@ -28,7 +28,21 @@ const tools = (
 
 describe('createCatalogTools', () => {
     it('ошибка валидации возвращается текстом с допустимыми значениями', async () => {
-        const out = await tools({}).search_catalog.invoke({ filters: { level: ['XXX'] } });
+        const out = await tools({}).search_catalog.invoke({
+            filters: { format_group: ['XXX'] },
+        });
+        expect(out).toContain('distance');
+    });
+
+    it('неизвестный код справочника: текст ошибки use case с допустимыми кодами', async () => {
+        const out = await tools({
+            execute: () =>
+                Promise.reject(
+                    new CatalogFilterError(
+                        'filters.level: недопустимое значение «XXX». Допустимо: БАК, МАГ.',
+                    ),
+                ),
+        }).search_catalog.invoke({ filters: { level: ['XXX'] } });
         expect(out).toContain('БАК');
     });
 

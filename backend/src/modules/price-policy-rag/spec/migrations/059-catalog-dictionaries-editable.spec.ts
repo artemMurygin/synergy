@@ -3,11 +3,11 @@ import { Client } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { migrate } from '../../../../database/postgres/migrator';
 import {
-    ADMISSION_BASE_NAMES,
-    COURSE_KIND_NAMES,
-    PROGRAM_LEVEL_NAMES,
-    STUDY_FORMAT_NAMES,
-} from '../../domain/search-document';
+    ADMISSION_BASE_SEED_NAMES,
+    COURSE_KIND_SEED_NAMES,
+    PROGRAM_LEVEL_SEED_NAMES,
+    STUDY_FORMAT_SEED_NAMES,
+} from '../../domain/catalog-dictionary-seed';
 
 // Интеграционный тест: нужна PostgreSQL (PROGRAMS_ETL_TEST_ADMIN_URL), иначе пропускается.
 const adminUrl = process.env.PROGRAMS_ETL_TEST_ADMIN_URL;
@@ -89,10 +89,10 @@ describe.skipIf(adminUrl === undefined)('059_catalog_dictionaries_editable migra
     });
 
     it.each([
-        ['program_levels', PROGRAM_LEVEL_NAMES],
-        ['admission_bases', ADMISSION_BASE_NAMES],
-        ['study_formats', STUDY_FORMAT_NAMES],
-        ['course_kinds', COURSE_KIND_NAMES],
+        ['program_levels', PROGRAM_LEVEL_SEED_NAMES],
+        ['admission_bases', ADMISSION_BASE_SEED_NAMES],
+        ['study_formats', STUDY_FORMAT_SEED_NAMES],
+        ['course_kinds', COURSE_KIND_SEED_NAMES],
     ])('%s: порядок и названия совпадают с константами', async (table, names) => {
         const { rows } = await client.query<{ code: string; name: string }>(
             `SELECT code, name FROM ${table} ORDER BY sort_order, id`,

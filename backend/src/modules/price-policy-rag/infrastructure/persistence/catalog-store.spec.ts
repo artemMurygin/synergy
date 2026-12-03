@@ -4,7 +4,7 @@ import { createPool, type DatabasePool } from 'slonik';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { migrate } from '../../../../database/postgres/migrator';
 import type { CatalogPlan } from '../../domain/catalog-plan';
-import { CatalogNotEmptyError } from '../../domain/errors';
+import { CatalogHasManualEditsError, CatalogNotEmptyError } from '../../domain/errors';
 import { CatalogStore } from './catalog-store';
 
 // Интеграционный тест: нужна PostgreSQL с vector и pg_search. Без PROGRAMS_ETL_TEST_ADMIN_URL пропускается.
@@ -264,7 +264,11 @@ describe.skipIf(adminUrl === undefined)('CatalogStore', () => {
     describe('writePlan без replace', () => {
         it('записывает план в пустую БД и возвращает счётчики', async () => {
             const plan = makePlan();
-            const result = await store.writePlan(plan, { replace: false, embeddingModel: MODEL });
+            const result = await store.writePlan(plan, {
+                replace: false,
+                overwriteEdits: false,
+                embeddingModel: MODEL,
+            });
             expect(result.written).toEqual({
                 organisation: 1,
                 qualification_project: 1,
@@ -297,7 +301,11 @@ describe.skipIf(adminUrl === undefined)('CatalogStore', () => {
 
         it('пишет program_exams (код базы резолвится, null без базы) и source_id', async () => {
             const plan = makePlan({ withExams: true });
-            const result = await store.writePlan(plan, { replace: false, embeddingModel: MODEL });
+            const result = await store.writePlan(plan, {
+                replace: false,
+                overwriteEdits: false,
+                embeddingModel: MODEL,
+            });
             expect(result.written.program_exams).toBe(2);
             const exams = (
                 await client.query<{ code: string | null; kind: string; text: string }>(
@@ -320,10 +328,15 @@ describe.skipIf(adminUrl === undefined)('CatalogStore', () => {
         it('повторный запуск без флага при непустой program_exams: CatalogNotEmptyError', async () => {
             await store.writePlan(makePlan({ withExams: true }), {
                 replace: false,
+                overwriteEdits: false,
                 embeddingModel: MODEL,
             });
             const error = await store
-                .writePlan(makePlan({ withExams: true }), { replace: false, embeddingModel: MODEL })
+                .writePlan(makePlan({ withExams: true }), {
+                    replace: false,
+                    overwriteEdits: false,
+                    embeddingModel: MODEL,
+                })
                 .catch((e: unknown) => e);
             expect(error).toBeInstanceOf(CatalogNotEmptyError);
             expect(await count('program_exams')).toBe(2);
@@ -332,9 +345,14 @@ describe.skipIf(adminUrl === undefined)('CatalogStore', () => {
         it('replace очищает program_exams и сохраняет source_id', async () => {
             await store.writePlan(makePlan({ withExams: true }), {
                 replace: false,
+                overwriteEdits: false,
                 embeddingModel: MODEL,
             });
-            await store.writePlan(makePlan(), { replace: true, embeddingModel: MODEL });
+            await store.writePlan(makePlan(), {
+                replace: true,
+                overwriteEdits: false,
+                embeddingModel: MODEL,
+            });
             expect(await count('program_exams')).toBe(0);
             expect((await client.query('SELECT source_id FROM programs')).rows).toEqual([
                 { source_id: 'ПРГ-0001' },
@@ -342,9 +360,17 @@ describe.skipIf(adminUrl === undefined)('CatalogStore', () => {
         });
 
         it('вторая запись без replace: CatalogNotEmptyError и данные не тронуты', async () => {
-            await store.writePlan(makePlan(), { replace: false, embeddingModel: MODEL });
+            await store.writePlan(makePlan(), {
+                replace: false,
+                overwriteEdits: false,
+                embeddingModel: MODEL,
+            });
             const error = await store
-                .writePlan(makePlan(), { replace: false, embeddingModel: MODEL })
+                .writePlan(makePlan(), {
+                    replace: false,
+                    overwriteEdits: false,
+                    embeddingModel: MODEL,
+                })
                 .catch((e: unknown) => e);
             expect(error).toBeInstanceOf(CatalogNotEmptyError);
             expect(await count('programs')).toBe(1);
@@ -359,7 +385,11 @@ describe.skipIf(adminUrl === undefined)('CatalogStore', () => {
                 courseOffers: plan.courseOffers.map((o) => ({ ...o, courseId: randomUUID() })),
             };
             await expect(
-                store.writePlan(broken, { replace: false, embeddingModel: MODEL }),
+                store.writePlan(broken, {
+                    replace: false,
+                    overwriteEdits: false,
+                    embeddingModel: MODEL,
+                }),
             ).rejects.toThrow();
             for (const table of TABLES) expect(await count(table)).toBe(0);
         });
@@ -367,7 +397,11 @@ describe.skipIf(adminUrl === undefined)('CatalogStore', () => {
         it('неизвестный код справочника: ошибка и откат', async () => {
             const plan = makePlan({ programStudyFormat: 'no_such_format' });
             await expect(
-                store.writePlan(plan, { replace: false, embeddingModel: MODEL }),
+                store.writePlan(plan, {
+                    replace: false,
+                    overwriteEdits: false,
+                    embeddingModel: MODEL,
+                }),
             ).rejects.toThrow(/no_such_format/);
             for (const table of TABLES) expect(await count(table)).toBe(0);
         });
@@ -381,7 +415,7 @@ describe.skipIf(adminUrl === undefined)('CatalogStore', () => {
             }));
             await store.writePlan(
                 { ...plan, organisations: [...plan.organisations, ...orgs] },
-                { replace: false, embeddingModel: MODEL },
+                { replace: false, overwriteEdits: false, embeddingModel: MODEL },
             );
             expect(await count('organisation')).toBe(2501);
         });
@@ -397,10 +431,18 @@ describe.skipIf(adminUrl === undefined)('CatalogStore', () => {
         };
 
         it('оставляет только новый план, справочники не меняются', async () => {
-            await store.writePlan(makePlan(), { replace: false, embeddingModel: MODEL });
+            await store.writePlan(makePlan(), {
+                replace: false,
+                overwriteEdits: false,
+                embeddingModel: MODEL,
+            });
             const dictsBefore = await dictionarySnapshot();
             const next = makePlan({ programSummary: 'Программа: Физика' });
-            const result = await store.writePlan(next, { replace: true, embeddingModel: MODEL });
+            const result = await store.writePlan(next, {
+                replace: true,
+                overwriteEdits: false,
+                embeddingModel: MODEL,
+            });
             expect(result.written.programs).toBe(1);
             const ids = (await client.query<{ id: string }>('SELECT id FROM programs')).rows;
             expect(ids.map((r) => r.id)).toEqual([next.programs[0].id]);
@@ -412,11 +454,19 @@ describe.skipIf(adminUrl === undefined)('CatalogStore', () => {
         it('переносит эмбеддинг по прежнему хешу, новый хеш получает NULL', async () => {
             const keptHash = contentHashOf('Курс: Python');
             const oldProgramHash = contentHashOf('Программа: Информатика');
-            await store.writePlan(makePlan(), { replace: false, embeddingModel: MODEL });
+            await store.writePlan(makePlan(), {
+                replace: false,
+                overwriteEdits: false,
+                embeddingModel: MODEL,
+            });
             await seedEmbedding(keptHash, MODEL);
             await seedEmbedding(oldProgramHash, MODEL);
             const next = makePlan({ programSummary: 'Программа: Физика' });
-            const result = await store.writePlan(next, { replace: true, embeddingModel: MODEL });
+            const result = await store.writePlan(next, {
+                replace: true,
+                overwriteEdits: false,
+                embeddingModel: MODEL,
+            });
             expect(result.reusedEmbeddings).toBe(1);
             expect(await embeddingOf(keptHash)).toEqual([{ model: MODEL, has: true }]);
             expect(await embeddingOf(contentHashOf('Программа: Физика'))).toEqual([
@@ -427,10 +477,15 @@ describe.skipIf(adminUrl === undefined)('CatalogStore', () => {
 
         it('не переносит эмбеддинг другой модели', async () => {
             const hash = contentHashOf('Курс: Python');
-            await store.writePlan(makePlan(), { replace: false, embeddingModel: MODEL });
+            await store.writePlan(makePlan(), {
+                replace: false,
+                overwriteEdits: false,
+                embeddingModel: MODEL,
+            });
             await seedEmbedding(hash, 'other/model');
             const result = await store.writePlan(makePlan(), {
                 replace: true,
+                overwriteEdits: false,
                 embeddingModel: MODEL,
             });
             expect(result.reusedEmbeddings).toBe(0);
@@ -439,20 +494,142 @@ describe.skipIf(adminUrl === undefined)('CatalogStore', () => {
 
         it('ошибка при replace откатывает TRUNCATE', async () => {
             const original = makePlan();
-            await store.writePlan(original, { replace: false, embeddingModel: MODEL });
+            await store.writePlan(original, {
+                replace: false,
+                overwriteEdits: false,
+                embeddingModel: MODEL,
+            });
             const next = makePlan({ programStudyFormat: 'no_such_format' });
             await expect(
-                store.writePlan(next, { replace: true, embeddingModel: MODEL }),
+                store.writePlan(next, {
+                    replace: true,
+                    overwriteEdits: false,
+                    embeddingModel: MODEL,
+                }),
             ).rejects.toThrow();
             const ids = (await client.query<{ id: string }>('SELECT id FROM programs')).rows;
             expect(ids.map((r) => r.id)).toEqual([original.programs[0].id]);
         });
     });
 
+    describe('writePlan с replace: отметки редактора', () => {
+        const mark = async (type: string, key: string): Promise<void> => {
+            await client.query(
+                `INSERT INTO catalog_editor_marks (entity_type, entity_key, version, updated_at)
+                 VALUES ($1, $2, 2, now())`,
+                [type, key],
+            );
+        };
+        const markTypes = async (): Promise<string[]> =>
+            (
+                await client.query<{ entity_type: string }>(
+                    'SELECT entity_type FROM catalog_editor_marks ORDER BY 1',
+                )
+            ).rows.map((r) => r.entity_type);
+
+        beforeEach(async () => {
+            await client.query('DELETE FROM catalog_editor_marks');
+        });
+
+        it('отметки записей без флага: CatalogHasManualEditsError(count), каталог не изменён', async () => {
+            const original = makePlan();
+            await store.writePlan(original, {
+                replace: false,
+                overwriteEdits: false,
+                embeddingModel: MODEL,
+            });
+            await mark('program', 'ПРГ-0001');
+            await mark('organisation', randomUUID());
+            await mark('study_format', 'pko');
+            const error = await store
+                .writePlan(makePlan(), {
+                    replace: true,
+                    overwriteEdits: false,
+                    embeddingModel: MODEL,
+                })
+                .catch((e: unknown) => e);
+            expect(error).toBeInstanceOf(CatalogHasManualEditsError);
+            expect((error as CatalogHasManualEditsError).count).toBe(2);
+            const ids = (await client.query<{ id: string }>('SELECT id FROM programs')).rows;
+            expect(ids.map((r) => r.id)).toEqual([original.programs[0].id]);
+            expect(await markTypes()).toEqual(['organisation', 'program', 'study_format']);
+        });
+
+        it('с флагом: перезаливка проходит, отметки записей очищены, справочные остались', async () => {
+            await store.writePlan(makePlan(), {
+                replace: false,
+                overwriteEdits: false,
+                embeddingModel: MODEL,
+            });
+            for (const type of ['program', 'course', 'organisation', 'qualification_project']) {
+                await mark(type, `k-${type}`);
+            }
+            await mark('program_level', 'БАК');
+            await mark('course_kind', 'x');
+            const next = makePlan({ programSummary: 'Программа: Физика' });
+            const result = await store.writePlan(next, {
+                replace: true,
+                overwriteEdits: true,
+                embeddingModel: MODEL,
+            });
+            expect(result.written.programs).toBe(1);
+            expect(await markTypes()).toEqual(['course_kind', 'program_level']);
+        });
+
+        it('только отметки справочников: перезаливка проходит без флага, отметки остаются', async () => {
+            await store.writePlan(makePlan(), {
+                replace: false,
+                overwriteEdits: false,
+                embeddingModel: MODEL,
+            });
+            await mark('study_format', 'pko');
+            await mark('admission_base', 'x');
+            const result = await store.writePlan(makePlan(), {
+                replace: true,
+                overwriteEdits: false,
+                embeddingModel: MODEL,
+            });
+            expect(result.written.programs).toBe(1);
+            expect(await markTypes()).toEqual(['admission_base', 'study_format']);
+        });
+
+        it('без таблицы catalog_editor_marks: как раньше', async () => {
+            await store.writePlan(makePlan(), {
+                replace: false,
+                overwriteEdits: false,
+                embeddingModel: MODEL,
+            });
+            await client.query(
+                'ALTER TABLE catalog_editor_marks RENAME TO catalog_editor_marks_off',
+            );
+            try {
+                const result = await store.writePlan(makePlan(), {
+                    replace: true,
+                    overwriteEdits: false,
+                    embeddingModel: MODEL,
+                });
+                expect(result.written.programs).toBe(1);
+                await store.writePlan(makePlan(), {
+                    replace: true,
+                    overwriteEdits: true,
+                    embeddingModel: MODEL,
+                });
+            } finally {
+                await client.query(
+                    'ALTER TABLE catalog_editor_marks_off RENAME TO catalog_editor_marks',
+                );
+            }
+        });
+    });
+
     describe('эмбеддинги', () => {
         it('findDocumentsWithoutEmbedding: без вектора или с другой моделью, по (owner_type, owner_id)', async () => {
             const plan = makePlan();
-            await store.writePlan(plan, { replace: false, embeddingModel: MODEL });
+            await store.writePlan(plan, {
+                replace: false,
+                overwriteEdits: false,
+                embeddingModel: MODEL,
+            });
             const docs = await store.findDocumentsWithoutEmbedding(MODEL);
             expect(docs).toHaveLength(2);
             expect(docs.map((d) => d.ownerType)).toEqual(['course', 'program']);
@@ -475,7 +652,11 @@ describe.skipIf(adminUrl === undefined)('CatalogStore', () => {
 
         it('saveEmbeddings пишет вектор и модель, возвращает число обновлённых', async () => {
             const plan = makePlan();
-            await store.writePlan(plan, { replace: false, embeddingModel: MODEL });
+            await store.writePlan(plan, {
+                replace: false,
+                overwriteEdits: false,
+                embeddingModel: MODEL,
+            });
             const updated = await store.saveEmbeddings(
                 MODEL,
                 plan.searchDocuments.map((d) => ({
@@ -494,7 +675,11 @@ describe.skipIf(adminUrl === undefined)('CatalogStore', () => {
 
         it('saveEmbeddings не трогает документ со сменившимся хешем', async () => {
             const plan = makePlan();
-            await store.writePlan(plan, { replace: false, embeddingModel: MODEL });
+            await store.writePlan(plan, {
+                replace: false,
+                overwriteEdits: false,
+                embeddingModel: MODEL,
+            });
             const [program, course] = [plan.searchDocuments[0], plan.searchDocuments[1]];
             const updated = await store.saveEmbeddings(MODEL, [
                 {
@@ -522,7 +707,11 @@ describe.skipIf(adminUrl === undefined)('CatalogStore', () => {
             const empty = await store.countCatalogRows();
             expect(Object.values(empty).every((n) => n === 0)).toBe(true);
             expect(Object.keys(empty)).toHaveLength(12);
-            await store.writePlan(makePlan(), { replace: false, embeddingModel: MODEL });
+            await store.writePlan(makePlan(), {
+                replace: false,
+                overwriteEdits: false,
+                embeddingModel: MODEL,
+            });
             const counts = await store.countCatalogRows();
             expect(counts.offer_prices).toBe(2);
             expect(counts.search_documents).toBe(2);

@@ -42,6 +42,16 @@ export class CatalogNotEmptyError extends Error {
     }
 }
 
+/** --replace затёр бы ручные правки редактора каталога; нужен --overwrite-edits. */
+export class CatalogHasManualEditsError extends Error {
+    constructor(readonly count: number) {
+        super(
+            `В каталоге есть ручные правки редактора (отметок: ${String(count)}). Перезаливка их сотрёт; для подтверждения запустите с --replace --overwrite-edits`,
+        );
+        this.name = 'CatalogHasManualEditsError';
+    }
+}
+
 /** Длина вектора модели не совпадает с vector(1536). */
 export class EmbeddingDimensionMismatchError extends Error {
     constructor(

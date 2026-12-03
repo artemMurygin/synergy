@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { catalogDictionariesFromSeed } from '../domain/catalog-dictionaries';
 
 import {
     CATALOG_TABLE_NAMES,
@@ -278,6 +279,7 @@ describe('buildLoadReport: остальное', () => {
                 qualification: parseQualificationSheet(qualificationGridJson),
             },
             createSequentialIdGenerator(),
+            catalogDictionariesFromSeed(),
         );
         const report = buildLoadReport(
             input({

@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import { CATALOG_DICTIONARY_CODES } from '../../domain/catalog-dictionary-seed';
 import { CatalogIdFormatError } from '../../domain/catalog-id';
 import {
     COURSE_DETAILS_SECTIONS,
@@ -47,37 +46,33 @@ describe('SearchCatalogToolInput', () => {
         expect(SearchCatalogToolInput.safeParse({ query: 'x', limit: 20 }).success).toBe(true);
     });
 
-    it('enum фильтров строятся из констант домена', () => {
-        for (const level of CATALOG_DICTIONARY_CODES.programLevels) {
-            expect(SearchCatalogToolInput.safeParse({ filters: { level: [level] } }).success).toBe(
-                true,
-            );
-        }
+    it('format_group - enum, level/admission_base/course_kind - строки (значения проверяет use case по БД)', () => {
         for (const group of FORMAT_GROUP_CODES) {
             expect(
                 SearchCatalogToolInput.safeParse({ filters: { format_group: [group] } }).success,
             ).toBe(true);
         }
-        for (const base of CATALOG_DICTIONARY_CODES.admissionBases) {
-            expect(
-                SearchCatalogToolInput.safeParse({ filters: { admission_base: [base] } }).success,
-            ).toBe(true);
-        }
-        for (const kind of CATALOG_DICTIONARY_CODES.courseKinds) {
-            expect(
-                SearchCatalogToolInput.safeParse({ filters: { course_kind: [kind] } }).success,
-            ).toBe(true);
-        }
+        expect(
+            SearchCatalogToolInput.safeParse({ filters: { level: ['новый_код'] } }).success,
+        ).toBe(true);
+        expect(
+            SearchCatalogToolInput.safeParse({ filters: { admission_base: ['new_base'] } }).success,
+        ).toBe(true);
+        expect(
+            SearchCatalogToolInput.safeParse({ filters: { course_kind: ['НОВЫЙ'] } }).success,
+        ).toBe(true);
     });
 
-    it('ошибка неизвестного значения перечисляет допустимые', () => {
-        const parsed = SearchCatalogToolInput.safeParse({ filters: { level: ['XXX'] } });
-        expect(parsed.success).toBe(false);
-        if (parsed.success) return;
-        const text = formatValidationError(parsed.error, SearchCatalogToolInput);
-        expect(text).toContain('filters.level');
-        for (const level of CATALOG_DICTIONARY_CODES.programLevels) expect(text).toContain(level);
-    });
+    it.each(['level', 'admission_base', 'course_kind'])(
+        'фильтр %s: пустая строка отклоняется, пробелы обрезаются',
+        (key) => {
+            expect(SearchCatalogToolInput.safeParse({ filters: { [key]: ['  '] } }).success).toBe(
+                false,
+            );
+            const parsed = SearchCatalogToolInput.parse({ filters: { [key]: [' БАК '] } });
+            expect((parsed.filters as Record<string, string[]>)[key]).toEqual(['БАК']);
+        },
+    );
 
     it('ошибка лишнего поля перечисляет допустимые поля', () => {
         const parsed = SearchCatalogToolInput.safeParse({ query: 'x', foo: 1 });

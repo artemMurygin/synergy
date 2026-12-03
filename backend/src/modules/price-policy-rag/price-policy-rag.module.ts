@@ -13,6 +13,7 @@ import { RelatedCoursesFinder } from './application/related-courses-finder';
 import { SearchCatalogUseCase } from './application/use-cases/search-catalog.use-case';
 import { SeedCatalogSnapshotUseCase } from './application/use-cases/seed-catalog-snapshot.use-case';
 import { CatalogDetailsQueryPort } from './domain/ports/catalog-details-query.port';
+import { CatalogDictionaryReaderPort } from './domain/ports/catalog-dictionary-reader.port';
 import { CatalogOffersQueryPort } from './domain/ports/catalog-offers-query.port';
 import { CatalogSearchQueryPort } from './domain/ports/catalog-search-query.port';
 import { EmbeddingClientPort } from './domain/ports/embedding-client.port';
@@ -20,6 +21,7 @@ import { RerankerPort } from './domain/ports/reranker.port';
 import { EmbeddingClient } from './infrastructure/openrouter/embedding-client';
 import { Reranker } from './infrastructure/openrouter/reranker';
 import { CatalogDetailsQuery } from './infrastructure/persistence/catalog-details-query';
+import { CatalogDictionaryReader } from './infrastructure/persistence/catalog-dictionary-reader';
 import { CatalogOffersQuery } from './infrastructure/persistence/catalog-offers-query';
 import { CatalogSearchQuery } from './infrastructure/persistence/catalog-search-query';
 import { CatalogSnapshotFile } from './infrastructure/persistence/catalog-snapshot-file';
@@ -52,10 +54,21 @@ import { CATALOG_AGENT_CONFIG, PRICE_POLICY_RAG_CONFIG } from './price-policy-ra
                 new GetCatalogOffersUseCase(query),
         },
         {
-            provide: CatalogSearchQueryPort,
+            provide: CatalogDictionaryReaderPort,
             inject: [PG_POOL],
-            useFactory: (pool: DatabasePool): CatalogSearchQueryPort =>
-                new CatalogSearchQuery(pool),
+            useFactory: (pool: DatabasePool): CatalogDictionaryReaderPort =>
+                new CatalogDictionaryReader(
+                    pool,
+                    PRICE_POLICY_RAG_CONFIG.base.dictionaryCacheTtlMs,
+                ),
+        },
+        {
+            provide: CatalogSearchQueryPort,
+            inject: [PG_POOL, CatalogDictionaryReaderPort],
+            useFactory: (
+                pool: DatabasePool,
+                dictionaries: CatalogDictionaryReaderPort,
+            ): CatalogSearchQueryPort => new CatalogSearchQuery(pool, dictionaries),
         },
         {
             provide: CatalogDetailsQueryPort,
@@ -96,13 +109,14 @@ import { CATALOG_AGENT_CONFIG, PRICE_POLICY_RAG_CONFIG } from './price-policy-ra
         },
         {
             provide: RelatedCoursesFinder,
-            inject: [CatalogSearchQueryPort, RerankerPort, PinoLogger],
+            inject: [CatalogSearchQueryPort, CatalogDictionaryReaderPort, RerankerPort, PinoLogger],
             useFactory: (
                 search: CatalogSearchQueryPort,
+                dictionaries: CatalogDictionaryReaderPort,
                 reranker: RerankerPort | null,
                 logger: PinoLogger,
             ): RelatedCoursesFinder =>
-                new RelatedCoursesFinder(search, reranker, logger, {
+                new RelatedCoursesFinder(search, dictionaries, reranker, logger, {
                     embeddingModel: PRICE_POLICY_RAG_CONFIG.base.embeddingModel,
                     limit: PRICE_POLICY_RAG_CONFIG.base.relatedCoursesLimit,
                     fallbackLimit: PRICE_POLICY_RAG_CONFIG.base.relatedCoursesFallbackLimit,
@@ -115,6 +129,7 @@ import { CATALOG_AGENT_CONFIG, PRICE_POLICY_RAG_CONFIG } from './price-policy-ra
             provide: SearchCatalogUseCase,
             inject: [
                 CatalogSearchQueryPort,
+                CatalogDictionaryReaderPort,
                 EmbeddingClientPort,
                 RerankerPort,
                 PinoLogger,
@@ -122,6 +137,7 @@ import { CATALOG_AGENT_CONFIG, PRICE_POLICY_RAG_CONFIG } from './price-policy-ra
             ],
             useFactory: (
                 search: CatalogSearchQueryPort,
+                dictionaries: CatalogDictionaryReaderPort,
                 embeddings: EmbeddingClientPort | null,
                 reranker: RerankerPort | null,
                 logger: PinoLogger,
@@ -129,6 +145,7 @@ import { CATALOG_AGENT_CONFIG, PRICE_POLICY_RAG_CONFIG } from './price-policy-ra
             ): SearchCatalogUseCase =>
                 new SearchCatalogUseCase(
                     search,
+                    dictionaries,
                     embeddings,
                     reranker,
                     logger,

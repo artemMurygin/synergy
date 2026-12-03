@@ -1,3 +1,8 @@
+import {
+    catalogDictionariesFromSeed,
+    type CatalogDictionaries,
+} from '../domain/catalog-dictionaries';
+import { CatalogDictionaryReaderPort } from '../domain/ports/catalog-dictionary-reader.port';
 import type { CatalogId } from '../domain/catalog-id';
 import type { DetailsEntity } from '../domain/details/details-sections';
 import {
@@ -186,5 +191,20 @@ export class InMemoryCatalogDetailsQuery extends CatalogDetailsQueryPort {
             if (record) result.set(id, record.sections);
         }
         return Promise.resolve(result);
+    }
+}
+
+/** Справочники из заданного значения (по умолчанию seed) без БД. */
+export class StaticDictionaryReader extends CatalogDictionaryReaderPort {
+    constructor(private readonly value: CatalogDictionaries = catalogDictionariesFromSeed()) {
+        super();
+    }
+
+    read(): Promise<CatalogDictionaries> {
+        return Promise.resolve(this.value);
+    }
+
+    readFresh(): Promise<CatalogDictionaries> {
+        return Promise.resolve(this.value);
     }
 }

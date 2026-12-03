@@ -1,4 +1,8 @@
 import { describe, expect, it } from 'vitest';
+import {
+    catalogDictionariesFromSeed,
+    createCatalogDictionaries,
+} from '../domain/catalog-dictionaries';
 
 import type { SourceCell, SourceRecord } from '../domain/catalog-source';
 import coursesGridJson from './fixtures/courses.grid.json';
@@ -30,6 +34,8 @@ function record(
     return { sourceId, cells, labels: new Map(Object.entries(labels)) };
 }
 
+const SEED = catalogDictionariesFromSeed();
+
 function single(row: SourceRecord): CourseGroup[] {
     return [{ records: [row] }];
 }
@@ -40,7 +46,7 @@ function run(groups: readonly CourseGroup[]): {
 } {
     const ids = createSequentialIdGenerator();
     const organisations = new OrganisationRegistry(ids);
-    const part = mapCourses(groups, organisations, ids);
+    const part = mapCourses(groups, organisations, ids, SEED);
     return { part, organisations };
 }
 
@@ -555,7 +561,7 @@ describe('mapCourses: дубль варианта в склеенном курс
             ...part,
             searchDocuments: [],
         };
-        const { errors } = validateCatalogPlan(plan);
+        const { errors } = validateCatalogPlan(plan, SEED);
         const dup = errors.find((error) => error.rule === 'duplicate-course-offer');
         expect(dup?.sourceIds).toEqual(expect.arrayContaining(['КРС-1', 'КРС-2']));
     });
@@ -576,17 +582,20 @@ describe('mapCourses: дубль варианта в склеенном курс
         );
         const { part } = run([{ records }]);
         expect(part.courseOffers).toHaveLength(2);
-        const { errors } = validateCatalogPlan({
-            organisations: [],
-            qualificationProjects: [],
-            programInfos: [],
-            programs: [],
-            programOffers: [],
-            offerPrices: [],
-            programExams: [],
-            ...part,
-            searchDocuments: [],
-        });
+        const { errors } = validateCatalogPlan(
+            {
+                organisations: [],
+                qualificationProjects: [],
+                programInfos: [],
+                programs: [],
+                programOffers: [],
+                offerPrices: [],
+                programExams: [],
+                ...part,
+                searchDocuments: [],
+            },
+            SEED,
+        );
         const dup = errors.filter((error) => error.rule === 'duplicate-course-offer');
         expect(dup).toHaveLength(1);
         expect([...(dup[0]?.sourceIds ?? [])].sort()).toEqual(['КРС-3', 'КРС-5']);
@@ -607,5 +616,23 @@ describe('mapCourses: фикстура листа', () => {
             (offer) => `${offer.courseId}|${offer.tariff}|${offer.studyFormatCode ?? ''}`,
         );
         expect(new Set(keys).size).toBe(keys.length);
+    });
+});
+
+describe('mapCourses: коды из справочников', () => {
+    it('вид курса вне переданного справочника -> предупреждение course_kind, код null', () => {
+        const ids = createSequentialIdGenerator();
+        const dictionaries = createCatalogDictionaries({
+            ...SEED,
+            courseKinds: SEED.courseKinds.filter((v) => v.code !== 'ПК'),
+        });
+        const part = mapCourses(
+            single(record('КРС-0001', { 'product.kind': 'ПК' })),
+            new OrganisationRegistry(ids),
+            ids,
+            dictionaries,
+        );
+        expect(part.courses[0].kindCode).toBeNull();
+        expect(part.warnings.some((w) => w.kind === 'course_kind')).toBe(true);
     });
 });

@@ -1,4 +1,5 @@
 import { PRICE_POLICY_RAG_CONFIG } from '../price-policy-rag.config';
+import type { FormatGroups } from '../domain/search/format-groups';
 import { formatPrice } from '../domain/search/card-price';
 import type { CardData, CatalogCard } from '../domain/search/catalog-card';
 import { buildProgramCardDetails } from '../domain/search/program-card-details';
@@ -11,6 +12,7 @@ export function buildCards(
     refs: readonly CandidateRef[],
     data: readonly CardData[],
     query: string | undefined,
+    formatGroups: FormatGroups,
 ): CatalogCard[] {
     const byId = new Map(data.map((item) => [item.id, item]));
     const cards: CatalogCard[] = [];
@@ -32,6 +34,7 @@ export function buildCards(
             formats: item.formats,
             formatsShort: shortFormats(
                 item.formatItems ?? item.formats.map((name) => ({ code: '', name })),
+                formatGroups,
             ),
             price: formatPrice(item.priceMin, item.priceMax, item.kind),
             why: buildWhyLine(item.summary, query),

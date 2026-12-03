@@ -1,4 +1,4 @@
-import { FORMAT_GROUP_CODES, FORMAT_GROUPS, type FormatGroup } from './format-groups';
+import { FORMAT_GROUP_CODES, type FormatGroup, type FormatGroups } from './format-groups';
 
 /** Короткие подписи групп форм обучения (D6). */
 export const FORMAT_GROUP_LABELS: Readonly<Record<FormatGroup, string>> = {
@@ -17,10 +17,13 @@ export interface FormatItem {
  * Коды форм -> подписи групп (D6). Форма в нескольких группах даёт подпись каждой;
  * форма вне групп остаётся полным названием. Порядок - по первому появлению, без повторов.
  */
-export function shortFormats(formats: readonly FormatItem[]): readonly string[] {
+export function shortFormats(
+    formats: readonly FormatItem[],
+    formatGroups: FormatGroups,
+): readonly string[] {
     const labels = new Set<string>();
     for (const { code, name } of formats) {
-        const groups = FORMAT_GROUP_CODES.filter((group) => FORMAT_GROUPS[group].includes(code));
+        const groups = FORMAT_GROUP_CODES.filter((group) => formatGroups[group].includes(code));
         if (groups.length === 0) labels.add(name);
         else for (const group of groups) labels.add(FORMAT_GROUP_LABELS[group]);
     }

@@ -1,6 +1,10 @@
 import { PinoLogger } from 'nestjs-pino';
 import { describe, expect, it, vi, type MockInstance } from 'vitest';
 
+import {
+    catalogDictionariesFromSeed,
+    createCatalogDictionaries,
+} from '../../domain/catalog-dictionaries';
 import { CatalogFilterError } from '../../domain/search/catalog-filter';
 import type { CardData } from '../../domain/search/catalog-card';
 import type { RankedCandidate } from '../../domain/search/rrf';
@@ -8,6 +12,7 @@ import { FakeEmbeddingClient } from '../test-doubles';
 import {
     FakeReranker,
     InMemoryCatalogSearchQuery,
+    StaticDictionaryReader,
     type InMemoryCatalogSearchData,
 } from '../search-test-doubles';
 import { EmbeddingRequestError } from '../../domain/errors';
@@ -102,6 +107,7 @@ function setup(
     const warn = vi.spyOn(logger, 'warn');
     const finder = new RelatedCoursesFinder(
         search,
+        new StaticDictionaryReader(),
         options.relatedReranker === undefined ? reranker : options.relatedReranker,
         logger,
         {
@@ -115,6 +121,7 @@ function setup(
     );
     const useCase = new SearchCatalogUseCase(
         search,
+        new StaticDictionaryReader(),
         embeddings,
         reranker,
         logger,
@@ -203,6 +210,50 @@ describe('SearchCatalogUseCase: конвейер', () => {
         expect(search.countFacetsCalls).toHaveLength(0);
     });
 
+    it.each([
+        ['level', 'level', 'bachelor'],
+        ['admission_base', 'admissionBase', 'grade99'],
+        ['course_kind', 'courseKind', 'ХХ'],
+    ])(
+        'неизвестное значение фильтра %s - ошибка с допустимыми кодами, поиск не выполняется',
+        async (name, key, bad) => {
+            const { useCase, search } = setup();
+            const error = await useCase
+                .execute({ ...base, kind: 'any', filters: { [key]: [bad] } })
+                .catch((e: unknown) => e);
+            expect(error).toBeInstanceOf(CatalogFilterError);
+            const message = (error as Error).message;
+            expect(message).toContain(`filters.${name}`);
+            expect(message).toContain(bad);
+            expect(message).toContain('Допустимо');
+            expect(search.countFacetsCalls).toHaveLength(0);
+        },
+    );
+
+    it('значения фильтров проверяются по справочникам из ридера, а не по seed', async () => {
+        const seed = catalogDictionariesFromSeed();
+        const custom = createCatalogDictionaries({
+            ...seed,
+            programLevels: [
+                ...seed.programLevels,
+                { id: 99, code: 'НОВ', name: 'Новый уровень', sortOrder: 99 },
+            ],
+        });
+        const search = new InMemoryCatalogSearchQuery(data());
+        const logger = new PinoLogger({ pinoHttp: { level: 'silent' } });
+        const useCase = new SearchCatalogUseCase(
+            search,
+            new StaticDictionaryReader(custom),
+            null,
+            null,
+            logger,
+            { embeddingModel: MODEL },
+        );
+        await expect(
+            useCase.execute({ ...base, kind: 'program', filters: { level: ['НОВ'] } }),
+        ).resolves.toBeDefined();
+    });
+
     it('нет query и фильтров - ошибка фильтра', async () => {
         const { useCase } = setup();
         await expect(useCase.execute({ ...base, query: undefined })).rejects.toBeInstanceOf(
@@ -229,7 +280,7 @@ describe('SearchCatalogUseCase: конвейер', () => {
 
     it('skippedKind пробрасывается при kind=any и фильтре одного типа', async () => {
         const { useCase } = setup();
-        const out = await useCase.execute({ ...base, filters: { level: ['bachelor'] } });
+        const out = await useCase.execute({ ...base, filters: { level: ['БАК'] } });
         expect(out.skippedKind).toEqual({ kind: 'course', filter: 'level' });
     });
 

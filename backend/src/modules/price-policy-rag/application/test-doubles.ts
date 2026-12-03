@@ -1,7 +1,11 @@
 import type { IdGenerator } from './id-generator';
 import { CATALOG_TABLE_NAMES, type CatalogPlan, type TableCounts } from '../domain/catalog-plan';
 import type { SourceGrid } from '../domain/catalog-source';
-import { CatalogNotEmptyError, EmbeddingRequestError } from '../domain/errors';
+import {
+    CatalogHasManualEditsError,
+    CatalogNotEmptyError,
+    EmbeddingRequestError,
+} from '../domain/errors';
 import { CatalogSourcePort } from '../domain/ports/catalog-source.port';
 import {
     CatalogStorePort,
@@ -76,6 +80,8 @@ const documentKey = (ownerType: SearchDocumentOwnerType, ownerId: string): strin
 export class InMemoryCatalogStore extends CatalogStorePort {
     plan: CatalogPlan | null = null;
     writeCalls = 0;
+    /** Число отметок ручных правок редактора (записи, организации, проекты). */
+    manualEditMarks = 0;
     private counts: TableCounts = emptyTableCounts();
     private readonly documents = new Map<string, StoredDocument>();
 
@@ -83,6 +89,12 @@ export class InMemoryCatalogStore extends CatalogStorePort {
         const filled = CATALOG_TABLE_NAMES.some((name) => this.counts[name] > 0);
         if (filled && !options.replace) {
             return Promise.reject(new CatalogNotEmptyError(this.counts));
+        }
+        if (options.replace && this.manualEditMarks > 0) {
+            if (!options.overwriteEdits) {
+                return Promise.reject(new CatalogHasManualEditsError(this.manualEditMarks));
+            }
+            this.manualEditMarks = 0;
         }
         this.writeCalls += 1;
         const previous = new Map(this.documents);

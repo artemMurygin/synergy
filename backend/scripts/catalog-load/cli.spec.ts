@@ -7,6 +7,11 @@ import {
     InMemoryCatalogSource,
     InMemoryCatalogStore,
 } from '../../src/modules/price-policy-rag/application/test-doubles';
+import {
+    catalogDictionariesFromSeed,
+    createCatalogDictionaries,
+    type CatalogDictionaries,
+} from '../../src/modules/price-policy-rag/domain/catalog-dictionaries';
 import type { SourceGrid } from '../../src/modules/price-policy-rag/domain/catalog-source';
 import { PRICE_POLICY_RAG_CONFIG } from '../../src/modules/price-policy-rag/price-policy-rag.config';
 import { DEFAULT_EMBEDDING_MODEL, runCatalogLoad, type CliConfig, type CliDeps } from './cli';
@@ -31,6 +36,9 @@ interface Harness {
     errors: string[];
     reports: { path: string; content: string }[];
     openStore: ReturnType<typeof vi.fn>;
+    readDictionaries: ReturnType<typeof vi.fn>;
+    /** Порядок обращений: readDictionaries против чтения источника. */
+    order: string[];
     createClient: ReturnType<typeof vi.fn>;
     closed: () => number;
 }
@@ -46,9 +54,15 @@ function harness(
     const errors: string[] = [];
     const reports: { path: string; content: string }[] = [];
     let closed = 0;
+    const order: string[] = [];
+    const readDictionaries = vi.fn((): Promise<CatalogDictionaries> => {
+        order.push('dictionaries');
+        return Promise.resolve(catalogDictionariesFromSeed());
+    });
     const openStore = vi.fn(() =>
         Promise.resolve({
             store,
+            readDictionaries,
             close: () => {
                 closed += 1;
                 return Promise.resolve();
@@ -64,7 +78,14 @@ function harness(
             embeddingModel: 'openai/text-embedding-3-small',
             ...config,
         }),
-        createSource: () => source,
+        createSource: () => {
+            const readPrograms = source.readPrograms.bind(source);
+            source.readPrograms = () => {
+                order.push('source');
+                return readPrograms();
+            };
+            return source;
+        },
         openStore,
         createEmbeddingClient: createClient,
         reportsDir: '/reports',
@@ -85,6 +106,8 @@ function harness(
         errors,
         reports,
         openStore,
+        readDictionaries,
+        order,
         createClient,
         closed: () => closed,
     };
@@ -116,6 +139,39 @@ describe('runCatalogLoad', () => {
         const parsed: unknown = JSON.parse(h.reports[0]?.content ?? '');
         expect(parsed).toMatchObject({ mode: 'dry-run' });
         expect(h.logs.join('\n')).toContain('Таблицы');
+    });
+
+    it('load и replace читают справочники из БД до чтения источника', async () => {
+        for (const argv of [[], ['--replace']]) {
+            const h = harness();
+            expect(await runCatalogLoad([...argv, '--skip-embeddings'], h.deps)).toBe(0);
+            expect(h.readDictionaries).toHaveBeenCalledTimes(1);
+            expect(h.order).toEqual(['dictionaries', 'source']);
+        }
+    });
+
+    it('справочники из БД попадают в документы плана', async () => {
+        const h = harness();
+        const seed = catalogDictionariesFromSeed();
+        h.readDictionaries.mockResolvedValue(
+            createCatalogDictionaries({
+                ...seed,
+                programLevels: seed.programLevels.map((v) =>
+                    v.code === 'БАК' ? { ...v, name: 'Бакалавр-БД' } : v,
+                ),
+            }),
+        );
+        expect(await runCatalogLoad(['--skip-embeddings'], h.deps)).toBe(0);
+        expect(
+            h.store.plan?.searchDocuments.some((d) => d.summary.includes('Уровень: Бакалавр-БД')),
+        ).toBe(true);
+    });
+
+    it('--dry-run строит план из seed-справочников и не читает БД', async () => {
+        const h = harness();
+        expect(await runCatalogLoad(['--dry-run'], h.deps)).toBe(0);
+        expect(h.readDictionaries).not.toHaveBeenCalled();
+        expect(h.order).toEqual(['source']);
     });
 
     it('--dry-run не требует конфигурации БД (loadConfig не вызывается)', async () => {
@@ -225,6 +281,34 @@ describe('runCatalogLoad', () => {
             });
             const all = [...h.errors, ...h.logs].filter((line) => line.includes('--replace'));
             expect(all).toHaveLength(1);
+        });
+
+        it('отметки ручных правок без --overwrite-edits: код 2, каталог не изменён, сообщение с числом и флагом', async () => {
+            const h = harness();
+            await runCatalogLoad(['--skip-embeddings'], h.deps);
+            h.store.manualEditMarks = 3;
+            h.reports.length = 0;
+            const writes = h.store.writeCalls;
+            expect(await runCatalogLoad(['--replace', '--skip-embeddings'], h.deps)).toBe(2);
+            expect(h.store.writeCalls).toBe(writes);
+            const message = h.errors.join('\n');
+            expect(message).toContain('3');
+            expect(message).toContain('--overwrite-edits');
+            expect(parse(h)).toMatchObject({
+                mode: 'replace',
+                status: 'failed',
+                error: { name: 'CatalogHasManualEditsError' },
+            });
+        });
+
+        it('--replace --overwrite-edits: перезаливка проходит, отметки сброшены', async () => {
+            const h = harness();
+            await runCatalogLoad(['--skip-embeddings'], h.deps);
+            h.store.manualEditMarks = 3;
+            expect(
+                await runCatalogLoad(['--replace', '--overwrite-edits', '--skip-embeddings'], h.deps),
+            ).toBe(0);
+            expect(h.store.manualEditMarks).toBe(0);
         });
 
         it('нет колонки: код 1, status failed', async () => {

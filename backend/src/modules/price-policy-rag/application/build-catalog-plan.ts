@@ -1,3 +1,4 @@
+import type { CatalogDictionaries } from '../domain/catalog-dictionaries';
 import type { CatalogPlan, CatalogWarning } from '../domain/catalog-plan';
 import type { SourceRecord } from '../domain/catalog-source';
 import { buildSearchDocuments } from '../domain/search-document';
@@ -35,12 +36,22 @@ function unknownColumnWarnings(columns: readonly string[]): CatalogWarning[] {
  * Собирает план: один реестр организаций на программы и курсы, проекты «Квалификация»,
  * программы, склейка и курсы, поисковые документы. Предупреждения — из всех частей.
  */
-export function buildCatalogPlan(parsed: ParsedSources, ids: IdGenerator): BuiltCatalogPlan {
+export function buildCatalogPlan(
+    parsed: ParsedSources,
+    ids: IdGenerator,
+    dictionaries: CatalogDictionaries,
+): BuiltCatalogPlan {
     const organisations = new OrganisationRegistry(ids);
     const projects = mapQualificationProjects(parsed.qualification, ids);
-    const programsPart = mapPrograms(parsed.programs.records, projects.rows, ids, organisations);
+    const programsPart = mapPrograms(
+        parsed.programs.records,
+        projects.rows,
+        ids,
+        organisations,
+        dictionaries,
+    );
     const glue = glueShortCourses(parsed.courses.records);
-    const coursesPart = mapCourses(glue.groups, organisations, ids);
+    const coursesPart = mapCourses(glue.groups, organisations, ids, dictionaries);
 
     const withoutDocuments: CatalogPlan = {
         organisations: organisations.rows(),
@@ -66,7 +77,7 @@ export function buildCatalogPlan(parsed: ParsedSources, ids: IdGenerator): Built
     };
     const plan: CatalogPlan = {
         ...withoutDocuments,
-        searchDocuments: buildSearchDocuments(withoutDocuments),
+        searchDocuments: buildSearchDocuments(withoutDocuments, dictionaries),
     };
     return { plan, glue };
 }

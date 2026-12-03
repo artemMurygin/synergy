@@ -1,9 +1,9 @@
 /**
  * CLI загрузчика каталога (D12).
  *
- *   npm run catalog:load -- [--dry-run] [--replace] [--skip-embeddings] [--embeddings-only]
+ *   npm run catalog:load -- [--dry-run] [--replace] [--skip-embeddings] [--embeddings-only] [--overwrite-edits]
  *
- * Коды выхода: 0 успех; 1 валидация, источник, БД, эмбеддинги, нет OPENROUTER_API_KEY; 2 таблицы каталога не пусты.
+ * Коды выхода: 0 успех; 1 валидация, источник, БД, эмбеддинги, нет OPENROUTER_API_KEY; 2 таблицы каталога не пусты или --replace стёр бы ручные правки редактора (нужен --overwrite-edits).
  * Отчёт — в консоль и в JSON `src/modules/price-policy-rag/data/catalog-load/<ISO>-<режим>.json`.
  */
 import { existsSync } from 'node:fs';
@@ -18,6 +18,7 @@ import {
 import { ComputeEmbeddingsUseCase } from '../../src/modules/price-policy-rag/application/use-cases/compute-embeddings.use-case';
 import { LoadCatalogUseCase } from '../../src/modules/price-policy-rag/application/use-cases/load-catalog.use-case';
 import {
+    CatalogHasManualEditsError,
     CatalogNotEmptyError,
     CatalogValidationFailedError,
 } from '../../src/modules/price-policy-rag/domain/errors';
@@ -25,10 +26,15 @@ import type {
     EmbeddingsSummary,
     LoadReport,
 } from '../../src/modules/price-policy-rag/domain/load-report';
+import {
+    catalogDictionariesFromSeed,
+    type CatalogDictionaries,
+} from '../../src/modules/price-policy-rag/domain/catalog-dictionaries';
 import type { CatalogSourcePort } from '../../src/modules/price-policy-rag/domain/ports/catalog-source.port';
 import { CatalogStorePort } from '../../src/modules/price-policy-rag/domain/ports/catalog-store.port';
 import type { EmbeddingClientPort } from '../../src/modules/price-policy-rag/domain/ports/embedding-client.port';
 import { EmbeddingClient } from '../../src/modules/price-policy-rag/infrastructure/openrouter/embedding-client';
+import { CatalogDictionaryReader } from '../../src/modules/price-policy-rag/infrastructure/persistence/catalog-dictionary-reader';
 import { CatalogStore } from '../../src/modules/price-policy-rag/infrastructure/persistence/catalog-store';
 import { validateEnv } from '../../src/shared/config/env.schema';
 import { serviceAccountTokenProvider } from '../programs-unified/google-auth';
@@ -54,6 +60,8 @@ export interface CliConfig {
 
 export interface OpenedStore {
     readonly store: CatalogStorePort;
+    /** Справочники каталога из БД без кеша: читаются до разбора источника. */
+    readDictionaries(): Promise<CatalogDictionaries>;
     close(): Promise<void>;
 }
 
@@ -208,9 +216,14 @@ async function runLoad(args: CatalogLoadArgs, deps: CliDeps): Promise<number> {
         );
         let report: LoadReport;
         try {
+            // dry-run не обращается к БД: справочники из seed-констант
+            const dictionaries =
+                opened === null ? catalogDictionariesFromSeed() : await opened.readDictionaries();
             report = await useCase.execute({
+                dictionaries,
                 mode: args.dryRun ? 'dry-run' : args.replace ? 'replace' : 'load',
                 skipEmbeddings: args.skipEmbeddings,
+                overwriteEdits: args.overwriteEdits,
             });
         } catch (error) {
             if (error instanceof CatalogValidationFailedError) {
@@ -295,7 +308,9 @@ export async function runCatalogLoad(argv: readonly string[], deps: CliDeps): Pr
     } catch (error) {
         reportError(deps, error);
         await reportFailure(deps, modeOf(args), error);
-        return error instanceof CatalogNotEmptyError ? 2 : 1;
+        return error instanceof CatalogNotEmptyError || error instanceof CatalogHasManualEditsError
+            ? 2
+            : 1;
     }
 }
 
@@ -319,7 +334,12 @@ function productionDeps(): CliDeps {
         },
         openStore: async (config) => {
             const created = await createPool(config.postgresUrl);
-            return { store: new CatalogStore(created), close: () => created.end() };
+            const reader = new CatalogDictionaryReader(created, 0);
+            return {
+                store: new CatalogStore(created),
+                readDictionaries: () => reader.readFresh(created),
+                close: () => created.end(),
+            };
         },
         createEmbeddingClient: (config, apiKey) =>
             new EmbeddingClient({

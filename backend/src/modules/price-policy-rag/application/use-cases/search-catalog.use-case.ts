@@ -1,6 +1,8 @@
 import type { PinoLogger } from 'nestjs-pino';
 import { PRICE_POLICY_RAG_CONFIG } from '../../price-policy-rag.config';
 import type { EmbeddingClientPort } from '../../domain/ports/embedding-client.port';
+import type { CatalogDictionaries } from '../../domain/catalog-dictionaries';
+import type { CatalogDictionaryReaderPort } from '../../domain/ports/catalog-dictionary-reader.port';
 import type { RerankerPort } from '../../domain/ports/reranker.port';
 import type { CatalogSearchQueryPort } from '../../domain/ports/catalog-search-query.port';
 import type { CardData, CatalogCard } from '../../domain/search/catalog-card';
@@ -52,6 +54,29 @@ const now: Clock = () => performance.now();
 
 const TOPIC_DIRECTIONS = 3;
 
+/** Фильтры-значения справочников: имя в инструменте, поле входа, справочник. */
+const DICTIONARY_FILTERS = [
+    ['level', 'level', 'programLevels'],
+    ['admission_base', 'admissionBase', 'admissionBases'],
+    ['course_kind', 'courseKind', 'courseKinds'],
+] as const;
+
+/** Неизвестный код справочника - ошибка с допустимыми кодами из БД, а не пустая выдача. */
+function assertKnownDictionaryCodes(
+    filters: CatalogFilterInput,
+    dictionaries: CatalogDictionaries,
+): void {
+    for (const [name, field, dictionary] of DICTIONARY_FILTERS) {
+        const known = dictionaries.codes[dictionary];
+        const unknown = (filters[field] ?? []).filter((code) => !known.includes(code));
+        if (unknown.length === 0) continue;
+        throw new CatalogFilterError(
+            `filters.${name}: недопустимое значение ${unknown.map((c) => `«${c}»`).join(', ')}. ` +
+                `Допустимо: ${known.join(', ')}.`,
+        );
+    }
+}
+
 /** Тема без query: до трёх самых частых направлений найденных программ (при равенстве - по порядку выдачи). */
 function topDirections(programs: readonly CardData[]): string {
     const counts = new Map<string, number>();
@@ -79,6 +104,7 @@ function topTitles(programs: readonly { readonly title: string }[]): string {
 export class SearchCatalogUseCase {
     constructor(
         private readonly search: CatalogSearchQueryPort,
+        private readonly dictionaries: CatalogDictionaryReaderPort,
         /** null - нет ключа OpenRouter: шаг пропускается. */
         private readonly embeddings: EmbeddingClientPort | null,
         /** null - нет ключа OpenRouter: шаг пропускается. */
@@ -94,6 +120,8 @@ export class SearchCatalogUseCase {
     async execute(input: SearchCatalogInput): Promise<SearchCatalogResult> {
         const started = now();
         const query = input.query?.trim() === '' ? undefined : input.query?.trim();
+        const dictionaries = await this.dictionaries.read();
+        assertKnownDictionaryCodes(input.filters, dictionaries);
         const filter = CatalogFilter.create(input.kind, input.filters, query);
         await this.assertKnownOrganisations(filter.entity.organisation);
         const degraded: DegradedStep[] = [];
@@ -161,7 +189,7 @@ export class SearchCatalogUseCase {
         const t = now();
         const cardData = await this.search.loadCards(refs, filter);
         sqlMs += now() - t;
-        const results = buildCards(refs, cardData, query);
+        const results = buildCards(refs, cardData, query, dictionaries.formatGroups);
         const relatedCourses = await (earlyRelated ??
             this.findRelatedAfter(filter, cardData, refs, query, queryVector));
 

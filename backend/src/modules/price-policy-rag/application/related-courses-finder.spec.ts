@@ -8,6 +8,7 @@ import { RelatedCoursesFinder } from './related-courses-finder';
 import {
     FakeReranker,
     InMemoryCatalogSearchQuery,
+    StaticDictionaryReader,
     type InMemoryCatalogSearchData,
 } from './search-test-doubles';
 
@@ -72,6 +73,7 @@ function setup(
         options.reranker === undefined ? new FakeReranker('reverse') : options.reranker;
     const finder = new RelatedCoursesFinder(
         search,
+        new StaticDictionaryReader(),
         reranker,
         new PinoLogger({ pinoHttp: { level: 'silent' } }),
         {

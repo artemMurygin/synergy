@@ -7,6 +7,7 @@ import type {
     CourseRow,
     CourseTariff,
 } from '../domain/catalog-plan';
+import type { CatalogDictionaries } from '../domain/catalog-dictionaries';
 import type { SourceRecord } from '../domain/catalog-source';
 import { normalizeEmpty } from '../domain/normalization/empty-value';
 import { mapCourseFormat, mapCourseKind } from '../domain/normalization/dictionary-values';
@@ -156,7 +157,10 @@ class GroupMapper {
     /** Совместимые строки с одним «тариф|форма» сливаются; расходящиеся остаются дублем для валидатора. */
     private readonly variants: VariantDraft[] = [];
 
-    constructor(private readonly group: CourseGroup) {}
+    constructor(
+        private readonly group: CourseGroup,
+        private readonly dictionaries: CatalogDictionaries,
+    ) {}
 
     collectedWarnings(): CatalogWarning[] {
         return this.warnings;
@@ -201,7 +205,7 @@ class GroupMapper {
         const first = filled[0];
 
         const keyOf = (raw: string): string => {
-            const match = mapCourseKind(raw);
+            const match = mapCourseKind(raw, this.dictionaries.codes.courseKinds);
             return match !== null && 'code' in match ? match.code : raw;
         };
         const keys = distinct(filled.map((item) => keyOf(item.raw)));
@@ -213,7 +217,7 @@ class GroupMapper {
             });
         }
 
-        const match = mapCourseKind(first.raw);
+        const match = mapCourseKind(first.raw, this.dictionaries.codes.courseKinds);
         if (match !== null && 'code' in match) return { code: match.code, extraNote: null };
         this.warnings.push({
             kind: 'course_kind',
@@ -252,7 +256,10 @@ class GroupMapper {
         const groupCodes = distinct(
             this.records.flatMap((record) => {
                 const raw = text(record, 'product.format');
-                const match = raw === null ? null : mapCourseFormat(raw);
+                const match =
+                    raw === null
+                        ? null
+                        : mapCourseFormat(raw, this.dictionaries.codes.studyFormats);
                 return match !== null && 'codes' in match ? match.codes : [];
             }),
         );
@@ -266,7 +273,7 @@ class GroupMapper {
         if (raw === null) {
             return groupCodes.length > 0 ? groupCodes.map((code) => ({ code })) : [{ code: null }];
         }
-        const match = mapCourseFormat(raw);
+        const match = mapCourseFormat(raw, this.dictionaries.codes.studyFormats);
         if (match === null || 'unknown' in match) {
             this.warnings.push({ kind: 'format', value: raw, sourceIds: [record.sourceId] });
             return [{ code: null, noteValue: raw }];
@@ -463,6 +470,7 @@ export function mapCourses(
     groups: readonly CourseGroup[],
     organisations: OrganisationRegistry,
     ids: IdGenerator,
+    dictionaries: CatalogDictionaries,
 ): CoursesPart {
     const courseInfos: CourseInfoRow[] = [];
     const courses: CourseRow[] = [];
@@ -473,7 +481,7 @@ export function mapCourses(
     for (const group of groups) {
         if (group.records.length === 0) continue;
         const first = group.records[0];
-        const mapper = new GroupMapper(group);
+        const mapper = new GroupMapper(group, dictionaries);
         const kind = mapper.kind();
 
         const holder =

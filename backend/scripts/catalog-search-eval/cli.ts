@@ -20,6 +20,7 @@ import type { RerankerPort } from '../../src/modules/price-policy-rag/domain/por
 import { SearchCatalogUseCase } from '../../src/modules/price-policy-rag/application/use-cases/search-catalog.use-case';
 import { EmbeddingClient } from '../../src/modules/price-policy-rag/infrastructure/openrouter/embedding-client';
 import { Reranker } from '../../src/modules/price-policy-rag/infrastructure/openrouter/reranker';
+import { CatalogDictionaryReader } from '../../src/modules/price-policy-rag/infrastructure/persistence/catalog-dictionary-reader';
 import { CatalogSearchQuery } from '../../src/modules/price-policy-rag/infrastructure/persistence/catalog-search-query';
 import { validateEnv } from '../../src/shared/config/env.schema';
 import {
@@ -140,7 +141,8 @@ async function runRelatedEval(
             fetchImpl: fetch,
         }),
     );
-    const finder = new RelatedCoursesFinder(new CatalogSearchQuery(pool), reranker, silentLogger, {
+    const dictionaries = new CatalogDictionaryReader(pool, PRICE_POLICY_RAG_CONFIG.base.dictionaryCacheTtlMs);
+    const finder = new RelatedCoursesFinder(new CatalogSearchQuery(pool, dictionaries), dictionaries, reranker, silentLogger, {
         embeddingModel: base.embeddingModel,
         limit: Number.MAX_SAFE_INTEGER,
         fallbackLimit: 0,
@@ -201,8 +203,10 @@ export async function runSearchEval(argv: readonly string[]): Promise<number> {
             if (args.related) {
                 return await runRelatedEval(pool, env, apiKey, rerankModel, args.only);
             }
+            const dictionaries = new CatalogDictionaryReader(pool, PRICE_POLICY_RAG_CONFIG.base.dictionaryCacheTtlMs);
             const useCase = new SearchCatalogUseCase(
-                new CatalogSearchQuery(pool),
+                new CatalogSearchQuery(pool, dictionaries),
+                dictionaries,
                 new EmbeddingClient({
                     baseUrl: env.OPENROUTER_BASE_URL,
                     apiKey,

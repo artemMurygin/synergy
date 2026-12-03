@@ -3,9 +3,10 @@ export interface CatalogLoadArgs {
     readonly replace: boolean;
     readonly skipEmbeddings: boolean;
     readonly embeddingsOnly: boolean;
+    readonly overwriteEdits: boolean;
 }
 
-export const CATALOG_LOAD_FLAGS = ['--dry-run', '--replace', '--skip-embeddings', '--embeddings-only'] as const;
+export const CATALOG_LOAD_FLAGS = ['--dry-run', '--replace', '--skip-embeddings', '--embeddings-only', '--overwrite-edits'] as const;
 
 export class CatalogLoadArgsError extends Error {
     constructor(message: string) {
@@ -28,7 +29,11 @@ export function parseCatalogLoadArgs(argv: readonly string[]): CatalogLoadArgs {
         replace: has('--replace'),
         skipEmbeddings: has('--skip-embeddings'),
         embeddingsOnly: has('--embeddings-only'),
+        overwriteEdits: has('--overwrite-edits'),
     };
+    if (args.overwriteEdits && !args.replace) {
+        throw new CatalogLoadArgsError('--overwrite-edits допустим только вместе с --replace');
+    }
     if (args.embeddingsOnly && (args.dryRun || args.replace || args.skipEmbeddings)) {
         throw new CatalogLoadArgsError(
             '--embeddings-only несовместим с --dry-run, --replace и --skip-embeddings',

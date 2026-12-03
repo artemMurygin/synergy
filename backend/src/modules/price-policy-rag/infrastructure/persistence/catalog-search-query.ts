@@ -4,9 +4,9 @@ import {
     CatalogSearchQueryPort,
     type FacetsResult,
 } from '../../domain/ports/catalog-search-query.port';
+import type { CatalogDictionaryReaderPort } from '../../domain/ports/catalog-dictionary-reader.port';
 import type { CardData } from '../../domain/search/catalog-card';
 import type { CatalogFilter } from '../../domain/search/catalog-filter';
-import { FORMAT_GROUPS } from '../../domain/search/format-groups';
 import type { RelaxHints } from '../../domain/search/relax-hints';
 import { RRF_K, type CandidateRef, type RankedCandidate } from '../../domain/search/rrf';
 import type { FacetValue, Facets } from '../../domain/search/search-outcome';
@@ -85,7 +85,10 @@ function vectorLiteral(vector: readonly number[]): string {
 
 /** Read side поиска по каталогу: Slonik, один запрос на операцию (D5, D6). */
 export class CatalogSearchQuery extends CatalogSearchQueryPort {
-    constructor(private readonly pool: DatabasePool) {
+    constructor(
+        private readonly pool: DatabasePool,
+        private readonly dictionaries: CatalogDictionaryReaderPort,
+    ) {
         super();
     }
 
@@ -96,6 +99,7 @@ export class CatalogSearchQuery extends CatalogSearchQueryPort {
         embeddingModel: string,
         limit: number,
     ): Promise<RankedCandidate[]> {
+        const { formatGroups } = await this.dictionaries.read();
         const bm25 = sql.fragment`
             bm25 AS (
                 SELECT d.owner_type AS kind, d.owner_id AS id,
@@ -139,7 +143,7 @@ export class CatalogSearchQuery extends CatalogSearchQueryPort {
             )`;
         ctes.push(fused);
         const statement = sql.unsafe`
-            ${withFiltered(filter, ctes)}
+            ${withFiltered(filter, formatGroups, ctes)}
             SELECT fused.kind, fused.id, fused.rrf_score, d.summary
             FROM fused
             JOIN search_documents d ON d.owner_type = fused.kind AND d.owner_id = fused.id
@@ -159,12 +163,13 @@ export class CatalogSearchQuery extends CatalogSearchQueryPort {
         sort: 'price_asc' | 'title',
         limit: number,
     ): Promise<CandidateRef[]> {
+        const { formatGroups } = await this.dictionaries.read();
         const order =
             sort === 'price_asc'
                 ? sql.fragment`m.min_price ASC NULLS LAST, f.title ASC, f.id`
                 : sql.fragment`f.title ASC, f.id`;
         const rows = await this.pool.any(sql.unsafe`
-            ${withFiltered(filter)}
+            ${withFiltered(filter, formatGroups)}
             SELECT f.kind, f.id
             FROM filtered f
             LEFT JOIN matched m ON m.kind = f.kind AND m.owner_id = f.id
@@ -174,15 +179,16 @@ export class CatalogSearchQuery extends CatalogSearchQueryPort {
     }
 
     async countFacets(filter: CatalogFilter): Promise<FacetsResult> {
-        const flags = variantFlags(filter);
+        const { formatGroups } = await this.dictionaries.read();
+        const flags = variantFlags(filter, formatGroups);
         const groupValues = sql.join(
-            Object.entries(FORMAT_GROUPS).flatMap(([group, codes]) =>
+            Object.entries(formatGroups).flatMap(([group, codes]) =>
                 codes.map((code) => sql.fragment`(${group}::text, ${code}::text)`),
             ),
             sql.fragment`, `,
         );
         const rows = await this.pool.any(sql.unsafe`
-            ${withFiltered(filter)},
+            ${withFiltered(filter, formatGroups)},
             dims AS (
                 SELECT 'total' AS dim, NULL::text AS value, count(*) AS cnt FROM filtered
                 UNION ALL
@@ -231,8 +237,9 @@ export class CatalogSearchQuery extends CatalogSearchQueryPort {
 
     async loadCards(refs: readonly CandidateRef[], filter: CatalogFilter): Promise<CardData[]> {
         if (refs.length === 0) return [];
+        const { formatGroups } = await this.dictionaries.read();
         const rows = await this.pool.any(sql.unsafe`
-            ${withFiltered(filter)}
+            ${withFiltered(filter, formatGroups)}
             SELECT r.kind, r.id, x.source_id, x.title, x.subtitle, x.organisation,
                    m.formats, m.format_items, x.level_code, m.min_price, m.max_price, d.summary,
                    x.level_name, x.has_government_support, x.direction, x.direction_code,
@@ -323,7 +330,8 @@ export class CatalogSearchQuery extends CatalogSearchQueryPort {
     }
 
     async countRelaxHints(filter: CatalogFilter): Promise<RelaxHints> {
-        const flags = variantFlags(filter);
+        const { formatGroups } = await this.dictionaries.read();
+        const flags = variantFlags(filter, formatGroups);
         const entity = entityPredicates(filter);
         const { organisation, level, governmentSupport, courseKind } = filter.entity;
         const given = {

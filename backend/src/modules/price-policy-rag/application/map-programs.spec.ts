@@ -1,4 +1,8 @@
 import { describe, expect, it } from 'vitest';
+import {
+    catalogDictionariesFromSeed,
+    createCatalogDictionaries,
+} from '../domain/catalog-dictionaries';
 
 import type { SourceCell, SourceGrid, SourceRecord } from '../domain/catalog-source';
 import programsGridJson from './fixtures/programs.grid.json';
@@ -34,9 +38,11 @@ function record(sourceId: string, values: Record<string, string>): SourceRecord 
     return { sourceId, cells, labels: new Map(Object.entries(LABELS)) };
 }
 
+const SEED = catalogDictionariesFromSeed();
+
 function run(records: SourceRecord[], registry?: OrganisationRegistry): ProgramsPart {
     const ids = createSequentialIdGenerator();
-    return mapPrograms(records, [], ids, registry ?? new OrganisationRegistry(ids));
+    return mapPrograms(records, [], ids, registry ?? new OrganisationRegistry(ids), SEED);
 }
 
 const BASE = {
@@ -163,6 +169,7 @@ describe('mapPrograms: программы и нормализация', () => {
             [],
             ids,
             registry,
+            SEED,
         );
         expect(registry.rows()).toHaveLength(1);
         expect(registry.rows()[0].notes).toBe('О вузе');
@@ -232,6 +239,8 @@ describe('mapPrograms: программы и нормализация', () => {
             ],
             projects,
             ids,
+            new OrganisationRegistry(ids),
+            SEED,
         );
         expect(part.programs[0].qualificationProjectId).toBe('p1');
         expect(part.programs[1].qualificationProjectId).toBeNull();
@@ -439,5 +448,24 @@ describe('mapPrograms: фикстура реальных строк', () => {
         expect(part.offerPrices.every((p) => Number.isFinite(p.amount) && p.amount >= 0)).toBe(
             true,
         );
+    });
+});
+
+describe('mapPrograms: коды уровней из справочников', () => {
+    it('уровень вне переданного справочника -> предупреждение level, код null', () => {
+        const ids = createSequentialIdGenerator();
+        const dictionaries = createCatalogDictionaries({
+            ...SEED,
+            programLevels: SEED.programLevels.filter((v) => v.code !== 'БАК'),
+        });
+        const part = mapPrograms(
+            [record('ПРГ-1', { ...BASE })],
+            [],
+            ids,
+            new OrganisationRegistry(ids),
+            dictionaries,
+        );
+        expect(part.programs[0].levelCode).toBeNull();
+        expect(part.warnings).toContainEqual({ kind: 'level', value: 'БАК', sourceIds: ['ПРГ-1'] });
     });
 });

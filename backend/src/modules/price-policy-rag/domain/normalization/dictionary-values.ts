@@ -1,4 +1,3 @@
-import { CATALOG_DICTIONARY_CODES } from '../catalog-dictionary-seed';
 import { normalizeEmpty } from './empty-value';
 
 export type DictionaryMatch = { readonly code: string } | { readonly unknown: string };
@@ -20,13 +19,17 @@ function matchCode(
 }
 
 /** N4: уровень программы -> program_levels.code. */
-export function mapProgramLevel(raw: string): DictionaryMatch | null {
-    return matchCode(raw, CATALOG_DICTIONARY_CODES.programLevels);
+export function mapProgramLevel(raw: string, codes: readonly string[]): DictionaryMatch | null {
+    return matchCode(raw, codes);
 }
 
 /** N7: вид курса -> course_kinds.code, кириллическое МВА -> MBA. */
-export function mapCourseKind(raw: string): DictionaryMatch | null {
-    return matchCode(raw, CATALOG_DICTIONARY_CODES.courseKinds, new Map([['мва', 'MBA']]));
+export function mapCourseKind(raw: string, codes: readonly string[]): DictionaryMatch | null {
+    const match = matchCode(raw, codes, new Map([['мва', 'MBA']]));
+    // алиас допустим, только если целевое значение есть в справочнике
+    return match !== null && 'code' in match && !codes.includes(match.code)
+        ? { unknown: normalizeEmpty(raw) ?? raw }
+        : match;
 }
 
 interface FormatRule {
@@ -82,11 +85,13 @@ const COURSE_FORMATS: ReadonlyMap<string, FormatRule> = new Map(
 );
 
 /** N8: форма обучения курса -> коды study_formats (тройная форма -> 3 кода). Пусто -> null. */
-export function mapCourseFormat(raw: string): CourseFormatMatch | null {
+export function mapCourseFormat(raw: string, codes: readonly string[]): CourseFormatMatch | null {
     const value = normalizeEmpty(raw);
     if (value === null) return null;
     const rule = COURSE_FORMATS.get(formatKey(value));
     if (rule === undefined) return { unknown: value };
+    // код правила удалён из справочника: форма не распознана
+    if (!rule.codes.every((code) => codes.includes(code))) return { unknown: value };
     return rule.note ? { codes: rule.codes, note: value } : { codes: rule.codes };
 }
 

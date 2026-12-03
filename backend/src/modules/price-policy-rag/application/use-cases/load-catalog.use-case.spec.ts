@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
 import type { SourceGrid } from '../../domain/catalog-source';
+import {
+    catalogDictionariesFromSeed,
+    createCatalogDictionaries,
+} from '../../domain/catalog-dictionaries';
 import { CatalogNotEmptyError, CatalogValidationFailedError } from '../../domain/errors';
 import type { LoadReport } from '../../domain/load-report';
 import coursesGridJson from '../fixtures/courses.grid.json';
@@ -13,6 +17,7 @@ import {
 } from '../test-doubles';
 import { LoadCatalogUseCase } from './load-catalog.use-case';
 
+const SEED = catalogDictionariesFromSeed();
 const MODEL = 'openai/text-embedding-3-small';
 
 const programs: SourceGrid = programsGridJson;
@@ -38,7 +43,11 @@ function setup(grids = { programs, courses, qualificationProjects: qualification
 describe('LoadCatalogUseCase', () => {
     it('dry-run: возвращает отчёт и не вызывает writePlan', async () => {
         const { store, useCase } = setup();
-        const report = await useCase.execute({ mode: 'dry-run', skipEmbeddings: false });
+        const report = await useCase.execute({
+            mode: 'dry-run',
+            skipEmbeddings: false,
+            dictionaries: SEED,
+        });
 
         expect(store.writeCalls).toBe(0);
         expect(report.mode).toBe('dry-run');
@@ -50,7 +59,11 @@ describe('LoadCatalogUseCase', () => {
 
     it('load: пишет план в пустые таблицы, written в отчёте', async () => {
         const { store, useCase } = setup();
-        const report = await useCase.execute({ mode: 'load', skipEmbeddings: false });
+        const report = await useCase.execute({
+            mode: 'load',
+            skipEmbeddings: false,
+            dictionaries: SEED,
+        });
 
         expect(store.writeCalls).toBe(1);
         expect(report.tables.programs.written).toBe(report.tables.programs.planned);
@@ -82,7 +95,7 @@ describe('LoadCatalogUseCase', () => {
         });
 
         const error = await useCase
-            .execute({ mode: 'load', skipEmbeddings: false })
+            .execute({ mode: 'load', skipEmbeddings: false, dictionaries: SEED })
             .catch((e: unknown) => e);
 
         expect(store.writeCalls).toBe(0);
@@ -96,17 +109,17 @@ describe('LoadCatalogUseCase', () => {
 
     it('непустые таблицы без replace: CatalogNotEmptyError пробрасывается', async () => {
         const { store, useCase } = setup();
-        await useCase.execute({ mode: 'load', skipEmbeddings: false });
+        await useCase.execute({ mode: 'load', skipEmbeddings: false, dictionaries: SEED });
 
-        await expect(useCase.execute({ mode: 'load', skipEmbeddings: false })).rejects.toThrow(
-            CatalogNotEmptyError,
-        );
+        await expect(
+            useCase.execute({ mode: 'load', skipEmbeddings: false, dictionaries: SEED }),
+        ).rejects.toThrow(CatalogNotEmptyError);
         expect(store.writeCalls).toBe(1);
     });
 
     it('replace: пишет с replace и сообщает переиспользованные эмбеддинги', async () => {
         const { source, store, useCase } = setup();
-        await useCase.execute({ mode: 'load', skipEmbeddings: false });
+        await useCase.execute({ mode: 'load', skipEmbeddings: false, dictionaries: SEED });
         const docs = await store.findDocumentsWithoutEmbedding(MODEL);
         await store.saveEmbeddings(
             MODEL,
@@ -118,7 +131,11 @@ describe('LoadCatalogUseCase', () => {
             embeddingModel: MODEL,
             ids: createSequentialIdGenerator(),
         });
-        const report = await again.execute({ mode: 'replace', skipEmbeddings: false });
+        const report = await again.execute({
+            mode: 'replace',
+            skipEmbeddings: false,
+            dictionaries: SEED,
+        });
 
         expect(store.writeCalls).toBe(2);
         expect(report.mode).toBe('replace');
@@ -128,7 +145,44 @@ describe('LoadCatalogUseCase', () => {
 
     it('не обращается к эмбеддингам: computed 0 в отчёте', async () => {
         const { useCase } = setup();
-        const report = await useCase.execute({ mode: 'load', skipEmbeddings: true });
+        const report = await useCase.execute({
+            mode: 'load',
+            skipEmbeddings: true,
+            dictionaries: SEED,
+        });
         expect(report.embeddings?.computed ?? 0).toBe(0);
+    });
+
+    it('справочники входом: уровень вне справочника не попадает в план, есть предупреждение level', async () => {
+        const { store, useCase } = setup();
+        const dictionaries = createCatalogDictionaries({
+            ...SEED,
+            programLevels: SEED.programLevels.filter((v) => v.code !== 'БАК'),
+        });
+        const report = await useCase.execute({
+            mode: 'load',
+            skipEmbeddings: false,
+            dictionaries,
+        });
+        expect(store.plan?.programs.some((p) => p.levelCode === 'БАК')).toBe(false);
+        expect(
+            report.unrecognized.some(
+                (g) => g.kind === 'level' && g.values.some((v) => v.value === 'БАК'),
+            ),
+        ).toBe(true);
+    });
+
+    it('справочники входом: названия попадают в документы', async () => {
+        const { store, useCase } = setup();
+        const dictionaries = createCatalogDictionaries({
+            ...SEED,
+            programLevels: SEED.programLevels.map((v) =>
+                v.code === 'БАК' ? { ...v, name: 'Бакалавр-тест' } : v,
+            ),
+        });
+        await useCase.execute({ mode: 'load', skipEmbeddings: false, dictionaries });
+        expect(
+            store.plan?.searchDocuments.some((d) => d.summary.includes('Уровень: Бакалавр-тест')),
+        ).toBe(true);
     });
 });

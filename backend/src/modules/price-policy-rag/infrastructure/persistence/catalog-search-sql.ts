@@ -1,5 +1,5 @@
 import { sql, type FragmentSqlToken } from 'slonik';
-import { FORMAT_GROUPS, type FormatGroup } from '../../domain/search/format-groups';
+import type { FormatGroup, FormatGroups } from '../../domain/search/format-groups';
 import type { CatalogFilter } from '../../domain/search/catalog-filter';
 
 /**
@@ -12,8 +12,8 @@ type Fragment = FragmentSqlToken;
 const TRUE = sql.fragment`true`;
 
 /** Коды форм, входящих хотя бы в одну из выбранных групп. */
-export function formatCodes(groups: readonly FormatGroup[]): string[] {
-    return [...new Set(groups.flatMap((group) => FORMAT_GROUPS[group]))];
+export function formatCodes(groups: readonly FormatGroup[], formatGroups: FormatGroups): string[] {
+    return [...new Set(groups.flatMap((group) => formatGroups[group]))];
 }
 
 /** Варианты программ и курсов в общем виде; цена программы - первый год standard, курса - full, иначе lump_sum. */
@@ -47,13 +47,13 @@ export interface VariantFlags {
 }
 
 /** Предикаты уровня варианта над алиасом `v`; незаданный фильтр - `true`. Пустое значение не проходит. */
-export function variantFlags(filter: CatalogFilter): VariantFlags {
+export function variantFlags(filter: CatalogFilter, formatGroups: FormatGroups): VariantFlags {
     const { formatGroup, admissionBase, priceMax } = filter.variant;
     return {
         format:
             formatGroup === undefined
                 ? TRUE
-                : sql.fragment`coalesce(v.format_code = ANY(${sql.array(formatCodes(formatGroup), 'text')}), false)`,
+                : sql.fragment`coalesce(v.format_code = ANY(${sql.array(formatCodes(formatGroup, formatGroups), 'text')}), false)`,
         base:
             admissionBase === undefined
                 ? TRUE
@@ -162,8 +162,12 @@ export function filteredCte(filter: CatalogFilter, flags: VariantFlags): Fragmen
 }
 
 /** Префикс WITH: варианты, подходящие варианты и отфильтрованные записи. */
-export function withFiltered(filter: CatalogFilter, extra: readonly Fragment[] = []): Fragment {
-    const flags = variantFlags(filter);
+export function withFiltered(
+    filter: CatalogFilter,
+    formatGroups: FormatGroups,
+    extra: readonly Fragment[] = [],
+): Fragment {
+    const flags = variantFlags(filter, formatGroups);
     return sql.fragment`WITH ${sql.join(
         [VARIANTS_CTE, matchedCte(flags), filteredCte(filter, flags), ...extra],
         sql.fragment`, `,

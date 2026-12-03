@@ -1,5 +1,5 @@
 import type { CatalogPlan, CatalogWarning } from '../domain/catalog-plan';
-import { CATALOG_DICTIONARY_CODES } from '../domain/catalog-dictionary-seed';
+import type { CatalogDictionaries } from '../domain/catalog-dictionaries';
 import type { CatalogValidationError } from '../domain/errors';
 
 export interface CatalogValidationResult {
@@ -27,7 +27,10 @@ function keyOf(...parts: readonly (string | null)[]): string {
  * Проверка плана до записи (D8). Блокирующие ошибки собираются все сразу, с ID строк
  * источника (ПРГ-/КРС-); предупреждения берутся из плана как есть.
  */
-export function validateCatalogPlan(plan: CatalogPlan): CatalogValidationResult {
+export function validateCatalogPlan(
+    plan: CatalogPlan,
+    dictionaries: CatalogDictionaries,
+): CatalogValidationResult {
     const errors: CatalogValidationError[] = [];
     const add = (rule: string, message: string, sourceIds: readonly string[] = []): void => {
         errors.push({ rule, message, sourceIds });
@@ -199,7 +202,7 @@ export function validateCatalogPlan(plan: CatalogPlan): CatalogValidationResult 
     }
 
     // коды справочников
-    const codes = CATALOG_DICTIONARY_CODES;
+    const codes = dictionaries.codes;
     const checkCode = (
         dictionary: string,
         allowed: readonly string[],

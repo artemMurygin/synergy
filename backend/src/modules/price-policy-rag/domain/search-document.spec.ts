@@ -4,13 +4,26 @@ import { describe, expect, it } from 'vitest';
 
 import type { CatalogPlan, CourseRow, ProgramRow } from './catalog-plan';
 import {
-    ADMISSION_BASE_NAMES,
-    COURSE_KIND_NAMES,
-    PROGRAM_LEVEL_NAMES,
-    STUDY_FORMAT_NAMES,
-    buildSearchDocuments,
-    contentHashOf,
-} from './search-document';
+    ADMISSION_BASE_SEED_NAMES,
+    COURSE_KIND_SEED_NAMES,
+    PROGRAM_LEVEL_SEED_NAMES,
+    STUDY_FORMAT_SEED_NAMES,
+} from './catalog-dictionary-seed';
+import {
+    catalogDictionariesFromSeed,
+    createCatalogDictionaries,
+    type CatalogDictionaries,
+} from './catalog-dictionaries';
+import { buildSearchDocuments as buildWith, contentHashOf } from './search-document';
+
+const SEED_DICTIONARIES = catalogDictionariesFromSeed();
+
+function buildSearchDocuments(
+    plan: CatalogPlan,
+    dictionaries: CatalogDictionaries = SEED_DICTIONARIES,
+): ReturnType<typeof buildWith> {
+    return buildWith(plan, dictionaries);
+}
 
 const SEED_PATH = join(process.cwd(), 'db/migrations/048_catalog_dictionaries.sql');
 
@@ -374,12 +387,54 @@ describe('contentHashOf', () => {
 
 describe('имена справочников', () => {
     it.each([
-        ['program_levels', PROGRAM_LEVEL_NAMES],
-        ['admission_bases', ADMISSION_BASE_NAMES],
-        ['study_formats', STUDY_FORMAT_NAMES],
-        ['course_kinds', COURSE_KIND_NAMES],
+        ['program_levels', PROGRAM_LEVEL_SEED_NAMES],
+        ['admission_bases', ADMISSION_BASE_SEED_NAMES],
+        ['study_formats', STUDY_FORMAT_SEED_NAMES],
+        ['course_kinds', COURSE_KIND_SEED_NAMES],
     ])('%s совпадают с seed 048', (table, names) => {
         const seed = seedPairs(table);
         expect(Object.entries(names)).toEqual(seed);
+    });
+});
+
+describe('buildSearchDocuments: справочники из параметра', () => {
+    const renamed = (): CatalogDictionaries => {
+        const base = SEED_DICTIONARIES;
+        return createCatalogDictionaries({
+            programLevels: base.programLevels.map((v) =>
+                v.code === 'БАК' ? { ...v, name: 'Бакалавр (новое)' } : v,
+            ),
+            // порядок форм меняется: pko уходит после hybrid
+            studyFormats: base.studyFormats.map((v) =>
+                v.code === 'pko' ? { ...v, name: 'ПКО (новое)', sortOrder: 999 } : v,
+            ),
+            admissionBases: base.admissionBases.map((v) =>
+                v.code === 'grade11' ? { ...v, name: 'Одиннадцатый' } : v,
+            ),
+            courseKinds: base.courseKinds.map((v) =>
+                v.code === 'ПК' ? { ...v, name: 'Повышение (новое)' } : v,
+            ),
+        });
+    };
+
+    it('берёт названия уровня, вида курса, формы и основы из справочников', () => {
+        const program =
+            buildSearchDocuments(samplePlan(), renamed()).find((d) => d.ownerType === 'program')
+                ?.summary ?? '';
+        expect(program).toContain('Уровень: Бакалавр (новое)');
+        expect(program).toContain('ПКО (новое)');
+        expect(program).not.toContain('ПКО — программа классического обучения');
+        expect(program).toContain('база Одиннадцатый');
+    });
+
+    it('порядок вариантов следует sortOrder справочника', () => {
+        const base = buildSearchDocuments(samplePlan()).find((d) => d.ownerType === 'program');
+        const changed = buildSearchDocuments(samplePlan(), renamed()).find(
+            (d) => d.ownerType === 'program',
+        );
+        expect(changed?.contentHash).not.toBe(base?.contentHash);
+        const variantLines = (s: string): string[] =>
+            s.split('\n').filter((l) => l.startsWith('- ') && l.includes('цена'));
+        expect(variantLines(changed?.summary ?? '').at(-1)).toContain('ПКО (новое)');
     });
 });

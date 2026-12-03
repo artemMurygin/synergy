@@ -1,5 +1,6 @@
 import type { PinoLogger } from 'nestjs-pino';
 import type { CatalogSearchQueryPort } from '../domain/ports/catalog-search-query.port';
+import type { CatalogDictionaryReaderPort } from '../domain/ports/catalog-dictionary-reader.port';
 import type { RerankerPort } from '../domain/ports/reranker.port';
 import type { CatalogCard } from '../domain/search/catalog-card';
 import { CatalogFilter } from '../domain/search/catalog-filter';
@@ -37,6 +38,7 @@ export interface FindRelatedCoursesInput {
 export class RelatedCoursesFinder {
     constructor(
         private readonly search: CatalogSearchQueryPort,
+        private readonly dictionaries: CatalogDictionaryReaderPort,
         /** null - нет ключа OpenRouter: порядок поиска. */
         private readonly reranker: RerankerPort | null,
         private readonly logger: PinoLogger,
@@ -63,7 +65,8 @@ export class RelatedCoursesFinder {
             if (refs.length === 0) return [];
 
             const data = await this.search.loadCards(refs, filter);
-            return buildCards(refs, data, topic);
+            const { formatGroups } = await this.dictionaries.read();
+            return buildCards(refs, data, topic, formatGroups);
         } catch (err) {
             this.logger.warn({ step: 'related-courses', err }, 'Подходящие курсы недоступны');
             return [];

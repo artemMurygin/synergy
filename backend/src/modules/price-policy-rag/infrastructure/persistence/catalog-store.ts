@@ -6,7 +6,7 @@ import {
     type CatalogTableName,
     type TableCounts,
 } from '../../domain/catalog-plan';
-import { CatalogNotEmptyError } from '../../domain/errors';
+import { CatalogHasManualEditsError, CatalogNotEmptyError } from '../../domain/errors';
 import {
     CatalogStorePort,
     type DocumentToEmbed,
@@ -16,6 +16,7 @@ import {
 } from '../../domain/ports/catalog-store.port';
 
 const BATCH_SIZE = 1000;
+const RECORD_MARK_TYPES = ['program', 'course', 'organisation', 'qualification_project'] as const;
 
 type Cell = string | number | boolean | null;
 
@@ -52,12 +53,39 @@ export class CatalogStore extends CatalogStorePort {
         super();
     }
 
+    /** Отметки правок записей, организаций и проектов; справочные не считаются. Таблицы может не быть. */
+    private async guardManualEdits(
+        tx: DatabaseTransactionConnection,
+        overwriteEdits: boolean,
+    ): Promise<void> {
+        const exists = await tx.maybeOne(
+            sql.type(
+                z.object({ reg: z.string().nullable() }),
+            )`SELECT to_regclass('catalog_editor_marks')::text AS reg`,
+        );
+        if (exists === null || exists.reg === null) return;
+        // Правки редактора не должны проскочить между проверкой и TRUNCATE.
+        await tx.query(sql.unsafe`LOCK TABLE catalog_editor_marks IN EXCLUSIVE MODE`);
+        const { n: rawCount } = await tx.one(
+            sql.type(
+                countRow,
+            )`SELECT count(*) AS n FROM catalog_editor_marks WHERE entity_type = ANY(${sql.array([...RECORD_MARK_TYPES], 'text')})`,
+        );
+        const n = Number(rawCount);
+        if (n === 0) return;
+        if (!overwriteEdits) throw new CatalogHasManualEditsError(n);
+        await tx.query(
+            sql.unsafe`DELETE FROM catalog_editor_marks WHERE entity_type = ANY(${sql.array([...RECORD_MARK_TYPES], 'text')})`,
+        );
+    }
+
     async writePlan(plan: CatalogPlan, options: WritePlanOptions): Promise<WritePlanResult> {
         return this.pool.transaction(async (tx) => {
             await tx.query(sql.unsafe`SELECT pg_advisory_xact_lock(hashtext('catalog-load'))`);
             const counts = await this.countIn(tx);
             let carried: z.infer<typeof oldEmbeddingRow>[] = [];
             if (options.replace) {
+                await this.guardManualEdits(tx, options.overwriteEdits);
                 carried = await this.readEmbeddings(tx, options.embeddingModel);
                 await tx.query(
                     sql.unsafe`TRUNCATE ${sql.join(

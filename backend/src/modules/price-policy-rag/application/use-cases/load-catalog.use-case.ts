@@ -1,3 +1,4 @@
+import type { CatalogDictionaries } from '../../domain/catalog-dictionaries';
 import type { CatalogLoadMode } from '../../domain/catalog-plan';
 import { CatalogValidationFailedError } from '../../domain/errors';
 import type { LoadReport } from '../../domain/load-report';
@@ -13,6 +14,9 @@ import { validateCatalogPlan } from '../validate-catalog-plan';
 export interface LoadCatalogInput {
     readonly mode: Exclude<CatalogLoadMode, 'embeddings-only'>;
     readonly skipEmbeddings: boolean;
+    readonly overwriteEdits?: boolean;
+    /** Справочники каталога: из БД (readFresh) или из seed для dry-run. */
+    readonly dictionaries: CatalogDictionaries;
 }
 
 export interface LoadCatalogOptions {
@@ -43,8 +47,12 @@ export class LoadCatalogUseCase {
             courses: parseSheet(coursesGrid, COURSES_SHEET),
             qualification: parseQualificationSheet(qualificationGrid),
         };
-        const { plan, glue } = buildCatalogPlan(parsed, this.options.ids ?? generateUuid);
-        const validation = validateCatalogPlan(plan);
+        const { plan, glue } = buildCatalogPlan(
+            parsed,
+            this.options.ids ?? generateUuid,
+            input.dictionaries,
+        );
+        const validation = validateCatalogPlan(plan, input.dictionaries);
         const reportBase = {
             mode: input.mode,
             startedAt,
@@ -65,6 +73,7 @@ export class LoadCatalogUseCase {
 
         const { written, reusedEmbeddings } = await this.store.writePlan(plan, {
             replace: input.mode === 'replace',
+            overwriteEdits: input.overwriteEdits === true,
             embeddingModel: this.options.embeddingModel,
         });
         return buildLoadReport({

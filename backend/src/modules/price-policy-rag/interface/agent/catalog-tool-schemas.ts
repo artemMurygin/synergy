@@ -1,5 +1,4 @@
 import { z } from 'zod';
-import { CATALOG_DICTIONARY_CODES } from '../../domain/catalog-dictionary-seed';
 import { CatalogIdFormatError } from '../../domain/catalog-id';
 import {
     COURSE_DETAILS_SECTIONS,
@@ -33,14 +32,17 @@ const ALL_DETAILS_SECTIONS = [
 const list = <T extends z.ZodType>(item: T): z.ZodArray<T> =>
     z.array(item).max(ORGANISATIONS_MAX_ITEMS);
 
+const dictionaryCode = z.string().trim().min(1);
+
 const filters = z.strictObject({
     format_group: list(z.enum(FORMAT_GROUP_CODES)).optional(),
     organisation: list(z.string().min(1).max(ORGANISATION_MAX)).optional(),
     price_max: z.number().positive().optional(),
-    level: list(z.enum(CATALOG_DICTIONARY_CODES.programLevels)).optional(),
-    admission_base: list(z.enum(CATALOG_DICTIONARY_CODES.admissionBases)).optional(),
+    // Коды справочников живут в БД: допустимость проверяет SearchCatalogUseCase.
+    level: list(dictionaryCode).optional(),
+    admission_base: list(dictionaryCode).optional(),
     government_support: z.boolean().optional(),
-    course_kind: list(z.enum(CATALOG_DICTIONARY_CODES.courseKinds)).optional(),
+    course_kind: list(dictionaryCode).optional(),
 });
 
 /** Вход инструмента search_catalog. */

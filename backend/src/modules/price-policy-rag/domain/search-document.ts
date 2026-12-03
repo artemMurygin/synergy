@@ -8,12 +8,7 @@ import type {
     ProgramExamRow,
     ProgramInfoRow,
 } from './catalog-plan';
-import {
-    ADMISSION_BASE_SEED_NAMES,
-    COURSE_KIND_SEED_NAMES,
-    PROGRAM_LEVEL_SEED_NAMES,
-    STUDY_FORMAT_SEED_NAMES,
-} from './catalog-dictionary-seed';
+import type { CatalogDictionaries } from './catalog-dictionaries';
 import { facultyWithoutAddress } from './normalization/faculty';
 
 export type SearchDocumentOwnerType = 'program' | 'course';
@@ -25,12 +20,6 @@ export interface SearchDocumentDraft {
     readonly summary: string;
     readonly contentHash: string;
 }
-
-/** Имена справочников: до перехода на справочники из БД (группа 2) совпадают с seed. */
-export const PROGRAM_LEVEL_NAMES: Readonly<Record<string, string>> = PROGRAM_LEVEL_SEED_NAMES;
-export const ADMISSION_BASE_NAMES: Readonly<Record<string, string>> = ADMISSION_BASE_SEED_NAMES;
-export const STUDY_FORMAT_NAMES: Readonly<Record<string, string>> = STUDY_FORMAT_SEED_NAMES;
-export const COURSE_KIND_NAMES: Readonly<Record<string, string>> = COURSE_KIND_SEED_NAMES;
 
 const TARIFF_ORDER: readonly CourseTariff[] = ['default', 'basic', 'optima', 'premium'];
 const TARIFF_NAMES: Readonly<Record<CourseTariff, string | null>> = {
@@ -112,10 +101,10 @@ function line(label: string, value: string | null | undefined): string | null {
         : `${label}: ${value}`;
 }
 
-function indexIn(order: readonly string[], code: string | null): number {
-    if (code === null) return order.length;
-    const index = order.indexOf(code);
-    return index < 0 ? order.length : index;
+/** Позиция значения по sortOrder справочника; пустое и неизвестное - в конец. */
+function rankIn(order: Readonly<Record<string, number>>, code: string | null): number {
+    if (code === null) return Number.MAX_SAFE_INTEGER;
+    return order[code] ?? Number.MAX_SAFE_INTEGER;
 }
 
 function groupBy<T>(items: readonly T[], keyOf: (item: T) => string): Map<string, T[]> {
@@ -133,15 +122,14 @@ function present(lines: readonly (string | null)[]): string[] {
     return lines.filter((item): item is string => item !== null);
 }
 
-const BASE_ORDER = Object.keys(ADMISSION_BASE_NAMES);
 const EXAM_KIND_ORDER: readonly ProgramExamKind[] = ['required', 'choice', 'all', 'audition'];
 
 /** Подпись строки испытания: «11 кл., обязательные», «СПО», «любая база», «прослушивание». */
-function examLabel(exam: ProgramExamRow): string {
+function examLabel(exam: ProgramExamRow, baseNames: Readonly<Record<string, string>>): string {
     const base =
         exam.admissionBaseCode === null
             ? 'любая база'
-            : (ADMISSION_BASE_NAMES[exam.admissionBaseCode] ?? exam.admissionBaseCode);
+            : (baseNames[exam.admissionBaseCode] ?? exam.admissionBaseCode);
     switch (exam.kind) {
         case 'required':
             return `${base}, обязательные`;
@@ -155,23 +143,31 @@ function examLabel(exam: ProgramExamRow): string {
 }
 
 /** Блок «Вступительные испытания» (D4): по базе (порядок seed) и виду, текст в одну строку. */
-function examLines(exams: readonly ProgramExamRow[]): string[] {
+function examLines(exams: readonly ProgramExamRow[], dictionaries: CatalogDictionaries): string[] {
     if (exams.length === 0) return [];
+    const baseOrder = dictionaries.orderByCode.admissionBases;
+    const baseNames = dictionaries.nameByCode.admissionBases;
     const sorted = [...exams].sort(
         (a, b) =>
-            indexIn(BASE_ORDER, a.admissionBaseCode) - indexIn(BASE_ORDER, b.admissionBaseCode) ||
+            rankIn(baseOrder, a.admissionBaseCode) - rankIn(baseOrder, b.admissionBaseCode) ||
             EXAM_KIND_ORDER.indexOf(a.kind) - EXAM_KIND_ORDER.indexOf(b.kind),
     );
     return [
         'Вступительные испытания:',
-        ...sorted.map((exam) => `- ${examLabel(exam)}: ${exam.text.replace(/\s*\r?\n\s*/g, ' ')}`),
+        ...sorted.map(
+            (exam) => `- ${examLabel(exam, baseNames)}: ${exam.text.replace(/\s*\r?\n\s*/g, ' ')}`,
+        ),
     ];
 }
 
-const FORMAT_ORDER = Object.keys(STUDY_FORMAT_NAMES);
-
 /** Документы для всех программ, затем всех курсов плана (D9, D10). Детерминированно. */
-export function buildSearchDocuments(plan: CatalogPlan): SearchDocumentDraft[] {
+export function buildSearchDocuments(
+    plan: CatalogPlan,
+    dictionaries: CatalogDictionaries,
+): SearchDocumentDraft[] {
+    const { nameByCode, orderByCode } = dictionaries;
+    const formatOrder = orderByCode.studyFormats;
+    const baseOrder = orderByCode.admissionBases;
     const organisationName = new Map(plan.organisations.map((item) => [item.id, item.name]));
     const programInfo = new Map(plan.programInfos.map((item) => [item.id, item]));
     const courseInfo = new Map(plan.courseInfos.map((item) => [item.id, item]));
@@ -202,18 +198,17 @@ export function buildSearchDocuments(plan: CatalogPlan): SearchDocumentDraft[] {
 
         const offers = [...(offersByProgram.get(program.id) ?? [])].sort(
             (a, b) =>
-                indexIn(FORMAT_ORDER, a.studyFormatCode) -
-                    indexIn(FORMAT_ORDER, b.studyFormatCode) ||
-                indexIn(BASE_ORDER, a.admissionBaseCode) - indexIn(BASE_ORDER, b.admissionBaseCode),
+                rankIn(formatOrder, a.studyFormatCode) - rankIn(formatOrder, b.studyFormatCode) ||
+                rankIn(baseOrder, a.admissionBaseCode) - rankIn(baseOrder, b.admissionBaseCode),
         );
         const variantLines = offers.map((offer) => {
             const amounts = (pricesByOffer.get(offer.id) ?? []).map((price) => price.amount);
             const range = formatRange(amounts);
             const parts = present([
-                STUDY_FORMAT_NAMES[offer.studyFormatCode] ?? offer.studyFormatCode,
+                nameByCode.studyFormats[offer.studyFormatCode] ?? offer.studyFormatCode,
                 offer.admissionBaseCode === null
                     ? null
-                    : `база ${ADMISSION_BASE_NAMES[offer.admissionBaseCode] ?? offer.admissionBaseCode}`,
+                    : `база ${nameByCode.admissionBases[offer.admissionBaseCode] ?? offer.admissionBaseCode}`,
                 offer.duration === null ? null : `срок ${offer.duration}`,
                 range === null ? null : `цена ${range} ₽`,
             ]);
@@ -229,7 +224,7 @@ export function buildSearchDocuments(plan: CatalogPlan): SearchDocumentDraft[] {
                 'Уровень',
                 program.levelCode === null
                     ? null
-                    : (PROGRAM_LEVEL_NAMES[program.levelCode] ?? program.levelCode),
+                    : (nameByCode.programLevels[program.levelCode] ?? program.levelCode),
             ),
             line(
                 'Вуз',
@@ -249,7 +244,7 @@ export function buildSearchDocuments(plan: CatalogPlan): SearchDocumentDraft[] {
         if (variantLines.length > 0) lines.push('Варианты обучения:', ...variantLines);
         const prices = pricesLine(allAmounts);
         if (prices !== null) lines.push(prices);
-        lines.push(...examLines(examsByProgram.get(program.id) ?? []));
+        lines.push(...examLines(examsByProgram.get(program.id) ?? [], dictionaries));
         if (info) {
             lines.push(...present(PROGRAM_SECTIONS.map(([key, label]) => line(label, info[key]))));
         }
@@ -261,7 +256,7 @@ export function buildSearchDocuments(plan: CatalogPlan): SearchDocumentDraft[] {
         const offers = [...(offersByCourse.get(course.id) ?? [])].sort(
             (a, b) =>
                 TARIFF_ORDER.indexOf(a.tariff) - TARIFF_ORDER.indexOf(b.tariff) ||
-                indexIn(FORMAT_ORDER, a.studyFormatCode) - indexIn(FORMAT_ORDER, b.studyFormatCode),
+                rankIn(formatOrder, a.studyFormatCode) - rankIn(formatOrder, b.studyFormatCode),
         );
         const fullPrice = (offerId: string): number[] =>
             (pricesByCourseOffer.get(offerId) ?? [])
@@ -275,7 +270,7 @@ export function buildSearchDocuments(plan: CatalogPlan): SearchDocumentDraft[] {
                 tariff === null ? null : `тариф ${tariff}`,
                 offer.studyFormatCode === null
                     ? null
-                    : (STUDY_FORMAT_NAMES[offer.studyFormatCode] ?? offer.studyFormatCode),
+                    : (nameByCode.studyFormats[offer.studyFormatCode] ?? offer.studyFormatCode),
                 offer.duration === null ? null : `срок ${offer.duration}`,
                 offer.hours === null ? null : `${String(offer.hours)} ч`,
                 amounts.length === 0 ? null : `цена ${formatRange(amounts) ?? ''} ₽`,
@@ -290,7 +285,7 @@ export function buildSearchDocuments(plan: CatalogPlan): SearchDocumentDraft[] {
                 'Вид',
                 course.kindCode === null
                     ? null
-                    : (COURSE_KIND_NAMES[course.kindCode] ?? course.kindCode),
+                    : (nameByCode.courseKinds[course.kindCode] ?? course.kindCode),
             ),
             line(
                 'Организация',
