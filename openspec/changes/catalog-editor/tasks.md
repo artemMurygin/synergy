@@ -17,7 +17,7 @@
 > files: backend/db/migrations/059_catalog_dictionaries_editable.sql; backend/src/modules/price-policy-rag/domain/catalog-dictionaries.ts; backend/src/modules/price-policy-rag/domain/catalog-dictionary-seed.ts; backend/src/modules/price-policy-rag/domain/catalog-dictionary-codes.ts; backend/src/modules/price-policy-rag/domain/ports/catalog-dictionary-reader.port.ts; backend/src/modules/price-policy-rag/infrastructure/persistence/catalog-dictionary-reader.ts; backend/src/modules/price-policy-rag/price-policy-rag.config.ts; backend/src/modules/price-policy-rag/spec/**
 > frames: —
 
-- [ ] 1.1 TDD (DB): миграция `059_catalog_dictionaries_editable.sql` (D12):
+- [x] 1.1 TDD (DB): миграция `059_catalog_dictionaries_editable.sql` (D12):
   - `sort_order INTEGER NOT NULL DEFAULT 0` у `program_levels`, `study_formats`, `admission_bases`, `course_kinds`, заполненный по порядку констант `*_NAMES` из `ppr/domain/search-document.ts`;
   - таблица `study_format_groups(study_format_id, group_code)` с `CHECK` на 4 группы, `ON DELETE CASCADE`, заполненная по текущему `FORMAT_GROUPS`;
   - выравнивание `name` справочников со значениями `*_NAMES`;
@@ -30,7 +30,7 @@
   - повторный запуск мигратора ничего не меняет.
 
   Готово, когда тесты green.
-- [ ] 1.2 TDD: доменный тип `CatalogDictionaries` (`ppr/domain/catalog-dictionaries.ts`):
+- [x] 1.2 TDD: доменный тип `CatalogDictionaries` (`ppr/domain/catalog-dictionaries.ts`):
   - справочники `{ id, code, name, sortOrder }[]`, у форм `groups`;
   - производные `codes`, `nameByCode`, `orderByCode`, `formatGroups: Record<FormatGroup, string[]>`;
   - фабрика `catalogDictionariesFromSeed()` из `ppr/domain/catalog-dictionary-seed.ts`.
@@ -40,7 +40,7 @@
   Тесты (`ppr/spec/domain/catalog-dictionaries.spec.ts`): производные, форма в двух группах, seed-фабрика совпадает с SQL `048` и `059` (сверка файла миграции, как в прежнем тесте кодов).
 
   Готово, когда тесты green и typecheck проходит.
-- [ ] 1.3 TDD (DB): `CatalogDictionaryReaderPort` и адаптер `CatalogDictionaryReader`:
+- [x] 1.3 TDD (DB): `CatalogDictionaryReaderPort` и адаптер `CatalogDictionaryReader`:
   - один запрос на четыре справочника с группами, разбор Zod;
   - `read()` с кешем в памяти на `dictionaryCacheTtlMs` (30 000 в `ppr/price-policy-rag.config.ts`);
   - `readFresh(connection)` без кеша.
@@ -60,7 +60,7 @@
 > files: backend/src/modules/price-policy-rag/domain/search-document.ts; backend/src/modules/price-policy-rag/domain/normalization/dictionary-values.ts; backend/src/modules/price-policy-rag/application/build-catalog-plan.ts; backend/src/modules/price-policy-rag/application/build-cards.ts; backend/src/modules/price-policy-rag/application/map-programs.ts; backend/src/modules/price-policy-rag/application/map-courses.ts; backend/src/modules/price-policy-rag/application/validate-catalog-plan.ts; backend/src/modules/price-policy-rag/application/use-cases/load-catalog.use-case.ts; backend/scripts/catalog-load/cli.ts; backend/src/modules/price-policy-rag/spec/**
 > frames: —
 
-- [ ] 2.1 TDD: `buildSearchDocuments(plan, dictionaries)` берёт названия уровня, вида курса, формы и основы и порядок вариантов из `CatalogDictionaries`. Удаляются `PROGRAM_LEVEL_NAMES`, `ADMISSION_BASE_NAMES`, `STUDY_FORMAT_NAMES`, `COURSE_KIND_NAMES`, `FORMAT_ORDER`, `BASE_ORDER`. `TARIFF_NAMES` остаётся.
+- [x] 2.1 TDD: `buildSearchDocuments(plan, dictionaries)` берёт названия уровня, вида курса, формы и основы и порядок вариантов из `CatalogDictionaries`. Удаляются `PROGRAM_LEVEL_NAMES`, `ADMISSION_BASE_NAMES`, `STUDY_FORMAT_NAMES`, `COURSE_KIND_NAMES`, `FORMAT_ORDER`, `BASE_ORDER`. `TARIFF_NAMES` остаётся.
 
   Тесты (`ppr/spec/domain/search-document.spec.ts`, перенос прежних):
   - при seed-справочниках `summary` и `content_hash` фикстур совпадают с прежними (снимок значений до правки);
@@ -68,7 +68,7 @@
   - изменённый `sortOrder` меняет порядок вариантов.
 
   Все вызовы `buildSearchDocuments` переведены. Готово, когда тесты green и typecheck проходит.
-- [ ] 2.2 TDD: нормализация и проверка по кодам параметром:
+- [x] 2.2 TDD: нормализация и проверка по кодам параметром:
   - `mapProgramLevel(raw, codes)`, `mapCourseKind(raw, codes)` (алиас `МВА`→`MBA`, только если `MBA` есть в кодах);
   - таблица форм курсов даёт код, только если он есть в `codes`, иначе `unknown`;
   - `validateCatalogPlan(plan, dictionaries)` проверяет коды по справочникам.
@@ -79,7 +79,7 @@
   - форма из таблицы `field-mapping`, удалённая из справочника, → `unknown`.
 
   Готово, когда тесты green и typecheck проходит.
-- [ ] 2.3 TDD: `LoadCatalogUseCase` получает `CatalogDictionaries` входом и передаёт их в разбор, план, проверку и документы. CLI `scripts/catalog-load/cli.ts`: в режимах `load`/`replace` читает `CatalogDictionaryReader.readFresh` до разбора, при `--dry-run` использует `catalogDictionariesFromSeed()`.
+- [x] 2.3 TDD: `LoadCatalogUseCase` получает `CatalogDictionaries` входом и передаёт их в разбор, план, проверку и документы. CLI `scripts/catalog-load/cli.ts`: в режимах `load`/`replace` читает `CatalogDictionaryReader.readFresh` до разбора, при `--dry-run` использует `catalogDictionariesFromSeed()`.
 
   Тесты (`ppr/spec/application/use-cases/load-catalog.use-case.spec.ts`, `backend/scripts/catalog-load/cli.spec.ts`):
   - справочники из входа попадают в документы;
@@ -95,14 +95,14 @@
 > files: backend/src/modules/price-policy-rag/domain/search/format-groups.ts; backend/src/modules/price-policy-rag/domain/search/short-formats.ts; backend/src/modules/price-policy-rag/infrastructure/persistence/catalog-search-sql.ts; backend/src/modules/price-policy-rag/infrastructure/persistence/catalog-search-query.ts; backend/src/modules/price-policy-rag/interface/agent/catalog-tool-schemas.ts; backend/src/modules/price-policy-rag/application/use-cases/search-catalog.use-case.ts; backend/src/modules/price-policy-rag/price-policy-rag.module.ts; backend/src/modules/price-policy-rag/README.md; backend/src/modules/price-policy-rag/spec/**
 > frames: —
 
-- [ ] 3.1 TDD: `shortFormats(formats, formatGroups)` и SQL поиска (`catalog-search-sql.ts`, фасеты в `catalog-search-query.ts`) берут состав групп из `formatGroups`. Удаляются `FORMAT_GROUPS` и `UNGROUPED_FORMATS`, `FORMAT_GROUP_CODES` и `FORMAT_GROUP_LABELS` остаются.
+- [x] 3.1 TDD: `shortFormats(formats, formatGroups)` и SQL поиска (`catalog-search-sql.ts`, фасеты в `catalog-search-query.ts`) берут состав групп из `formatGroups`. Удаляются `FORMAT_GROUPS` и `UNGROUPED_FORMATS`, `FORMAT_GROUP_CODES` и `FORMAT_GROUP_LABELS` остаются.
 
   Тесты (`ppr/spec/domain/search/short-formats.spec.ts`, `ppr/spec/infrastructure/persistence/catalog-search-query.spec.ts` (DB)):
   - форма, добавленная в группу `distance` в БД, находится по `format_group=["distance"]`;
   - прежние кейсы фильтров green.
 
   Готово, когда тесты green и typecheck проходит.
-- [ ] 3.2 TDD: в `catalog-tool-schemas.ts` фильтры `level`, `admission_base`, `course_kind` становятся строками (`z.array(z.string().trim().min(1))`). `SearchCatalogUseCase` проверяет их по `CatalogDictionaryReaderPort.read()` и отвечает прежней ошибкой с перечнем допустимых значений. В описании инструмента — примеры значений.
+- [x] 3.2 TDD: в `catalog-tool-schemas.ts` фильтры `level`, `admission_base`, `course_kind` становятся строками (`z.array(z.string().trim().min(1))`). `SearchCatalogUseCase` проверяет их по `CatalogDictionaryReaderPort.read()` и отвечает прежней ошибкой с перечнем допустимых значений. В описании инструмента — примеры значений.
 
   Тесты (`ppr/spec/application/use-cases/search-catalog.use-case.spec.ts`, `ppr/spec/interface/agent/catalog-tool-schemas.spec.ts`):
   - неизвестный `level` → ошибка с перечнем;
@@ -110,7 +110,7 @@
   - прежние кейсы схем green.
 
   Готово, когда тесты green и typecheck проходит.
-- [ ] 3.3 Провайдер `CatalogDictionaryReaderPort` в `PricePolicyRagModule` (фабрика от `PG_POOL` и конфига), передача в поиск. Обновить `ppr/README.md`: справочники и группы из БД, TTL. Без тестов: DI и документация, поведение покрыто 3.1–3.2. Готово, когда `npx vitest run src/modules/price-policy-rag` и typecheck green.
+- [x] 3.3 Провайдер `CatalogDictionaryReaderPort` в `PricePolicyRagModule` (фабрика от `PG_POOL` и конфига), передача в поиск. Обновить `ppr/README.md`: справочники и группы из БД, TTL. Без тестов: DI и документация, поведение покрыто 3.1–3.2. Готово, когда `npx vitest run src/modules/price-policy-rag` и typecheck green.
 
 ## 4. auth и миграция редактора
 > track: backend
@@ -120,14 +120,14 @@
 > files: backend/src/modules/auth/domain/access/permission.ts; backend/src/modules/auth/domain/access/permission-catalog.ts; backend/src/modules/auth/spec/**; backend/db/migrations/060_catalog_editor.sql; backend/src/modules/catalog-editor/spec/migrations/**; backend/src/modules/auth/README.md
 > frames: —
 
-- [ ] 4.1 TDD: `catalog.edit` в `PERMISSIONS` и `UNSCOPED_PERMISSIONS`, описание «Просмотр и правка каталога программ и курсов».
+- [x] 4.1 TDD: `catalog.edit` в `PERMISSIONS` и `UNSCOPED_PERMISSIONS`, описание «Просмотр и правка каталога программ и курсов».
 
   Тесты (`backend/src/modules/auth/spec/domain/access/permission-catalog.spec.ts`):
   - `GET /admin/permissions` содержит `catalog.edit` без областей;
   - роль с `catalog.edit` = `all` → ошибка области.
 
   Обновить контрактную фикстуру ролей (`roles-contract.spec.ts`, `UPDATE_CONTRACT=1`) и `auth/README.md`. Готово, когда тесты green и typecheck проходит.
-- [ ] 4.2 TDD (DB): миграция `060_catalog_editor.sql`:
+- [x] 4.2 TDD (DB): миграция `060_catalog_editor.sql`:
   - таблица `catalog_editor_marks` по D5 (`entity_type` CHECK на 8 типов, PK, `version >= 2`, FK `updated_by` → `auth_users` `ON DELETE SET NULL`, `is_deleted`);
   - выдача `catalog.edit` роли `admin` (по образцу `057`);
   - текст отката в комментарии.
@@ -144,8 +144,8 @@
 > files: backend/src/modules/price-policy-rag/infrastructure/persistence/catalog-store.ts; backend/src/modules/price-policy-rag/domain/errors.ts; backend/src/modules/price-policy-rag/domain/ports/catalog-store.port.ts; backend/scripts/catalog-load/args.ts; backend/scripts/catalog-load/cli.ts; backend/src/modules/price-policy-rag/spec/**; backend/scripts/catalog-load/*.spec.ts
 > frames: —
 
-- [ ] 5.1 TDD: `--overwrite-edits` в `args.ts`: допустим только с `--replace`, иначе ошибка несовместимых флагов (код 1). Тесты: `backend/scripts/catalog-load/args.spec.ts`. Готово, когда тесты green и typecheck проходит.
-- [ ] 5.2 TDD (DB): `writePlan` при `replace` после эксклюзивной блокировки:
+- [x] 5.1 TDD: `--overwrite-edits` в `args.ts`: допустим только с `--replace`, иначе ошибка несовместимых флагов (код 1). Тесты: `backend/scripts/catalog-load/args.spec.ts`. Готово, когда тесты green и typecheck проходит.
+- [x] 5.2 TDD (DB): `writePlan` при `replace` после эксклюзивной блокировки:
   - `to_regclass('catalog_editor_marks')`;
   - если таблица есть и в ней есть строки, кроме справочных типов, без `overwriteEdits` → `CatalogHasManualEditsError(count)`;
   - с флагом удаляет отметки типов `program`, `course`, `organisation`, `qualification_project` в той же транзакции.
@@ -168,9 +168,9 @@
 > files: backend/src/modules/catalog-editor/domain/catalog-record.ts; backend/src/modules/catalog-editor/domain/catalog-edit.ts; backend/src/modules/catalog-editor/domain/entity-mark.ts; backend/src/modules/catalog-editor/domain/errors.ts; backend/src/modules/catalog-editor/spec/domain/**
 > frames: —
 
-- [ ] 6.1 TDD: VO `RecordVersion` (целое ≥ 1, сравнение) и `PriceAmount` (0..9 999 999 999,99, не больше двух знаков). `EntityMark` (типы сущностей D5, версия по умолчанию 1). Ошибки домена в `ce/domain/errors.ts`: `CatalogEditValidationError` (ошибки по полям), `CatalogEditConflictError`, `CatalogEditDuplicateError`, `CatalogEntityInUseError`, `CatalogRecordNotFoundError`, `CatalogOfferNotFoundError`, `CatalogPriceNotFoundError`, `CatalogExamNotFoundError`, `CatalogEditForbiddenError` — наследники `BaseError` с кодами из спеки. Тесты: `ce/spec/domain/price-amount.spec.ts`, `record-version.spec.ts`. Готово, когда тесты green и typecheck проходит.
-- [ ] 6.2 TDD: агрегат `CatalogRecord` (программа и курс, варианты, цены, испытания, описание) и `nextSourceId(kind, max)`: `null` → `ПРГ-0001`, `ПРГ-0581` → `ПРГ-0582`, `КРС-0999` → `КРС-1000`. Тесты: `ce/spec/domain/catalog-record.spec.ts`. Реализация: `ce/domain/catalog-record.ts`. Готово, когда тесты green и typecheck проходит.
-- [ ] 6.3 TDD: `applyCatalogEdit` для `update-record`:
+- [x] 6.1 TDD: VO `RecordVersion` (целое ≥ 1, сравнение) и `PriceAmount` (0..9 999 999 999,99, не больше двух знаков). `EntityMark` (типы сущностей D5, версия по умолчанию 1). Ошибки домена в `ce/domain/errors.ts`: `CatalogEditValidationError` (ошибки по полям), `CatalogEditConflictError`, `CatalogEditDuplicateError`, `CatalogEntityInUseError`, `CatalogRecordNotFoundError`, `CatalogOfferNotFoundError`, `CatalogPriceNotFoundError`, `CatalogExamNotFoundError`, `CatalogEditForbiddenError` — наследники `BaseError` с кодами из спеки. Тесты: `ce/spec/domain/price-amount.spec.ts`, `record-version.spec.ts`. Готово, когда тесты green и typecheck проходит.
+- [x] 6.2 TDD: агрегат `CatalogRecord` (программа и курс, варианты, цены, испытания, описание) и `nextSourceId(kind, max)`: `null` → `ПРГ-0001`, `ПРГ-0581` → `ПРГ-0582`, `КРС-0999` → `КРС-1000`. Тесты: `ce/spec/domain/catalog-record.spec.ts`. Реализация: `ce/domain/catalog-record.ts`. Готово, когда тесты green и typecheck проходит.
+- [x] 6.3 TDD: `applyCatalogEdit` для `update-record`:
   - обрезка строк, пустое → `null`;
   - у программы специализация или направление, у курса название;
   - коды уровня и вида курса по `CatalogDictionaries`;
@@ -178,7 +178,7 @@
   - пустая команда → ошибка.
 
   Тесты: `ce/spec/domain/catalog-edit.update-record.spec.ts`. Реализация: `ce/domain/catalog-edit.ts`. Готово, когда тесты green и typecheck проходит.
-- [ ] 6.4 TDD: `applyCatalogEdit` для вариантов, цен и испытаний:
+- [x] 6.4 TDD: `applyCatalogEdit` для вариантов, цен и испытаний:
   - уникальность варианта (программа: форма + основа, курс: тариф + форма) → дубль;
   - форма программы обязательна, тариф из 4, часы > 0;
   - уникальность цены (программа: период + вид, курс: вид);
@@ -196,9 +196,9 @@
 > files: backend/src/modules/catalog-editor/domain/organisation.ts; backend/src/modules/catalog-editor/domain/qualification-project.ts; backend/src/modules/catalog-editor/domain/dictionary-entry.ts; backend/src/modules/catalog-editor/spec/domain/**
 > frames: —
 
-- [ ] 7.1 TDD: организация: название непустое, сравнение уникальности без регистра и пробелов по краям, удаление запрещено при `usage > 0` (`CatalogEntityInUseError` с числом). Тесты: `ce/spec/domain/organisation.spec.ts`. Готово, когда тесты green и typecheck проходит.
-- [ ] 7.2 TDD: проект «Квалификация»: название обязательно, цена через `PriceAmount`, ключ уникальности «факультет + название», удаление только без программ. Тесты: `ce/spec/domain/qualification-project.spec.ts`. Готово, когда тесты green и typecheck проходит.
-- [ ] 7.3 TDD: значение справочника:
+- [x] 7.1 TDD: организация: название непустое, сравнение уникальности без регистра и пробелов по краям, удаление запрещено при `usage > 0` (`CatalogEntityInUseError` с числом). Тесты: `ce/spec/domain/organisation.spec.ts`. Готово, когда тесты green и typecheck проходит.
+- [x] 7.2 TDD: проект «Квалификация»: название обязательно, цена через `PriceAmount`, ключ уникальности «факультет + название», удаление только без программ. Тесты: `ce/spec/domain/qualification-project.spec.ts`. Готово, когда тесты green и typecheck проходит.
+- [x] 7.3 TDD: значение справочника:
   - `DictionaryCode` (обрезка, непустой, ≤ 64);
   - название непустое, `sortOrder` целое;
   - `FormatGroupSet` только у `study_formats`, только из 4 групп, без повторов;
@@ -215,7 +215,7 @@
 > files: backend/src/modules/catalog-editor/domain/ports/catalog-editor-store.port.ts; backend/src/modules/catalog-editor/infrastructure/persistence/catalog-editor-store.ts; backend/src/modules/catalog-editor/infrastructure/persistence/catalog-editor-store.sql.ts; backend/src/modules/catalog-editor/spec/infrastructure/persistence/**; backend/src/modules/catalog-editor/spec/support/**
 > frames: —
 
-- [ ] 8.1 TDD (DB): порт `CatalogEditorStorePort` и адаптер:
+- [x] 8.1 TDD (DB): порт `CatalogEditorStorePort` и адаптер:
   - `inTransaction` с `pg_advisory_xact_lock_shared(hashtext('catalog-load'))`;
   - `loadRecordForUpdate(sourceId)`: запись `FOR UPDATE`, варианты, цены, испытания, описание, отметка; разбор Zod, `NUMERIC` строкой;
   - `readDictionaries` через `CatalogDictionaryReader.readFresh`.
@@ -223,7 +223,7 @@
   Тесты (`ce/spec/infrastructure/persistence/catalog-editor-store.load.spec.ts`): программа с вариантами и описанием, курс, неизвестный `source_id` → `null`, версия 1 без отметки.
 
   Готово, когда тесты green и typecheck проходит.
-- [ ] 8.2 TDD (DB): `applyChange` для всех команд D7 и `bumpMark` (upsert с условием версии, `false` при устаревшей). `23505` → `CatalogEditDuplicateError`.
+- [x] 8.2 TDD (DB): `applyChange` для всех команд D7 и `bumpMark` (upsert с условием версии, `false` при устаревшей). `23505` → `CatalogEditDuplicateError`.
 
   Тесты (`catalog-editor-store.change.spec.ts`):
   - изменение цены, добавление и удаление варианта с каскадом цен;
@@ -232,12 +232,12 @@
   - конфликт версий двух транзакций.
 
   Готово, когда тесты green и typecheck проходит.
-- [ ] 8.3 TDD (DB): `loadRecordPlan` и `upsertSearchDocument` (D6): мини-план одной записи с кодами справочников, обновление `summary`/`content_hash`, `embedding = NULL` при смене хеша, `INSERT` при отсутствии документа.
+- [x] 8.3 TDD (DB): `loadRecordPlan` и `upsertSearchDocument` (D6): мини-план одной записи с кодами справочников, обновление `summary`/`content_hash`, `embedding = NULL` при смене хеша, `INSERT` при отсутствии документа.
 
   **Тест эквивалентности** (`catalog-editor-store.plan.spec.ts`): записать фикстурный план `ppr` через `CatalogStore.writePlan`, затем для каждой записи `buildSearchDocuments(loadRecordPlan, dictionaries)` совпадает с документом в БД.
 
   Готово, когда тесты green и typecheck проходит.
-- [ ] 8.4 TDD (DB): `maxSourceId(kind)` под `pg_advisory_xact_lock(hashtext('catalog-editor:source-id:' || kind))`, `insertRecord(kind, fields, info)`, `deleteRecord(record)`: варианты и цены каскадом, испытания, документ, запись, описание, отметка `is_deleted`.
+- [x] 8.4 TDD (DB): `maxSourceId(kind)` под `pg_advisory_xact_lock(hashtext('catalog-editor:source-id:' || kind))`, `insertRecord(kind, fields, info)`, `deleteRecord(record)`: варианты и цены каскадом, испытания, документ, запись, описание, отметка `is_deleted`.
 
   Тесты (`catalog-editor-store.lifecycle.spec.ts`): два параллельных создания получают разные `source_id`; после удаления нет ни записи, ни детей, ни документа.
 
@@ -251,7 +251,7 @@
 > files: backend/src/modules/catalog-editor/domain/ports/catalog-reference-store.port.ts; backend/src/modules/catalog-editor/domain/ports/catalog-editor-query.port.ts; backend/src/modules/catalog-editor/infrastructure/persistence/catalog-reference-store.ts; backend/src/modules/catalog-editor/infrastructure/persistence/catalog-editor-query.ts; backend/src/modules/catalog-editor/spec/infrastructure/persistence/**; backend/src/modules/catalog-editor/spec/support/**
 > frames: —
 
-- [ ] 9.1 TDD (DB): `CatalogEditorQuery.list`:
+- [x] 9.1 TDD (DB): `CatalogEditorQuery.list`:
   - один SQL с агрегатами по вариантам и ценам, `LEFT JOIN catalog_editor_marks` и имени автора, `count(*) OVER ()`;
   - `ILIKE` по названию, `source_id`, направлению, профилю;
   - фильтры уровня, вида курса, организации, формы; сортировки; пагинация.
@@ -259,12 +259,12 @@
   Тесты (`catalog-editor-query.list.spec.ts`): поиск «психолог», фильтр формы, страница 12 из 581 по фикстуре пропорционально, записи без `source_id` скрыты.
 
   Готово, когда тесты green и typecheck проходит.
-- [ ] 9.2 TDD (DB): `organisations()`, `qualificationProjects()`, `dictionaries()` (с `usageCount`, группами и `sortOrder`), `impact(entity, id)` и `sourceIdsUsing(entity, id)` по связям D13: уровень, вид курса, форма (варианты программ и курсов), основа (варианты и испытания), организация.
+- [x] 9.2 TDD (DB): `organisations()`, `qualificationProjects()`, `dictionaries()` (с `usageCount`, группами и `sortOrder`), `impact(entity, id)` и `sourceIdsUsing(entity, id)` по связям D13: уровень, вид курса, форма (варианты программ и курсов), основа (варианты и испытания), организация.
 
   Тесты (`catalog-editor-query.reference.spec.ts`): числа ссылок и списки `source_id` на фикстуре.
 
   Готово, когда тесты green и typecheck проходит.
-- [ ] 9.3 TDD (DB): `CatalogReferenceStore`:
+- [x] 9.3 TDD (DB): `CatalogReferenceStore`:
   - транзакция;
   - `lock*` с `FOR UPDATE`, отметкой и подсчётом ссылок;
   - `save*` (insert и update, справочники с `study_format_groups` целиком);
@@ -283,8 +283,8 @@
 > files: backend/src/modules/catalog-editor/domain/ports/catalog-edit-access.port.ts; backend/src/modules/catalog-editor/domain/ports/catalog-editor-queue.port.ts; backend/src/modules/catalog-editor/infrastructure/auth/catalog-edit-access.ts; backend/src/modules/catalog-editor/application/use-cases/edit-catalog-record.use-case.ts; backend/src/modules/catalog-editor/application/use-cases/create-catalog-record.use-case.ts; backend/src/modules/catalog-editor/application/use-cases/delete-catalog-record.use-case.ts; backend/src/modules/catalog-editor/application/use-cases/list-catalog-records.use-case.ts; backend/src/modules/catalog-editor/application/use-cases/get-catalog-record.use-case.ts; backend/src/modules/catalog-editor/spec/application/**; backend/src/modules/catalog-editor/spec/infrastructure/auth/**
 > frames: —
 
-- [ ] 10.1 TDD: `CatalogEditAccessPort` и адаптер `CatalogEditAccess` поверх `ACCESS_SCOPE_RESOLVER.effective` (на каждый вызов). Тесты: `ce/spec/infrastructure/auth/catalog-edit-access.spec.ts`: право есть или нет, снятие роли действует сразу. Готово, когда тесты green и typecheck проходит.
-- [ ] 10.2 TDD: `EditCatalogRecordUseCase` (D7):
+- [x] 10.1 TDD: `CatalogEditAccessPort` и адаптер `CatalogEditAccess` поверх `ACCESS_SCOPE_RESOLVER.effective` (на каждый вызов). Тесты: `ce/spec/infrastructure/auth/catalog-edit-access.spec.ts`: право есть или нет, снятие роли действует сразу. Готово, когда тесты green и typecheck проходит.
+- [x] 10.2 TDD: `EditCatalogRecordUseCase` (D7):
   - право первым шагом (403);
   - транзакция → агрегат (404) → `applyCatalogEdit` → `applyChange` → `bumpMark` (409 с актуальной записью) → документ;
   - после коммита `enqueueEmbeddings`, только если хеш изменился.
@@ -296,8 +296,8 @@
   - сбой пересборки откатывает правку.
 
   Готово, когда тесты green и typecheck проходит.
-- [ ] 10.3 TDD: `CreateCatalogRecordUseCase` (`nextSourceId`, документ, отметка, задача эмбеддингов) и `DeleteCatalogRecordUseCase` (проверка версии, удаление, отметка `is_deleted`). Тесты: `create-catalog-record.use-case.spec.ts` (обязательные поля, `ПРГ-0582`), `delete-catalog-record.use-case.spec.ts` (устаревшая версия → 409). Готово, когда тесты green и typecheck проходит.
-- [ ] 10.4 TDD: `ListCatalogRecordsUseCase` и `GetCatalogRecordUseCase`: право, проброс запроса, 404 для неизвестной записи. Тесты: `list-catalog-records.use-case.spec.ts`, `get-catalog-record.use-case.spec.ts`. Готово, когда тесты green и typecheck проходит.
+- [x] 10.3 TDD: `CreateCatalogRecordUseCase` (`nextSourceId`, документ, отметка, задача эмбеддингов) и `DeleteCatalogRecordUseCase` (проверка версии, удаление, отметка `is_deleted`). Тесты: `create-catalog-record.use-case.spec.ts` (обязательные поля, `ПРГ-0582`), `delete-catalog-record.use-case.spec.ts` (устаревшая версия → 409). Готово, когда тесты green и typecheck проходит.
+- [x] 10.4 TDD: `ListCatalogRecordsUseCase` и `GetCatalogRecordUseCase`: право, проброс запроса, 404 для неизвестной записи. Тесты: `list-catalog-records.use-case.spec.ts`, `get-catalog-record.use-case.spec.ts`. Готово, когда тесты green и typecheck проходит.
 
 ## 11. catalog-editor: use case'ы сущностей-справочников
 > track: backend
@@ -307,15 +307,15 @@
 > files: backend/src/modules/catalog-editor/application/use-cases/manage-organisations.use-case.ts; backend/src/modules/catalog-editor/application/use-cases/manage-qualification-projects.use-case.ts; backend/src/modules/catalog-editor/application/use-cases/manage-dictionaries.use-case.ts; backend/src/modules/catalog-editor/application/use-cases/get-catalog-dictionaries.use-case.ts; backend/src/modules/catalog-editor/application/use-cases/get-edit-impact.use-case.ts; backend/src/modules/catalog-editor/spec/application/**
 > frames: —
 
-- [ ] 11.1 TDD: `ManageOrganisationsUseCase`: список, создание, переименование (после коммита `enqueueRebuild('organisation', id)`), удаление (409 при ссылках), версия и отметка. Тесты: `manage-organisations.use-case.spec.ts`. Готово, когда тесты green и typecheck проходит.
-- [ ] 11.2 TDD: `ManageQualificationProjectsUseCase`: список, создание, правка, удаление без привязанных программ, версия и отметка. Пересборка не ставится: проект в `summary` не входит. Тесты: `manage-qualification-projects.use-case.spec.ts`. Готово, когда тесты green и typecheck проходит.
-- [ ] 11.3 TDD: `ManageDictionariesUseCase`:
+- [x] 11.1 TDD: `ManageOrganisationsUseCase`: список, создание, переименование (после коммита `enqueueRebuild('organisation', id)`), удаление (409 при ссылках), версия и отметка. Тесты: `manage-organisations.use-case.spec.ts`. Готово, когда тесты green и typecheck проходит.
+- [x] 11.2 TDD: `ManageQualificationProjectsUseCase`: список, создание, правка, удаление без привязанных программ, версия и отметка. Пересборка не ставится: проект в `summary` не входит. Тесты: `manage-qualification-projects.use-case.spec.ts`. Готово, когда тесты green и typecheck проходит.
+- [x] 11.3 TDD: `ManageDictionariesUseCase`:
   - добавление, смена кода, названия, порядка и групп, удаление неиспользуемого;
   - `enqueueRebuild(type, id)` только при `needsRebuild`;
   - смена кода и групп пересборку не ставит.
 
   Тесты: `manage-dictionaries.use-case.spec.ts`. Готово, когда тесты green и typecheck проходит.
-- [ ] 11.4 TDD: `GetCatalogDictionariesUseCase` (справочники, организации, перечисления тарифа, видов и периодов цен, видов испытаний) и `GetEditImpactUseCase` (право, `impact`). Тесты: `get-catalog-dictionaries.use-case.spec.ts`, `get-edit-impact.use-case.spec.ts`. Готово, когда тесты green и typecheck проходит.
+- [x] 11.4 TDD: `GetCatalogDictionariesUseCase` (справочники, организации, перечисления тарифа, видов и периодов цен, видов испытаний) и `GetEditImpactUseCase` (право, `impact`). Тесты: `get-catalog-dictionaries.use-case.spec.ts`, `get-edit-impact.use-case.spec.ts`. Готово, когда тесты green и typecheck проходит.
 
 ## 12. catalog-editor: очередь пересборки и эмбеддингов
 > track: backend
@@ -325,13 +325,13 @@
 > files: backend/src/modules/catalog-editor/application/use-cases/rebuild-search-documents.use-case.ts; backend/src/modules/catalog-editor/application/use-cases/refresh-catalog-embeddings.use-case.ts; backend/src/modules/catalog-editor/infrastructure/queue/catalog-editor.queue.ts; backend/src/modules/catalog-editor/infrastructure/queue/catalog-editor.worker.ts; backend/src/modules/catalog-editor/infrastructure/queue/catalog-editor-queue.module.ts; backend/src/modules/catalog-editor/catalog-editor.config.ts; backend/src/modules/catalog-editor/spec/application/**; backend/src/modules/catalog-editor/spec/infrastructure/queue/**
 > frames: —
 
-- [ ] 12.1 TDD: `RebuildSearchDocumentsUseCase`: `sourceIdsUsing` → партии по 50 (размер в `ce/catalog-editor.config.ts`), каждая партия — отдельная транзакция с `readDictionaries`, `loadRecordPlan`, `upsertSearchDocument`; в конце `enqueueEmbeddings`, если что-то изменилось.
+- [x] 12.1 TDD: `RebuildSearchDocumentsUseCase`: `sourceIdsUsing` → партии по 50 (размер в `ce/catalog-editor.config.ts`), каждая партия — отдельная транзакция с `readDictionaries`, `loadRecordPlan`, `upsertSearchDocument`; в конце `enqueueEmbeddings`, если что-то изменилось.
 
   Тесты (`rebuild-search-documents.use-case.spec.ts`): 120 записей → 3 партии; падение во второй партии не портит первую, повтор пересобирает всё.
 
   Готово, когда тесты green и typecheck проходит.
-- [ ] 12.2 TDD: `RefreshCatalogEmbeddingsUseCase`: вызывает `ComputeEmbeddingsUseCase` из `ppr`, при `error` в итоге бросает ошибку для повтора. Тесты: `refresh-catalog-embeddings.use-case.spec.ts`. Готово, когда тесты green и typecheck проходит.
-- [ ] 12.3 TDD: `CatalogEditorQueue` и `CatalogEditorWorker` по образцу `essay-check/infrastructure/queue`:
+- [x] 12.2 TDD: `RefreshCatalogEmbeddingsUseCase`: вызывает `ComputeEmbeddingsUseCase` из `ppr`, при `error` в итоге бросает ошибку для повтора. Тесты: `refresh-catalog-embeddings.use-case.spec.ts`. Готово, когда тесты green и typecheck проходит.
+- [x] 12.3 TDD: `CatalogEditorQueue` и `CatalogEditorWorker` по образцу `essay-check/infrastructure/queue`:
   - очередь `catalog-editor`;
   - `refresh-embeddings` (постоянный `jobId`, задержка 5 с, `attempts` 5, экспоненциальная пауза 30 с);
   - `rebuild-documents` (`jobId` `rebuild:<type>:<id>`);
@@ -348,10 +348,10 @@
 > files: backend/src/modules/catalog-editor/interface/http/**; backend/src/modules/catalog-editor/interface/catalog-editor-error-status.ts; backend/src/modules/catalog-editor/catalog-editor.module.ts; backend/src/modules/catalog-editor/catalog-editor.tokens.ts; backend/src/app.module.ts; backend/src/modules/catalog-editor/spec/interface/**
 > frames: —
 
-- [ ] 13.1 TDD: `CatalogRecordsController` и схемы и ответы записей (таблица D9): Zod через `ZodValidationPipe`, `@HttpCode` (201, 204), swagger, ответы через response-DTO без внутренних UUID записи. Тесты (`ce/spec/interface/http/catalog-records.controller.spec.ts`): 400 на неверные `sourceId`, `pageSize`, сумму; 401 без токена; маппинг ошибок домена. Готово, когда тесты green и typecheck проходит.
-- [ ] 13.2 TDD: `CatalogReferenceController` (организации, проекты, справочники, `impact`) и коды ошибок в `catalog-editor-error-status.ts` (`registerErrorStatuses`: 403, 404, 409 `CONFLICT`/`DUPLICATE`/`IN_USE`). Тесты: `ce/spec/interface/http/catalog-reference.controller.spec.ts`. Готово, когда тесты green и typecheck проходит.
-- [ ] 13.3 TDD: `CatalogEditorPageController`: `GET /catalog-editor` отдаёт `static/index.html`, `GET /catalog-editor/assets/:file` — только файлы из белого списка с верным `Content-Type`; `../` и неизвестный файл → 404; `@Public()`, `Cache-Control: no-cache`. Тесты: `ce/spec/interface/http/catalog-editor-page.controller.spec.ts`. Готово, когда тесты green и typecheck проходит.
-- [ ] 13.4 `CatalogEditorModule`:
+- [x] 13.1 TDD: `CatalogRecordsController` и схемы и ответы записей (таблица D9): Zod через `ZodValidationPipe`, `@HttpCode` (201, 204), swagger, ответы через response-DTO без внутренних UUID записи. Тесты (`ce/spec/interface/http/catalog-records.controller.spec.ts`): 400 на неверные `sourceId`, `pageSize`, сумму; 401 без токена; маппинг ошибок домена. Готово, когда тесты green и typecheck проходит.
+- [x] 13.2 TDD: `CatalogReferenceController` (организации, проекты, справочники, `impact`) и коды ошибок в `catalog-editor-error-status.ts` (`registerErrorStatuses`: 403, 404, 409 `CONFLICT`/`DUPLICATE`/`IN_USE`). Тесты: `ce/spec/interface/http/catalog-reference.controller.spec.ts`. Готово, когда тесты green и typecheck проходит.
+- [x] 13.3 TDD: `CatalogEditorPageController`: `GET /catalog-editor` отдаёт `static/index.html`, `GET /catalog-editor/assets/:file` — только файлы из белого списка с верным `Content-Type`; `../` и неизвестный файл → 404; `@Public()`, `Cache-Control: no-cache`. Тесты: `ce/spec/interface/http/catalog-editor-page.controller.spec.ts`. Готово, когда тесты green и typecheck проходит.
+- [x] 13.4 `CatalogEditorModule`:
   - DI портов и адаптеров;
   - фабрики `ComputeEmbeddingsUseCase` (`CatalogStore` + `EmbeddingClient` из `ppr`, ключ из конфига) и `CatalogDictionaryReader`;
   - очередь, регистрация ошибок в `onModuleInit`;
@@ -367,15 +367,15 @@
 > files: backend/static/catalog-editor/index.html; backend/static/catalog-editor/styles.css; backend/static/catalog-editor/app.js; backend/static/catalog-editor/auth.js; backend/static/catalog-editor/api.js; backend/static/catalog-editor/commands.js; backend/static/catalog-editor/vendor/**; backend/src/modules/catalog-editor/spec/static/**
 > frames: L8tMwE; Q6WFDj; u9mw6U; yWLk5
 
-- [ ] 14.1 Каркас: `index.html`, `styles.css` и вендоренный Tabulator (`vendor/tabulator.min.js`, `tabulator.min.css`, `VERSION`, лицензия MIT).
+- [x] 14.1 Каркас: `index.html`, `styles.css` и вендоренный Tabulator (`vendor/tabulator.min.js`, `tabulator.min.css`, `VERSION`, лицензия MIT).
   - CSS-переменные с именами и значениями токенов `design-kit.lib.pen` (`--k-surface`, `--k-ink`, `--k-brand-red` …), шрифты Raleway и Onest из `static/` без CDN.
   - Вёрстка по фреймам `L8tMwE`, `Q6WFDj`, `u9mw6U` и шапке `yWLk5` (пять разделов, текущий подчёркнут `brand-red`), сверка с макетом в этой же задаче.
 
   Без тестов: статичная вёрстка. Проверка: страница открывается без сети, скриншот сравнён с макетом.
-- [ ] 14.2 TDD: `auth.js`: `login`, `restoreSession` через `POST /auth/refresh`, `logout`, `hasCatalogEdit(me)`; токен только в памяти. Тесты: `ce/spec/static/auth.spec.ts` (node, `fetch` подменён). Если typecheck не принимает импорт JS, рядом кладётся объявление `*.d.ts`. Готово, когда тесты green и typecheck проходит.
-- [ ] 14.3 TDD: `api.js`: `createApiClient({ getToken, refresh })` с методами всех эндпоинтов D9, Bearer, один повтор после refresh на 401, разбор ошибок в `{ status, code, fieldErrors, entity }`. Контракт ответов сверяется с фикстурами контроллеров группы 13. Тесты: `ce/spec/static/api.spec.ts`. Готово, когда тесты green.
-- [ ] 14.4 TDD: `commands.js`: `toRecordCommand` и `toReferenceCommand` превращают правку ячейки или поля в `{ method, path, body }` с текущей `version` (поле записи, раздел описания, вариант, цена, испытание, организация, проект, значение справочника и его группы, порядок «выше / ниже» двумя `PATCH`). Тесты: `ce/spec/static/commands.spec.ts`. Готово, когда тесты green.
-- [ ] 14.5 `app.js`: переключение «вход ↔ нет доступа ↔ разделы», `SaveStatus` и тосты для 400 (ошибки по полям) и 409 (баннер «запись изменил …» с актуальной сущностью), вывод данных только через `textContent`. Без тестов: связывание DOM. Логика в 14.2–14.4. Проверка вручную по сценариям спеки «Страница редактора».
+- [x] 14.2 TDD: `auth.js`: `login`, `restoreSession` через `POST /auth/refresh`, `logout`, `hasCatalogEdit(me)`; токен только в памяти. Тесты: `ce/spec/static/auth.spec.ts` (node, `fetch` подменён). Если typecheck не принимает импорт JS, рядом кладётся объявление `*.d.ts`. Готово, когда тесты green и typecheck проходит.
+- [x] 14.3 TDD: `api.js`: `createApiClient({ getToken, refresh })` с методами всех эндпоинтов D9, Bearer, один повтор после refresh на 401, разбор ошибок в `{ status, code, fieldErrors, entity }`. Контракт ответов сверяется с фикстурами контроллеров группы 13. Тесты: `ce/spec/static/api.spec.ts`. Готово, когда тесты green.
+- [x] 14.4 TDD: `commands.js`: `toRecordCommand` и `toReferenceCommand` превращают правку ячейки или поля в `{ method, path, body }` с текущей `version` (поле записи, раздел описания, вариант, цена, испытание, организация, проект, значение справочника и его группы, порядок «выше / ниже» двумя `PATCH`). Тесты: `ce/spec/static/commands.spec.ts`. Готово, когда тесты green.
+- [x] 14.5 `app.js`: переключение «вход ↔ нет доступа ↔ разделы», `SaveStatus` и тосты для 400 (ошибки по полям) и 409 (баннер «запись изменил …» с актуальной сущностью), вывод данных только через `textContent`. Без тестов: связывание DOM. Логика в 14.2–14.4. Проверка вручную по сценариям спеки «Страница редактора».
 
 ## 15. Страница: записи
 > track: backend
