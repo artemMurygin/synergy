@@ -28,6 +28,7 @@ COPY --from=build --chown=node:node /app/dist ./dist
 COPY --chown=node:node package.json ./
 # SQL-миграции применяются автоматически при старте; seeds нужны для seed:employees:prod
 COPY --chown=node:node db ./db
+COPY --chown=node:node static ./static
 
 COPY --chown=node:node scripts/seed-users.mjs scripts/seed-portal.mjs ./scripts/
 

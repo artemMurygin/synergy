@@ -13,6 +13,7 @@ import { AuditAgentModule } from './modules/audit-agent/audit-agent.module';
 import { NotificationsModule } from './modules/notifications/notifications.module';
 import { AssistantModule } from './modules/assistant/assistant.module';
 import { PricePolicyRagModule } from './modules/price-policy-rag/price-policy-rag.module';
+import { CatalogEditorModule } from './modules/catalog-editor/catalog-editor.module';
 import { PortalModule } from './modules/portal/portal.module';
 import { TasksModule } from './modules/tasks/tasks.module';
 import { FilesModule } from './modules/files/files.module';
@@ -32,6 +33,7 @@ import { SiteMonitorModule } from './modules/site-monitor/site-monitor.module';
         AuthModule,
         AuditAgentModule,
         PricePolicyRagModule,
+        CatalogEditorModule,
         AssistantModule,
         TasksModule,
         PortalModule,
