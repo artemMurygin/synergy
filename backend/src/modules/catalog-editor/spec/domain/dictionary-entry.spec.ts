@@ -8,7 +8,7 @@ import {
 } from '../../domain/dictionary-entry';
 import { CatalogEditValidationError, CatalogEntityInUseError } from '../../domain/errors';
 
-const fields = (e: unknown) => Object.keys((e as CatalogEditValidationError).fieldErrors);
+const fields = (e: unknown): string[] => Object.keys((e as CatalogEditValidationError).fieldErrors);
 
 describe('DictionaryCode', () => {
     it('обрезает пробелы', () => {
@@ -112,7 +112,9 @@ describe('validateDictionaryEntry', () => {
 
 describe('assertDictionaryEntryDeletable', () => {
     it('usage = 0 - можно', () => {
-        expect(() => assertDictionaryEntryDeletable(0)).not.toThrow();
+        expect(() => {
+            assertDictionaryEntryDeletable(0);
+        }).not.toThrow();
     });
     it('usage > 0 - CatalogEntityInUseError с числом', () => {
         try {
@@ -127,9 +129,13 @@ describe('assertDictionaryEntryDeletable', () => {
 
 describe('needsRebuild', () => {
     const base = { name: 'Бакалавриат', sortOrder: 1 };
-    it('смена названия - да', () =>
-        expect(needsRebuild(base, { ...base, name: 'Бакалавр' })).toBe(true));
-    it('смена порядка - да', () =>
-        expect(needsRebuild(base, { ...base, sortOrder: 2 })).toBe(true));
-    it('без смены - нет', () => expect(needsRebuild(base, { ...base })).toBe(false));
+    it('смена названия - да', () => {
+        expect(needsRebuild(base, { ...base, name: 'Бакалавр' })).toBe(true);
+    });
+    it('смена порядка - да', () => {
+        expect(needsRebuild(base, { ...base, sortOrder: 2 })).toBe(true);
+    });
+    it('без смены - нет', () => {
+        expect(needsRebuild(base, { ...base })).toBe(false);
+    });
 });

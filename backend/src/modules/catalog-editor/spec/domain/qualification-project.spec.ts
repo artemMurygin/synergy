@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
     CatalogEditDuplicateError,
-    CatalogEditValidationError,
+    type CatalogEditValidationError,
     CatalogEntityInUseError,
 } from '../../domain/errors';
 import {
@@ -72,7 +72,9 @@ describe('validateQualificationProject', () => {
 
 describe('assertQualificationProjectDeletable', () => {
     it('без программ - можно', () => {
-        expect(() => assertQualificationProjectDeletable(0)).not.toThrow();
+        expect(() => {
+            assertQualificationProjectDeletable(0);
+        }).not.toThrow();
     });
 
     it('с программами - CatalogEntityInUseError с числом', () => {

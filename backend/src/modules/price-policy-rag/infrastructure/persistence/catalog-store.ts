@@ -63,15 +63,14 @@ export class CatalogStore extends CatalogStorePort {
                 z.object({ reg: z.string().nullable() }),
             )`SELECT to_regclass('catalog_editor_marks')::text AS reg`,
         );
-        if (exists === null || exists.reg === null) return;
+        if (exists?.reg === null || exists === null) return;
         // Правки редактора не должны проскочить между проверкой и TRUNCATE.
         await tx.query(sql.unsafe`LOCK TABLE catalog_editor_marks IN EXCLUSIVE MODE`);
-        const { n: rawCount } = await tx.one(
+        const { n } = await tx.one(
             sql.type(
                 countRow,
             )`SELECT count(*) AS n FROM catalog_editor_marks WHERE entity_type = ANY(${sql.array([...RECORD_MARK_TYPES], 'text')})`,
         );
-        const n = Number(rawCount);
         if (n === 0) return;
         if (!overwriteEdits) throw new CatalogHasManualEditsError(n);
         await tx.query(

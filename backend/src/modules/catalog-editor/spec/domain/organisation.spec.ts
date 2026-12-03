@@ -47,7 +47,9 @@ describe('validateOrganisation', () => {
 
 describe('assertOrganisationDeletable', () => {
     it('usage = 0 - можно', () => {
-        expect(() => assertOrganisationDeletable(0)).not.toThrow();
+        expect(() => {
+            assertOrganisationDeletable(0);
+        }).not.toThrow();
     });
 
     it('usage > 0 - CatalogEntityInUseError с числом', () => {

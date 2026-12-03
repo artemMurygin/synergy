@@ -61,7 +61,7 @@ export function validateQualificationProject(
             price = PriceAmount.of(input.price);
         } catch (e) {
             if (e instanceof CatalogEditValidationError) {
-                errors.price = e.fieldErrors.amount ?? 'цена: некорректное значение';
+                errors.price = e.fieldErrors.amount;
             } else {
                 throw e;
             }

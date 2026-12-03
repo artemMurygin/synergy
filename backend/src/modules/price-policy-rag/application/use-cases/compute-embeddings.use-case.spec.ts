@@ -33,7 +33,11 @@ function planWithDocuments(summaries: readonly string[]): CatalogPlan {
 
 async function storeWith(summaries: readonly string[]): Promise<InMemoryCatalogStore> {
     const store = new InMemoryCatalogStore();
-    await store.writePlan(planWithDocuments(summaries), { replace: false, embeddingModel: MODEL });
+    await store.writePlan(planWithDocuments(summaries), {
+        replace: false,
+        embeddingModel: MODEL,
+        overwriteEdits: false,
+    });
     return store;
 }
 
