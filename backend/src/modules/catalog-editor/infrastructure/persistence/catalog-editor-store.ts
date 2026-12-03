@@ -40,6 +40,7 @@ import {
 import { unmarkedEntity, type EntityMark, type EntityType } from '../../domain/entity-mark';
 import { CatalogEditDuplicateError, CatalogEditValidationError } from '../../domain/errors';
 import { PriceAmount } from '../../domain/price-amount';
+import { queryOne } from './row-parse';
 import {
     CatalogEditorStorePort,
     type CatalogEditorTransaction,
@@ -605,8 +606,11 @@ class Transaction implements CatalogEditorTransaction {
         const owner = sql.identifier([kind === 'program' ? 'programs' : 'courses']);
         const link = sql.identifier([kind === 'program' ? 'program_info_id' : 'course_info_id']);
         // Загрузчик делит строку описания между записями с одинаковым текстом: правим копию.
-        const shared = await this.tx.one(sql.type(countRow)`
-            SELECT count(*) AS count FROM ${owner} WHERE ${link} = ${info.id}`);
+        const shared = await queryOne(
+            this.tx,
+            countRow,
+            sql.unsafe`SELECT count(*) AS count FROM ${owner} WHERE ${link} = ${info.id}`,
+        );
         if (shared.count > 1) {
             const copyId = randomUUID();
             await this.tx.query(sql.unsafe`

@@ -66,10 +66,10 @@ export class CatalogStore extends CatalogStorePort {
         if (exists?.reg === null || exists === null) return;
         // Правки редактора не должны проскочить между проверкой и TRUNCATE.
         await tx.query(sql.unsafe`LOCK TABLE catalog_editor_marks IN EXCLUSIVE MODE`);
-        const { n } = await tx.one(
-            sql.type(
-                countRow,
-            )`SELECT count(*) AS n FROM catalog_editor_marks WHERE entity_type = ANY(${sql.array([...RECORD_MARK_TYPES], 'text')})`,
+        const { n } = countRow.parse(
+            await tx.one(
+                sql.unsafe`SELECT count(*) AS n FROM catalog_editor_marks WHERE entity_type = ANY(${sql.array([...RECORD_MARK_TYPES], 'text')})`,
+            ),
         );
         if (n === 0) return;
         if (!overwriteEdits) throw new CatalogHasManualEditsError(n);
