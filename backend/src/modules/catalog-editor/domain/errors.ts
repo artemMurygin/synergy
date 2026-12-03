@@ -10,6 +10,7 @@ export const CatalogEditErrorCode = {
     OfferNotFound: 'CATALOG_OFFER_NOT_FOUND',
     PriceNotFound: 'CATALOG_PRICE_NOT_FOUND',
     ExamNotFound: 'CATALOG_EXAM_NOT_FOUND',
+    EntityNotFound: 'CATALOG_ENTITY_NOT_FOUND',
 } as const;
 
 /** Нарушение правил данных: перечень ошибок по полям (400). */
@@ -28,6 +29,8 @@ export class CatalogEditConflictError extends BaseError {
     constructor(
         readonly expectedVersion: number,
         readonly actualVersion?: number,
+        /** Актуальная сущность для ответа 409 (кладёт use case после отката). */
+        readonly entity?: unknown,
     ) {
         super(
             `Версия устарела: ожидалась ${String(expectedVersion)}` +
@@ -95,5 +98,17 @@ export class CatalogExamNotFoundError extends BaseError {
 
     constructor(readonly examId: string) {
         super(`Испытание ${examId} не найдено`);
+    }
+}
+
+/** Организация, проект или значение справочника не найдены (404). */
+export class CatalogEntityNotFoundError extends BaseError {
+    readonly code = CatalogEditErrorCode.EntityNotFound;
+
+    constructor(
+        readonly entity: string,
+        readonly id: string,
+    ) {
+        super(`${entity} ${id} не найдена`);
     }
 }

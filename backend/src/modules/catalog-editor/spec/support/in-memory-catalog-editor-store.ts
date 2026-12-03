@@ -49,6 +49,10 @@ export class InMemoryCatalogEditorStore extends CatalogEditorStorePort {
         return this.state.records.get(sourceId);
     }
 
+    all(): CatalogRecord[] {
+        return [...this.state.records.values()];
+    }
+
     markOf(type: EntityType, key: string): EntityMark | undefined {
         return this.state.marks.get(markKey(type, key));
     }

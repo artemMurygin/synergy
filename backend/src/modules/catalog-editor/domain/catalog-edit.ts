@@ -53,11 +53,11 @@ const COURSE_FIELD_KEYS = [
     'notes',
 ] as const;
 
-const COURSE_TARIFFS: readonly CourseTariff[] = ['default', 'basic', 'optima', 'premium'];
-const PROGRAM_PRICE_PERIODS = ['first_year', 'next_years'] as const;
-const PROGRAM_PRICE_KINDS = ['standard', 'job_guarantee'] as const;
-const COURSE_PRICE_KINDS = ['full', 'installment', 'lump_sum'] as const;
-const EXAM_KINDS = ['required', 'choice', 'all', 'audition'] as const;
+export const COURSE_TARIFFS: readonly CourseTariff[] = ['default', 'basic', 'optima', 'premium'];
+export const PROGRAM_PRICE_PERIODS = ['first_year', 'next_years'] as const;
+export const PROGRAM_PRICE_KINDS = ['standard', 'job_guarantee'] as const;
+export const COURSE_PRICE_KINDS = ['full', 'installment', 'lump_sum'] as const;
+export const EXAM_KINDS = ['required', 'choice', 'all', 'audition'] as const;
 
 /** Значения полей записи в команде: `undefined` - не менять, `null` или пустая строка - очистить. */
 export type RecordFieldsPatch = Readonly<Record<string, unknown>>;
