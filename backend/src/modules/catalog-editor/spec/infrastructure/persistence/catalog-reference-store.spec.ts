@@ -191,6 +191,42 @@ describe.skipIf(!hasTestDatabase)('CatalogReferenceStore (БД)', () => {
     });
 
     describe('справочники', () => {
+        it('lockDictionaryEntry: число ссылок считается по вариантам и испытаниям, а не по записям', async () => {
+            await db.client.query(
+                `INSERT INTO program_offers (program_id, study_format_id, admission_base_id)
+                 SELECT p.id, (SELECT id FROM study_formats WHERE code = 'pko_online'),
+                        (SELECT id FROM admission_bases WHERE code = 'grade11')
+                 FROM programs p WHERE p.source_id = 'ПРГ-0001'`,
+            );
+            await db.client.query(
+                `INSERT INTO program_exams (program_id, admission_base_id, kind, text)
+                 SELECT p.id, (SELECT id FROM admission_bases WHERE code = 'grade11'), 'required', 'Математика'
+                 FROM programs p WHERE p.source_id = 'ПРГ-0001'`,
+            );
+            try {
+                const base = await db.client.query<{ id: number }>(
+                    `SELECT id FROM admission_bases WHERE code = 'grade11'`,
+                );
+                const lockedBase = await store.inTransaction((tx) =>
+                    tx.lockDictionaryEntry('admission_base', base.rows[0].id),
+                );
+                expect(lockedBase).toMatchObject({
+                    programsCount: PROGRAMS_TOTAL + 2,
+                    coursesCount: 0,
+                });
+                const lockedFormat = await store.inTransaction(async (tx) =>
+                    tx.lockDictionaryEntry('study_format', await formatId('pko_online')),
+                );
+                expect(lockedFormat?.programsCount).toBe(117);
+            } finally {
+                await db.client.query(`DELETE FROM program_exams WHERE text = 'Математика'`);
+                await db.client.query(
+                    `DELETE FROM program_offers WHERE admission_base_id IS NOT NULL
+                       AND study_format_id = (SELECT id FROM study_formats WHERE code = 'pko_online')`,
+                );
+            }
+        });
+
         it('lockDictionaryEntry: ссылки программ и курсов, группы формы, версия 1', async () => {
             const id = await formatId('pko');
             const locked = await store.inTransaction((tx) =>

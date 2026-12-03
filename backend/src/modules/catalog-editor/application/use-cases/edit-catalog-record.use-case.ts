@@ -1,4 +1,5 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
+import { PinoLogger } from 'nestjs-pino';
 import { applyCatalogEdit, type CatalogEditCommand } from '../../domain/catalog-edit';
 import type { CatalogEditor } from '../../domain/catalog-editor';
 import {
@@ -22,13 +23,14 @@ export interface EditCatalogRecordInput {
 /** Правка записи одной транзакцией (D7): право, агрегат, проверка, запись, отметка, документ. */
 @Injectable()
 export class EditCatalogRecordUseCase {
-    private readonly logger = new Logger(EditCatalogRecordUseCase.name);
-
     constructor(
         private readonly access: CatalogEditAccessPort,
         private readonly store: CatalogEditorStorePort,
         private readonly queue: CatalogEditorQueuePort,
-    ) {}
+        private readonly logger: PinoLogger,
+    ) {
+        this.logger.setContext(EditCatalogRecordUseCase.name);
+    }
 
     async execute(input: EditCatalogRecordInput): Promise<CatalogRecordView> {
         const { editor, sourceId, command } = input;
@@ -39,6 +41,14 @@ export class EditCatalogRecordUseCase {
             outcome = await this.store.inTransaction(async (tx) => {
                 const record = await tx.loadRecordForUpdate(sourceId);
                 if (record === null) throw new CatalogRecordNotFoundError(sourceId);
+                // Версия сверяется до разбора команды: устаревшая правка - 409 с актуальной записью.
+                if (record.version.value !== command.expectedVersion) {
+                    throw new CatalogEditConflictError(
+                        command.expectedVersion,
+                        record.version.value,
+                        record,
+                    );
+                }
                 const dictionaries = await tx.readDictionaries();
                 const change = applyCatalogEdit(record, command, dictionaries);
                 await tx.applyChange(record, change);
@@ -85,7 +95,7 @@ export class EditCatalogRecordUseCase {
 
         if (outcome.isContentChanged) {
             await this.queue.enqueueEmbeddings().catch((error: unknown) => {
-                this.logger.warn(`Не удалось поставить досчёт эмбеддингов: ${String(error)}`);
+                this.logger.warn({ err: error, sourceId }, 'Failed to enqueue embeddings refresh');
             });
         }
         return outcome.view;

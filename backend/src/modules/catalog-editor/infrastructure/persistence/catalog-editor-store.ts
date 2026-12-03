@@ -20,7 +20,7 @@ import type {
     ProgramOfferRow,
     ProgramRow,
 } from '../../../price-policy-rag/domain/catalog-plan';
-import type { CatalogDictionaryReaderPort } from '../../../price-policy-rag/domain/ports/catalog-dictionary-reader.port';
+import { readCatalogDictionaries } from '../../../price-policy-rag/infrastructure/persistence/catalog-dictionary-reader';
 import type { SearchDocumentDraft } from '../../../price-policy-rag/domain/search-document';
 import type { CatalogEditChange, CatalogEditOperation } from '../../domain/catalog-edit';
 import type { CatalogEditor } from '../../domain/catalog-editor';
@@ -219,13 +219,10 @@ const codeId = (table: string, value: string | null): FragmentSqlToken =>
         : sql.fragment`(SELECT id FROM ${sql.identifier([table])} WHERE code = ${value})`;
 
 class Transaction implements CatalogEditorTransaction {
-    constructor(
-        private readonly tx: Connection,
-        private readonly reader: CatalogDictionaryReaderPort,
-    ) {}
+    constructor(private readonly tx: Connection) {}
 
     async readDictionaries(): Promise<CatalogDictionaries> {
-        return this.reader.readFresh(this.tx);
+        return readCatalogDictionaries(this.tx);
     }
 
     // ---- чтение агрегата ----
@@ -944,10 +941,7 @@ class Transaction implements CatalogEditorTransaction {
 
 /** Slonik-хранилище редактора каталога (D7): транзакция с shared lock загрузчика. */
 export class CatalogEditorStore extends CatalogEditorStorePort {
-    constructor(
-        private readonly pool: DatabasePool,
-        private readonly dictionaries: CatalogDictionaryReaderPort,
-    ) {
+    constructor(private readonly pool: DatabasePool) {
         super();
     }
 
@@ -956,7 +950,7 @@ export class CatalogEditorStore extends CatalogEditorStorePort {
             await connection.query(
                 sql.unsafe`SELECT pg_advisory_xact_lock_shared(hashtext('catalog-load'))`,
             );
-            return work(new Transaction(connection, this.dictionaries));
+            return work(new Transaction(connection));
         });
     }
 }

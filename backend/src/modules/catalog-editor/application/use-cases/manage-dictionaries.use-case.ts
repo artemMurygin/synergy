@@ -1,4 +1,4 @@
-import { Logger } from '@nestjs/common';
+import type { PinoLogger } from 'nestjs-pino';
 import type { FormatGroup } from '../../../price-policy-rag/domain/search/format-groups';
 import type { CatalogEditor } from '../../domain/catalog-editor';
 import {
@@ -68,15 +68,16 @@ function parseId(raw: string): number {
 
 /** Добавление, правка и удаление значений четырёх справочников (D15). */
 export class ManageDictionariesUseCase {
-    private readonly logger = new Logger(ManageDictionariesUseCase.name);
-
     constructor(
         private readonly access: CatalogEditAccessPort,
         private readonly store: CatalogReferenceStorePort,
         private readonly query: CatalogEditorQueryPort,
         private readonly queue: CatalogEditorQueuePort,
+        private readonly logger: PinoLogger,
         private readonly now: Clock = () => new Date(),
-    ) {}
+    ) {
+        this.logger.setContext(ManageDictionariesUseCase.name);
+    }
 
     /** `null` - значение удалено. */
     async apply(input: {
@@ -155,7 +156,10 @@ export class ManageDictionariesUseCase {
         });
         if (rebuild) {
             await this.queue.enqueueRebuild(dictionary, String(id)).catch((error: unknown) => {
-                this.logger.warn(`Не удалось поставить пересборку документов: ${String(error)}`);
+                this.logger.warn(
+                    { err: error, entityType: dictionary, entityId: String(id) },
+                    'Failed to enqueue documents rebuild',
+                );
             });
         }
         return this.view(dictionary, id);

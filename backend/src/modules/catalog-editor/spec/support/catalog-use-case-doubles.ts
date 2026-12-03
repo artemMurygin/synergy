@@ -1,3 +1,4 @@
+import type { PinoLogger } from 'nestjs-pino';
 import type { CatalogPlan } from '../../../price-policy-rag/domain/catalog-plan';
 import type { SearchDocumentDraft } from '../../../price-policy-rag/domain/search-document';
 import type {
@@ -164,5 +165,22 @@ export class PlannedCatalogEditorStore extends CatalogEditorStorePort {
                 },
             }),
         );
+    }
+}
+
+/** Логгер-заглушка: запоминает вызовы warn. */
+export class FakeLogger {
+    warnings: { fields: Record<string, unknown>; message: string }[] = [];
+
+    setContext(): void {
+        return undefined;
+    }
+
+    warn(fields: Record<string, unknown>, message: string): void {
+        this.warnings.push({ fields, message });
+    }
+
+    asPino(): PinoLogger {
+        return this as unknown as PinoLogger;
     }
 }

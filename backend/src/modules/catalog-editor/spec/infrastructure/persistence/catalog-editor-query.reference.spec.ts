@@ -108,6 +108,35 @@ describe.skipIf(!hasTestDatabase)('CatalogEditorQuery: сущности-спра
         expect(all.program_level[0]?.groups).toBeUndefined();
     });
 
+    it('dictionaries(): usageCount считает ссылки (варианты, испытания), а не записи', async () => {
+        await db.client.query(
+            `INSERT INTO program_offers (program_id, study_format_id, admission_base_id)
+             SELECT p.id, (SELECT id FROM study_formats WHERE code = 'pko_online'),
+                    (SELECT id FROM admission_bases WHERE code = 'grade11')
+             FROM programs p WHERE p.source_id = 'ПРГ-0001'`,
+        );
+        await db.client.query(
+            `INSERT INTO program_exams (program_id, admission_base_id, kind, text)
+             SELECT p.id, (SELECT id FROM admission_bases WHERE code = 'grade11'), 'required', 'Математика'
+             FROM programs p WHERE p.source_id = 'ПРГ-0001'`,
+        );
+        try {
+            const all = await query.dictionaries();
+            // Основа: вариант pko, вариант pko_online и испытание в одной программе - три ссылки.
+            expect(all.admission_base.find((e) => e.code === 'grade11')?.usageCount).toBe(
+                PROGRAMS_TOTAL + 2,
+            );
+            // Форма pko_online: у ПРГ-0001 появился второй вариант, программ по-прежнему 116, ссылок 117.
+            expect(all.study_format.find((f) => f.code === 'pko_online')?.usageCount).toBe(117);
+        } finally {
+            await db.client.query(`DELETE FROM program_exams WHERE text = 'Математика'`);
+            await db.client.query(
+                `DELETE FROM program_offers WHERE admission_base_id IS NOT NULL
+                   AND study_format_id = (SELECT id FROM study_formats WHERE code = 'pko_online')`,
+            );
+        }
+    });
+
     it('impact(): уровень, вид курса, форма, основа и организация', async () => {
         expect(
             await query.impact('program_level', await dictionaryId('program_levels', 'БАК')),

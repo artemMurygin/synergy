@@ -1,18 +1,14 @@
 import { resolve } from 'node:path';
 import { Module, type OnModuleInit } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { PinoLogger } from 'nestjs-pino';
 import type { DatabasePool } from 'slonik';
 import { PG_POOL } from '../../database/postgres/database.constants';
 import { PostgresModule } from '../../database/postgres/postgres.module';
 import type { Env } from '../../shared/config/env.schema';
 import { AuthModule } from '../auth/auth.module';
 import { ComputeEmbeddingsUseCase } from '../price-policy-rag/application/use-cases/compute-embeddings.use-case';
-import { CatalogDictionaryReaderPort } from '../price-policy-rag/domain/ports/catalog-dictionary-reader.port';
-import { EmbeddingClientPort } from '../price-policy-rag/domain/ports/embedding-client.port';
-import { EmbeddingClient } from '../price-policy-rag/infrastructure/openrouter/embedding-client';
-import { CatalogDictionaryReader } from '../price-policy-rag/infrastructure/persistence/catalog-dictionary-reader';
-import { CatalogStore } from '../price-policy-rag/infrastructure/persistence/catalog-store';
-import { PRICE_POLICY_RAG_CONFIG } from '../price-policy-rag/price-policy-rag.config';
+import { PricePolicyRagModule } from '../price-policy-rag/price-policy-rag.module';
 import { CreateCatalogRecordUseCase } from './application/use-cases/create-catalog-record.use-case';
 import { DeleteCatalogRecordUseCase } from './application/use-cases/delete-catalog-record.use-case';
 import { EditCatalogRecordUseCase } from './application/use-cases/edit-catalog-record.use-case';
@@ -59,7 +55,7 @@ const hasKey = (config: ConfigService<Env, true>): boolean => {
  * фоновые задачи пересборки документов и эмбеддингов. Право `catalog.edit` берётся из AuthModule.
  */
 @Module({
-    imports: [PostgresModule, AuthModule, CatalogEditorQueueModule],
+    imports: [PostgresModule, AuthModule, CatalogEditorQueueModule, PricePolicyRagModule],
     controllers: [
         CatalogRecordsController,
         CatalogReferenceController,
@@ -78,21 +74,10 @@ const hasKey = (config: ConfigService<Env, true>): boolean => {
         },
         { provide: CatalogEditorQueuePort, useClass: CatalogEditorQueue },
         {
-            provide: CatalogDictionaryReaderPort,
-            inject: [PG_POOL],
-            useFactory: (pool: DatabasePool): CatalogDictionaryReaderPort =>
-                new CatalogDictionaryReader(
-                    pool,
-                    PRICE_POLICY_RAG_CONFIG.base.dictionaryCacheTtlMs,
-                ),
-        },
-        {
             provide: CatalogEditorStorePort,
-            inject: [PG_POOL, CatalogDictionaryReaderPort],
-            useFactory: (
-                pool: DatabasePool,
-                dictionaries: CatalogDictionaryReaderPort,
-            ): CatalogEditorStorePort => new CatalogEditorStore(pool, dictionaries),
+            inject: [PG_POOL],
+            useFactory: (pool: DatabasePool): CatalogEditorStorePort =>
+                new CatalogEditorStore(pool),
         },
         {
             provide: CatalogEditorQueryPort,
@@ -134,14 +119,16 @@ const hasKey = (config: ConfigService<Env, true>): boolean => {
                 CatalogReferenceStorePort,
                 CatalogEditorQueryPort,
                 CatalogEditorQueuePort,
+                PinoLogger,
             ],
             useFactory: (
                 access: CatalogEditAccessPort,
                 store: CatalogReferenceStorePort,
                 query: CatalogEditorQueryPort,
                 queue: CatalogEditorQueuePort,
+                logger: PinoLogger,
             ): ManageOrganisationsUseCase =>
-                new ManageOrganisationsUseCase(access, store, query, queue),
+                new ManageOrganisationsUseCase(access, store, query, queue, logger),
         },
         {
             provide: ManageQualificationProjectsUseCase,
@@ -160,14 +147,16 @@ const hasKey = (config: ConfigService<Env, true>): boolean => {
                 CatalogReferenceStorePort,
                 CatalogEditorQueryPort,
                 CatalogEditorQueuePort,
+                PinoLogger,
             ],
             useFactory: (
                 access: CatalogEditAccessPort,
                 store: CatalogReferenceStorePort,
                 query: CatalogEditorQueryPort,
                 queue: CatalogEditorQueuePort,
+                logger: PinoLogger,
             ): ManageDictionariesUseCase =>
-                new ManageDictionariesUseCase(access, store, query, queue),
+                new ManageDictionariesUseCase(access, store, query, queue, logger),
         },
         {
             provide: RebuildSearchDocumentsUseCase,
@@ -186,24 +175,11 @@ const hasKey = (config: ConfigService<Env, true>): boolean => {
         {
             // Без ключа OpenRouter эмбеддинги не ставятся в очередь (D8): задача - пустая.
             provide: CATALOG_EMBEDDINGS_REFRESHING,
-            inject: [ConfigService, PG_POOL],
-            useFactory: (
-                config: ConfigService<Env, true>,
-                pool: DatabasePool,
-            ): CatalogEmbeddingsRefreshing => {
-                if (!hasKey(config)) return { execute: () => Promise.resolve(undefined) };
-                const client: EmbeddingClientPort = new EmbeddingClient({
-                    baseUrl: config.get('OPENROUTER_BASE_URL', { infer: true }),
-                    apiKey: config.get('OPENROUTER_API_KEY', { infer: true }),
-                    model: PRICE_POLICY_RAG_CONFIG.base.embeddingModel,
-                    fetchImpl: fetch,
-                    sleep: (ms) => new Promise((done) => setTimeout(done, ms)),
-                    random: Math.random,
-                });
-                return new RefreshCatalogEmbeddingsUseCase(
-                    new ComputeEmbeddingsUseCase(new CatalogStore(pool), client),
-                );
-            },
+            inject: [ComputeEmbeddingsUseCase],
+            useFactory: (compute: ComputeEmbeddingsUseCase | null): CatalogEmbeddingsRefreshing =>
+                compute === null
+                    ? { execute: () => Promise.resolve(undefined) }
+                    : new RefreshCatalogEmbeddingsUseCase(compute),
         },
         CatalogEditorWorker,
     ],

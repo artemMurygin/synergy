@@ -37,6 +37,33 @@ const READ_QUERY = sql.type(dictionaryRow)`
     FROM study_formats f
 `;
 
+/** Справочники каталога без кеша через переданное соединение (в том числе транзакцию). */
+export async function readCatalogDictionaries(
+    connection: CommonQueryMethods,
+): Promise<CatalogDictionaries> {
+    const rows = await connection.any(READ_QUERY);
+    const plain: Record<Exclude<DictionaryKey, 'studyFormats'>, DictionaryValue[]> = {
+        programLevels: [],
+        admissionBases: [],
+        courseKinds: [],
+    };
+    const studyFormats: StudyFormatValue[] = [];
+    for (const row of rows) {
+        const value: DictionaryValue = {
+            id: row.id,
+            code: row.code,
+            name: row.name,
+            sortOrder: row.sort_order,
+        };
+        if (row.dictionary === 'studyFormats') {
+            studyFormats.push({ ...value, groups: row.groups });
+        } else {
+            plain[row.dictionary].push(value);
+        }
+    }
+    return createCatalogDictionaries({ ...plain, studyFormats });
+}
+
 /** Справочники каталога из БД с кешем в памяти (D12). Часы передаются параметром для тестов. */
 export class CatalogDictionaryReader extends CatalogDictionaryReaderPort {
     private cached: { readonly value: CatalogDictionaries; readonly loadedAt: number } | null =
@@ -55,32 +82,16 @@ export class CatalogDictionaryReader extends CatalogDictionaryReaderPort {
         if (this.cached !== null && current - this.cached.loadedAt < this.cacheTtlMs) {
             return this.cached.value;
         }
-        const value = await this.readFresh(this.connection);
+        const value = await readCatalogDictionaries(this.connection);
         this.cached = { value, loadedAt: current };
         return value;
     }
 
-    async readFresh(connection: CommonQueryMethods): Promise<CatalogDictionaries> {
-        const rows = await connection.any(READ_QUERY);
-        const plain: Record<Exclude<DictionaryKey, 'studyFormats'>, DictionaryValue[]> = {
-            programLevels: [],
-            admissionBases: [],
-            courseKinds: [],
-        };
-        const studyFormats: StudyFormatValue[] = [];
-        for (const row of rows) {
-            const value: DictionaryValue = {
-                id: row.id,
-                code: row.code,
-                name: row.name,
-                sortOrder: row.sort_order,
-            };
-            if (row.dictionary === 'studyFormats') {
-                studyFormats.push({ ...value, groups: row.groups });
-            } else {
-                plain[row.dictionary].push(value);
-            }
-        }
-        return createCatalogDictionaries({ ...plain, studyFormats });
+    /**
+     * Без кеша. Без аргумента читает через соединение читателя, с аргументом - через переданное
+     * (транзакция загрузчика или редактора, `readCatalogDictionaries`).
+     */
+    readFresh(connection: CommonQueryMethods = this.connection): Promise<CatalogDictionaries> {
+        return readCatalogDictionaries(connection);
     }
 }

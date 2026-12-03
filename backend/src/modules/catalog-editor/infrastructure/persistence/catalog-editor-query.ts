@@ -15,7 +15,7 @@ import {
     type QualificationProjectRow,
 } from '../../domain/ports/catalog-editor-query.port';
 import { DICTIONARY_KINDS } from '../../domain/dictionary-entry';
-import { DICTIONARY_TABLES, usageIdParameter, usageRows } from './entity-usage-sql';
+import { DICTIONARY_TABLES, referenceRows, usageIdParameter, usageRows } from './entity-usage-sql';
 import { queryOne, queryRows } from './row-parse';
 import { MARK_SELECT, markColumns, markJoin, toEntityMark } from './entity-mark-sql';
 
@@ -269,7 +269,7 @@ export class CatalogEditorQuery extends CatalogEditorQueryPort {
             dictionaryRow,
             sql.unsafe`
             SELECT d.id, d.code, d.name, d.sort_order,
-                   (SELECT count(*) FROM (${usageRows(kind, sql.fragment`d.id`)}) usage) AS usage_count,
+                   (SELECT count(*) FROM (${referenceRows(kind, sql.fragment`d.id`)}) usage) AS usage_count,
                    ${groups} AS groups,
                    ${MARK_SELECT}
             FROM ${table} d

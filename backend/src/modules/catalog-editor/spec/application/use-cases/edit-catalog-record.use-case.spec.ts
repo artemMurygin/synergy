@@ -12,6 +12,7 @@ import { createProgramRecord, DICTIONARIES } from '../../domain/catalog-record.f
 import {
     EDITOR,
     FakeAccess,
+    FakeLogger,
     FakeQueue,
     PlannedCatalogEditorStore,
 } from '../../support/catalog-use-case-doubles';
@@ -47,13 +48,15 @@ describe('EditCatalogRecordUseCase', () => {
     let access: FakeAccess;
     let queue: FakeQueue;
     let useCase: EditCatalogRecordUseCase;
+    let logger: FakeLogger;
 
     beforeEach(() => {
         store = new PlannedCatalogEditorStore();
         store.seed(recordWithPrice());
         access = new FakeAccess();
         queue = new FakeQueue();
-        useCase = new EditCatalogRecordUseCase(access, store, queue);
+        logger = new FakeLogger();
+        useCase = new EditCatalogRecordUseCase(access, store, queue, logger.asPino());
     });
 
     const changePrice = (amount: number, expectedVersion: number): Promise<CatalogRecordView> =>
@@ -134,6 +137,44 @@ describe('EditCatalogRecordUseCase', () => {
             sourceId: 'ПРГ-0001',
             version: { value: 2 },
         });
+    });
+
+    it('устаревшая версия важнее ошибки команды: вариант уже удалён - 409, а не 404', async () => {
+        await changePrice(200_000, 1);
+
+        const error = await useCase
+            .execute({
+                editor: EDITOR,
+                sourceId: 'ПРГ-0001',
+                command: {
+                    type: 'update-price',
+                    expectedVersion: 1,
+                    offerId: 'offer-удалён',
+                    priceId: 'price-1',
+                    patch: { amount: 1 },
+                },
+            })
+            .catch((e: unknown) => e);
+
+        expect(error).toBeInstanceOf(CatalogEditConflictError);
+        expect((error as CatalogEditConflictError).entity).toMatchObject({
+            version: { value: 2 },
+        });
+        expect((error as CatalogEditConflictError).actualVersion).toBe(2);
+    });
+
+    it('сбой постановки эмбеддингов не ломает ответ и логируется с err', async () => {
+        const failure = new Error('redis down');
+        queue.enqueueEmbeddings = () => Promise.reject(failure);
+
+        await changePrice(200_000, 1);
+
+        expect(logger.warnings).toEqual([
+            {
+                fields: { err: failure, sourceId: 'ПРГ-0001' },
+                message: 'Failed to enqueue embeddings refresh',
+            },
+        ]);
     });
 
     it('сбой пересборки документа откатывает правку и отметку', async () => {

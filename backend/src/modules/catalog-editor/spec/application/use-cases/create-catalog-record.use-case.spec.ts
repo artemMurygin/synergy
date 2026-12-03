@@ -9,6 +9,7 @@ import { createProgramRecord } from '../../domain/catalog-record.fixtures';
 import {
     EDITOR,
     FakeAccess,
+    FakeLogger,
     FakeQueue,
     PlannedCatalogEditorStore,
 } from '../../support/catalog-use-case-doubles';
@@ -24,7 +25,7 @@ describe('CreateCatalogRecordUseCase', () => {
         store.seed(createProgramRecord({ ownerId: 'uuid-581', sourceId: 'ПРГ-0581' }));
         access = new FakeAccess();
         queue = new FakeQueue();
-        useCase = new CreateCatalogRecordUseCase(access, store, queue);
+        useCase = new CreateCatalogRecordUseCase(access, store, queue, new FakeLogger().asPino());
     });
 
     it('нет права: 403, запись не создана', async () => {

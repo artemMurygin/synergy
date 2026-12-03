@@ -61,6 +61,35 @@ export function usageRows(entity: ImpactEntity, idExpression: FragmentSqlToken):
     }
 }
 
+/**
+ * Ссылки на значение справочника: строки `(kind)`, kind = program|course, по одной на каждую ссылку
+ * (вариант, испытание, программа, курс). В отличие от `usageRows`, запись с несколькими ссылками
+ * считается несколько раз: это число из `usageCount` и из 409 CATALOG_ENTITY_IN_USE.
+ */
+export function referenceRows(
+    kind: DictionaryKind,
+    idExpression: FragmentSqlToken,
+): FragmentSqlToken {
+    switch (kind) {
+        case 'program_level':
+            return sql.fragment`
+                SELECT 'program'::text AS kind FROM programs p WHERE p.program_level_id = ${idExpression}`;
+        case 'course_kind':
+            return sql.fragment`
+                SELECT 'course'::text AS kind FROM courses c WHERE c.course_kind_id = ${idExpression}`;
+        case 'study_format':
+            return sql.fragment`
+                SELECT 'program'::text AS kind FROM program_offers o WHERE o.study_format_id = ${idExpression}
+                UNION ALL
+                SELECT 'course'::text FROM course_offers o WHERE o.study_format_id = ${idExpression}`;
+        case 'admission_base':
+            return sql.fragment`
+                SELECT 'program'::text AS kind FROM program_offers o WHERE o.admission_base_id = ${idExpression}
+                UNION ALL
+                SELECT 'program'::text FROM program_exams e WHERE e.admission_base_id = ${idExpression}`;
+    }
+}
+
 /** Идентификатор-параметр нужного типа или `null`, если формат не подходит (ссылок нет). */
 export function usageIdParameter(entity: ImpactEntity, id: string): FragmentSqlToken | null {
     if (entity === 'organisation') {

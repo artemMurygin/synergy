@@ -9,6 +9,7 @@ import {
     CatalogEntityNotFoundError,
 } from '../../../domain/errors';
 import { RecordVersion } from '../../../domain/record-version';
+import { FakeLogger } from '../../support/catalog-use-case-doubles';
 import { EDITOR, FakeAccess, FakeQueue, InMemoryReferenceData } from './reference.fixtures';
 
 function setup(): {
@@ -20,7 +21,14 @@ function setup(): {
     const access = new FakeAccess();
     const data = new InMemoryReferenceData();
     const queue = new FakeQueue();
-    const useCase = new ManageDictionariesUseCase(access, data, data, queue, () => new Date());
+    const useCase = new ManageDictionariesUseCase(
+        access,
+        data,
+        data,
+        queue,
+        new FakeLogger().asPino(),
+        () => new Date(),
+    );
     return { access, data, queue, useCase };
 }
 

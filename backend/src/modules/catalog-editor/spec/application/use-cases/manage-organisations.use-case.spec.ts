@@ -9,6 +9,7 @@ import {
     CatalogEntityNotFoundError,
 } from '../../../domain/errors';
 import { RecordVersion } from '../../../domain/record-version';
+import { FakeLogger } from '../../support/catalog-use-case-doubles';
 import { EDITOR, FakeAccess, FakeQueue, InMemoryReferenceData } from './reference.fixtures';
 
 function setup(): {
@@ -17,13 +18,22 @@ function setup(): {
     queue: FakeQueue;
     useCase: ManageOrganisationsUseCase;
     now: Date;
+    logger: FakeLogger;
 } {
     const access = new FakeAccess();
     const data = new InMemoryReferenceData();
     const queue = new FakeQueue();
     const now = new Date('2026-12-03T10:00:00Z');
-    const useCase = new ManageOrganisationsUseCase(access, data, data, queue, () => now);
-    return { access, data, queue, useCase, now };
+    const logger = new FakeLogger();
+    const useCase = new ManageOrganisationsUseCase(
+        access,
+        data,
+        data,
+        queue,
+        logger.asPino(),
+        () => now,
+    );
+    return { access, data, queue, useCase, now, logger };
 }
 
 describe('ManageOrganisationsUseCase', () => {
@@ -101,14 +111,21 @@ describe('ManageOrganisationsUseCase', () => {
     });
 
     it('сбой постановки пересборки не ломает ответ: правка уже сохранена', async () => {
-        const { data, queue, useCase } = setup();
-        queue.enqueueRebuild = () => Promise.reject(new Error('redis down'));
+        const { data, queue, useCase, logger } = setup();
+        const failure = new Error('redis down');
+        queue.enqueueRebuild = () => Promise.reject(failure);
         const id = data.addOrganisation('Старая');
         const view = await useCase.apply({
             editor: EDITOR,
             command: { type: 'update', id, expectedVersion: 1, fields: { name: 'Новая' } },
         });
         expect(view).toMatchObject({ id, name: 'Новая', version: 2 });
+        expect(logger.warnings).toEqual([
+            {
+                fields: { err: failure, entityType: 'organisation', entityId: id },
+                message: 'Failed to enqueue documents rebuild',
+            },
+        ]);
     });
 
     it('правка без смены названия пересборку не ставит', async () => {

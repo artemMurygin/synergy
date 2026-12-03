@@ -7,6 +7,7 @@ import { PostgresModule } from '../../database/postgres/postgres.module';
 import { CATALOG_AGENT_CAPABILITY } from '../../shared/agent-capability';
 import type { Env } from '../../shared/config/env.schema';
 import { createChatModel } from '../../shared/llm';
+import { ComputeEmbeddingsUseCase } from './application/use-cases/compute-embeddings.use-case';
 import { GetCatalogOffersUseCase } from './application/use-cases/get-catalog-offers.use-case';
 import { GetCatalogDetailsUseCase } from './application/use-cases/get-catalog-details.use-case';
 import { RelatedCoursesFinder } from './application/related-courses-finder';
@@ -22,6 +23,7 @@ import { EmbeddingClient } from './infrastructure/openrouter/embedding-client';
 import { Reranker } from './infrastructure/openrouter/reranker';
 import { CatalogDetailsQuery } from './infrastructure/persistence/catalog-details-query';
 import { CatalogDictionaryReader } from './infrastructure/persistence/catalog-dictionary-reader';
+import { CatalogStore } from './infrastructure/persistence/catalog-store';
 import { CatalogOffersQuery } from './infrastructure/persistence/catalog-offers-query';
 import { CatalogSearchQuery } from './infrastructure/persistence/catalog-search-query';
 import { CatalogSnapshotFile } from './infrastructure/persistence/catalog-snapshot-file';
@@ -91,6 +93,18 @@ import { CATALOG_AGENT_CONFIG, PRICE_POLICY_RAG_CONFIG } from './price-policy-ra
                     random: Math.random,
                 });
             },
+        },
+        {
+            // Расчёт эмбеддингов (D11) для воркера редактора каталога; без ключа OpenRouter - null.
+            provide: ComputeEmbeddingsUseCase,
+            inject: [PG_POOL, EmbeddingClientPort],
+            useFactory: (
+                pool: DatabasePool,
+                embeddings: EmbeddingClientPort | null,
+            ): ComputeEmbeddingsUseCase | null =>
+                embeddings === null
+                    ? null
+                    : new ComputeEmbeddingsUseCase(new CatalogStore(pool), embeddings),
         },
         {
             provide: RerankerPort,
@@ -194,7 +208,7 @@ import { CATALOG_AGENT_CONFIG, PRICE_POLICY_RAG_CONFIG } from './price-policy-ra
                 ),
         },
     ],
-    exports: [CATALOG_AGENT_CAPABILITY],
+    exports: [CATALOG_AGENT_CAPABILITY, ComputeEmbeddingsUseCase],
 })
 export class PricePolicyRagModule implements OnModuleInit {
     onModuleInit(): void {

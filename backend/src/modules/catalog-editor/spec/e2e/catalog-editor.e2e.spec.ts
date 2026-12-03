@@ -103,15 +103,16 @@ describe.skipIf(!hasDb)('редактор каталога: сквозной с�
         access.allowed.add(seed.userId);
         queue = new InProcessQueue();
         embeddings = new FakeEmbeddingClient();
-        const store = new CatalogEditorStore(db.pool, reader);
+        const store = new CatalogEditorStore(db.pool);
         const query = new CatalogEditorQuery(db.pool);
-        edit = new EditCatalogRecordUseCase(access, store, queue);
-        create = new CreateCatalogRecordUseCase(access, store, queue);
+        edit = new EditCatalogRecordUseCase(access, store, queue, logger);
+        create = new CreateCatalogRecordUseCase(access, store, queue, logger);
         dictionaries = new ManageDictionariesUseCase(
             access,
             new CatalogReferenceStore(db.pool),
             query,
             queue,
+            logger,
         );
         rebuild = new RebuildSearchDocumentsUseCase(store, query, queue);
         refresh = new RefreshCatalogEmbeddingsUseCase(

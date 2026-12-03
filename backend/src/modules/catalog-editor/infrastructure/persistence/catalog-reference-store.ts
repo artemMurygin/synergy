@@ -25,7 +25,7 @@ import type { QualificationProjectFields } from '../../domain/qualification-proj
 import type { RecordVersion } from '../../domain/record-version';
 import { queryMaybe, queryOne, queryRows } from './row-parse';
 import { bumpEntityMark, readMark } from './entity-mark-sql';
-import { DICTIONARY_TABLES, isOrganisationId, usageRows } from './entity-usage-sql';
+import { DICTIONARY_TABLES, isOrganisationId, referenceRows, usageRows } from './entity-usage-sql';
 
 const count = z.coerce.number().int();
 const usageRow = z.object({ programs: count, courses: count });
@@ -67,17 +67,18 @@ class ReferenceTransaction implements CatalogReferenceTransaction {
         entity: 'organisation' | DictionaryKind,
         id: string | number,
     ): Promise<{ programs: number; courses: number }> {
-        const idExpression =
+        // Организация - записи (программы и курсы), значение справочника - ссылки (варианты, испытания).
+        const rows =
             entity === 'organisation'
-                ? sql.fragment`${String(id)}::uuid`
-                : sql.fragment`${Number(id)}::smallint`;
+                ? usageRows(entity, sql.fragment`${String(id)}::uuid`)
+                : referenceRows(entity, sql.fragment`${Number(id)}::smallint`);
         return queryOne(
             this.connection,
             usageRow,
             sql.unsafe`
             SELECT count(*) FILTER (WHERE kind = 'program') AS programs,
                    count(*) FILTER (WHERE kind = 'course') AS courses
-            FROM (${usageRows(entity, idExpression)}) usage
+            FROM (${rows}) usage
         `,
         );
     }

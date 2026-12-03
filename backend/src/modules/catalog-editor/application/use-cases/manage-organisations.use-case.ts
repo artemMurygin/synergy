@@ -1,4 +1,4 @@
-import { Logger } from '@nestjs/common';
+import type { PinoLogger } from 'nestjs-pino';
 import type { CatalogEditor } from '../../domain/catalog-editor';
 import { CatalogEntityNotFoundError } from '../../domain/errors';
 import { assertOrganisationDeletable, validateOrganisation } from '../../domain/organisation';
@@ -48,15 +48,16 @@ const ENTITY = 'организация';
 
 /** Список, создание, переименование и удаление организаций (D15). */
 export class ManageOrganisationsUseCase {
-    private readonly logger = new Logger(ManageOrganisationsUseCase.name);
-
     constructor(
         private readonly access: CatalogEditAccessPort,
         private readonly store: CatalogReferenceStorePort,
         private readonly query: CatalogEditorQueryPort,
         private readonly queue: CatalogEditorQueuePort,
+        private readonly logger: PinoLogger,
         private readonly now: Clock = () => new Date(),
-    ) {}
+    ) {
+        this.logger.setContext(ManageOrganisationsUseCase.name);
+    }
 
     async list(input: { editor: CatalogEditor }): Promise<OrganisationView[]> {
         await assertCanEdit(this.access, input.editor);
@@ -118,7 +119,10 @@ export class ManageOrganisationsUseCase {
         });
         if (renamed) {
             await this.queue.enqueueRebuild('organisation', id).catch((error: unknown) => {
-                this.logger.warn(`Не удалось поставить пересборку документов: ${String(error)}`);
+                this.logger.warn(
+                    { err: error, entityType: 'organisation', entityId: id },
+                    'Failed to enqueue documents rebuild',
+                );
             });
         }
         return this.view(id);

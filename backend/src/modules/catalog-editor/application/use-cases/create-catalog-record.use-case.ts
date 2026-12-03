@@ -1,4 +1,5 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
+import { PinoLogger } from 'nestjs-pino';
 import { applyCatalogEdit, type RecordFieldsPatch } from '../../domain/catalog-edit';
 import type { CatalogEditor } from '../../domain/catalog-editor';
 import {
@@ -75,13 +76,14 @@ function blankRecord(kind: RecordKind): CatalogRecord {
  */
 @Injectable()
 export class CreateCatalogRecordUseCase {
-    private readonly logger = new Logger(CreateCatalogRecordUseCase.name);
-
     constructor(
         private readonly access: CatalogEditAccessPort,
         private readonly store: CatalogEditorStorePort,
         private readonly queue: CatalogEditorQueuePort,
-    ) {}
+        private readonly logger: PinoLogger,
+    ) {
+        this.logger.setContext(CreateCatalogRecordUseCase.name);
+    }
 
     async execute(input: CreateCatalogRecordInput): Promise<CatalogRecordView> {
         const { editor, kind } = input;
@@ -125,7 +127,7 @@ export class CreateCatalogRecordUseCase {
 
         if (outcome.isContentChanged) {
             await this.queue.enqueueEmbeddings().catch((error: unknown) => {
-                this.logger.warn(`Не удалось поставить досчёт эмбеддингов: ${String(error)}`);
+                this.logger.warn({ err: error, kind }, 'Failed to enqueue embeddings refresh');
             });
         }
         return outcome.view;

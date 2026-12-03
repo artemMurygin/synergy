@@ -56,7 +56,7 @@
 
 - `CatalogDictionaryReader.read()` отдаёт справочники из кеша в памяти с TTL `dictionaryCacheTtlMs` (30 с): правка в БД доходит до поиска агента не позже чем через 60 с. `readFresh(connection)` читает без кеша (загрузчик, редактор).
 - Фильтры `level`, `admission_base`, `course_kind` инструмента `search_catalog` в схеме - строки; допустимость кодов проверяет `SearchCatalogUseCase` по `read()`, при неизвестном коде - ошибка `CatalogFilterError` с перечнем допустимых. Состав групп для `format_group`, фасетов и `formats_short` берётся оттуда же.
-- `CatalogDictionaryReader` создаётся в `PricePolicyRagModule` (фабрика от `PG_POOL` и конфига); наружу модуль его не экспортирует.
+- `CatalogDictionaryReader` создаётся в `PricePolicyRagModule` (фабрика от `PG_POOL` и конфига); наружу модуль его не экспортирует (редактор каталога читает справочники в своей транзакции через `readCatalogDictionaries`, без собственного читателя и кеша; `ComputeEmbeddingsUseCase` экспортируется для воркера редактора).
 
 ## Агент
 

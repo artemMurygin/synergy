@@ -35,7 +35,7 @@ export async function createTestDb(prefix: string): Promise<TestDb> {
     await client.connect();
     const pool = await createPool(dbUrl);
     const reader = new CatalogDictionaryReader(pool, 30_000);
-    const store = new CatalogEditorStore(pool, reader);
+    const store = new CatalogEditorStore(pool);
     return {
         client,
         pool,
