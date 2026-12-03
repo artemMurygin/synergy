@@ -1,18 +1,19 @@
 # Architecture: catalog-editor
 
 ## Scope
-Новый backend-модуль `catalog-editor` (`backend/src/modules/catalog-editor/`, подключается одной строкой в `AppModule`):
-- команды правки записи каталога в одной транзакции с переиндексацией;
-- чтение для редактора;
-- своя очередь досчёта эмбеддингов;
-- раздача страницы;
-- своя таблица версий и отметок `catalog_editor_records`.
+Два слоя (design.md D1).
 
-Точечные правки вне модуля:
-- `auth`: право `catalog.edit`;
-- загрузчик `price-policy-rag`: `--overwrite-edits` и проверка таблицы редактора.
+1. **Новый модуль `catalog-editor`** (`backend/src/modules/catalog-editor/`, одна строка в `AppModule`):
+   - правка, создание и удаление записей, вариантов, цен, испытаний, описаний;
+   - организации, проекты «Квалификация», справочники;
+   - свои отметки и версии (`catalog_editor_marks`, миграция `060`);
+   - очередь пересборки документов и эмбеддингов;
+   - раздача страницы.
+2. **`price-policy-rag`: справочники из БД** (миграция `059`). Названия и порядок в поисковом документе, группы форм в поиске, коды фильтров агента и коды загрузчика берутся из БД. Плюс защита `--replace`.
 
-Из `price-policy-rag` модуль только импортирует `buildSearchDocuments`, типы плана, `ComputeEmbeddingsUseCase`, `CatalogStore`, `EmbeddingClient`. Фронтенд — статика в `backend/static/catalog-editor/`. Пути файлов ниже — относительно `backend/src/modules/catalog-editor/`, если не указано иное.
+Точечно в `auth`: право `catalog.edit`. Фронтенд — статика `backend/static/catalog-editor/`.
+
+Пути ниже — относительно `backend/src/modules/catalog-editor/`, пути `price-policy-rag` — относительно `backend/src/modules/price-policy-rag/`, если не указано иное.
 
 ---
 
@@ -21,134 +22,206 @@
 ### Entities
 | Name | Status (new/existing) | Aggregate root? | Ключевые поля | Назначение |
 |---|---|---|---|---|
-| `CatalogRecord` (программа или курс) | new (поверх существующих таблиц `programs`/`courses`) | да | `ownerType`, `ownerId`, `sourceId`, `version`, `fields`, `offers[]`, `exams[]`, `updatedAt`, `updatedBy` | Агрегат правки: запись с вариантами, ценами и испытаниями. Файл: `domain/catalog-record.ts` |
-| `CatalogRecordOffer` | new | нет | `id`, `studyFormatCode`, `admissionBaseCode` / `tariff`, `duration`, `hours`, `notes`, `prices[]` | Вариант обучения внутри агрегата. Файл: `domain/catalog-record.ts` |
-| `CatalogRecordPrice` | new | нет | `id`, `kind`, `period?`, `amount` | Цена варианта. Файл: `domain/catalog-record.ts` |
-| `CatalogRecordExam` | new | нет | `id`, `admissionBaseCode`, `kind`, `text` | Вступительное испытание программы. Файл: `domain/catalog-record.ts` |
-| `CatalogEditorRecordMark` | new (таблица `catalog_editor_records`, миграция `059`) | нет (часть агрегата записи) | `ownerType`, `sourceId`, `version`, `updatedAt`, `updatedBy` | Версия и отметка ручной правки записи вне таблиц каталога (D5). Нет строки — версия 1 |
-| `CatalogPlan` и строки плана (`ProgramRow` и др.) | existing (`price-policy-rag/domain/catalog-plan.ts`) | — | см. файл | Вход `buildSearchDocuments`. Мини-план одной записи строится из БД (D6) |
-| `SearchDocumentDraft` | existing (`price-policy-rag/domain/search-document.ts`) | — | `ownerType`, `ownerId`, `summary`, `contentHash` | Документ поиска |
+| `CatalogRecord` (программа или курс) | new (поверх `programs`/`courses`) | да | `ownerType`, `ownerId`, `sourceId`, `version`, `fields`, `info`, `offers[]`, `exams[]`, `qualificationProjectId`, `mark` | Агрегат правки записи. Файл: `domain/catalog-record.ts` |
+| `CatalogRecordOffer` | new | нет | `id`, `studyFormatId`, `admissionBaseId` / `tariff`, `duration`, `hours`, `notes`, `prices[]` | Вариант обучения. Файл: `domain/catalog-record.ts` |
+| `CatalogRecordPrice` | new | нет | `id`, `kind`, `period?`, `amount: PriceAmount` | Цена варианта. Файл: `domain/catalog-record.ts` |
+| `CatalogRecordExam` | new | нет | `id`, `admissionBaseId`, `kind`, `text` | Вступительное испытание. Файл: `domain/catalog-record.ts` |
+| `CatalogRecordInfo` | new (поверх `program_info`/`course_info`) | нет | `id`, `sections: Record<InfoSection, string \| null>` | Описание записи. Файл: `domain/catalog-record.ts` |
+| `CatalogOrganisation` | new (поверх `organisation`) | да | `id`, `name`, `notes`, `usage`, `mark` | Организация. Файл: `domain/organisation.ts` |
+| `CatalogQualificationProject` | new (поверх `qualification_project`) | да | `id`, `faculty`, `name`, `introSpeech`, `price`, `paymentOptions`, `duration`, `presentation`, `curriculum`, `brief`, `notes`, `usage`, `mark` | Проект «Квалификация». Файл: `domain/qualification-project.ts` |
+| `DictionaryEntry` | new (поверх 4 справочников) | да | `dictionary`, `id`, `code`, `name`, `sortOrder`, `groups?`, `usage`, `mark` | Значение справочника. Файл: `domain/dictionary-entry.ts` |
+| `EntityMark` | new (таблица `catalog_editor_marks`) | нет | `entityType`, `entityKey`, `version`, `updatedAt`, `updatedBy`, `isDeleted` | Версия и отметка ручной правки любой сущности (D5). Файл: `domain/entity-mark.ts` |
+| `CatalogDictionaries` | new (`price-policy-rag/domain/catalog-dictionaries.ts`) | — | по справочнику `{ id, code, name, sortOrder }[]`, `formatGroups` | Справочники из БД для документа, поиска, агента, загрузчика (D12) |
+| `CatalogPlan` и строки плана | existing (`price-policy-rag/domain/catalog-plan.ts`) | — | — | Вход `buildSearchDocuments`, мини-план записи (D6) |
+| `SearchDocumentDraft` | existing (`price-policy-rag/domain/search-document.ts`) | — | `summary`, `contentHash` | Документ поиска |
 
 ### Aggregates
 | Aggregate | Root entity | Входит в состав (entities/VO) | Инварианты, которые защищает |
 |---|---|---|---|
-| Запись каталога | `CatalogRecord` | `CatalogRecordOffer`, `CatalogRecordPrice`, `CatalogRecordExam`, `CatalogEditorRecordMark`, `RecordVersion`, `PriceAmount` | Любая правка детей увеличивает версию записи. У программы есть специализация или направление, у курса — название. Варианты уникальны: у программы по форме + основе, у курса по тарифу + форме. Цены варианта уникальны: у программы по периоду + виду, у курса по виду. Испытания уникальны по основе + виду, у курса испытаний нет. Сумма от 0 до 9 999 999 999,99 с шагом 0,01 |
+| Запись каталога | `CatalogRecord` | `CatalogRecordOffer`, `CatalogRecordPrice`, `CatalogRecordExam`, `CatalogRecordInfo`, `EntityMark`, `RecordVersion`, `PriceAmount` | Любая правка детей или описания поднимает версию записи. У программы есть специализация или направление, у курса — название. Варианты уникальны: программы по форме + основе, курса по тарифу + форме. Цены уникальны: программы по периоду + виду, курса по виду. Испытания уникальны по основе + виду и бывают только у программ. Сумма от 0 до 9 999 999 999,99 с шагом 0,01. Раздел описания не длиннее 50 000 символов |
+| Организация | `CatalogOrganisation` | `EntityMark` | Название непустое, уникально без учёта регистра. Удалить можно только без ссылок |
+| Проект «Квалификация» | `CatalogQualificationProject` | `EntityMark`, `PriceAmount` | Название обязательно. Пара «факультет + название» уникальна. Удалить можно только без привязанных программ |
+| Значение справочника | `DictionaryEntry` | `EntityMark`, `DictionaryCode`, `FormatGroupSet` | Код непустой, ≤ 64 символов, уникален в справочнике. Название непустое. Группы — только у форм обучения и только из четырёх. Удалить можно только без ссылок |
 
 ### Value Objects
 | Name | Поля | Почему VO (immutable/self-validating) |
 |---|---|---|
-| `RecordVersion` | `value: number` | Целое ≥ 1. Сравнивается с ожидаемой версией команды, при несовпадении — конфликт |
-| `PriceAmount` | `rubles: number` | Сам проверяет диапазон и не больше двух знаков после запятой. Неизменяем |
-| `CatalogEditCommand` | discriminated union: `update-record`, `add-offer`, `update-offer`, `remove-offer`, `add-price`, `update-price`, `remove-price`, `add-exam`, `update-exam`, `remove-exam`, у каждой `expectedVersion` | Неизменяемое описание правки, проверяется доменом до записи. Файл: `domain/catalog-edit.ts` |
-| `CatalogEditor` (actor) | `userId` | Кто правит: для проверки права и `updated_by` |
+| `RecordVersion` | `value: number` | Целое ≥ 1, сравнивается с ожидаемой версией команды |
+| `PriceAmount` | `rubles: number` | Диапазон и два знака после запятой |
+| `DictionaryCode` | `value: string` | Обрезка, длина, непустота |
+| `FormatGroupSet` | `groups: readonly FormatGroup[]` | Подмножество четырёх групп без повторов |
+| `CatalogEditCommand` | discriminated union: `update-record`, `add-offer`, `update-offer`, `remove-offer`, `add-price`, `update-price`, `remove-price`, `add-exam`, `update-exam`, `remove-exam`, у каждой `expectedVersion` | Описание правки записи. Файл: `domain/catalog-edit.ts` |
+| `ReferenceCommand` | union для организаций, проектов, справочников: `create`, `update`, `delete` с `expectedVersion` | Описание правки сущностей-справочников. Файлы: `domain/organisation.ts`, `qualification-project.ts`, `dictionary-entry.ts` |
+| `CatalogEditor` (actor) | `userId` | Кто правит |
+| `EditImpact` | `programs`, `courses` | Сколько записей затронет правка |
 
 ### Services
 | Service | Слой (application/domain/infrastructure) | Ответственность |
 |---|---|---|
-| `applyCatalogEdit` (функция) | domain | Проверяет команду против текущего `CatalogRecord`: инварианты, принадлежность варианта, цены и испытания записи, допустимые коды. Возвращает `CatalogEditChange` (что вставить, обновить или удалить) или доменную ошибку. Файл: `domain/catalog-edit.ts` |
-| `EditCatalogRecordUseCase` | application | Проверка права → транзакция (shared advisory lock, загрузка записи `FOR UPDATE`, проверка версии, `applyCatalogEdit`, запись изменений, рост версии, пересборка документа) → после коммита постановка задачи эмбеддингов. Файл: `application/use-cases/edit-catalog-record.use-case.ts` |
-| `ListCatalogRecordsUseCase` | application | Проверка права → страница записей со строками списка. Файл: `application/use-cases/list-catalog-records.use-case.ts` |
-| `GetCatalogRecordUseCase` | application | Проверка права → запись целиком. Файл: `application/use-cases/get-catalog-record.use-case.ts` |
-| `GetCatalogDictionariesUseCase` | application | Проверка права → справочники и организации. Файл: `application/use-cases/get-catalog-dictionaries.use-case.ts` |
-| `RefreshCatalogEmbeddingsJob` | application | Тонкая обёртка над `ComputeEmbeddingsUseCase` из `price-policy-rag` (existing, собирается в фабрике модуля из `CatalogStore` и `EmbeddingClient`). Если батч не досчитан — бросает ошибку для ретрая BullMQ. Файл: `application/use-cases/refresh-catalog-embeddings.use-case.ts` |
-| `CatalogEditAccessPort` / `CatalogEditAccess` | domain port / infrastructure | `canEdit(userId)` через `AccessScopeResolver.effective`. Файлы: `domain/ports/catalog-edit-access.port.ts`, `infrastructure/auth/catalog-edit-access.ts` |
-| `CatalogEditorStorePort` / `CatalogEditorStore` | domain port / infrastructure | Транзакция и shared lock; загрузка агрегата по `source_id` (строка каталога `FOR UPDATE` + отметка из `catalog_editor_records`); запись `CatalogEditChange` в таблицы каталога; upsert версии и отметки с проверкой ожидаемой версии; `loadRecordPlan`; upsert документа с очисткой эмбеддинга при смене хеша. Перевод `23505` в `CatalogEditDuplicateError`. Файлы: `domain/ports/catalog-editor-store.port.ts`, `infrastructure/persistence/catalog-editor-store.ts` |
-| `CatalogEditorQueryPort` / `CatalogEditorQuery` | domain port / infrastructure | Список с фильтрами и пагинацией, справочники, организации. Файлы: `domain/ports/catalog-editor-query.port.ts`, `infrastructure/persistence/catalog-editor-query.ts` |
-| `CatalogEmbeddingQueuePort` / `CatalogEmbeddingQueue` + `CatalogEmbeddingsWorker` | domain port / infrastructure | `enqueueRefresh()` с фиксированным `jobId` и задержкой. Worker вызывает `RefreshCatalogEmbeddingsJob`. Файлы: `domain/ports/catalog-embedding-queue.port.ts`, `infrastructure/queue/catalog-embedding.queue.ts`, `catalog-embeddings.worker.ts`, `catalog-embedding-queue.module.ts` |
-| `CatalogStore.writePlan` | infrastructure `price-policy-rag` (existing, меняется) | При `replace` под эксклюзивной блокировкой: если есть таблица `catalog_editor_records` (`to_regclass`) и в ней есть строки, то без `overwriteEdits` бросает `CatalogHasManualEditsError`, с ним очищает таблицу. Файлы: `backend/src/modules/price-policy-rag/infrastructure/persistence/catalog-store.ts`, `domain/errors.ts` модуля, `backend/scripts/catalog-load/args.ts`, `cli.ts` |
-| `CatalogEditorController` | interface | HTTP API `/catalog/editor/*`, Zod-схемы, response-DTO. Файлы: `interface/http/catalog-editor.controller.ts`, `catalog-editor.schemas.ts`, `catalog-editor.responses.ts` |
-| `CatalogEditorPageController` | interface | `GET /catalog-editor`, `GET /catalog-editor/assets/:file` (`@Public`, белый список). Файл: `interface/http/catalog-editor-page.controller.ts` |
-| `CatalogEditorModule` | module | DI: порты, адаптеры, фабрика `ComputeEmbeddingsUseCase`, очередь, контроллеры, регистрация кодов ошибок (`interface/catalog-editor-error-status.ts`). Файлы: `catalog-editor.module.ts`, `catalog-editor.tokens.ts`, `catalog-editor.config.ts`; подключение — `backend/src/app.module.ts` |
-| Миграция `059_catalog_editor` | db | `catalog_editor_records` и `catalog.edit` у `admin`, откат в комментарии. Файл: `backend/db/migrations/059_catalog_editor.sql` |
-| Каталог прав `auth` | domain (existing, меняется) | `catalog.edit` в `PERMISSIONS`, `UNSCOPED_PERMISSIONS`, описании. Файлы: `auth/domain/access/permission.ts`, `permission-catalog.ts` |
+| `applyCatalogEdit` | domain | Проверяет команду против `CatalogRecord` и справочников, возвращает `CatalogEditChange` или доменную ошибку. Файл: `domain/catalog-edit.ts` |
+| `validateOrganisation`, `validateQualificationProject`, `validateDictionaryEntry` | domain | Инварианты сущностей-справочников. Файлы: `domain/organisation.ts`, `qualification-project.ts`, `dictionary-entry.ts` |
+| `nextSourceId` | domain | `ПРГ-0581` → `ПРГ-0582`. Файл: `domain/catalog-record.ts` |
+| `EditCatalogRecordUseCase` | application | Правка записи в транзакции с пересборкой документа (D7). Файл: `application/use-cases/edit-catalog-record.use-case.ts` |
+| `CreateCatalogRecordUseCase` | application | Создание с `source_id` под блокировкой, документ, отметка (D14). Файл: `application/use-cases/create-catalog-record.use-case.ts` |
+| `DeleteCatalogRecordUseCase` | application | Удаление записи со всеми детьми и документом (D14). Файл: `application/use-cases/delete-catalog-record.use-case.ts` |
+| `ListCatalogRecordsUseCase`, `GetCatalogRecordUseCase` | application | Список и запись целиком. Файлы: `application/use-cases/list-catalog-records.use-case.ts`, `get-catalog-record.use-case.ts` |
+| `ManageOrganisationsUseCase` | application | Список, создание, переименование, удаление, постановка пересборки (D15). Файл: `application/use-cases/manage-organisations.use-case.ts` |
+| `ManageQualificationProjectsUseCase` | application | То же для проектов. Файл: `application/use-cases/manage-qualification-projects.use-case.ts` |
+| `ManageDictionariesUseCase` | application | Добавление, смена кода, названия, порядка и групп, удаление, постановка пересборки. Файл: `application/use-cases/manage-dictionaries.use-case.ts` |
+| `GetCatalogDictionariesUseCase` | application | Справочники с `usageCount`, организации, перечисления. Файл: `application/use-cases/get-catalog-dictionaries.use-case.ts` |
+| `GetEditImpactUseCase` | application | Сколько записей затронет правка. Файл: `application/use-cases/get-edit-impact.use-case.ts` |
+| `RebuildSearchDocumentsUseCase` | application | Пересборка документов записей сущности партиями (D13). Файл: `application/use-cases/rebuild-search-documents.use-case.ts` |
+| `RefreshCatalogEmbeddingsUseCase` | application | Обёртка над `ComputeEmbeddingsUseCase` (existing), ошибка батча → throw. Файл: `application/use-cases/refresh-catalog-embeddings.use-case.ts` |
+| `CatalogEditAccessPort` / `CatalogEditAccess` | port / infrastructure | `canEdit(userId)`. Файлы: `domain/ports/catalog-edit-access.port.ts`, `infrastructure/auth/catalog-edit-access.ts` |
+| `CatalogEditorStorePort` / `CatalogEditorStore` | port / infrastructure | Транзакции записей: shared lock, агрегат `FOR UPDATE`, запись изменений, создание и удаление, `loadRecordPlan`, upsert документа, отметки и версии. Файлы: `domain/ports/catalog-editor-store.port.ts`, `infrastructure/persistence/catalog-editor-store.ts` |
+| `CatalogReferenceStorePort` / `CatalogReferenceStore` | port / infrastructure | Транзакции организаций, проектов, справочников: `FOR UPDATE`, подсчёт ссылок, запись, отметки. Файлы: `domain/ports/catalog-reference-store.port.ts`, `infrastructure/persistence/catalog-reference-store.ts` |
+| `CatalogEditorQueryPort` / `CatalogEditorQuery` | port / infrastructure | Список записей, списки организаций и проектов с числом ссылок, справочники с `usageCount`, `impact`, `source_id` записей сущности. Файлы: `domain/ports/catalog-editor-query.port.ts`, `infrastructure/persistence/catalog-editor-query.ts` |
+| `CatalogEditorQueuePort` / `CatalogEditorQueue` + `CatalogEditorWorker` | port / infrastructure | `enqueueEmbeddings()`, `enqueueRebuild(entityType, entityId)`. Worker вызывает два use case. Файлы: `domain/ports/catalog-editor-queue.port.ts`, `infrastructure/queue/catalog-editor.queue.ts`, `catalog-editor.worker.ts`, `catalog-editor-queue.module.ts` |
+| `CatalogRecordsController` | interface | `/catalog/editor/records/**`. Файлы: `interface/http/catalog-records.controller.ts`, `catalog-records.schemas.ts`, `catalog-records.responses.ts` |
+| `CatalogReferenceController` | interface | `/catalog/editor/organisations`, `/qualification-projects`, `/dictionaries`, `/impact`. Файлы: `interface/http/catalog-reference.controller.ts`, `catalog-reference.schemas.ts`, `catalog-reference.responses.ts` |
+| `CatalogEditorPageController` | interface | `GET /catalog-editor`, `/catalog-editor/assets/:file`. Файл: `interface/http/catalog-editor-page.controller.ts` |
+| `CatalogEditorModule` | module | DI, фабрики `ComputeEmbeddingsUseCase` и `CatalogDictionaryReader`, регистрация ошибок. Файлы: `catalog-editor.module.ts`, `catalog-editor.tokens.ts`, `catalog-editor.config.ts`, `interface/catalog-editor-error-status.ts`; подключение — `backend/src/app.module.ts` |
+| Миграция `060_catalog_editor` | db | `catalog_editor_marks`, `catalog.edit` у `admin`. Файл: `backend/db/migrations/060_catalog_editor.sql` |
+| `CatalogDictionaryReaderPort` / `CatalogDictionaryReader` | `price-policy-rag` port / infrastructure (new) | Справочники и группы одним запросом, кеш TTL, `readFresh(tx)`. Файлы: `price-policy-rag/domain/ports/catalog-dictionary-reader.port.ts`, `price-policy-rag/infrastructure/persistence/catalog-dictionary-reader.ts` |
+| Справочники seed | `price-policy-rag` domain (меняется) | `CATALOG_DICTIONARY_CODES` и названия seed для `--dry-run` и теста миграции. Файл: `price-policy-rag/domain/catalog-dictionary-seed.ts` (бывший `catalog-dictionary-codes.ts`) |
+| `buildSearchDocuments` | `price-policy-rag` domain (меняется) | Принимает `CatalogDictionaries`, удаляются `*_NAMES`, `FORMAT_ORDER`, `BASE_ORDER`. Файл: `price-policy-rag/domain/search-document.ts` |
+| Группы форм в поиске | `price-policy-rag` (меняется) | `formatGroups` из ридера в SQL и `shortFormats`, удаляются `FORMAT_GROUPS`, `UNGROUPED_FORMATS`. Файлы: `price-policy-rag/domain/search/format-groups.ts`, `short-formats.ts`, `infrastructure/persistence/catalog-search-sql.ts`, `catalog-search-query.ts` |
+| Фильтры агента | `price-policy-rag` (меняется) | `level`, `admission_base`, `course_kind` — строки, проверка по кодам ридера в use case. Файлы: `price-policy-rag/interface/agent/catalog-tool-schemas.ts`, `application/use-cases/search-catalog.use-case.ts` |
+| Нормализация и проверка загрузчика | `price-policy-rag` (меняется) | Коды параметром. Файлы: `price-policy-rag/domain/normalization/dictionary-values.ts`, `application/validate-catalog-plan.ts`, `application/build-catalog-plan.ts`, `application/use-cases/load-catalog.use-case.ts`, `backend/scripts/catalog-load/cli.ts` |
+| `CatalogStore.writePlan` | `price-policy-rag` infrastructure (меняется) | Проверка `catalog_editor_marks` и `--overwrite-edits` (D10). Файлы: `price-policy-rag/infrastructure/persistence/catalog-store.ts`, `domain/errors.ts`, `backend/scripts/catalog-load/args.ts`, `cli.ts` |
+| Миграция `059_catalog_dictionaries_editable` | db | `sort_order`, `study_format_groups`, выравнивание названий. Файл: `backend/db/migrations/059_catalog_dictionaries_editable.sql` |
+| Каталог прав `auth` | domain (меняется) | `catalog.edit`. Файлы: `backend/src/modules/auth/domain/access/permission.ts`, `permission-catalog.ts` |
 
 ### Method Signatures (ключевые, по каждому сервису)
 | Service.Method | Params | Returns | Краткое описание |
 |---|---|---|---|
-| `applyCatalogEdit` | `record: CatalogRecord, command: CatalogEditCommand, dictionaries: CatalogDictionaryCodes` | `CatalogEditChange` (или throw `CatalogEditValidationError`, `CatalogOfferNotFoundError`, `CatalogPriceNotFoundError`, `CatalogExamNotFoundError`) | Чистая проверка и вычисление изменения |
-| `EditCatalogRecordUseCase.execute` | `{ editor: CatalogEditor, sourceId: string, command: CatalogEditCommand }` | `Promise<CatalogRecordView>` | Правка с переиндексацией. 403, 404, 409 `CONFLICT` с актуальной записью, 409 `DUPLICATE` |
-| `ListCatalogRecordsUseCase.execute` | `{ editor, query: CatalogRecordListQuery }` | `Promise<CatalogRecordPage>` (`items`, `total`) | Список |
+| `applyCatalogEdit` | `record: CatalogRecord, command: CatalogEditCommand, dictionaries: CatalogDictionaries` | `CatalogEditChange` | Чистая проверка |
+| `nextSourceId` | `kind: 'program' \| 'course', maxSourceId: string \| null` | `string` | Следующий `source_id` |
+| `EditCatalogRecordUseCase.execute` | `{ editor, sourceId, command }` | `Promise<CatalogRecordView>` | 403, 404, 400, 409 |
+| `CreateCatalogRecordUseCase.execute` | `{ editor, kind, fields, info? }` | `Promise<CatalogRecordView>` | 201 |
+| `DeleteCatalogRecordUseCase.execute` | `{ editor, sourceId, expectedVersion }` | `Promise<void>` | 204, 409 |
+| `ListCatalogRecordsUseCase.execute` | `{ editor, query: CatalogRecordListQuery }` | `Promise<CatalogRecordPage>` | Список |
 | `GetCatalogRecordUseCase.execute` | `{ editor, sourceId }` | `Promise<CatalogRecordView>` | Запись целиком |
-| `GetCatalogDictionariesUseCase.execute` | `{ editor }` | `Promise<CatalogEditorDictionaries>` | Справочники |
-| `RefreshCatalogEmbeddingsJob.execute` | `{ model: string }` | `Promise<EmbeddingsSummary>` | Досчёт, ошибка → throw |
-| `CatalogEditAccessPort.canEdit` | `userId: string` | `Promise<boolean>` | Право на каждый вызов |
-| `CatalogEditorStorePort.inTransaction` | `work: (tx: CatalogEditorTransaction) => Promise<T>` | `Promise<T>` | Транзакция и shared advisory lock `catalog-load` |
-| `CatalogEditorTransaction.loadRecordForUpdate` | `sourceId: string` | `Promise<CatalogRecord \| null>` | Агрегат с блокировкой строки записи |
-| `CatalogEditorTransaction.applyChange` | `record: CatalogRecord, change: CatalogEditChange` | `Promise<void>` | Запись изменений в таблицы каталога |
-| `CatalogEditorTransaction.bumpVersion` | `record: CatalogRecord, expected: RecordVersion, editor: CatalogEditor, at: Date` | `Promise<boolean>` | Upsert `catalog_editor_records`, `false` — версия устарела |
-| `CatalogEditorTransaction.loadRecordPlan` | `ownerType, ownerId` | `Promise<CatalogPlan>` | Мини-план записи из БД (D5) |
-| `CatalogEditorTransaction.upsertSearchDocument` | `draft: SearchDocumentDraft` | `Promise<{ isContentChanged: boolean }>` | При смене хеша эмбеддинг очищается |
-| `CatalogEditorQueryPort.list` | `query: CatalogRecordListQuery` | `Promise<CatalogRecordPage>` | Один SQL с агрегатами и `count(*) OVER ()` |
-| `CatalogEditorQueryPort.dictionaries` | — | `Promise<CatalogEditorDictionaries>` | Справочники и организации |
-| `CatalogEmbeddingQueuePort.enqueueRefresh` | — | `Promise<void>` | Идемпотентная постановка |
-| `CatalogStore.writePlan` (existing, `price-policy-rag`) | `plan, { replace, overwriteEdits, embeddingModel }` | `Promise<WritePlanResult>` | + проверка и очистка `catalog_editor_records` |
+| `ManageOrganisationsUseCase.list` / `.apply` | `{ editor }` / `{ editor, command: ReferenceCommand<OrganisationFields> }` | `Promise<OrganisationView[]>` / `Promise<OrganisationView \| null>` | `null` — удалено |
+| `ManageQualificationProjectsUseCase.list` / `.apply` | аналогично | аналогично | — |
+| `ManageDictionariesUseCase.apply` | `{ editor, dictionary: DictionaryName, command: ReferenceCommand<DictionaryEntryFields> }` | `Promise<DictionaryEntryView \| null>` | Справочники |
+| `GetCatalogDictionariesUseCase.execute` | `{ editor }` | `Promise<CatalogEditorDictionaries>` | Справочники с `usageCount` |
+| `GetEditImpactUseCase.execute` | `{ editor, entity: ImpactEntity, id }` | `Promise<EditImpact>` | Затронутые записи |
+| `RebuildSearchDocumentsUseCase.execute` | `{ entityType, entityId }` | `Promise<{ rebuilt: number; changed: number }>` | Партии по 50 |
+| `RefreshCatalogEmbeddingsUseCase.execute` | `{ model }` | `Promise<EmbeddingsSummary>` | Досчёт |
+| `CatalogEditAccessPort.canEdit` | `userId` | `Promise<boolean>` | Право |
+| `CatalogEditorStorePort.inTransaction` | `work: (tx: CatalogEditorTransaction) => Promise<T>` | `Promise<T>` | Транзакция и shared lock |
+| `CatalogEditorTransaction.loadRecordForUpdate` | `sourceId` | `Promise<CatalogRecord \| null>` | Агрегат с отметкой |
+| `CatalogEditorTransaction.applyChange` | `record, change` | `Promise<void>` | Запись изменений |
+| `CatalogEditorTransaction.insertRecord` / `deleteRecord` | `kind, fields, info` / `record` | `Promise<CatalogRecord>` / `Promise<void>` | Создание и удаление |
+| `CatalogEditorTransaction.maxSourceId` | `kind` | `Promise<string \| null>` | Под блокировкой `source-id` |
+| `CatalogEditorTransaction.bumpMark` | `entityType, entityKey, expected: RecordVersion, editor, at, isDeleted?` | `Promise<boolean>` | Upsert отметки, `false` — устарела |
+| `CatalogEditorTransaction.readDictionaries` | — | `Promise<CatalogDictionaries>` | Через `CatalogDictionaryReader.readFresh` |
+| `CatalogEditorTransaction.loadRecordPlan` | `ownerType, ownerId` | `Promise<CatalogPlan>` | Мини-план |
+| `CatalogEditorTransaction.upsertSearchDocument` | `draft` | `Promise<{ isContentChanged: boolean }>` | Документ |
+| `CatalogReferenceStorePort.inTransaction` | `work: (tx: CatalogReferenceTransaction) => Promise<T>` | `Promise<T>` | Сущности-справочники |
+| `CatalogReferenceTransaction.lockOrganisation` / `lockProject` / `lockDictionaryEntry` | `id` (+ `dictionary`) | `Promise<… \| null>` | `FOR UPDATE` с отметкой и `usage` |
+| `CatalogReferenceTransaction.saveOrganisation` / `saveProject` / `saveDictionaryEntry` | сущность | `Promise<…>` | Insert или update |
+| `CatalogReferenceTransaction.deleteOrganisation` / `deleteProject` / `deleteDictionaryEntry` | `id` | `Promise<void>` | Только без ссылок |
+| `CatalogEditorQueryPort.list` | `query` | `Promise<CatalogRecordPage>` | Список записей |
+| `CatalogEditorQueryPort.organisations` / `qualificationProjects` / `dictionaries` | — | `Promise<…[]>` | С числом ссылок |
+| `CatalogEditorQueryPort.impact` | `entity, id` | `Promise<EditImpact>` | Подсчёт |
+| `CatalogEditorQueryPort.sourceIdsUsing` | `entity, id` | `Promise<string[]>` | Для пересборки |
+| `CatalogEditorQueuePort.enqueueEmbeddings` / `enqueueRebuild` | — / `entityType, entityId` | `Promise<void>` | Идемпотентно |
+| `CatalogDictionaryReaderPort.read` / `readFresh` | — / `connection` | `Promise<CatalogDictionaries>` | Кеш TTL / без кеша |
+| `buildSearchDocuments` (меняется) | `plan, dictionaries` | `SearchDocumentDraft[]` | Названия и порядок из БД |
+| `shortFormats` (меняется) | `formats, formatGroups` | `string[]` | Группы из БД |
+| `mapProgramLevel` / `mapCourseKind` / `mapCourseFormat` (меняются) | `raw, codes` | `DictionaryMatch \| null` | Коды параметром |
+| `CatalogStore.writePlan` (меняется) | `plan, { replace, overwriteEdits, embeddingModel }` | `Promise<WritePlanResult>` | + проверка отметок |
 
 ---
 
 ## Frontend — UI Model
 
 <!--
-  Фронтенд — не portal/CC/MH, а статическая страница backend без сборки и фреймворка
-  (design.md D1, D2). Паттерны portal (features/, queryOptions, UI Kit React) не применимы.
-  Модули — нативные ES-модули в backend/static/catalog-editor/.
+  Статическая страница backend без сборки и фреймворка (design.md D2, D16).
+  Паттерны portal не применимы. Модули — нативные ES-модули в backend/static/catalog-editor/.
 -->
 
 ### Pages
 | Page | Route | Структура (ui / +model / +mediator) | Назначение |
 |---|---|---|---|
-| `CatalogEditorPage` | `GET /catalog-editor` | `index.html` + `app.js` (вход ↔ редактор, переключатель «Программы / Курсы») | Единственная страница. Состояния: форма входа, нет доступа, таблица программ, таблица курсов. Файлы: `backend/static/catalog-editor/index.html`, `app.js`, `styles.css` |
+| `CatalogEditorPage` | `GET /catalog-editor` | `index.html` + `app.js`: вход ↔ нет доступа ↔ разделы | Единственная страница. Разделы: «Программы», «Курсы», «Организации», «Квалификация», «Справочники». Файлы: `backend/static/catalog-editor/index.html`, `app.js`, `styles.css` |
 
 ### Features (переиспользуемые модули с бизнес-логикой)
 | Feature | Статус (new/existing) | Публичный API (index.ts) | model/ (хуки, api.ts) | Назначение |
 |---|---|---|---|---|
-| `auth` | new | `login(login, password)`, `restoreSession()`, `logout()`, `hasCatalogEdit(me)` | `static/catalog-editor/auth.js` | Вход через `/auth/login`, `/auth/me`, обновление через `/auth/refresh`, токен в памяти |
-| `api` | new | `createApiClient({ getToken, refresh })` → `listRecords`, `getRecord`, `patchRecord`, `addOffer`, `updateOffer`, `removeOffer`, `addPrice`, `updatePrice`, `removePrice`, `addExam`, `updateExam`, `removeExam`, `getDictionaries` | `static/catalog-editor/api.js` | fetch с Bearer, один повтор после refresh на 401, разбор ошибок в `{ status, code, fieldErrors, record }` |
-| `records-grid` | new | `mountRecordsGrid(el, { kind, api, dictionaries, onConflict })` | `static/catalog-editor/records-grid.js`, `columns.js` | Таблица записей: удалённые пагинация, фильтры, сортировка, правка ячеек, вложенная таблица вариантов и цен, вкладка испытаний программы |
+| `auth` | new | `login`, `restoreSession`, `logout`, `hasCatalogEdit(me)` | `static/catalog-editor/auth.js` | Вход, refresh, токен в памяти |
+| `api` | new | `createApiClient({ getToken, refresh })` → методы всех эндпоинтов D9 | `static/catalog-editor/api.js` | fetch с Bearer, повтор после refresh, разбор ошибок в `{ status, code, fieldErrors, entity }` |
+| `commands` | new | `toRecordCommand(edit)`, `toReferenceCommand(edit)` | `static/catalog-editor/commands.js` | Правка ячейки → `{ method, path, body }` с версией |
+| `records-grid` | new | `mountRecordsGrid(el, { kind, api, dictionaries })` | `records-grid.js`, `columns.js` | Таблица записей, раскрытая строка с вкладками «Поля и цены» и «Описание», создание и удаление |
+| `organisations-grid` | new | `mountOrganisationsGrid(el, { api })` | `organisations-grid.js` | Таблица организаций с числом ссылок |
+| `qualification-grid` | new | `mountQualificationGrid(el, { api })` | `qualification-grid.js` | Таблица проектов «Квалификация» |
+| `dictionaries-grid` | new | `mountDictionariesGrid(el, { api })` | `dictionaries-grid.js` | Четыре справочника вкладками, группы форм, порядок «выше / ниже» |
+| `dialogs` | new | `confirm({ title, body, action })`, `openCreateRecord(kind)`, `confirmImpact(impact)` | `dialogs.js` | Подтверждения удаления и массовой правки, создание записи |
 
 ### UI-компоненты (page-local и shared)
-| Component | Расположение (features/<f>/ui · components/ui · pages) | Props (основные) | Назначение |
+| Component | Расположение | Props (основные) | Назначение |
 |---|---|---|---|
-| `LoginForm` | `index.html` (разметка) + `app.js` | `onSubmit(login, password)`, `error` | Форма входа, ошибка «Неверный логин или пароль» |
-| `NoAccessNotice` | `index.html` + `app.js` | `onLogout` | «Нет доступа к редактору каталога» |
-| `Toolbar` | `index.html` + `app.js` | `kind`, `onKindChange`, `onSearch`, фильтры | Переключатель «Программы / Курсы», поиск, фильтры (уровень или вид курса, организация, форма), кнопка выхода |
-| `RecordRowDetail` | `records-grid.js` | `record`, `dictionaries`, `onCommand` | Раскрытие строки: таблица вариантов с ценами, кнопки «Добавить вариант», «Добавить цену», удаление; у программы — блок испытаний |
-| `SaveStatus` / `Toast` | `app.js` | `state: saving \| saved \| error`, `message` | Статус сохранения, ошибки 400 по полям и 409 «Запись изменена другим пользователем — показана актуальная версия» |
+| `LoginForm` | `index.html` + `app.js` | `onSubmit`, `error` | Вход |
+| `NoAccessNotice` | `index.html` + `app.js` | `onLogout` | Нет доступа |
+| `SectionTabs` | `index.html` + `app.js` | `active`, `onChange`, счётчики | Пять разделов в шапке |
+| `Toolbar` | `app.js` | `onSearch`, фильтры, `primaryAction` | Поиск, фильтры, «Новая программа» / «Добавить» |
+| `RecordRowDetail` | `records-grid.js` | `record`, `dictionaries`, `tab` | Вкладки «Поля и цены» и «Описание» |
+| `CreateRecordDialog` | `dialogs.js` | `kind`, `dictionaries` | Обязательные поля новой записи |
+| `ConfirmDialog` | `dialogs.js` | `title`, `body`, `danger` | Удаление и массовая правка |
+| `SaveStatus` / `Toast` | `app.js` | `state`, `message` | Сохранено, ошибки 400 и 409 |
 
 ### Hooks (model)
-| Hook | Расположение | Тип (state-хук / query options factory) | Возвращает |
+| Hook | Расположение | Тип | Возвращает |
 |---|---|---|---|
-| `toCommand(cellEdit)` | `static/catalog-editor/commands.js` | чистая функция | `{ method, path, body }` — команда API из правки ячейки (поле записи, варианта, цены или испытания) с текущей `version` |
-| `applyRecordResponse(grid, record)` | `records-grid.js` | функция состояния таблицы | Обновлённая строка и версия, перерисовка детали |
+| `toRecordCommand(cellEdit)` | `commands.js` | чистая функция | Команда API записи |
+| `toReferenceCommand(edit)` | `commands.js` | чистая функция | Команда API сущности-справочника |
+| `applyEntityResponse(grid, entity)` | `*-grid.js` | функция состояния таблицы | Обновлённая строка и версия |
 
 ### Паттерны, которые нужно учесть при проектировании
-- [ ] Публичный API фичи только через `index.ts` — не применимо (ES-модули, экспорт функций модуля)
-- [ ] Запросы к backend через query options factory — не применимо, единый `api.js`
-- [x] Ошибки API нормализуются в одном месте — `api.js` (`{ status, code, fieldErrors, record }`)
-- [ ] mediator-компонент — не применимо
-- [ ] Именованные слоты layout — не применимо
-- [x] Разделение начальной загрузки и обновления: фильтры и пагинация не стирают уже отрисованную таблицу (индикатор загрузки Tabulator поверх)
-- [x] Цвета и радиусы — CSS-переменные в `styles.css` с теми же именами и значениями, что токены UI Kit (`design/design-kit.lib.pen`)
-- [x] Данные из БД выводятся только как текст (`textContent`, форматтеры с экранированием), без `innerHTML`
+- [ ] Публичный API через `index.ts` — не применимо
+- [ ] query options factory — не применимо, единый `api.js`
+- [x] Ошибки API нормализуются в одном месте — `api.js`
+- [ ] mediator — не применимо
+- [ ] Именованные слоты — не применимо
+- [x] Фильтры и пагинация не стирают отрисованную таблицу
+- [x] Цвета и радиусы — CSS-переменные с именами и значениями токенов `design-kit.lib.pen`
+- [x] Данные из БД только как текст, без `innerHTML`
 
 ---
 
 ## Diagrams
 
 ### 1. Domain Entity Interaction
-`CatalogRecord` (корень, `version`) владеет `CatalogRecordOffer` (1..n), каждый из них — `CatalogRecordPrice` (0..n). У программы ещё `CatalogRecordExam` (0..n). `CatalogEditCommand` применяется к записи через `applyCatalogEdit` и даёт `CatalogEditChange`. Запись через мини-план `CatalogPlan` даёт `SearchDocumentDraft`.
+Агрегаты:
+- `CatalogRecord` (корень с `EntityMark`) владеет `CatalogRecordOffer` (0..n) → `CatalogRecordPrice` (0..n), `CatalogRecordExam` (0..n, только программа) и `CatalogRecordInfo` (0..1);
+- `CatalogRecord` ссылается на `CatalogOrganisation`, `CatalogQualificationProject` и значения `DictionaryEntry` (уровень, вид курса, формы и основы вариантов);
+- `CatalogOrganisation`, `CatalogQualificationProject` и `DictionaryEntry` — свои корни со своей `EntityMark`.
+
+Сборка документа: `CatalogDictionaries` строятся из `DictionaryEntry`, затем `CatalogRecord` → `CatalogPlan` + `CatalogDictionaries` → `SearchDocumentDraft`.
+
 Miro link: https://miro.com/app/board/uXjVEP6UhAI=/?moveToWidget=3458764692358977530
 
 ### 2. External Modules Interaction
-Браузер (страница) → `CatalogEditorPageController` (статика). Браузер → `auth` (`/auth/login`, `/auth/refresh`, `/auth/me`) синхронно. Браузер → `CatalogEditorController` синхронно. `catalog-editor` → `auth.AccessScopeResolver` (право). `catalog-editor` → `price-policy-rag` (импорт `buildSearchDocuments`, `ComputeEmbeddingsUseCase`, `CatalogStore`, `EmbeddingClient`, без Nest-зависимости между модулями). `catalog-editor` → Postgres (таблицы каталога, `search_documents`, своя `catalog_editor_records`). `catalog-editor` → Redis/BullMQ `catalog-editor-embeddings` асинхронно → worker → OpenRouter embeddings → Postgres. CLI `catalog:load` (`price-policy-rag`) → Postgres (эксклюзивная блокировка, проверка `catalog_editor_records`, если таблица есть).
+- **Браузер** → `CatalogEditorPageController` (статика), `auth` (login, refresh, me), контроллеры `CatalogRecordsController` и `CatalogReferenceController` редактора.
+- **`catalog-editor`:**
+  - → `auth.AccessScopeResolver` (право);
+  - → `price-policy-rag`: импорт `buildSearchDocuments`, `CatalogDictionaryReader`, `ComputeEmbeddingsUseCase`, `CatalogStore`, `EmbeddingClient`;
+  - → Postgres: таблицы каталога, справочники, `search_documents`, `catalog_editor_marks`;
+  - → Redis/BullMQ `catalog-editor` (`rebuild-documents`, `refresh-embeddings`) → worker → OpenRouter → Postgres.
+- **`price-policy-rag`** (поиск, агент, детали) → `CatalogDictionaryReader` (кеш 30 с) → Postgres.
+- **CLI `catalog:load`** → справочники из БД → Postgres (эксклюзивная блокировка, проверка `catalog_editor_marks`).
+
 Miro link: https://miro.com/app/board/uXjVEP6UhAI=/?moveToWidget=3458764692358977531
 
 ### 3. Layer Interaction — от Controller до Response
-`PATCH /catalog/editor/records/:sourceId/offers/:offerId/prices/:priceId` → `ZodValidationPipe` → `CatalogEditorController` → `EditCatalogRecordUseCase`:
-1. `CatalogEditAccessPort.canEdit` (нет → 403);
-2. `CatalogEditorStorePort.inTransaction`: shared lock → `loadRecordForUpdate` (нет → 404) → `applyCatalogEdit` (400 / 404) → `applyChange` (`23505` → 409 `DUPLICATE`) → `bumpVersion` в `catalog_editor_records` (false → 409 `CONFLICT` + запись) → `loadRecordPlan` → `buildSearchDocuments` → `upsertSearchDocument`;
-3. commit → если хеш изменился, `enqueueRefresh`.
+- **Правка цены:** `PATCH .../prices/:priceId` → `ZodValidationPipe` → `CatalogRecordsController` → `EditCatalogRecordUseCase`:
+  1. `canEdit` (403);
+  2. `inTransaction`: shared lock → `loadRecordForUpdate` (404) → `readDictionaries` → `applyCatalogEdit` (400 / 404) → `applyChange` (`23505` → 409 `DUPLICATE`) → `bumpMark` (409 `CONFLICT` + запись) → `loadRecordPlan` → `buildSearchDocuments` → `upsertSearchDocument`;
+  3. commit → `enqueueEmbeddings` при смене хеша → 200.
+- **Переименование значения справочника:** `PATCH /dictionaries/study-formats/:id` → `ManageDictionariesUseCase`: `canEdit` → транзакция (`lockDictionaryEntry`, версия, `validateDictionaryEntry`, `saveDictionaryEntry`, `bumpMark`) → commit → `enqueueRebuild` → 200. Worker: `RebuildSearchDocumentsUseCase` партиями → `enqueueEmbeddings`.
 
-Ответ 200 `CatalogRecordView`. Ошибки переводит в статусы `catalog-error-status`.
 Miro link: https://miro.com/app/board/uXjVEP6UhAI=/?moveToWidget=3458764692358977532
 
 ---
