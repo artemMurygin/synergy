@@ -14,13 +14,21 @@ const existing = [{ id: 'p1', faculty: 'Экономика', name: 'Проект
 describe('validateQualificationProject', () => {
     it('нормализует поля, пустые строки - null, цена через PriceAmount', () => {
         const r = validateQualificationProject(
-            { faculty: ' Право ', name: ' Проект Б ', intro: '  ', price: 185000.5, links: ' x ' },
+            {
+                faculty: ' Право ',
+                name: ' Проект Б ',
+                intro: '  ',
+                price: 185000.5,
+                presentation: ' x ',
+                curriculum: ' https://y ',
+            },
             existing,
         );
         expect(r.faculty).toBe('Право');
         expect(r.name).toBe('Проект Б');
         expect(r.intro).toBeNull();
-        expect(r.links).toBe('x');
+        expect(r.presentation).toBe('x');
+        expect(r.curriculum).toBe('https://y');
         expect(r.price?.rubles).toBe(185000.5);
         expect(r.notes).toBeNull();
     });

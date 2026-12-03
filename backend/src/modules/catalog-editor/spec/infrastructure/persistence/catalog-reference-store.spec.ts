@@ -126,7 +126,8 @@ describe.skipIf(!hasTestDatabase)('CatalogReferenceStore (БД)', () => {
             price: PriceAmount.of(1200.25),
             paymentOptions: null,
             duration: '1 год',
-            links: null,
+            presentation: null,
+            curriculum: null,
             shortDescription: null,
             notes: null,
         });

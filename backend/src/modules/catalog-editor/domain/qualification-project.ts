@@ -18,7 +18,8 @@ export interface QualificationProjectInput {
     readonly price?: number | null;
     readonly paymentOptions?: string | null;
     readonly duration?: string | null;
-    readonly links?: string | null;
+    readonly presentation?: string | null;
+    readonly curriculum?: string | null;
     readonly shortDescription?: string | null;
     readonly notes?: string | null;
 }
@@ -30,7 +31,8 @@ export interface QualificationProjectFields {
     readonly price: PriceAmount | null;
     readonly paymentOptions: string | null;
     readonly duration: string | null;
-    readonly links: string | null;
+    readonly presentation: string | null;
+    readonly curriculum: string | null;
     readonly shortDescription: string | null;
     readonly notes: string | null;
 }
@@ -86,7 +88,8 @@ export function validateQualificationProject(
         price,
         paymentOptions: trimOrNull(input.paymentOptions),
         duration: trimOrNull(input.duration),
-        links: trimOrNull(input.links),
+        presentation: trimOrNull(input.presentation),
+        curriculum: trimOrNull(input.curriculum),
         shortDescription: trimOrNull(input.shortDescription),
         notes: trimOrNull(input.notes),
     };

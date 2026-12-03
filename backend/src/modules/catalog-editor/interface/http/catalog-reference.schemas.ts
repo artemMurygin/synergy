@@ -23,7 +23,8 @@ const projectFields = {
     price: z.number().min(0).nullable().optional(),
     paymentOptions: text,
     duration: text,
-    links: text,
+    presentation: text,
+    curriculum: text,
     shortDescription: text,
     notes: text,
 };

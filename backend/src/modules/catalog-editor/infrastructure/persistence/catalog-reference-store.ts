@@ -44,6 +44,7 @@ const projectRow = z.object({
     payment_options: z.string().nullable(),
     duration: z.string().nullable(),
     presentation: z.string().nullable(),
+    curriculum: z.string().nullable(),
     brief: z.string().nullable(),
     notes: z.string().nullable(),
 });
@@ -114,7 +115,7 @@ class ReferenceTransaction implements CatalogReferenceTransaction {
             projectRow,
             sql.unsafe`
             SELECT id, faculty, name, intro_speech, price, payment_options, duration,
-                   presentation, brief, notes
+                   presentation, curriculum, brief, notes
             FROM qualification_project WHERE id = ${id}::uuid FOR UPDATE
         `,
         );
@@ -131,7 +132,8 @@ class ReferenceTransaction implements CatalogReferenceTransaction {
                 price: row.price === null ? null : PriceAmount.of(row.price),
                 paymentOptions: row.payment_options,
                 duration: row.duration,
-                links: row.presentation,
+                presentation: row.presentation,
+                curriculum: row.curriculum,
                 shortDescription: row.brief,
                 notes: row.notes,
             },
@@ -215,20 +217,19 @@ class ReferenceTransaction implements CatalogReferenceTransaction {
                     idRow,
                     sql.unsafe`
                     INSERT INTO qualification_project
-                        (faculty, name, intro_speech, price, payment_options, duration, presentation, brief, notes)
+                        (faculty, name, intro_speech, price, payment_options, duration, presentation, curriculum, brief, notes)
                     VALUES (${f.faculty}, ${f.name}, ${f.intro}, ${price}, ${f.paymentOptions}, ${f.duration},
-                            ${f.links}, ${f.shortDescription}, ${f.notes})
+                            ${f.presentation}, ${f.curriculum}, ${f.shortDescription}, ${f.notes})
                     RETURNING id
                 `,
                 );
                 return row.id;
             }
-            // Учебный план (curriculum) в доменных полях пока не представлен: при правке остаётся как есть.
             await this.connection.query(sql.unsafe`
                 UPDATE qualification_project
                 SET faculty = ${f.faculty}, name = ${f.name}, intro_speech = ${f.intro}, price = ${price},
                     payment_options = ${f.paymentOptions}, duration = ${f.duration},
-                    presentation = ${f.links}, brief = ${f.shortDescription}, notes = ${f.notes}
+                    presentation = ${f.presentation}, curriculum = ${f.curriculum}, brief = ${f.shortDescription}, notes = ${f.notes}
                 WHERE id = ${input.id}::uuid
             `);
             return input.id;
