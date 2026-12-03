@@ -65,5 +65,11 @@
     "description": "Просмотр отчётов мониторинга сайта",
     "scoped": false,
     "scopes": []
+  },
+  {
+    "permission": "catalog.edit",
+    "description": "Просмотр и правка каталога программ и курсов",
+    "scoped": false,
+    "scopes": []
   }
 ]

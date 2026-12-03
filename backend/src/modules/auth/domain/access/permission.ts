@@ -7,12 +7,17 @@ export const PERMISSIONS = [
     'transcripts.read',
     'transcripts.update',
     'site_monitor.read',
+    'catalog.edit',
 ] as const;
 
 export type Permission = (typeof PERMISSIONS)[number];
 
 /** Permissions that carry no scope (apply to the user as a whole). */
-export const UNSCOPED_PERMISSIONS: readonly Permission[] = ['tasks.create', 'site_monitor.read'];
+export const UNSCOPED_PERMISSIONS: readonly Permission[] = [
+    'tasks.create',
+    'site_monitor.read',
+    'catalog.edit',
+];
 
 export function isPermission(raw: unknown): raw is Permission {
     return typeof raw === 'string' && (PERMISSIONS as readonly string[]).includes(raw);

@@ -313,6 +313,7 @@ describe('AdminRolesController', () => {
                 'transcripts.read',
                 'transcripts.update',
                 'site_monitor.read',
+                'catalog.edit',
             ]);
             const create = body.find((p) => p.permission === 'tasks.create');
             expect(create).toMatchObject({ scoped: false, scopes: [] });

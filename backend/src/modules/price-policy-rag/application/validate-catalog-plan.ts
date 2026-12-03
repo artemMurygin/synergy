@@ -1,5 +1,5 @@
 import type { CatalogPlan, CatalogWarning } from '../domain/catalog-plan';
-import { CATALOG_DICTIONARY_CODES } from '../domain/catalog-dictionary-codes';
+import { CATALOG_DICTIONARY_CODES } from '../domain/catalog-dictionary-seed';
 import type { CatalogValidationError } from '../domain/errors';
 
 export interface CatalogValidationResult {

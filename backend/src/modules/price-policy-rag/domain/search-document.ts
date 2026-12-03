@@ -8,6 +8,12 @@ import type {
     ProgramExamRow,
     ProgramInfoRow,
 } from './catalog-plan';
+import {
+    ADMISSION_BASE_SEED_NAMES,
+    COURSE_KIND_SEED_NAMES,
+    PROGRAM_LEVEL_SEED_NAMES,
+    STUDY_FORMAT_SEED_NAMES,
+} from './catalog-dictionary-seed';
 import { facultyWithoutAddress } from './normalization/faculty';
 
 export type SearchDocumentOwnerType = 'program' | 'course';
@@ -20,62 +26,11 @@ export interface SearchDocumentDraft {
     readonly contentHash: string;
 }
 
-/** Имена справочников: копия seed 048 в порядке seed (порядок задаёт порядок вариантов). */
-export const PROGRAM_LEVEL_NAMES: Readonly<Record<string, string>> = {
-    АСП: 'Аспирантура',
-    БАК: 'Бакалавриат',
-    МАГ: 'Магистратура',
-    СПО: 'Среднее профессиональное образование',
-    СПЦ: 'Специалитет',
-    ОРД: 'Ординатура',
-};
-
-export const ADMISSION_BASE_NAMES: Readonly<Record<string, string>> = {
-    grade9: '9 кл.',
-    grade11: '11 кл.',
-    spo: 'СПО',
-    vo: 'ВО',
-};
-
-export const STUDY_FORMAT_NAMES: Readonly<Record<string, string>> = {
-    pko: 'ПКО — программа классического обучения',
-    pko_online: 'ПКО онлайн',
-    pvo_full: 'ПВО очная — программа вечернего обучения',
-    pvo_mixed: 'ПВО очно-заочная',
-    pvd_full: 'ПВД очная — программа выходного дня',
-    pvd_mixed: 'ПВД очно-заочная',
-    distance: 'Очно-заочная (дистанционная) — ДО',
-    distance_tutor: 'Очно-заочная с поддержкой преподавателя (дистанционная)',
-    hybrid: 'Гибридная',
-    tf: 'Форма не указана (ТФ)',
-    pvdr: 'ПВДр — программа выходного дня с трудоустройством',
-    pzo: 'ПЗО — программа заочного обучения',
-    course_do: 'ДО',
-    course_do_self: 'ДО: самостоятельное изучение',
-    course_online: 'Онлайн',
-    course_online_recorded: 'Онлайн-обучение в записи',
-    course_online_live: 'Live-формат (прямые трансляции)',
-    course_online_3_modules: 'Онлайн + 3 очных модуля',
-    course_offline: 'Очно',
-    course_correspondence: 'Заочная',
-    course_non_academic_online: 'Неакадемический товар, онлайн',
-    course_family_attached: 'Семейная с прикреплением',
-    course_family_unattached: 'Семейная без прикрепления',
-    course_self_education: 'Самообразование',
-};
-
-export const COURSE_KIND_NAMES: Readonly<Record<string, string>> = {
-    ПП: 'Профессиональная переподготовка',
-    ПК: 'Повышение квалификации',
-    ДПО: 'Дополнительное профессиональное образование',
-    MBA: 'MBA',
-    ПО: 'Профессиональное обучение',
-    ДО: 'ДО',
-    лагерь: 'Лагерь',
-    курс: 'Курс',
-    пакет: 'Пакет',
-    'мастер-класс': 'Мастер-класс',
-};
+/** Имена справочников: до перехода на справочники из БД (группа 2) совпадают с seed. */
+export const PROGRAM_LEVEL_NAMES: Readonly<Record<string, string>> = PROGRAM_LEVEL_SEED_NAMES;
+export const ADMISSION_BASE_NAMES: Readonly<Record<string, string>> = ADMISSION_BASE_SEED_NAMES;
+export const STUDY_FORMAT_NAMES: Readonly<Record<string, string>> = STUDY_FORMAT_SEED_NAMES;
+export const COURSE_KIND_NAMES: Readonly<Record<string, string>> = COURSE_KIND_SEED_NAMES;
 
 const TARIFF_ORDER: readonly CourseTariff[] = ['default', 'basic', 'optima', 'premium'];
 const TARIFF_NAMES: Readonly<Record<CourseTariff, string | null>> = {

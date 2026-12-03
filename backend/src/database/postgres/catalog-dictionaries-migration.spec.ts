@@ -90,7 +90,7 @@ describe.skipIf(adminUrl === undefined)('048_catalog_dictionaries migration', ()
         ).rejects.toMatchObject({ code: '23505' });
     });
 
-    it('has SMALLINT identity id and NOT NULL code and name', async () => {
+    it('has SMALLINT identity id and NOT NULL code, name and sort_order (059)', async () => {
         const { rows } = await client.query<{
             table_name: string;
             column_name: string;
@@ -100,7 +100,7 @@ describe.skipIf(adminUrl === undefined)('048_catalog_dictionaries migration', ()
             `SELECT table_name, column_name, data_type, is_nullable FROM information_schema.columns
              WHERE table_name IN ('program_levels','study_formats','admission_bases','course_kinds')`,
         );
-        expect(rows).toHaveLength(12);
+        expect(rows).toHaveLength(16);
         for (const r of rows) {
             expect(r.is_nullable).toBe('NO');
             if (r.column_name === 'id') expect(r.data_type).toBe('smallint');

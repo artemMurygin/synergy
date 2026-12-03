@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CATALOG_DICTIONARY_CODES } from '../../domain/catalog-dictionary-codes';
+import { CATALOG_DICTIONARY_CODES } from '../../domain/catalog-dictionary-seed';
 import { CatalogIdFormatError } from '../../domain/catalog-id';
 import {
     COURSE_DETAILS_SECTIONS,

@@ -8,7 +8,7 @@
 
 ### Каталог и области
 
-Каталог закрытый (`domain/access/permission-catalog.ts`): `tasks.read`, `tasks.update`, `tasks.delete`, `tasks.create`, `transcripts.read`, `transcripts.update`, `site_monitor.read`. Область есть у всех, кроме `tasks.create` и `site_monitor.read`.
+Каталог закрытый (`domain/access/permission-catalog.ts`): `tasks.read`, `tasks.update`, `tasks.delete`, `tasks.create`, `transcripts.read`, `transcripts.update`, `site_monitor.read`, `catalog.edit`. Область есть у всех, кроме `tasks.create`, `site_monitor.read` и `catalog.edit`.
 
 | Область | Чьи объекты доступны |
 |---|---|

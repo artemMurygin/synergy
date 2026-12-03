@@ -12,6 +12,7 @@ describe('PermissionCatalog', () => {
             'transcripts.read',
             'transcripts.update',
             'site_monitor.read',
+            'catalog.edit',
         ]);
     });
 
@@ -36,9 +37,25 @@ describe('PermissionCatalog', () => {
         );
     });
 
+    it('catalog.edit has no scope and a description', () => {
+        expect(PermissionCatalog.isScoped('catalog.edit')).toBe(false);
+        const entry = PermissionCatalog.entries().find((e) => e.permission === 'catalog.edit');
+        expect(entry).toMatchObject({
+            scoped: false,
+            scopes: [],
+            description: 'Просмотр и правка каталога программ и курсов',
+        });
+        expect(PermissionCatalog.parseGrant('catalog.edit')).toEqual({
+            permission: 'catalog.edit',
+        });
+        expect(() => PermissionCatalog.parseGrant('catalog.edit', 'all')).toThrow(
+            PermissionScopeInvalidError,
+        );
+    });
+
     it('describes each permission with a description and allowed scopes', () => {
         const entries = PermissionCatalog.entries();
-        expect(entries).toHaveLength(7);
+        expect(entries).toHaveLength(8);
         const read = entries.find((e) => e.permission === 'tasks.read');
         expect(read?.scoped).toBe(true);
         expect(read?.scopes).toEqual(['own', 'department', 'subordinates', 'all']);

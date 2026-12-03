@@ -1,4 +1,4 @@
-import { CATALOG_DICTIONARY_CODES } from '../catalog-dictionary-codes';
+import { CATALOG_DICTIONARY_CODES } from '../catalog-dictionary-seed';
 import { normalizeEmpty } from './empty-value';
 
 export type DictionaryMatch = { readonly code: string } | { readonly unknown: string };

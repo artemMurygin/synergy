@@ -35,6 +35,8 @@ export const PRICE_POLICY_RAG_CONFIG = defineModuleConfig({
         relatedCoursesMinScore: 0.3,
         /** Тайм-аут подбора подходящих курсов; сбой не влияет на основную выдачу. */
         relatedCoursesTimeoutMs: 3000,
+        /** TTL кеша справочников каталога в памяти (D12): правки редактора видны поиску не позже этого срока. */
+        dictionaryCacheTtlMs: 30_000,
     },
     development: {},
     production: {},
