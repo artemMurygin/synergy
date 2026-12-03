@@ -1,3 +1,4 @@
+import { Logger } from '@nestjs/common';
 import type { CatalogEditor } from '../../domain/catalog-editor';
 import { CatalogEntityNotFoundError } from '../../domain/errors';
 import { assertOrganisationDeletable, validateOrganisation } from '../../domain/organisation';
@@ -47,6 +48,8 @@ const ENTITY = 'организация';
 
 /** Список, создание, переименование и удаление организаций (D15). */
 export class ManageOrganisationsUseCase {
+    private readonly logger = new Logger(ManageOrganisationsUseCase.name);
+
     constructor(
         private readonly access: CatalogEditAccessPort,
         private readonly store: CatalogReferenceStorePort,
@@ -114,7 +117,9 @@ export class ManageOrganisationsUseCase {
             return name !== locked.name;
         });
         if (renamed) {
-            await this.queue.enqueueRebuild('organisation', id);
+            await this.queue.enqueueRebuild('organisation', id).catch((error: unknown) => {
+                this.logger.warn(`Не удалось поставить пересборку документов: ${String(error)}`);
+            });
         }
         return this.view(id);
     }

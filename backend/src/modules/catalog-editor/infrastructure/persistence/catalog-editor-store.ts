@@ -38,7 +38,7 @@ import {
     type RecordKind,
 } from '../../domain/catalog-record';
 import { unmarkedEntity, type EntityMark, type EntityType } from '../../domain/entity-mark';
-import { CatalogEditDuplicateError } from '../../domain/errors';
+import { CatalogEditDuplicateError, CatalogEditValidationError } from '../../domain/errors';
 import { PriceAmount } from '../../domain/price-amount';
 import {
     CatalogEditorStorePort,
@@ -106,9 +106,11 @@ const markRow = z.object({
     version: z.number().int(),
     updated_at: z.number().nullable(),
     updated_by: text,
+    updated_by_login: text,
     is_deleted: z.boolean(),
 });
 const sourceIdRow = z.object({ source_id: z.string() });
+const countRow = z.object({ count: z.coerce.number().int() });
 const hashRow = z.object({ content_hash: z.string(), summary: z.string() });
 
 type Connection = DatabaseTransactionConnection;
@@ -144,6 +146,48 @@ function isUniqueViolation(error: unknown): boolean {
         current = candidate.cause;
     }
     return false;
+}
+
+/** Текст нарушения внешнего ключа (23503) из цепочки причин; не FK - `null`. */
+function foreignKeyViolationText(error: unknown): string | null {
+    let current: unknown = error;
+    for (let depth = 0; depth < 4 && current !== null && typeof current === 'object'; depth += 1) {
+        const candidate = current as {
+            code?: unknown;
+            name?: unknown;
+            constraint?: unknown;
+            detail?: unknown;
+            message?: unknown;
+            cause?: unknown;
+        };
+        if (
+            candidate.code === '23503' ||
+            candidate.name === 'ForeignKeyIntegrityConstraintViolationError'
+        ) {
+            return [candidate.constraint, candidate.detail, candidate.message]
+                .filter((part): part is string => typeof part === 'string')
+                .join(' ');
+        }
+        current = candidate.cause;
+    }
+    return null;
+}
+
+/** Нарушение FK при записи полей -> ошибка валидации по полю (несуществующая организация/проект). */
+function asReferenceValidationError(error: unknown): CatalogEditValidationError | null {
+    const violation = foreignKeyViolationText(error);
+    if (violation === null) return null;
+    if (/organi[sz]ation/i.test(violation)) {
+        return new CatalogEditValidationError({
+            organisationId: 'organisationId: организация не найдена',
+        });
+    }
+    if (/qualification_project/i.test(violation)) {
+        return new CatalogEditValidationError({
+            qualificationProjectId: 'qualificationProjectId: проект «Квалификация» не найден',
+        });
+    }
+    return null;
 }
 
 function duplicateOf(operation: CatalogEditOperation, kind: RecordKind): string {
@@ -364,9 +408,11 @@ class Transaction implements CatalogEditorTransaction {
 
     private async loadMark(entityType: EntityType, entityKey: string): Promise<EntityMark> {
         const row = await this.tx.maybeOne(sql.type(markRow)`
-            SELECT version, updated_at, updated_by::text AS updated_by, is_deleted
-            FROM catalog_editor_marks
-            WHERE entity_type = ${entityType} AND entity_key = ${entityKey}`);
+            SELECT m.version, m.updated_at, m.updated_by::text AS updated_by,
+                   au.login AS updated_by_login, m.is_deleted
+            FROM catalog_editor_marks m
+            LEFT JOIN auth_users au ON au.id = m.updated_by
+            WHERE m.entity_type = ${entityType} AND m.entity_key = ${entityKey}`);
         if (row === null) return unmarkedEntity(entityType, entityKey);
         return {
             entityType,
@@ -374,6 +420,7 @@ class Transaction implements CatalogEditorTransaction {
             version: RecordVersion.of(row.version),
             updatedAt: row.updated_at === null ? null : new Date(row.updated_at),
             updatedBy: row.updated_by,
+            updatedByLogin: row.updated_by_login,
             isDeleted: row.is_deleted,
         };
     }
@@ -388,7 +435,7 @@ class Transaction implements CatalogEditorTransaction {
                 if (isUniqueViolation(error)) {
                     throw new CatalogEditDuplicateError(duplicateOf(operation, record.ownerType));
                 }
-                throw error;
+                throw asReferenceValidationError(error) ?? error;
             }
         }
     }
@@ -555,6 +602,26 @@ class Transaction implements CatalogEditorTransaction {
                 WHERE id = ${record.ownerId}`);
             return;
         }
+        const owner = sql.identifier([kind === 'program' ? 'programs' : 'courses']);
+        const link = sql.identifier([kind === 'program' ? 'program_info_id' : 'course_info_id']);
+        // Загрузчик делит строку описания между записями с одинаковым текстом: правим копию.
+        const shared = await this.tx.one(sql.type(countRow)`
+            SELECT count(*) AS count FROM ${owner} WHERE ${link} = ${info.id}`);
+        if (shared.count > 1) {
+            const copyId = randomUUID();
+            await this.tx.query(sql.unsafe`
+                INSERT INTO ${table} (id, ${sql.join(
+                    columns.map(({ column }) => sql.identifier([column])),
+                    sql.fragment`, `,
+                )})
+                VALUES (${copyId}, ${sql.join(
+                    columns.map(({ section }) => sql.fragment`${value(section)}`),
+                    sql.fragment`, `,
+                )})`);
+            await this.tx.query(sql.unsafe`
+                UPDATE ${owner} SET ${link} = ${copyId} WHERE id = ${record.ownerId}`);
+            return;
+        }
         await this.tx.query(sql.unsafe`
             UPDATE ${table} SET ${sql.join(
                 columns.map(
@@ -564,6 +631,14 @@ class Transaction implements CatalogEditorTransaction {
                 sql.fragment`, `,
             )}
             WHERE id = ${info.id}`);
+    }
+
+    async userLogin(userId: string): Promise<string | null> {
+        const row = await this.tx.maybeOne(
+            sql.type(z.object({ login: z.string() }))`
+                SELECT login FROM auth_users WHERE id = ${userId}::uuid`,
+        );
+        return row?.login ?? null;
     }
 
     async bumpMark(
@@ -768,7 +843,11 @@ class Transaction implements CatalogEditorTransaction {
         const table = kind === 'program' ? 'programs' : 'courses';
         const prefix = kind === 'program' ? 'ПРГ' : 'КРС';
         const row = await this.tx.maybeOne(sql.type(sourceIdRow)`
-            SELECT source_id FROM ${sql.identifier([table])}
+            SELECT source_id FROM (
+                SELECT source_id FROM ${sql.identifier([table])}
+                UNION ALL
+                SELECT entity_key AS source_id FROM catalog_editor_marks WHERE entity_type = ${kind}
+            ) ids
             WHERE source_id ~ ${`^${prefix}-[0-9]+$`}
             ORDER BY substring(source_id from '[0-9]+$')::bigint DESC
             LIMIT 1`);
@@ -798,6 +877,24 @@ class Transaction implements CatalogEditorTransaction {
                     sql.fragment`, `,
                 )})`);
         }
+        try {
+            await this.insertOwner(kind, fields, sourceId, id, infoId, qualificationProjectId);
+        } catch (error) {
+            throw asReferenceValidationError(error) ?? error;
+        }
+        const created = await this.loadRecord(sourceId, false);
+        if (created === null) throw new Error(`запись ${sourceId} не найдена после создания`);
+        return created;
+    }
+
+    private async insertOwner(
+        kind: RecordKind,
+        fields: CatalogRecordFields,
+        sourceId: string,
+        id: string,
+        infoId: string | null,
+        qualificationProjectId: string | null,
+    ): Promise<void> {
         if (kind === 'program') {
             const f = fields as ProgramFields;
             await this.tx.query(sql.unsafe`
@@ -817,9 +914,6 @@ class Transaction implements CatalogEditorTransaction {
                     ${f.name}, ${f.direction}, ${f.document}, ${f.curriculum}, ${f.presentation},
                     ${infoId}, ${f.notes})`);
         }
-        const created = await this.loadRecord(sourceId, false);
-        if (created === null) throw new Error(`запись ${sourceId} не найдена после создания`);
-        return created;
     }
 
     async deleteRecord(record: CatalogRecord): Promise<void> {
@@ -832,9 +926,14 @@ class Transaction implements CatalogEditorTransaction {
             DELETE FROM search_documents
             WHERE owner_type = ${record.ownerType} AND owner_id = ${record.ownerId}`);
         if (record.info !== null) {
-            await this.tx.query(
-                sql.unsafe`DELETE FROM ${sql.identifier([infoTable(record.ownerType)])} WHERE id = ${record.info.id}`,
-            );
+            // Строку описания может делить другая запись (дедупликация загрузчика): её не трогаем.
+            const link = record.ownerType === 'program' ? 'program_info_id' : 'course_info_id';
+            await this.tx.query(sql.unsafe`
+                DELETE FROM ${sql.identifier([infoTable(record.ownerType)])}
+                WHERE id = ${record.info.id}
+                  AND NOT EXISTS (
+                      SELECT 1 FROM ${sql.identifier([table])} WHERE ${sql.identifier([link])} = ${record.info.id}
+                  )`);
         }
     }
 }

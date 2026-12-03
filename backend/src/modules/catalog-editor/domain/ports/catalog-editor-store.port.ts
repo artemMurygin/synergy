@@ -48,6 +48,9 @@ export interface CatalogEditorTransaction {
         isDeleted?: boolean,
     ): Promise<boolean>;
 
+    /** Логин пользователя для отметки в ответе; нет - `null`. */
+    userLogin(userId: string): Promise<string | null>;
+
     /** Справочники без кеша в этой же транзакции. */
     readDictionaries(): Promise<CatalogDictionaries>;
 

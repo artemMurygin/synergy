@@ -100,6 +100,17 @@ describe('ManageOrganisationsUseCase', () => {
         expect(queue.rebuilds).toEqual([{ entityType: 'organisation', entityId: id }]);
     });
 
+    it('сбой постановки пересборки не ломает ответ: правка уже сохранена', async () => {
+        const { data, queue, useCase } = setup();
+        queue.enqueueRebuild = () => Promise.reject(new Error('redis down'));
+        const id = data.addOrganisation('Старая');
+        const view = await useCase.apply({
+            editor: EDITOR,
+            command: { type: 'update', id, expectedVersion: 1, fields: { name: 'Новая' } },
+        });
+        expect(view).toMatchObject({ id, name: 'Новая', version: 2 });
+    });
+
     it('правка без смены названия пересборку не ставит', async () => {
         const { data, queue, useCase } = setup();
         const id = data.addOrganisation('Та же');

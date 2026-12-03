@@ -1,5 +1,8 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { CourseFields, ProgramFields } from '../../../domain/catalog-record';
+import { applyCatalogEdit } from '../../../domain/catalog-edit';
+import { CatalogEditValidationError } from '../../../domain/errors';
+import { catalogDictionariesFromSeed } from '../../../../price-policy-rag/domain/catalog-dictionaries';
 import { RecordVersion } from '../../../domain/record-version';
 import {
     createTestDb,
@@ -55,6 +58,96 @@ describe.skipIf(!hasDb)('CatalogEditorStore: создание и удалени�
         expect(await db.store.inTransaction((tx) => tx.maxSourceId('program'))).toBe('ПРГ-0010');
         await db.client.query(`TRUNCATE catalog_editor_marks, courses CASCADE`);
         expect(await db.store.inTransaction((tx) => tx.maxSourceId('course'))).toBeNull();
+    });
+
+    it('maxSourceId учитывает отметки удалённых записей: номер не выдаётся повторно', async () => {
+        await db.client.query(
+            `INSERT INTO catalog_editor_marks (entity_type, entity_key, version, updated_at, updated_by, is_deleted)
+             VALUES ('program', 'ПРГ-0020', 3, now(), $1, true)`,
+            [seed.userId],
+        );
+        expect(await db.store.inTransaction((tx) => tx.maxSourceId('program'))).toBe('ПРГ-0020');
+    });
+
+    it('insertRecord с несуществующей организацией или проектом - ошибка валидации по полю', async () => {
+        const missing = '00000000-0000-0000-0000-000000000000';
+        await expect(
+            db.store.inTransaction((tx) =>
+                tx.insertRecord('program', { ...PROGRAM, organisationId: missing }, null),
+            ),
+        ).rejects.toMatchObject({
+            fieldErrors: { organisationId: expect.stringContaining('организац') as string },
+        });
+        await expect(
+            db.store.inTransaction((tx) => tx.insertRecord('program', PROGRAM, null, missing)),
+        ).rejects.toBeInstanceOf(CatalogEditValidationError);
+    });
+
+    it('applyChange с несуществующей организацией - ошибка валидации, а не FK 23503', async () => {
+        const missing = '00000000-0000-0000-0000-000000000000';
+        await expect(
+            db.store.inTransaction(async (tx) => {
+                const record = await tx.loadRecordForUpdate('ПРГ-0001');
+                if (record === null) throw new Error('нет записи');
+                const change = applyCatalogEdit(
+                    record,
+                    {
+                        type: 'update-record',
+                        expectedVersion: 1,
+                        fields: { organisationId: missing },
+                    },
+                    catalogDictionariesFromSeed(),
+                );
+                await tx.applyChange(record, change);
+            }),
+        ).rejects.toMatchObject({
+            fieldErrors: { organisationId: expect.stringContaining('организац') as string },
+        });
+    });
+
+    it('общее описание: правка и удаление одной записи не задевают другую', async () => {
+        const infoId = (
+            await db.client.query<{ id: string }>(`SELECT program_info_id AS id FROM programs`)
+        ).rows[0].id;
+        await db.client.query(
+            `INSERT INTO programs (source_id, specialization, program_info_id) VALUES ('ПРГ-0002', 'b', $1)`,
+            [infoId],
+        );
+        await db.store.inTransaction(async (tx) => {
+            const record = await tx.loadRecordForUpdate('ПРГ-0001');
+            if (record === null) throw new Error('нет записи');
+            const change = applyCatalogEdit(
+                record,
+                { type: 'update-record', expectedVersion: 1, info: { about: 'только у первой' } },
+                catalogDictionariesFromSeed(),
+            );
+            await tx.applyChange(record, change);
+        });
+        const aboutOf = async (sourceId: string): Promise<string | null> =>
+            (
+                await db.client.query<{ about: string | null }>(
+                    `SELECT i.about FROM programs p JOIN program_info i ON i.id = p.program_info_id
+                     WHERE p.source_id = $1`,
+                    [sourceId],
+                )
+            ).rows[0].about;
+        expect(await aboutOf('ПРГ-0001')).toBe('только у первой');
+        expect(await aboutOf('ПРГ-0002')).not.toBe('только у первой');
+
+        await db.client.query(
+            `UPDATE programs SET program_info_id = $1 WHERE source_id = 'ПРГ-0002'`,
+            [infoId],
+        );
+        await db.client.query(
+            `UPDATE programs SET program_info_id = $1 WHERE source_id = 'ПРГ-0001'`,
+            [infoId],
+        );
+        await db.store.inTransaction(async (tx) => {
+            const record = await tx.loadRecordForUpdate('ПРГ-0001');
+            if (record === null) throw new Error('нет записи');
+            await tx.deleteRecord(record);
+        });
+        expect(await aboutOf('ПРГ-0002')).not.toBeNull();
     });
 
     it('insertRecord программы: source_id max+1, описание при непустом разделе, версия 1', async () => {

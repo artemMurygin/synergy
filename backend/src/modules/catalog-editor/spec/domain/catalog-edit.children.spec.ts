@@ -211,6 +211,42 @@ describe('applyCatalogEdit: варианты', () => {
         ).toThrow(CatalogEditDuplicateError);
     });
 
+    it('update-offer: null и пустая строка очищают поля варианта программы', () => {
+        const record = createProgramRecord({
+            offers: [programOffer({ duration: '4 года', notes: 'Проф. СПО' })],
+        });
+        const change = applyCatalogEdit(
+            record,
+            {
+                type: 'update-offer',
+                expectedVersion: 1,
+                offerId: 'o1',
+                patch: { notes: '', admissionBase: null, duration: '  ' },
+            },
+            DICTIONARIES,
+        );
+        expect(change.record.offers[0]).toMatchObject({
+            notes: null,
+            admissionBaseCode: null,
+            duration: null,
+            studyFormatCode: FORM,
+        });
+    });
+
+    it('update-offer: studyFormat курса можно очистить, прочее не трогается', () => {
+        const change = applyCatalogEdit(
+            crs(),
+            {
+                type: 'update-offer',
+                expectedVersion: 1,
+                offerId: 'c1',
+                patch: { studyFormat: null },
+            },
+            DICTIONARIES,
+        );
+        expect(change.record.offers[0]).toMatchObject({ studyFormatCode: null, hours: 72 });
+    });
+
     it('чужой offerId - not found', () => {
         for (const type of ['update-offer', 'remove-offer'] as const) {
             expect(() =>

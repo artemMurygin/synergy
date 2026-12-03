@@ -9,7 +9,7 @@ import {
     type RecordKind,
 } from '../../domain/catalog-record';
 import { unmarkedEntity } from '../../domain/entity-mark';
-import { CatalogEditForbiddenError } from '../../domain/errors';
+import { CatalogEditConflictError, CatalogEditForbiddenError } from '../../domain/errors';
 import { CatalogEditAccessPort } from '../../domain/ports/catalog-edit-access.port';
 import { CatalogEditorQueuePort } from '../../domain/ports/catalog-editor-queue.port';
 import {
@@ -111,9 +111,16 @@ export class CreateCatalogRecordUseCase {
             );
             const at = new Date();
             const expected = RecordVersion.initial();
-            await tx.bumpMark(kind, created.sourceId, expected, editor, at);
+            if (!(await tx.bumpMark(kind, created.sourceId, expected, editor, at))) {
+                // Отметка с таким ключом уже есть: откатываем создание, чтобы не выдать чужой номер.
+                throw new CatalogEditConflictError(expected.value);
+            }
             const isContentChanged = await rebuildRecordDocument(tx, created);
-            return { view: withNewMark(created, kind, expected, editor, at), isContentChanged };
+            const login = await tx.userLogin(editor.userId);
+            return {
+                view: withNewMark(created, kind, expected, editor, at, false, login),
+                isContentChanged,
+            };
         });
 
         if (outcome.isContentChanged) {

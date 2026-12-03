@@ -1,3 +1,4 @@
+import { Logger } from '@nestjs/common';
 import type { FormatGroup } from '../../../price-policy-rag/domain/search/format-groups';
 import type { CatalogEditor } from '../../domain/catalog-editor';
 import {
@@ -67,6 +68,8 @@ function parseId(raw: string): number {
 
 /** Добавление, правка и удаление значений четырёх справочников (D15). */
 export class ManageDictionariesUseCase {
+    private readonly logger = new Logger(ManageDictionariesUseCase.name);
+
     constructor(
         private readonly access: CatalogEditAccessPort,
         private readonly store: CatalogReferenceStorePort,
@@ -151,7 +154,9 @@ export class ManageDictionariesUseCase {
             return needsRebuild(current, { name: valid.name, sortOrder: valid.sortOrder });
         });
         if (rebuild) {
-            await this.queue.enqueueRebuild(dictionary, String(id));
+            await this.queue.enqueueRebuild(dictionary, String(id)).catch((error: unknown) => {
+                this.logger.warn(`Не удалось поставить пересборку документов: ${String(error)}`);
+            });
         }
         return this.view(dictionary, id);
     }

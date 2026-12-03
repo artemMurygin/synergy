@@ -125,6 +125,6 @@ export function toCatalogRecordResponse(record: CatalogRecord): CatalogRecordRes
         qualificationProjectId: record.qualificationProjectId,
         version: record.version.value,
         updatedAt: record.mark.updatedAt?.toISOString() ?? null,
-        updatedBy: record.mark.updatedBy,
+        updatedBy: record.mark.updatedByLogin ?? null,
     };
 }

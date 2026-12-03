@@ -6,14 +6,34 @@ import { CatalogEditorQueue } from '../../../infrastructure/queue/catalog-editor
 
 type Add = (name: string, data: unknown, opts: JobsOptions) => Promise<unknown>;
 
-function make(enabled = true): {
+interface FakeJob {
+    state: string;
+    remove: ReturnType<typeof vi.fn>;
+}
+const job = (state: string): FakeJob => ({
+    state,
+    remove: vi.fn().mockResolvedValue(undefined),
+});
+
+function make(
+    enabled = true,
+    jobs: Record<string, FakeJob> = {},
+): {
     add: ReturnType<typeof vi.fn<Add>>;
     queue: CatalogEditorQueue;
     log: ReturnType<typeof recordingLogger>;
 } {
     const add = vi.fn<Add>().mockResolvedValue({});
     const log = recordingLogger();
-    const queue = new CatalogEditorQueue({ add } as unknown as Queue, enabled, log.logger);
+    const getJob = vi.fn((id: string) => {
+        const found = new Map(Object.entries(jobs)).get(id);
+        return Promise.resolve(
+            found === undefined
+                ? undefined
+                : { getState: () => Promise.resolve(found.state), remove: found.remove },
+        );
+    });
+    const queue = new CatalogEditorQueue({ add, getJob } as unknown as Queue, enabled, log.logger);
     return { add, queue, log };
 }
 
@@ -75,5 +95,42 @@ describe('CatalogEditorQueue', () => {
         add.mockRejectedValue(new Error('redis down'));
 
         await expect(queue.enqueueRebuild('program_level', '1')).rejects.toThrow('redis down');
+    });
+
+    it('упавшая задача с тем же jobId снимается, новая ставится', async () => {
+        const failed = job('failed');
+        const { add, queue } = make(true, { 'refresh-embeddings': failed });
+
+        await queue.enqueueEmbeddings();
+
+        expect(failed.remove).toHaveBeenCalledTimes(1);
+        expect(add.mock.calls[0][2].jobId).toBe('refresh-embeddings');
+    });
+
+    it('во время выполнения ставится следующая задача под соседним jobId', async () => {
+        const { add, queue } = make(true, { 'rebuild:organisation:o1': job('active') });
+
+        await queue.enqueueRebuild('organisation', 'o1');
+
+        expect(add.mock.calls[0][2].jobId).toBe('rebuild:organisation:o1:next');
+    });
+
+    it('активная и уже ждущая следующая - ещё одна не ставится', async () => {
+        const { add, queue } = make(true, {
+            'rebuild:organisation:o1': job('active'),
+            'rebuild:organisation:o1:next': job('waiting'),
+        });
+
+        await queue.enqueueRebuild('organisation', 'o1');
+
+        expect(add).not.toHaveBeenCalled();
+    });
+
+    it('ждущая или отложенная задача сама подхватит свежие данные', async () => {
+        const { add, queue } = make(true, { 'refresh-embeddings': job('delayed') });
+
+        await queue.enqueueEmbeddings();
+
+        expect(add).not.toHaveBeenCalled();
     });
 });

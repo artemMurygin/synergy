@@ -189,6 +189,18 @@ function text(value: unknown, field: string, errors: Errors): string | null | un
     return trimmed === '' ? null : trimmed;
 }
 
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** Идентификатор организации или проекта: trim, пустая - null, иначе формат UUID. */
+function uuidText(value: unknown, field: string, errors: Errors): string | null | undefined {
+    const normalized = text(value, field, errors);
+    if (normalized !== null && normalized !== undefined && !UUID_PATTERN.test(normalized)) {
+        errors[field] = `${field}: ожидается идентификатор (UUID)`;
+        return undefined;
+    }
+    return normalized;
+}
+
 function code(
     value: unknown,
     field: string,
@@ -289,8 +301,11 @@ function updateRecord(
             const v = code(value, key, 'courseKinds', dictionaries, errors);
             if (v !== undefined) patch[key] = v;
         } else if (key === 'qualificationProjectId') {
-            const v = text(value, key, errors);
+            const v = uuidText(value, key, errors);
             if (v !== undefined) projectId = v;
+        } else if (key === 'organisationId') {
+            const v = uuidText(value, key, errors);
+            if (v !== undefined) patch[key] = v;
         } else {
             const v = text(value, key, errors);
             if (v !== undefined) patch[key] = v;
@@ -359,7 +374,10 @@ function buildOffer(
 ): CatalogRecordOffer {
     const errors: Errors = {};
     const isProgram = record.ownerType === 'program';
-    const pick = <T>(parsed: T | undefined, current: T): T => parsed ?? current;
+    /** `undefined` - не менять; `null` (в т.ч. из пустой строки) - очистить. */
+    const pick = <T>(parsed: T | undefined, current: T): T =>
+        // eslint-disable-next-line @typescript-eslint/prefer-nullish-coalescing -- null = «очистить»
+        parsed === undefined ? current : parsed;
     const cur = base ?? {
         studyFormatCode: null,
         admissionBaseCode: null,

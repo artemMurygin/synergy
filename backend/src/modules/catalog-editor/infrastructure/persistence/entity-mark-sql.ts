@@ -36,6 +36,7 @@ export function toEntityMark(
                 : RecordVersion.of(row.mark_version),
         updatedAt: row.mark_updated_at,
         updatedBy: row.mark_updated_by,
+        updatedByLogin: row.updated_by_login,
         isDeleted: row.mark_is_deleted ?? false,
     };
 }

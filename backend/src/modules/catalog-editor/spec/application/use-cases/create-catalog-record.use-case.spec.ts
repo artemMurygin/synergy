@@ -1,6 +1,10 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { CreateCatalogRecordUseCase } from '../../../application/use-cases/create-catalog-record.use-case';
-import { CatalogEditForbiddenError, CatalogEditValidationError } from '../../../domain/errors';
+import {
+    CatalogEditConflictError,
+    CatalogEditForbiddenError,
+    CatalogEditValidationError,
+} from '../../../domain/errors';
 import { createProgramRecord } from '../../domain/catalog-record.fixtures';
 import {
     EDITOR,
@@ -52,6 +56,24 @@ describe('CreateCatalogRecordUseCase', () => {
         expect(store.markOf('program', 'ПРГ-0582')?.version.value).toBe(2);
         expect(store.documentOf('program', view.ownerId)?.summary).toContain('Психология');
         expect(queue.embeddings).toBe(1);
+    });
+
+    it('отметка с ключом новой записи уже есть - конфликт, запись не создана', async () => {
+        const base = store.inner;
+        const original = base.inTransaction.bind(base);
+        base.inTransaction = ((work: Parameters<typeof original>[0]) =>
+            original((tx) =>
+                work({ ...tx, bumpMark: () => Promise.resolve(false) }),
+            )) as typeof original;
+
+        await expect(
+            useCase.execute({
+                editor: EDITOR,
+                kind: 'program',
+                fields: { direction: 'Психология' },
+            }),
+        ).rejects.toBeInstanceOf(CatalogEditConflictError);
+        expect(store.get('ПРГ-0582')).toBeUndefined();
     });
 
     it('описание передаётся в запись', async () => {

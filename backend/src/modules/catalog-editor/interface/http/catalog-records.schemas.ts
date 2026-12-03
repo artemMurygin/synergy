@@ -10,6 +10,14 @@ import { PRICE_AMOUNT_MAX } from '../../domain/price-amount';
 
 const version = z.number().int().min(1);
 const text = z.string().nullable().optional();
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+/** Идентификатор организации или проекта; пустая строка - «нет значения». */
+const uuidField = z
+    .string()
+    .trim()
+    .refine((v) => v === '' || UUID_PATTERN.test(v), { message: 'ожидается идентификатор (UUID)' })
+    .nullable()
+    .optional();
 
 /** Сумма в рублях: 0..9 999 999 999,99, не больше двух знаков (те же правила, что у `PriceAmount`). */
 const amount = z
@@ -61,8 +69,8 @@ const recordFields = {
     directionCode: text,
     level: text,
     governmentSupport: z.boolean().optional(),
-    organisationId: text,
-    qualificationProjectId: text,
+    organisationId: uuidField,
+    qualificationProjectId: uuidField,
     qualificationDiploma: text,
     name: text,
     courseKind: text,

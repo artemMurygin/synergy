@@ -14,6 +14,7 @@ export function withNewMark(
     editor: CatalogEditor,
     at: Date,
     isDeleted = false,
+    updatedByLogin: string | null = null,
 ): CatalogRecordView {
     const version = expected.next();
     return {
@@ -25,6 +26,7 @@ export function withNewMark(
             version,
             updatedAt: at,
             updatedBy: editor.userId,
+            updatedByLogin,
             isDeleted,
         },
     };

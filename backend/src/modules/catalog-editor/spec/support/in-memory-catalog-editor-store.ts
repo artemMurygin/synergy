@@ -141,6 +141,7 @@ export class InMemoryCatalogEditorStore extends CatalogEditorStorePort {
                 });
                 return Promise.resolve(true);
             },
+            userLogin: (userId: string) => Promise.resolve(`login-${userId}`),
             readDictionaries: () => Promise.resolve(this.dictionaries),
             loadRecordPlan: (_ownerType: RecordKind, _ownerId: string): Promise<CatalogPlan> =>
                 Promise.reject(

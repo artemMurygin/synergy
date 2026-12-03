@@ -24,6 +24,41 @@ const course = createCourseRecord();
 const levelCode = DICTIONARIES.codes.programLevels[0];
 const kindCode = DICTIONARIES.codes.courseKinds[0];
 
+describe('update-record: идентификаторы организации и проекта', () => {
+    it('неверный формат или несуществующий идентификатор - ошибка по полю, не SQL', () => {
+        for (const field of ['organisationId', 'qualificationProjectId']) {
+            try {
+                applyCatalogEdit(
+                    createProgramRecord(),
+                    { type: 'update-record', expectedVersion: 1, fields: { [field]: 'abc' } },
+                    DICTIONARIES,
+                );
+                expect.unreachable();
+            } catch (error) {
+                expect(error).toBeInstanceOf(CatalogEditValidationError);
+                expect(Object.keys((error as CatalogEditValidationError).fieldErrors)).toEqual([
+                    field,
+                ]);
+            }
+        }
+    });
+
+    it('корректный UUID принимается, пустая строка очищает', () => {
+        const id = '00000000-0000-0000-0000-000000000000';
+        const change = applyCatalogEdit(
+            createProgramRecord(),
+            {
+                type: 'update-record',
+                expectedVersion: 1,
+                fields: { organisationId: id, qualificationProjectId: '' },
+            },
+            DICTIONARIES,
+        );
+        expect(change.record.fields).toMatchObject({ organisationId: id });
+        expect(change.record.qualificationProjectId).toBeNull();
+    });
+});
+
 describe('applyCatalogEdit: update-record', () => {
     it('меняет только переданные поля', () => {
         const change = applyCatalogEdit(
@@ -151,11 +186,11 @@ describe('applyCatalogEdit: update-record', () => {
             {
                 type: 'update-record',
                 expectedVersion: 1,
-                fields: { qualificationProjectId: 'proj-1' },
+                fields: { qualificationProjectId: '11111111-1111-4111-8111-111111111111' },
             },
             DICTIONARIES,
         );
-        expect(change.record.qualificationProjectId).toBe('proj-1');
+        expect(change.record.qualificationProjectId).toBe('11111111-1111-4111-8111-111111111111');
     });
 
     it('описание создаётся при первом непустом разделе', () => {

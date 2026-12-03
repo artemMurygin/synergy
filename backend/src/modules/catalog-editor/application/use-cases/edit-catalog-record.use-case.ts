@@ -55,8 +55,17 @@ export class EditCatalogRecordUseCase {
                     throw new CatalogEditConflictError(command.expectedVersion);
                 }
                 const isContentChanged = await rebuildRecordDocument(tx, change.record);
+                const login = await tx.userLogin(editor.userId);
                 return {
-                    view: withNewMark(change.record, record.ownerType, expected, editor, at),
+                    view: withNewMark(
+                        change.record,
+                        record.ownerType,
+                        expected,
+                        editor,
+                        at,
+                        false,
+                        login,
+                    ),
                     isContentChanged,
                 };
             });

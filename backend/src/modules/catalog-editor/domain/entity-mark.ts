@@ -20,6 +20,8 @@ export interface EntityMark {
     readonly version: RecordVersion;
     readonly updatedAt: Date | null;
     readonly updatedBy: string | null;
+    /** Логин автора правки для ответов API (спека: имя сотрудника); `null` - автора нет. */
+    readonly updatedByLogin?: string | null;
     readonly isDeleted: boolean;
 }
 
