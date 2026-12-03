@@ -157,6 +157,16 @@ Change `programs-catalog-search-agent`. Агент `catalog` (`mode='isolated'`)
 - Порядок после деплоя (до работы с чатом, пока у записей нет `source_id`, поиск их не показывает): 1) миграция `052` применяется при старте; 2) `npm run catalog:load -- --dry-run` и проверить счётчик `program_exams` (около 400 строк); 3) `npm run catalog:load -- --replace` (перенос эмбеддингов по `content_hash`, досчёт изменённых ~300 документов); при сбое эмбеддингов — `--embeddings-only`; 4) вручную: замер `catalog:search-eval`, выбор `CATALOG_RERANK_MODEL`.
 - Откат: при необходимости `DROP TABLE program_exams; ALTER TABLE programs DROP COLUMN source_id; ALTER TABLE courses DROP COLUMN source_id; DELETE FROM schema_migrations WHERE name LIKE '052%';`; перезалить каталог прежней версией загрузчика.
 
+## Редактор каталога (`src/modules/catalog-editor`)
+
+Ручная правка каталога через страницу `/catalog-editor` (статика `static/catalog-editor/`, без сборки) и HTTP `/catalog/editor/**`. Подробности: `src/modules/catalog-editor/README.md`, решения - `openspec/changes/catalog-editor/design.md`.
+
+- Миграции: `059_catalog_dictionaries_editable.sql` (справочники правятся: `sort_order`, `study_format_groups`; остаётся при откате редактора) и `060_catalog_editor.sql` (`catalog_editor_marks`, право `catalog.edit` у `admin`). Откат 060: `DROP TABLE catalog_editor_marks; DELETE FROM auth_role_permissions WHERE permission='catalog.edit'; DELETE FROM schema_migrations WHERE name='060';`, затем убрать модуль из `AppModule`.
+- Доступ - право `catalog.edit` (без области) на каждый запрос; версии правок и конфликты 409 - через `catalog_editor_marks`.
+- Загрузчик: `catalog:load --replace` при ручных правках завершается кодом 2; `--overwrite-edits` (только с `--replace`) стирает правки и отметки записей, организаций, проектов.
+- Справочники (уровни, формы, основы, виды курсов, группы форм) - в БД, единственный источник; `CatalogDictionaryReader` с кешем 30 с (`price-policy-rag`). Названия и порядок значений влияют на тексты поисковых документов: после правки очередь `catalog-editor` пересобирает документы.
+- При изменении схемы каталога прогонять `npx vitest run src/modules/catalog-editor` с `PROGRAMS_ETL_TEST_ADMIN_URL`; перед массовыми правками - `npm run catalog:snapshot export`.
+
 ## Проверка итогового сочинения (`src/modules/essay-check`)
 
 Публичное API для сайта synergy.ru (без авторизации), описание API — `src/modules/essay-check/README.md`, инструкция для фронтенда сайта — `src/modules/essay-check/FRONTEND.md`.
