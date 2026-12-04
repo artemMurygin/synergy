@@ -2,7 +2,10 @@ import { randomUUID } from 'node:crypto';
 import { Client } from 'pg';
 import { createPool, type DatabasePool } from 'slonik';
 import { migrate } from '../../../../../database/postgres/migrator';
-import { CatalogDictionaryReader } from '../../../../price-policy-rag/infrastructure/persistence/catalog-dictionary-reader';
+import {
+    CatalogDictionaryReader,
+    readCatalogDictionaries,
+} from '../../../../price-policy-rag/infrastructure/persistence/catalog-dictionary-reader';
 import { CatalogEditorStore } from '../../../infrastructure/persistence/catalog-editor-store';
 
 /** Интеграционные тесты хранилища: нужна PostgreSQL, иначе пропускаются. */
@@ -35,7 +38,7 @@ export async function createTestDb(prefix: string): Promise<TestDb> {
     await client.connect();
     const pool = await createPool(dbUrl);
     const reader = new CatalogDictionaryReader(pool, 30_000);
-    const store = new CatalogEditorStore(pool);
+    const store = new CatalogEditorStore(pool, readCatalogDictionaries);
     return {
         client,
         pool,

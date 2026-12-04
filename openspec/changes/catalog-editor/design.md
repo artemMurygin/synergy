@@ -50,7 +50,7 @@
 - чистые функции и типы: `buildSearchDocuments`, `CatalogPlan` и строки плана, `SearchDocumentDraft`, тип справочников `CatalogDictionaries`;
 - классы для фоновых задач: `ComputeEmbeddingsUseCase`, `CatalogStore`, `EmbeddingClient`, `PRICE_POLICY_RAG_CONFIG`, `CatalogDictionaryReader` (D12). Модуль собирает их в своей DI-фабрике, как CLI загрузчика.
 
-`PricePolicyRagModule` новых экспортов не получает.
+`CatalogEditorModule` импортирует `PricePolicyRagModule` и берёт из него один новый экспорт — `ComputeEmbeddingsUseCase` (без ключа OpenRouter провайдер равен `null`). Чтение справочников в транзакции редактора — функция `readCatalogDictionaries(connection)` из `price-policy-rag`. Её подставляет в `CatalogEditorStore` модуль при сборке (параметр `CatalogDictionariesLoader`), адаптеры редактора чужую инфраструктуру не импортируют. Цена решения: редактор поднимается только вместе с `PricePolicyRagModule`.
 
 SQL к таблицам каталога (записи, варианты, цены, испытания, описания, организации, проекты, справочники, `search_documents`) живёт в инфраструктуре редактора. Это осознанный выход за границу модуля: порты записи в `price-policy-rag` сделали бы откат правкой чужого модуля. Связность по схеме закрывают интеграционные тесты редактора на реальных миграциях.
 
@@ -200,14 +200,14 @@ backend/db/migrations/060_catalog_editor.sql
 
 Код:
 - **`CatalogDictionaries`** (domain): по каждому справочнику список `{ id, code, name, sortOrder }`, у форм ещё `groups`. Плюс производные `codes`, `nameByCode`, `orderByCode` и `formatGroups: Record<FormatGroup, code[]>`.
-- **`CatalogDictionaryReaderPort` и адаптер `CatalogDictionaryReader`:** читает четыре справочника и группы одним запросом. Кеш в памяти на `dictionaryCacheTtlMs` (30 с в `price-policy-rag.config.ts`). Есть метод `readFresh(tx)` без кеша — для загрузчика и редактора внутри транзакции.
+- **`CatalogDictionaryReaderPort` и адаптер `CatalogDictionaryReader`:** читает четыре справочника и группы одним запросом. Кеш в памяти на `dictionaryCacheTtlMs` (30 с в `price-policy-rag.config.ts`). `readFresh()` читает без кеша через пул. Внутри транзакции (загрузчик, редактор) справочники читает функция `readCatalogDictionaries(connection)` того же файла: порт домена не зависит от типов соединения slonik.
 - **`buildSearchDocuments(plan, dictionaries)`:** названия и порядок берутся из `dictionaries` вместо `*_NAMES`, `FORMAT_ORDER`, `BASE_ORDER`. Константы `*_NAMES` удаляются. `TARIFF_NAMES` и названия видов цен остаются в коде: это не справочники БД.
 - **Поиск:** `catalog-search-sql.ts`, `catalog-search-query.ts` и `shortFormats` получают `formatGroups` из ридера. `FORMAT_GROUPS`, `UNGROUPED_FORMATS` удаляются. `FORMAT_GROUP_CODES` и `FORMAT_GROUP_LABELS` остаются.
 - **Инструмент агента:** `level`, `admission_base`, `course_kind` в `catalog-tool-schemas.ts` становятся `z.array(z.string())`. Проверку по текущим кодам делает `SearchCatalogUseCase` и отвечает прежней ошибкой с перечнем допустимых значений. В описании инструмента перечислены примеры, а не полный список: схема инструмента строится один раз при старте.
 - **Загрузчик:**
   - нормализация (`dictionary-values.ts`) получает коды параметром: `mapProgramLevel(raw, codes)`, `mapCourseKind(raw, codes)`; таблица форм курсов проверяет, что код есть в `codes`;
   - `validate-catalog-plan` проверяет по переданным кодам;
-  - CLI в режимах `load` и `replace` читает справочники из БД до разбора (`CatalogDictionaryReader.readFresh`), при `--dry-run` строит `CatalogDictionaries` из `CATALOG_DICTIONARY_CODES` и `*_SEED_NAMES`. Константы переезжают в `domain/catalog-dictionary-seed.ts`: это копия seed, тест сверяет её с SQL.
+  - CLI в режимах `load` и `replace` читает справочники из БД до разбора (`readCatalogDictionaries` в транзакции записи), при `--dry-run` строит `CatalogDictionaries` из `CATALOG_DICTIONARY_CODES` и `*_SEED_NAMES`. Константы переезжают в `domain/catalog-dictionary-seed.ts`: это копия seed, тест сверяет её с SQL.
 
 Отказались от кеша с инвалидацией по событию (`LISTEN/NOTIFY` или вызов из редактора): это связь редактора с `price-policy-rag`. TTL 30 с укладывается в требование «не позже 60 секунд».
 
@@ -219,7 +219,7 @@ backend/db/migrations/060_catalog_editor.sql
 - основа — варианты и испытания программ;
 - организация — программы и курсы.
 
-Задача `rebuild-documents` берёт список `source_id` и пересобирает документы партиями по 50. Каждая партия — транзакция с shared advisory lock, `readFresh` справочников, `loadRecordPlan`, обновлением `search_documents`. После всех партий, если изменился хоть один хеш, ставится `refresh-embeddings`. Повтор задачи пересобирает всё заново: результат детерминирован, повтор безопасен.
+Задача `rebuild-documents` берёт список `source_id` и пересобирает документы партиями по 50. Каждая партия — транзакция с shared advisory lock, чтение справочников в этой транзакции (`readDictionaries`), `loadRecordPlan`, обновлением `search_documents`. После всех партий, если изменился хоть один хеш, ставится `refresh-embeddings`. Повтор задачи пересобирает всё заново: результат детерминирован, повтор безопасен.
 
 Ставится после коммита:
 - смены названия или порядка значения справочника;

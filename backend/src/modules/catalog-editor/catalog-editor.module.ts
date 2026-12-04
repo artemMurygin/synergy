@@ -29,6 +29,7 @@ import { CatalogEditorStorePort } from './domain/ports/catalog-editor-store.port
 import { CatalogReferenceStorePort } from './domain/ports/catalog-reference-store.port';
 import { CatalogEditAccess } from './infrastructure/auth/catalog-edit-access';
 import { CatalogEditorQuery } from './infrastructure/persistence/catalog-editor-query';
+import { readCatalogDictionaries } from '../price-policy-rag/infrastructure/persistence/catalog-dictionary-reader';
 import { CatalogEditorStore } from './infrastructure/persistence/catalog-editor-store';
 import { CatalogReferenceStore } from './infrastructure/persistence/catalog-reference-store';
 import {
@@ -77,7 +78,7 @@ const hasKey = (config: ConfigService<Env, true>): boolean => {
             provide: CatalogEditorStorePort,
             inject: [PG_POOL],
             useFactory: (pool: DatabasePool): CatalogEditorStorePort =>
-                new CatalogEditorStore(pool),
+                new CatalogEditorStore(pool, readCatalogDictionaries),
         },
         {
             provide: CatalogEditorQueryPort,

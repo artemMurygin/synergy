@@ -20,7 +20,6 @@ import type {
     ProgramOfferRow,
     ProgramRow,
 } from '../../../price-policy-rag/domain/catalog-plan';
-import { readCatalogDictionaries } from '../../../price-policy-rag/infrastructure/persistence/catalog-dictionary-reader';
 import type { SearchDocumentDraft } from '../../../price-policy-rag/domain/search-document';
 import type { CatalogEditChange, CatalogEditOperation } from '../../domain/catalog-edit';
 import type { CatalogEditor } from '../../domain/catalog-editor';
@@ -218,11 +217,17 @@ const codeId = (table: string, value: string | null): FragmentSqlToken =>
         ? sql.fragment`NULL`
         : sql.fragment`(SELECT id FROM ${sql.identifier([table])} WHERE code = ${value})`;
 
+/** Чтение справочников в транзакции редактора: подставляется при сборке модуля. */
+export type CatalogDictionariesLoader = (connection: Connection) => Promise<CatalogDictionaries>;
+
 class Transaction implements CatalogEditorTransaction {
-    constructor(private readonly tx: Connection) {}
+    constructor(
+        private readonly tx: Connection,
+        private readonly loadDictionaries: CatalogDictionariesLoader,
+    ) {}
 
     async readDictionaries(): Promise<CatalogDictionaries> {
-        return readCatalogDictionaries(this.tx);
+        return this.loadDictionaries(this.tx);
     }
 
     // ---- чтение агрегата ----
@@ -941,7 +946,10 @@ class Transaction implements CatalogEditorTransaction {
 
 /** Slonik-хранилище редактора каталога (D7): транзакция с shared lock загрузчика. */
 export class CatalogEditorStore extends CatalogEditorStorePort {
-    constructor(private readonly pool: DatabasePool) {
+    constructor(
+        private readonly pool: DatabasePool,
+        private readonly loadDictionaries: CatalogDictionariesLoader,
+    ) {
         super();
     }
 
@@ -950,7 +958,7 @@ export class CatalogEditorStore extends CatalogEditorStorePort {
             await connection.query(
                 sql.unsafe`SELECT pg_advisory_xact_lock_shared(hashtext('catalog-load'))`,
             );
-            return work(new Transaction(connection));
+            return work(new Transaction(connection, this.loadDictionaries));
         });
     }
 }

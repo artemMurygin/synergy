@@ -23,7 +23,10 @@ import { EditCatalogRecordUseCase } from '../../application/use-cases/edit-catal
 import { ManageDictionariesUseCase } from '../../application/use-cases/manage-dictionaries.use-case';
 import { RebuildSearchDocumentsUseCase } from '../../application/use-cases/rebuild-search-documents.use-case';
 import { RefreshCatalogEmbeddingsUseCase } from '../../application/use-cases/refresh-catalog-embeddings.use-case';
-import { CatalogDictionaryReader } from '../../../price-policy-rag/infrastructure/persistence/catalog-dictionary-reader';
+import {
+    CatalogDictionaryReader,
+    readCatalogDictionaries,
+} from '../../../price-policy-rag/infrastructure/persistence/catalog-dictionary-reader';
 import { CatalogEditorStore } from '../../infrastructure/persistence/catalog-editor-store';
 import {
     createTestDb,
@@ -103,7 +106,7 @@ describe.skipIf(!hasDb)('редактор каталога: сквозной с�
         access.allowed.add(seed.userId);
         queue = new InProcessQueue();
         embeddings = new FakeEmbeddingClient();
-        const store = new CatalogEditorStore(db.pool);
+        const store = new CatalogEditorStore(db.pool, readCatalogDictionaries);
         const query = new CatalogEditorQuery(db.pool);
         edit = new EditCatalogRecordUseCase(access, store, queue, logger);
         create = new CreateCatalogRecordUseCase(access, store, queue, logger);
