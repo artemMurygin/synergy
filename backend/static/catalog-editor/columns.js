@@ -1,15 +1,38 @@
-/** Колонки таблицы записей и форматтеры ячеек. Ширины и выравнивание - по мастерам `Catalog Head Row` (xYMLy) и `Catalog Row` (H92z8). */
+/** Колонки таблицы записей и форматтеры ячеек. Ширины - базовые: название и организация тянутся, уровень подстраивается под справочник (records-grid.js). */
 
 const COMMON = [
     { id: 'expand', width: 48, align: 'left', title: '' },
-    { id: 'id', width: 96, align: 'left', title: 'ID', sort: 'source_id' },
+    { id: 'id', width: 84, align: 'left', title: 'ID', sort: 'source_id' },
     { id: 'title', width: 352, align: 'left', sort: 'title' },
     { id: 'level', width: 140, align: 'left' },
-    { id: 'organisation', width: 180, align: 'left', title: 'Организация' },
-    { id: 'offers', width: 84, align: 'right', title: 'Вариантов' },
-    { id: 'price', width: 200, align: 'right' },
-    { id: 'edited', width: 170, align: 'left', title: 'Изменено', sort: 'updated_at' },
+    { id: 'organisation', width: 140, align: 'left', title: 'Организация' },
+    { id: 'offers', width: 80, align: 'right', title: 'Вариантов' },
+    { id: 'price', width: 184, align: 'right' },
+    { id: 'edited', width: 124, align: 'left', title: 'Изменено', sort: 'updated_at' },
 ];
+
+const TITLE_MIN_WIDTH = 240;
+const TITLE_PREFERRED_WIDTH = 320;
+const TITLE_COMFORT_WIDTH = 520;
+
+/**
+ * Ширины гибких колонок под доступное место: сначала минимумы, затем название до 320 px,
+ * уровень до самой длинной подписи, название до 520 px, организация до самой длинной подписи, остаток - названию. Места мало - минимумы и прокрутка.
+ */
+export function flexWidths(available, { level: [levelMin, levelMax], organisation: [organisationMin, organisationMax] }) {
+    let extra = Math.max(0, Math.floor(available) - TITLE_MIN_WIDTH - levelMin - organisationMin);
+    const take = (limit) => {
+        const amount = Math.max(0, Math.min(extra, limit));
+        extra -= amount;
+        return amount;
+    };
+    let title = TITLE_MIN_WIDTH + take(TITLE_PREFERRED_WIDTH - TITLE_MIN_WIDTH);
+    const level = levelMin + take(levelMax - levelMin);
+    title += take(TITLE_COMFORT_WIDTH - title);
+    const organisation = organisationMin + take(organisationMax - organisationMin);
+    title += extra;
+    return { title, level, organisation };
+}
 
 function build(titles) {
     return COMMON.map((column) => ({ ...column, title: titles[column.id] ?? column.title ?? '' }));

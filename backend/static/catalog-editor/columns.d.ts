@@ -16,3 +16,7 @@ export function formatEdited(
 ): { edited: boolean; by: string; at: string };
 export function escapeText(value: unknown): string;
 export function textOrDash(value: unknown): string;
+export function flexWidths(
+    available: number,
+    bounds: { level: [number, number]; organisation: [number, number] },
+): { title: number; level: number; organisation: number };

@@ -1,11 +1,30 @@
 /** Разделы «Программы» и «Курсы»: таблица записей на Tabulator и раскрытая строка. Вёрстка по макетам `Wh1YI`, `muIkf`, `Cs6Nf`, `UyYeX`. */
-import { formatEdited, formatPriceRange, recordColumns, textOrDash } from './columns.js';
+import { flexWidths, formatEdited, formatPriceRange, recordColumns, textOrDash } from './columns.js';
 import { toRecordCommand } from './commands.js';
 import { confirmDeleteRecord, openCreateRecord, promptFields } from './dialogs.js';
 import { button, icon, make, markInvalid, plural, searchField } from './dom.js';
 import { runEdit } from './edit-flow.js';
 
 const PAGE_SIZE = 50;
+const LEVEL_MAX_WIDTH = 290;
+const ORGANISATION_MAX_WIDTH = 320;
+const CELL_PADDING_X = 16;
+const CELL_FONT = '13px Raleway';
+const TABLE_BORDERS = 2;
+
+/** Ширина колонки под самую длинную подпись (шрифт ячейки), в пределах `[min, max]`: короче - перенос. */
+async function fitTextWidth(labels, min, max) {
+    try {
+        await document.fonts.load(CELL_FONT);
+    } catch {
+        return min;
+    }
+    const context = document.createElement('canvas').getContext('2d');
+    if (!context) return min;
+    context.font = CELL_FONT;
+    const widest = Math.max(0, ...labels.map((label) => context.measureText(String(label ?? '')).width));
+    return Math.min(max, Math.max(min, Math.ceil(widest) + CELL_PADDING_X + 2));
+}
 const INFO_MAX = 50000;
 const DASH = '—';
 
@@ -340,6 +359,23 @@ export async function mountRecordsGrid(host, { kind, api, dictionaries, ui, tool
 
     const tableHost = make('div', 'rd-table');
     host.append(tableHost);
+    const levelColumn = columns.find((column) => column.id === 'level');
+    const organisationColumn = columns.find((column) => column.id === 'organisation');
+    const levelWidth = await fitTextWidth([...levelLookup.values(), levelColumn.title], levelColumn.width, LEVEL_MAX_WIDTH);
+    const organisationWidth = await fitTextWidth(
+        [...lookups.organisation.values(), organisationColumn.title],
+        organisationColumn.width,
+        ORGANISATION_MAX_WIDTH,
+    );
+    const fixedWidth = columns
+        .filter((column) => !['title', 'level', 'organisation'].includes(column.id))
+        .reduce((sum, column) => sum + column.width, 0);
+    const layoutWidths = () =>
+        flexWidths(tableHost.clientWidth - TABLE_BORDERS - fixedWidth, {
+            level: [levelColumn.width, levelWidth],
+            organisation: [organisationColumn.width, organisationWidth],
+        });
+    const widths = layoutWidths();
 
     const tabulatorColumns = columns.map((column) => {
         const def = {
@@ -353,19 +389,14 @@ export async function mountRecordsGrid(host, { kind, api, dictionaries, ui, tool
             resizable: false,
             cssClass: column.id === 'expand' ? 'rd-col-expand' : undefined,
         };
-        if (column.id === 'title') {
-            def.minWidth = column.width;
-            def.widthGrow = 1;
-        } else {
-            def.width = column.width;
-        }
+        def.width = widths[column.id] ?? column.width;
         return def;
     });
 
     // eslint-disable-next-line no-undef
     table = new Tabulator(tableHost, {
         index: 'sourceId',
-        layout: 'fitColumns',
+        layout: 'fitData',
         renderVertical: 'basic',
         columns: tabulatorColumns,
         ajaxURL: '/catalog/editor/records',
@@ -385,6 +416,19 @@ export async function mountRecordsGrid(host, { kind, api, dictionaries, ui, tool
         locale: 'ru',
         langs: { ru: { pagination: { first: '«', first_title: 'Первая страница', prev: '‹', prev_title: 'Назад', next: '›', next_title: 'Вперёд', last: '»', last_title: 'Последняя страница' } } },
     });
+
+    let resizeFrame = 0;
+    const resizeObserver = new ResizeObserver(() => {
+        cancelAnimationFrame(resizeFrame);
+        resizeFrame = requestAnimationFrame(() => {
+            if (destroyed) return;
+            for (const [id, width] of Object.entries(layoutWidths())) {
+                const column = table.getColumn(id);
+                if (column && Math.round(column.getWidth()) !== width) column.setWidth(width);
+            }
+        });
+    });
+    table.on('tableBuilt', () => resizeObserver.observe(tableHost));
 
     table.on('rowClick', (event, row) => {
         if (event.target.closest('.rd-detail')) return;
@@ -892,6 +936,7 @@ export async function mountRecordsGrid(host, { kind, api, dictionaries, ui, tool
         reload,
         destroy() {
             destroyed = true;
+            resizeObserver.disconnect();
             clearTimeout(searchTimer);
             for (const detail of open.values()) detail.destroy();
             open.clear();

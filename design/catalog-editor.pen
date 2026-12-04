@@ -686,7 +686,7 @@
                   "id": "mo56d",
                   "name": "Product Title",
                   "fill": "$k:ink",
-                  "content": "Каталог программ",
+                  "content": "Ценовая политика",
                   "fontFamily": "$k:font-display",
                   "fontSize": 18,
                   "fontWeight": "600"
@@ -5109,10 +5109,11 @@
               "name": "Login Form",
               "descendants": {
                 "k:PjzbD": {
-                  "content": "Вход в редактор каталога"
+                  "content": "Вход в ценовую политику"
                 },
                 "k:L77hG": {
-                  "content": "Логин и пароль те же, что в Control Center и на портале."
+                  "content": "Логин и пароль те же, что в Control Center и на портале.",
+                  "enabled": false
                 },
                 "k:YZbgX": {
                   "enabled": false
@@ -5205,7 +5206,7 @@
                   "fill": "$k:ink",
                   "textGrowth": "fixed-width",
                   "width": "fill_container",
-                  "content": "Нет доступа к редактору каталога",
+                  "content": "Нет доступа к ценовой политике",
                   "fontFamily": "$k:font-display",
                   "fontSize": 22,
                   "fontWeight": "600"
@@ -5287,10 +5288,11 @@
               "name": "Login Form",
               "descendants": {
                 "k:PjzbD": {
-                  "content": "Вход в редактор каталога"
+                  "content": "Вход в ценовую политику"
                 },
                 "k:L77hG": {
-                  "content": "Логин и пароль те же, что в Control Center и на портале."
+                  "content": "Логин и пароль те же, что в Control Center и на портале.",
+                  "enabled": false
                 },
                 "k:YZbgX": {
                   "enabled": true

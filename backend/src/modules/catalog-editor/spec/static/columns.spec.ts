@@ -3,6 +3,7 @@ import {
     COURSE_COLUMNS,
     PROGRAM_COLUMNS,
     escapeText,
+    flexWidths,
     formatAmount,
     formatEdited,
     formatPriceRange,
@@ -16,13 +17,13 @@ describe('колонки записей (мастера Catalog Head Row xYMLy /
     it('программы: ширины по мастеру', () => {
         expect(PROGRAM_COLUMNS.map((c) => [c.id, c.width])).toEqual([
             ['expand', 48],
-            ['id', 96],
+            ['id', 84],
             ['title', 352],
             ['level', 140],
-            ['organisation', 180],
-            ['offers', 84],
-            ['price', 200],
-            ['edited', 170],
+            ['organisation', 140],
+            ['offers', 80],
+            ['price', 184],
+            ['edited', 124],
         ]);
     });
 
@@ -146,5 +147,27 @@ describe('экранирование', () => {
         expect(textOrDash('  ')).toBe('—');
         expect(textOrDash('<b>x</b>')).toBe('<b>x</b>');
         expect(textOrDash(5)).toBe('5');
+    });
+});
+
+describe('flexWidths: гибкие колонки списка', () => {
+    const bounds = {
+        level: [140, 270] as [number, number],
+        organisation: [140, 300] as [number, number],
+    };
+
+    it('места мало: минимумы, остальное - прокрутка', () => {
+        expect(flexWidths(400, bounds)).toEqual({ title: 240, level: 140, organisation: 140 });
+    });
+
+    it('сначала название до 320, затем уровень до самой длинной подписи', () => {
+        expect(flexWidths(680, bounds)).toEqual({ title: 320, level: 220, organisation: 140 });
+        expect(flexWidths(730, bounds)).toEqual({ title: 320, level: 270, organisation: 140 });
+    });
+
+    it('затем название до 520, организация до своей подписи, остаток - названию', () => {
+        expect(flexWidths(900, bounds)).toEqual({ title: 490, level: 270, organisation: 140 });
+        expect(flexWidths(1090, bounds)).toEqual({ title: 520, level: 270, organisation: 300 });
+        expect(flexWidths(1200, bounds)).toEqual({ title: 630, level: 270, organisation: 300 });
     });
 });
