@@ -135,6 +135,23 @@ describe.skipIf(!hasTestDatabase)('CatalogEditorQuery.list (БД)', () => {
         });
     });
 
+    it('подзаголовок строки: профиль программы, направление курса, пустое - null', async () => {
+        await db.client.query(
+            `INSERT INTO programs (source_id, specialization, profile) VALUES ('ПРГ-9998', 'С профилем', '  Клиника  '), ('ПРГ-9997', 'Пустой профиль', '   ')`,
+        );
+        await db.client.query(
+            `INSERT INTO courses (source_id, name, direction) VALUES ('КРС-9998', 'С направлением', 'Строительство')`,
+        );
+        const [withProfile] = (await programs({ q: 'ПРГ-9998' })).items;
+        const [blankProfile] = (await programs({ q: 'ПРГ-9997' })).items;
+        const [course] = (await courses({ q: 'КРС-9998' })).items;
+        expect(withProfile.subtitle).toBe('Клиника');
+        expect(blankProfile.subtitle).toBeNull();
+        expect(course.subtitle).toBe('Строительство');
+        await db.client.query(`DELETE FROM programs WHERE source_id IN ('ПРГ-9998', 'ПРГ-9997')`);
+        await db.client.query(`DELETE FROM courses WHERE source_id = 'КРС-9998'`);
+    });
+
     it('запись без вариантов: число 0 и цены null', async () => {
         await db.client.query(
             `INSERT INTO programs (source_id, specialization) VALUES ('ПРГ-9999', 'Без вариантов')`,

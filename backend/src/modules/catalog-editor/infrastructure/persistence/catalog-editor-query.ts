@@ -25,6 +25,7 @@ const nullableRubles = z.coerce.number().nullable();
 const recordRow = z.object({
     source_id: z.string(),
     title: z.string(),
+    subtitle: z.string().nullable(),
     organisation: z.string().nullable(),
     level_or_kind: z.string().nullable(),
     offers_count: count,
@@ -118,6 +119,7 @@ export class CatalogEditorQuery extends CatalogEditorQueryPort {
             items: rows.map((r): CatalogRecordRow => ({
                 sourceId: r.source_id,
                 title: r.title,
+                subtitle: r.subtitle,
                 organisation: r.organisation,
                 levelOrKind: r.level_or_kind,
                 offersCount: r.offers_count,
@@ -324,6 +326,7 @@ const PROGRAM_TITLE = sql.fragment`COALESCE(NULLIF(btrim(p.specialization), ''),
 const PROGRAM_SELECT = sql.fragment`
     SELECT p.source_id,
            ${PROGRAM_TITLE} AS title,
+           NULLIF(btrim(p.profile), '') AS subtitle,
            o.name AS organisation, l.code AS level_or_kind,
            COALESCE(a.offers_count, 0) AS offers_count, a.min_price, a.max_price,
            m.updated_at, au.login AS updated_by, COALESCE(m.version, 1) AS version,
@@ -341,7 +344,7 @@ const PROGRAM_SELECT = sql.fragment`
 `;
 
 const COURSE_SELECT = sql.fragment`
-    SELECT c.source_id, c.name AS title, o.name AS organisation, k.code AS level_or_kind,
+    SELECT c.source_id, c.name AS title, NULLIF(btrim(c.direction), '') AS subtitle, o.name AS organisation, k.code AS level_or_kind,
            COALESCE(a.offers_count, 0) AS offers_count, a.min_price, a.max_price,
            m.updated_at, au.login AS updated_by, COALESCE(m.version, 1) AS version,
            count(*) OVER () AS total

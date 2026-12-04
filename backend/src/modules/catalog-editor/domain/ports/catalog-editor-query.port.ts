@@ -25,6 +25,8 @@ export interface CatalogRecordListQuery {
 export interface CatalogRecordRow {
     readonly sourceId: string;
     readonly title: string;
+    /** Профиль программы или направление курса. */
+    readonly subtitle: string | null;
     readonly organisation: string | null;
     /** Код уровня (программа) или вида курса (курс). */
     readonly levelOrKind: string | null;

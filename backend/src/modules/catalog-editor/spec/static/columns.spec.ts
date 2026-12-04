@@ -15,13 +15,13 @@ const NBSP = ' ';
 describe('колонки записей (мастера Catalog Head Row xYMLy / Catalog Row H92z8)', () => {
     it('программы: ширины по мастеру', () => {
         expect(PROGRAM_COLUMNS.map((c) => [c.id, c.width])).toEqual([
-            ['expand', 24],
+            ['expand', 48],
             ['id', 96],
             ['title', 352],
             ['level', 140],
             ['organisation', 180],
             ['offers', 84],
-            ['price', 170],
+            ['price', 200],
             ['edited', 170],
         ]);
     });

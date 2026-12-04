@@ -1,13 +1,13 @@
 /** Колонки таблицы записей и форматтеры ячеек. Ширины и выравнивание - по мастерам `Catalog Head Row` (xYMLy) и `Catalog Row` (H92z8). */
 
 const COMMON = [
-    { id: 'expand', width: 24, align: 'left', title: '' },
+    { id: 'expand', width: 48, align: 'left', title: '' },
     { id: 'id', width: 96, align: 'left', title: 'ID', sort: 'source_id' },
     { id: 'title', width: 352, align: 'left', sort: 'title' },
     { id: 'level', width: 140, align: 'left' },
     { id: 'organisation', width: 180, align: 'left', title: 'Организация' },
     { id: 'offers', width: 84, align: 'right', title: 'Вариантов' },
-    { id: 'price', width: 170, align: 'right' },
+    { id: 'price', width: 200, align: 'right' },
     { id: 'edited', width: 170, align: 'left', title: 'Изменено', sort: 'updated_at' },
 ];
 

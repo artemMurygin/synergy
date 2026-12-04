@@ -8,6 +8,12 @@ import type {
 export class CatalogRecordRowResponse {
     @ApiProperty({ example: 'ПРГ-0001' }) sourceId!: string;
     @ApiProperty() title!: string;
+    @ApiProperty({
+        type: String,
+        nullable: true,
+        description: 'Профиль программы или направление курса',
+    })
+    subtitle!: string | null;
     @ApiProperty({ type: String, nullable: true }) organisation!: string | null;
     @ApiProperty({ type: String, nullable: true, description: 'Код уровня или вида курса' })
     levelOrKind!: string | null;
@@ -74,6 +80,7 @@ function toRowResponse(row: CatalogRecordRow): CatalogRecordRowResponse {
     return {
         sourceId: row.sourceId,
         title: row.title,
+        subtitle: row.subtitle,
         organisation: row.organisation,
         levelOrKind: row.levelOrKind,
         offersCount: row.offersCount,

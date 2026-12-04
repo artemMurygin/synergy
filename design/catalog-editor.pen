@@ -29,7 +29,6 @@
           "name": "Catalog Row / Master",
           "reusable": true,
           "width": 1360,
-          "height": 56,
           "fill": "$k:surface",
           "stroke": "$k:border",
           "strokeWidth": {
@@ -38,17 +37,16 @@
           "strokeAlignment": "inner",
           "gap": 16,
           "padding": [
-            0,
+            12,
             16
           ],
-          "alignItems": "center",
           "children": [
             {
               "type": "frame",
               "id": "GLHZO",
               "name": "Cell · Expand",
               "width": 24,
-              "height": "fill_container",
+              "height": 32,
               "alignItems": "center",
               "children": [
                 {
@@ -68,7 +66,12 @@
               "id": "MuEGK",
               "name": "Cell · Id",
               "width": 96,
-              "height": "fill_container",
+              "padding": [
+                8,
+                0,
+                0,
+                0
+              ],
               "alignItems": "center",
               "children": [
                 {
@@ -88,7 +91,6 @@
               "id": "CoWNP",
               "name": "Cell · Title",
               "width": "fill_container",
-              "height": "fill_container",
               "layout": "vertical",
               "gap": 2,
               "justifyContent": "center",
@@ -124,7 +126,12 @@
               "id": "msIam",
               "name": "Cell · Level",
               "width": 140,
-              "height": "fill_container",
+              "padding": [
+                8,
+                0,
+                0,
+                0
+              ],
               "alignItems": "center",
               "children": [
                 {
@@ -132,6 +139,8 @@
                   "id": "ZrFpy",
                   "name": "Level",
                   "fill": "$k:ink",
+                  "textGrowth": "fixed-width",
+                  "width": "fill_container",
                   "content": "Бакалавриат",
                   "fontFamily": "$k:font-ui",
                   "fontSize": 13,
@@ -144,7 +153,12 @@
               "id": "vwRqY",
               "name": "Cell · Org",
               "width": 180,
-              "height": "fill_container",
+              "padding": [
+                8,
+                0,
+                0,
+                0
+              ],
               "alignItems": "center",
               "children": [
                 {
@@ -166,7 +180,12 @@
               "id": "FBhJ6",
               "name": "Cell · Offers",
               "width": 84,
-              "height": "fill_container",
+              "padding": [
+                8,
+                0,
+                0,
+                0
+              ],
               "justifyContent": "end",
               "alignItems": "center",
               "children": [
@@ -186,8 +205,13 @@
               "type": "frame",
               "id": "aIOiN",
               "name": "Cell · Price",
-              "width": 170,
-              "height": "fill_container",
+              "width": 200,
+              "padding": [
+                8,
+                0,
+                0,
+                0
+              ],
               "justifyContent": "end",
               "alignItems": "center",
               "children": [
@@ -208,9 +232,14 @@
               "id": "Vnydk",
               "name": "Cell · Edited",
               "width": 170,
-              "height": "fill_container",
               "layout": "vertical",
               "gap": 2,
+              "padding": [
+                1,
+                0,
+                0,
+                0
+              ],
               "justifyContent": "center",
               "alignItems": "center",
               "children": [
@@ -394,7 +423,7 @@
               "type": "frame",
               "id": "Q0U89j",
               "name": "H · Price",
-              "width": 170,
+              "width": 200,
               "height": "fill_container",
               "gap": 4,
               "justifyContent": "end",
@@ -441,7 +470,6 @@
           "name": "Offer Row / Master",
           "reusable": true,
           "width": 1200,
-          "height": 48,
           "stroke": "$k:border",
           "strokeWidth": {
             "bottom": 1
@@ -449,17 +477,15 @@
           "strokeAlignment": "inner",
           "gap": 16,
           "padding": [
-            0,
+            15,
             16
           ],
-          "alignItems": "center",
           "children": [
             {
               "type": "frame",
               "id": "TT8cM",
               "name": "Cell · Format",
               "width": 170,
-              "height": "fill_container",
               "alignItems": "center",
               "children": [
                 {
@@ -467,6 +493,8 @@
                   "id": "cyJYj",
                   "name": "Format",
                   "fill": "$k:ink",
+                  "textGrowth": "fixed-width",
+                  "width": "fill_container",
                   "content": "Заочная",
                   "fontFamily": "$k:font-ui",
                   "fontSize": 13,
@@ -479,7 +507,6 @@
               "id": "CGXYj",
               "name": "Cell · Base",
               "width": 150,
-              "height": "fill_container",
               "alignItems": "center",
               "children": [
                 {
@@ -487,6 +514,8 @@
                   "id": "bfIzy",
                   "name": "Base",
                   "fill": "$k:ink",
+                  "textGrowth": "fixed-width",
+                  "width": "fill_container",
                   "content": "после 11 класса",
                   "fontFamily": "$k:font-ui",
                   "fontSize": 13,
@@ -499,7 +528,6 @@
               "id": "NwKP6",
               "name": "Cell · Duration",
               "width": 130,
-              "height": "fill_container",
               "alignItems": "center",
               "children": [
                 {
@@ -519,7 +547,6 @@
               "id": "K9XZO",
               "name": "Cell · First Year",
               "width": 130,
-              "height": "fill_container",
               "justifyContent": "end",
               "alignItems": "center",
               "children": [
@@ -540,7 +567,6 @@
               "id": "MJSGO",
               "name": "Cell · Next Years",
               "width": 130,
-              "height": "fill_container",
               "justifyContent": "end",
               "alignItems": "center",
               "children": [
@@ -561,7 +587,6 @@
               "id": "JkU7s",
               "name": "Cell · Guarantee",
               "width": 130,
-              "height": "fill_container",
               "justifyContent": "end",
               "alignItems": "center",
               "children": [
@@ -582,7 +607,6 @@
               "id": "eLXTG",
               "name": "Cell · Notes",
               "width": "fill_container",
-              "height": "fill_container",
               "alignItems": "center",
               "children": [
                 {
@@ -604,7 +628,6 @@
               "id": "RT55g",
               "name": "Cell · Actions",
               "width": 32,
-              "height": "fill_container",
               "justifyContent": "end",
               "alignItems": "center",
               "children": [
@@ -1173,7 +1196,11 @@
                   "ref": "H92z8",
                   "name": "Row ПРГ-0138",
                   "width": "fill_container",
+                  "height": "fit_content",
                   "descendants": {
+                    "GLHZO": {
+                      "height": 32
+                    },
                     "E1YkGK": {
                       "content": "ПРГ-0138"
                     },
@@ -1210,7 +1237,11 @@
                   "name": "Row ПРГ-0142",
                   "width": "fill_container",
                   "fill": "$k:surface-alt",
+                  "height": "fit_content",
                   "descendants": {
+                    "GLHZO": {
+                      "height": 32
+                    },
                     "Yp4ad": {
                       "icon": "chevron-down",
                       "fill": "$k:ink"
@@ -1424,17 +1455,15 @@
                                   "id": "hKAjl",
                                   "name": "Специализация Box",
                                   "width": "fill_container",
-                                  "height": 38,
                                   "fill": "$k:surface",
                                   "cornerRadius": "$k:r-sm",
                                   "stroke": "$k:border",
                                   "strokeWidth": 1,
                                   "padding": [
-                                    0,
+                                    11,
                                     12
                                   ],
                                   "justifyContent": "space_between",
-                                  "alignItems": "center",
                                   "children": [
                                     {
                                       "type": "text",
@@ -1475,17 +1504,15 @@
                                   "id": "yefcN",
                                   "name": "Направление Box",
                                   "width": "fill_container",
-                                  "height": 38,
                                   "fill": "$k:surface",
                                   "cornerRadius": "$k:r-sm",
                                   "stroke": "$k:border",
                                   "strokeWidth": 1,
                                   "padding": [
-                                    0,
+                                    11,
                                     12
                                   ],
                                   "justifyContent": "space_between",
-                                  "alignItems": "center",
                                   "children": [
                                     {
                                       "type": "text",
@@ -1526,17 +1553,15 @@
                                   "id": "zpn1j",
                                   "name": "Профиль Box",
                                   "width": "fill_container",
-                                  "height": 38,
                                   "fill": "$k:surface",
                                   "cornerRadius": "$k:r-sm",
                                   "stroke": "$k:border",
                                   "strokeWidth": 1,
                                   "padding": [
-                                    0,
+                                    11,
                                     12
                                   ],
                                   "justifyContent": "space_between",
-                                  "alignItems": "center",
                                   "children": [
                                     {
                                       "type": "text",
@@ -1577,17 +1602,15 @@
                                   "id": "ea7se",
                                   "name": "Код направления Box",
                                   "width": "fill_container",
-                                  "height": 38,
                                   "fill": "$k:surface",
                                   "cornerRadius": "$k:r-sm",
                                   "stroke": "$k:border",
                                   "strokeWidth": 1,
                                   "padding": [
-                                    0,
+                                    11,
                                     12
                                   ],
                                   "justifyContent": "space_between",
-                                  "alignItems": "center",
                                   "children": [
                                     {
                                       "type": "text",
@@ -1637,17 +1660,15 @@
                                   "id": "yEIUz",
                                   "name": "Уровень Box",
                                   "width": "fill_container",
-                                  "height": 38,
                                   "fill": "$k:surface",
                                   "cornerRadius": "$k:r-sm",
                                   "stroke": "$k:border",
                                   "strokeWidth": 1,
                                   "padding": [
-                                    0,
+                                    11,
                                     12
                                   ],
                                   "justifyContent": "space_between",
-                                  "alignItems": "center",
                                   "children": [
                                     {
                                       "type": "text",
@@ -1698,17 +1719,15 @@
                                   "id": "v8mxy7",
                                   "name": "Организация Box",
                                   "width": "fill_container",
-                                  "height": 38,
                                   "fill": "$k:surface",
                                   "cornerRadius": "$k:r-sm",
                                   "stroke": "$k:border",
                                   "strokeWidth": 1,
                                   "padding": [
-                                    0,
+                                    11,
                                     12
                                   ],
                                   "justifyContent": "space_between",
-                                  "alignItems": "center",
                                   "children": [
                                     {
                                       "type": "text",
@@ -1717,7 +1736,7 @@
                                       "fill": "$k:ink",
                                       "textGrowth": "fixed-width",
                                       "width": "fill_container",
-                                      "content": "Университет «Синергия»",
+                                      "content": "Московский финансово-промышленный университет «Синергия»",
                                       "fontFamily": "$k:font-ui",
                                       "fontSize": 13,
                                       "fontWeight": "normal"
@@ -1759,17 +1778,15 @@
                                   "id": "OgU9s",
                                   "name": "Факультет Box",
                                   "width": "fill_container",
-                                  "height": 38,
                                   "fill": "$k:surface",
                                   "cornerRadius": "$k:r-sm",
                                   "stroke": "$k:border",
                                   "strokeWidth": 1,
                                   "padding": [
-                                    0,
+                                    11,
                                     12
                                   ],
                                   "justifyContent": "space_between",
-                                  "alignItems": "center",
                                   "children": [
                                     {
                                       "type": "text",
@@ -1856,17 +1873,15 @@
                                   "id": "GDx26",
                                   "name": "Заметки Box",
                                   "width": "fill_container",
-                                  "height": 38,
                                   "fill": "$k:surface",
                                   "cornerRadius": "$k:r-sm",
                                   "stroke": "$k:border",
                                   "strokeWidth": 1,
                                   "padding": [
-                                    0,
+                                    11,
                                     12
                                   ],
                                   "justifyContent": "space_between",
-                                  "alignItems": "center",
                                   "children": [
                                     {
                                       "type": "text",
@@ -1875,7 +1890,163 @@
                                       "fill": "$k:ink",
                                       "textGrowth": "fixed-width",
                                       "width": "fill_container",
-                                      "content": "Приём до 31 августа",
+                                      "content": "Приём до 31 августа. Для поступающих после колледжа — собеседование вместо ЕГЭ",
+                                      "fontFamily": "$k:font-ui",
+                                      "fontSize": 13,
+                                      "fontWeight": "normal"
+                                    }
+                                  ]
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "xz4CH",
+                          "name": "Fields Row 3",
+                          "width": "fill_container",
+                          "gap": 16,
+                          "children": [
+                            {
+                              "type": "frame",
+                              "id": "pjU2E",
+                              "name": "Field Диплом",
+                              "width": 200,
+                              "layout": "vertical",
+                              "gap": 6,
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "id": "NWQn2",
+                                  "name": "Диплом Label",
+                                  "fill": "$k:ink-60",
+                                  "content": "Диплом",
+                                  "fontFamily": "$k:font-ui",
+                                  "fontSize": 12,
+                                  "fontWeight": "normal"
+                                },
+                                {
+                                  "type": "frame",
+                                  "id": "sadt7",
+                                  "name": "Заметки Box",
+                                  "width": "fill_container",
+                                  "fill": "$k:surface",
+                                  "cornerRadius": "$k:r-sm",
+                                  "stroke": "$k:border",
+                                  "strokeWidth": 1,
+                                  "padding": [
+                                    11,
+                                    12
+                                  ],
+                                  "justifyContent": "space_between",
+                                  "children": [
+                                    {
+                                      "type": "text",
+                                      "id": "lsmiA",
+                                      "name": "Диплом Value",
+                                      "fill": "$k:ink",
+                                      "textGrowth": "fixed-width",
+                                      "width": "fill_container",
+                                      "content": "Психолог",
+                                      "fontFamily": "$k:font-ui",
+                                      "fontSize": 13,
+                                      "fontWeight": "normal"
+                                    }
+                                  ]
+                                }
+                              ]
+                            },
+                            {
+                              "type": "frame",
+                              "id": "p6LUFA",
+                              "name": "Field Презентация",
+                              "width": "fill_container",
+                              "layout": "vertical",
+                              "gap": 6,
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "id": "jnhU5",
+                                  "name": "Презентация Label",
+                                  "fill": "$k:ink-60",
+                                  "content": "Презентация",
+                                  "fontFamily": "$k:font-ui",
+                                  "fontSize": 12,
+                                  "fontWeight": "normal"
+                                },
+                                {
+                                  "type": "frame",
+                                  "id": "T5nDM",
+                                  "name": "Заметки Box",
+                                  "width": "fill_container",
+                                  "fill": "$k:surface",
+                                  "cornerRadius": "$k:r-sm",
+                                  "stroke": "$k:border",
+                                  "strokeWidth": 1,
+                                  "padding": [
+                                    11,
+                                    12
+                                  ],
+                                  "justifyContent": "space_between",
+                                  "children": [
+                                    {
+                                      "type": "text",
+                                      "id": "hgJK1",
+                                      "name": "Презентация Value",
+                                      "fill": "$k:ink",
+                                      "textGrowth": "fixed-width",
+                                      "width": "fill_container",
+                                      "content": "Общая по факультету: https://drive.google.com/drive/folders/1aB3cD5eF7gH9iJ0kLmNoPqRsTuVwXyZ",
+                                      "fontFamily": "$k:font-ui",
+                                      "fontSize": 13,
+                                      "fontWeight": "normal"
+                                    }
+                                  ]
+                                }
+                              ]
+                            },
+                            {
+                              "type": "frame",
+                              "id": "Rl6KP",
+                              "name": "Field Учебный план",
+                              "width": "fill_container",
+                              "layout": "vertical",
+                              "gap": 6,
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "id": "Caf85",
+                                  "name": "Учебный план Label",
+                                  "fill": "$k:ink-60",
+                                  "content": "Учебный план",
+                                  "fontFamily": "$k:font-ui",
+                                  "fontSize": 12,
+                                  "fontWeight": "normal"
+                                },
+                                {
+                                  "type": "frame",
+                                  "id": "HRfaH",
+                                  "name": "Заметки Box",
+                                  "width": "fill_container",
+                                  "fill": "$k:surface",
+                                  "cornerRadius": "$k:r-sm",
+                                  "stroke": "$k:border",
+                                  "strokeWidth": 1,
+                                  "padding": [
+                                    11,
+                                    12
+                                  ],
+                                  "justifyContent": "space_between",
+                                  "children": [
+                                    {
+                                      "type": "text",
+                                      "id": "rlFfF",
+                                      "name": "Учебный план Value",
+                                      "fill": "$k:ink",
+                                      "textGrowth": "fixed-width",
+                                      "width": "fill_container",
+                                      "content": "Психология (клиническая): https://docs.google.com/spreadsheets/d/1Qw2Er3Ty4Ui5Op6As7Df8Gh9Jk0Lz/edit",
                                       "fontFamily": "$k:font-ui",
                                       "fontSize": 13,
                                       "fontWeight": "normal"
@@ -2265,7 +2436,7 @@
                               "width": "fill_container",
                               "descendants": {
                                 "cyJYj": {
-                                  "content": "Дистанционная"
+                                  "content": "ПКО — программа классического обучения"
                                 },
                                 "bfIzy": {
                                   "content": "на базе ВО"
@@ -2284,7 +2455,7 @@
                                   "fill": "$k:ink-40"
                                 },
                                 "JU45D": {
-                                  "content": ""
+                                  "content": "Примечание к цене: с 01.09, при оплате за весь срок обучения скидка 10%"
                                 }
                               }
                             }
@@ -2588,7 +2759,11 @@
                   "ref": "H92z8",
                   "name": "Row ПРГ-0157",
                   "width": "fill_container",
+                  "height": "fit_content",
                   "descendants": {
+                    "GLHZO": {
+                      "height": 32
+                    },
                     "E1YkGK": {
                       "content": "ПРГ-0157"
                     },
@@ -2624,12 +2799,16 @@
                   "ref": "H92z8",
                   "name": "Row ПРГ-0163",
                   "width": "fill_container",
+                  "height": "fit_content",
                   "descendants": {
+                    "GLHZO": {
+                      "height": 32
+                    },
                     "E1YkGK": {
                       "content": "ПРГ-0163"
                     },
                     "w9hNc": {
-                      "content": "Государственное и муниципальное управление"
+                      "content": "Ландшафтная инфраструктура. Аккредитации и отсрочки от армии нет, программа только для очной формы"
                     },
                     "m9OW5F": {
                       "content": "Магистерская программа"
@@ -2660,7 +2839,11 @@
                   "ref": "H92z8",
                   "name": "Row ПРГ-0171",
                   "width": "fill_container",
+                  "height": "fit_content",
                   "descendants": {
+                    "GLHZO": {
+                      "height": 32
+                    },
                     "E1YkGK": {
                       "content": "ПРГ-0171"
                     },
@@ -2696,7 +2879,11 @@
                   "ref": "H92z8",
                   "name": "Row ПРГ-0184",
                   "width": "fill_container",
+                  "height": "fit_content",
                   "descendants": {
+                    "GLHZO": {
+                      "height": 32
+                    },
                     "E1YkGK": {
                       "content": "ПРГ-0184"
                     },
@@ -2707,16 +2894,16 @@
                       "content": "На базе 9 класса"
                     },
                     "ZrFpy": {
-                      "content": "СПО"
+                      "content": "Среднее профессиональное образование"
                     },
                     "a0HLu": {
-                      "content": "Колледж «Синергия»"
+                      "content": "Колледж цифровых профессий «Синергия» Мурманск"
                     },
                     "R8tsMO": {
                       "content": "2"
                     },
                     "kZ0wB": {
-                      "content": "89 000 – 112 000 ₽"
+                      "content": "1 025 000 – 1 060 000 ₽"
                     },
                     "rcvX5": {
                       "enabled": false
@@ -3141,7 +3328,11 @@
                   "ref": "H92z8",
                   "name": "Row КРС-0021",
                   "width": "fill_container",
+                  "height": "fit_content",
                   "descendants": {
+                    "GLHZO": {
+                      "height": 32
+                    },
                     "E1YkGK": {
                       "content": "КРС-0021"
                     },
@@ -3178,7 +3369,11 @@
                   "name": "Row КРС-0034",
                   "width": "fill_container",
                   "fill": "$k:surface-alt",
+                  "height": "fit_content",
                   "descendants": {
+                    "GLHZO": {
+                      "height": 32
+                    },
                     "Yp4ad": {
                       "fill": "$k:ink",
                       "icon": "chevron-down"
@@ -3392,17 +3587,15 @@
                                   "id": "ifrFT",
                                   "name": "Специализация Box",
                                   "width": "fill_container",
-                                  "height": 38,
                                   "fill": "$k:surface",
                                   "cornerRadius": "$k:r-sm",
                                   "stroke": "$k:border",
                                   "strokeWidth": 1,
                                   "padding": [
-                                    0,
+                                    11,
                                     12
                                   ],
                                   "justifyContent": "space_between",
-                                  "alignItems": "center",
                                   "children": [
                                     {
                                       "type": "text",
@@ -3443,17 +3636,15 @@
                                   "id": "Y8nT3",
                                   "name": "Направление Box",
                                   "width": "fill_container",
-                                  "height": 38,
                                   "fill": "$k:surface",
                                   "cornerRadius": "$k:r-sm",
                                   "stroke": "$k:border",
                                   "strokeWidth": 1,
                                   "padding": [
-                                    0,
+                                    11,
                                     12
                                   ],
                                   "justifyContent": "space_between",
-                                  "alignItems": "center",
                                   "children": [
                                     {
                                       "type": "text",
@@ -3494,17 +3685,15 @@
                                   "id": "O1WvH",
                                   "name": "Профиль Box",
                                   "width": "fill_container",
-                                  "height": 38,
                                   "fill": "$k:surface",
                                   "cornerRadius": "$k:r-sm",
                                   "stroke": "$k:border",
                                   "strokeWidth": 1,
                                   "padding": [
-                                    0,
+                                    11,
                                     12
                                   ],
                                   "justifyContent": "space_between",
-                                  "alignItems": "center",
                                   "children": [
                                     {
                                       "type": "text",
@@ -3514,57 +3703,6 @@
                                       "textGrowth": "fixed-width",
                                       "width": "fill_container",
                                       "content": "Диплом о профессиональной переподготовке",
-                                      "fontFamily": "$k:font-ui",
-                                      "fontSize": 13,
-                                      "fontWeight": "normal"
-                                    }
-                                  ]
-                                }
-                              ]
-                            },
-                            {
-                              "type": "frame",
-                              "id": "c8xxi",
-                              "name": "Field Код направления",
-                              "width": 160,
-                              "layout": "vertical",
-                              "gap": 6,
-                              "children": [
-                                {
-                                  "type": "text",
-                                  "id": "vqLiL",
-                                  "name": "Код направления Label",
-                                  "fill": "$k:ink-60",
-                                  "content": "Учебный план",
-                                  "fontFamily": "$k:font-ui",
-                                  "fontSize": 12,
-                                  "fontWeight": "normal"
-                                },
-                                {
-                                  "type": "frame",
-                                  "id": "Yrqye",
-                                  "name": "Код направления Box",
-                                  "width": "fill_container",
-                                  "height": 38,
-                                  "fill": "$k:surface",
-                                  "cornerRadius": "$k:r-sm",
-                                  "stroke": "$k:border",
-                                  "strokeWidth": 1,
-                                  "padding": [
-                                    0,
-                                    12
-                                  ],
-                                  "justifyContent": "space_between",
-                                  "alignItems": "center",
-                                  "children": [
-                                    {
-                                      "type": "text",
-                                      "id": "QSrhG",
-                                      "name": "Код направления Value",
-                                      "fill": "$k:ink",
-                                      "textGrowth": "fixed-width",
-                                      "width": "fill_container",
-                                      "content": "Ссылка на PDF",
                                       "fontFamily": "$k:font-ui",
                                       "fontSize": 13,
                                       "fontWeight": "normal"
@@ -3605,17 +3743,15 @@
                                   "id": "VtDfS",
                                   "name": "Уровень Box",
                                   "width": "fill_container",
-                                  "height": 38,
                                   "fill": "$k:surface",
                                   "cornerRadius": "$k:r-sm",
                                   "stroke": "$k:border",
                                   "strokeWidth": 1,
                                   "padding": [
-                                    0,
+                                    11,
                                     12
                                   ],
                                   "justifyContent": "space_between",
-                                  "alignItems": "center",
                                   "children": [
                                     {
                                       "type": "text",
@@ -3666,17 +3802,15 @@
                                   "id": "M90Ar7",
                                   "name": "Организация Box",
                                   "width": "fill_container",
-                                  "height": 38,
                                   "fill": "$k:surface",
                                   "cornerRadius": "$k:r-sm",
                                   "stroke": "$k:border",
                                   "strokeWidth": 1,
                                   "padding": [
-                                    0,
+                                    11,
                                     12
                                   ],
                                   "justifyContent": "space_between",
-                                  "alignItems": "center",
                                   "children": [
                                     {
                                       "type": "text",
@@ -3699,57 +3833,6 @@
                                       "icon": "chevron-down",
                                       "library": "lucide",
                                       "fill": "$k:ink-60"
-                                    }
-                                  ]
-                                }
-                              ]
-                            },
-                            {
-                              "type": "frame",
-                              "id": "GbvwF",
-                              "name": "Field Факультет",
-                              "width": 220,
-                              "layout": "vertical",
-                              "gap": 6,
-                              "children": [
-                                {
-                                  "type": "text",
-                                  "id": "pgiCw",
-                                  "name": "Факультет Label",
-                                  "fill": "$k:ink-60",
-                                  "content": "Презентация",
-                                  "fontFamily": "$k:font-ui",
-                                  "fontSize": 12,
-                                  "fontWeight": "normal"
-                                },
-                                {
-                                  "type": "frame",
-                                  "id": "ItZzq",
-                                  "name": "Факультет Box",
-                                  "width": "fill_container",
-                                  "height": 38,
-                                  "fill": "$k:surface",
-                                  "cornerRadius": "$k:r-sm",
-                                  "stroke": "$k:border",
-                                  "strokeWidth": 1,
-                                  "padding": [
-                                    0,
-                                    12
-                                  ],
-                                  "justifyContent": "space_between",
-                                  "alignItems": "center",
-                                  "children": [
-                                    {
-                                      "type": "text",
-                                      "id": "c9xFb",
-                                      "name": "Факультет Value",
-                                      "fill": "$k:ink",
-                                      "textGrowth": "fixed-width",
-                                      "width": "fill_container",
-                                      "content": "Ссылка на PDF",
-                                      "fontFamily": "$k:font-ui",
-                                      "fontSize": 13,
-                                      "fontWeight": "normal"
                                     }
                                   ]
                                 }
@@ -3827,17 +3910,15 @@
                                   "id": "z2oLT",
                                   "name": "Заметки Box",
                                   "width": "fill_container",
-                                  "height": 38,
                                   "fill": "$k:surface",
                                   "cornerRadius": "$k:r-sm",
                                   "stroke": "$k:border",
                                   "strokeWidth": 1,
                                   "padding": [
-                                    0,
+                                    11,
                                     12
                                   ],
                                   "justifyContent": "space_between",
-                                  "alignItems": "center",
                                   "children": [
                                     {
                                       "type": "text",
@@ -3846,7 +3927,114 @@
                                       "fill": "$k:ink",
                                       "textGrowth": "fixed-width",
                                       "width": "fill_container",
-                                      "content": "Старт потоков каждый месяц",
+                                      "content": "Квалификация: инженер-строитель. Ссылка на сайт: https://mti.moscow/catalog/stroitelstvo. Старт потоков каждый месяц",
+                                      "fontFamily": "$k:font-ui",
+                                      "fontSize": 13,
+                                      "fontWeight": "normal"
+                                    }
+                                  ]
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "ABOra",
+                          "name": "Fields Row 3",
+                          "width": "fill_container",
+                          "gap": 16,
+                          "children": [
+                            {
+                              "type": "frame",
+                              "id": "GbvwF",
+                              "name": "Field Факультет",
+                              "width": "fill_container",
+                              "layout": "vertical",
+                              "gap": 6,
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "id": "pgiCw",
+                                  "name": "Факультет Label",
+                                  "fill": "$k:ink-60",
+                                  "content": "Презентация",
+                                  "fontFamily": "$k:font-ui",
+                                  "fontSize": 12,
+                                  "fontWeight": "normal"
+                                },
+                                {
+                                  "type": "frame",
+                                  "id": "ItZzq",
+                                  "name": "Факультет Box",
+                                  "width": "fill_container",
+                                  "fill": "$k:surface",
+                                  "cornerRadius": "$k:r-sm",
+                                  "stroke": "$k:border",
+                                  "strokeWidth": 1,
+                                  "padding": [
+                                    11,
+                                    12
+                                  ],
+                                  "justifyContent": "space_between",
+                                  "children": [
+                                    {
+                                      "type": "text",
+                                      "id": "c9xFb",
+                                      "name": "Факультет Value",
+                                      "fill": "$k:ink",
+                                      "textGrowth": "fixed-width",
+                                      "width": "fill_container",
+                                      "content": "Безопасность строительства: https://drive.google.com/file/d/1Xy7bN3kQ9pL2mR5tV8wZ0aC4eG6iK/view",
+                                      "fontFamily": "$k:font-ui",
+                                      "fontSize": 13,
+                                      "fontWeight": "normal"
+                                    }
+                                  ]
+                                }
+                              ]
+                            },
+                            {
+                              "type": "frame",
+                              "id": "c8xxi",
+                              "name": "Field Код направления",
+                              "width": "fill_container",
+                              "layout": "vertical",
+                              "gap": 6,
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "id": "vqLiL",
+                                  "name": "Код направления Label",
+                                  "fill": "$k:ink-60",
+                                  "content": "Учебный план",
+                                  "fontFamily": "$k:font-ui",
+                                  "fontSize": 12,
+                                  "fontWeight": "normal"
+                                },
+                                {
+                                  "type": "frame",
+                                  "id": "Yrqye",
+                                  "name": "Код направления Box",
+                                  "width": "fill_container",
+                                  "fill": "$k:surface",
+                                  "cornerRadius": "$k:r-sm",
+                                  "stroke": "$k:border",
+                                  "strokeWidth": 1,
+                                  "padding": [
+                                    11,
+                                    12
+                                  ],
+                                  "justifyContent": "space_between",
+                                  "children": [
+                                    {
+                                      "type": "text",
+                                      "id": "QSrhG",
+                                      "name": "Код направления Value",
+                                      "fill": "$k:ink",
+                                      "textGrowth": "fixed-width",
+                                      "width": "fill_container",
+                                      "content": "УП ПП Безопасность строительства 256 ч: https://docs.google.com/spreadsheets/d/1Bc4De7Fg0Hi3Jk6Lm9No/edit",
                                       "fontFamily": "$k:font-ui",
                                       "fontSize": 13,
                                       "fontWeight": "normal"
@@ -4531,7 +4719,11 @@
                   "ref": "H92z8",
                   "name": "Row КРС-0047",
                   "width": "fill_container",
+                  "height": "fit_content",
                   "descendants": {
+                    "GLHZO": {
+                      "height": 32
+                    },
                     "E1YkGK": {
                       "content": "КРС-0047"
                     },
@@ -4567,7 +4759,11 @@
                   "ref": "H92z8",
                   "name": "Row КРС-0052",
                   "width": "fill_container",
+                  "height": "fit_content",
                   "descendants": {
+                    "GLHZO": {
+                      "height": 32
+                    },
                     "E1YkGK": {
                       "content": "КРС-0052"
                     },
@@ -4603,7 +4799,11 @@
                   "ref": "H92z8",
                   "name": "Row КРС-0068",
                   "width": "fill_container",
+                  "height": "fit_content",
                   "descendants": {
+                    "GLHZO": {
+                      "height": 32
+                    },
                     "E1YkGK": {
                       "content": "КРС-0068"
                     },
@@ -4639,7 +4839,11 @@
                   "ref": "H92z8",
                   "name": "Row КРС-0075",
                   "width": "fill_container",
+                  "height": "fit_content",
                   "descendants": {
+                    "GLHZO": {
+                      "height": 32
+                    },
                     "E1YkGK": {
                       "content": "КРС-0075"
                     },
@@ -5390,7 +5594,11 @@
                   "ref": "H92z8",
                   "name": "Row ПРГ-0138",
                   "width": "fill_container",
+                  "height": "fit_content",
                   "descendants": {
+                    "GLHZO": {
+                      "height": 32
+                    },
                     "E1YkGK": {
                       "content": "ПРГ-0138"
                     },
@@ -5427,7 +5635,11 @@
                   "name": "Row ПРГ-0142",
                   "width": "fill_container",
                   "fill": "$k:surface-alt",
+                  "height": "fit_content",
                   "descendants": {
+                    "GLHZO": {
+                      "height": 32
+                    },
                     "Yp4ad": {
                       "fill": "$k:ink",
                       "icon": "chevron-down"
@@ -5641,17 +5853,15 @@
                                   "id": "xYPP2",
                                   "name": "Специализация Box",
                                   "width": "fill_container",
-                                  "height": 38,
                                   "fill": "$k:surface",
                                   "cornerRadius": "$k:r-sm",
                                   "stroke": "$k:border",
                                   "strokeWidth": 1,
                                   "padding": [
-                                    0,
+                                    11,
                                     12
                                   ],
                                   "justifyContent": "space_between",
-                                  "alignItems": "center",
                                   "children": [
                                     {
                                       "type": "text",
@@ -5692,17 +5902,15 @@
                                   "id": "RTwpQ",
                                   "name": "Направление Box",
                                   "width": "fill_container",
-                                  "height": 38,
                                   "fill": "$k:surface",
                                   "cornerRadius": "$k:r-sm",
                                   "stroke": "$k:border",
                                   "strokeWidth": 1,
                                   "padding": [
-                                    0,
+                                    11,
                                     12
                                   ],
                                   "justifyContent": "space_between",
-                                  "alignItems": "center",
                                   "children": [
                                     {
                                       "type": "text",
@@ -5743,17 +5951,15 @@
                                   "id": "cMZPG",
                                   "name": "Профиль Box",
                                   "width": "fill_container",
-                                  "height": 38,
                                   "fill": "$k:surface",
                                   "cornerRadius": "$k:r-sm",
                                   "stroke": "$k:warning",
                                   "strokeWidth": 2,
                                   "padding": [
-                                    0,
+                                    11,
                                     12
                                   ],
                                   "justifyContent": "space_between",
-                                  "alignItems": "center",
                                   "children": [
                                     {
                                       "type": "text",
@@ -5794,17 +6000,15 @@
                                   "id": "B74xnl",
                                   "name": "Код направления Box",
                                   "width": "fill_container",
-                                  "height": 38,
                                   "fill": "$k:surface",
                                   "cornerRadius": "$k:r-sm",
                                   "stroke": "$k:border",
                                   "strokeWidth": 1,
                                   "padding": [
-                                    0,
+                                    11,
                                     12
                                   ],
                                   "justifyContent": "space_between",
-                                  "alignItems": "center",
                                   "children": [
                                     {
                                       "type": "text",
@@ -5854,17 +6058,15 @@
                                   "id": "QZYWB",
                                   "name": "Уровень Box",
                                   "width": "fill_container",
-                                  "height": 38,
                                   "fill": "$k:surface",
                                   "cornerRadius": "$k:r-sm",
                                   "stroke": "$k:border",
                                   "strokeWidth": 1,
                                   "padding": [
-                                    0,
+                                    11,
                                     12
                                   ],
                                   "justifyContent": "space_between",
-                                  "alignItems": "center",
                                   "children": [
                                     {
                                       "type": "text",
@@ -5915,17 +6117,15 @@
                                   "id": "kKemK",
                                   "name": "Организация Box",
                                   "width": "fill_container",
-                                  "height": 38,
                                   "fill": "$k:surface",
                                   "cornerRadius": "$k:r-sm",
                                   "stroke": "$k:border",
                                   "strokeWidth": 1,
                                   "padding": [
-                                    0,
+                                    11,
                                     12
                                   ],
                                   "justifyContent": "space_between",
-                                  "alignItems": "center",
                                   "children": [
                                     {
                                       "type": "text",
@@ -5976,17 +6176,15 @@
                                   "id": "n5cGVZ",
                                   "name": "Факультет Box",
                                   "width": "fill_container",
-                                  "height": 38,
                                   "fill": "$k:surface",
                                   "cornerRadius": "$k:r-sm",
                                   "stroke": "$k:border",
                                   "strokeWidth": 1,
                                   "padding": [
-                                    0,
+                                    11,
                                     12
                                   ],
                                   "justifyContent": "space_between",
-                                  "alignItems": "center",
                                   "children": [
                                     {
                                       "type": "text",
@@ -6073,17 +6271,15 @@
                                   "id": "AVC8P",
                                   "name": "Заметки Box",
                                   "width": "fill_container",
-                                  "height": 38,
                                   "fill": "$k:surface",
                                   "cornerRadius": "$k:r-sm",
                                   "stroke": "$k:border",
                                   "strokeWidth": 1,
                                   "padding": [
-                                    0,
+                                    11,
                                     12
                                   ],
                                   "justifyContent": "space_between",
-                                  "alignItems": "center",
                                   "children": [
                                     {
                                       "type": "text",
@@ -6805,7 +7001,11 @@
                   "ref": "H92z8",
                   "name": "Row ПРГ-0157",
                   "width": "fill_container",
+                  "height": "fit_content",
                   "descendants": {
+                    "GLHZO": {
+                      "height": 32
+                    },
                     "E1YkGK": {
                       "content": "ПРГ-0157"
                     },
@@ -6841,7 +7041,11 @@
                   "ref": "H92z8",
                   "name": "Row ПРГ-0163",
                   "width": "fill_container",
+                  "height": "fit_content",
                   "descendants": {
+                    "GLHZO": {
+                      "height": 32
+                    },
                     "E1YkGK": {
                       "content": "ПРГ-0163"
                     },
@@ -6877,7 +7081,11 @@
                   "ref": "H92z8",
                   "name": "Row ПРГ-0171",
                   "width": "fill_container",
+                  "height": "fit_content",
                   "descendants": {
+                    "GLHZO": {
+                      "height": 32
+                    },
                     "E1YkGK": {
                       "content": "ПРГ-0171"
                     },
@@ -6913,7 +7121,11 @@
                   "ref": "H92z8",
                   "name": "Row ПРГ-0184",
                   "width": "fill_container",
+                  "height": "fit_content",
                   "descendants": {
+                    "GLHZO": {
+                      "height": 32
+                    },
                     "E1YkGK": {
                       "content": "ПРГ-0184"
                     },
@@ -7347,7 +7559,11 @@
                   "ref": "H92z8",
                   "name": "Row ПРГ-0138",
                   "width": "fill_container",
+                  "height": "fit_content",
                   "descendants": {
+                    "GLHZO": {
+                      "height": 32
+                    },
                     "E1YkGK": {
                       "content": "ПРГ-0138"
                     },
@@ -7384,7 +7600,11 @@
                   "name": "Row ПРГ-0142",
                   "width": "fill_container",
                   "fill": "$k:surface-alt",
+                  "height": "fit_content",
                   "descendants": {
+                    "GLHZO": {
+                      "height": 32
+                    },
                     "Yp4ad": {
                       "fill": "$k:ink",
                       "icon": "chevron-down"
@@ -7601,17 +7821,15 @@
                                   "id": "rsFoD",
                                   "name": "Специализация Box",
                                   "width": "fill_container",
-                                  "height": 38,
                                   "fill": "$k:surface",
                                   "cornerRadius": "$k:r-sm",
                                   "stroke": "$k:border",
                                   "strokeWidth": 1,
                                   "padding": [
-                                    0,
+                                    11,
                                     12
                                   ],
                                   "justifyContent": "space_between",
-                                  "alignItems": "center",
                                   "children": [
                                     {
                                       "type": "text",
@@ -7652,17 +7870,15 @@
                                   "id": "Erox4",
                                   "name": "Направление Box",
                                   "width": "fill_container",
-                                  "height": 38,
                                   "fill": "$k:surface",
                                   "cornerRadius": "$k:r-sm",
                                   "stroke": "$k:border",
                                   "strokeWidth": 1,
                                   "padding": [
-                                    0,
+                                    11,
                                     12
                                   ],
                                   "justifyContent": "space_between",
-                                  "alignItems": "center",
                                   "children": [
                                     {
                                       "type": "text",
@@ -7703,17 +7919,15 @@
                                   "id": "GFntA",
                                   "name": "Профиль Box",
                                   "width": "fill_container",
-                                  "height": 38,
                                   "fill": "$k:surface",
                                   "cornerRadius": "$k:r-sm",
                                   "stroke": "$k:border",
                                   "strokeWidth": 1,
                                   "padding": [
-                                    0,
+                                    11,
                                     12
                                   ],
                                   "justifyContent": "space_between",
-                                  "alignItems": "center",
                                   "children": [
                                     {
                                       "type": "text",
@@ -7754,17 +7968,15 @@
                                   "id": "M4NQeF",
                                   "name": "Код направления Box",
                                   "width": "fill_container",
-                                  "height": 38,
                                   "fill": "$k:surface",
                                   "cornerRadius": "$k:r-sm",
                                   "stroke": "$k:border",
                                   "strokeWidth": 1,
                                   "padding": [
-                                    0,
+                                    11,
                                     12
                                   ],
                                   "justifyContent": "space_between",
-                                  "alignItems": "center",
                                   "children": [
                                     {
                                       "type": "text",
@@ -7814,17 +8026,15 @@
                                   "id": "AJVbB",
                                   "name": "Уровень Box",
                                   "width": "fill_container",
-                                  "height": 38,
                                   "fill": "$k:surface",
                                   "cornerRadius": "$k:r-sm",
                                   "stroke": "$k:border",
                                   "strokeWidth": 1,
                                   "padding": [
-                                    0,
+                                    11,
                                     12
                                   ],
                                   "justifyContent": "space_between",
-                                  "alignItems": "center",
                                   "children": [
                                     {
                                       "type": "text",
@@ -7875,17 +8085,15 @@
                                   "id": "d9kwyD",
                                   "name": "Организация Box",
                                   "width": "fill_container",
-                                  "height": 38,
                                   "fill": "$k:surface",
                                   "cornerRadius": "$k:r-sm",
                                   "stroke": "$k:border",
                                   "strokeWidth": 1,
                                   "padding": [
-                                    0,
+                                    11,
                                     12
                                   ],
                                   "justifyContent": "space_between",
-                                  "alignItems": "center",
                                   "children": [
                                     {
                                       "type": "text",
@@ -7936,17 +8144,15 @@
                                   "id": "JQArc",
                                   "name": "Факультет Box",
                                   "width": "fill_container",
-                                  "height": 38,
                                   "fill": "$k:surface",
                                   "cornerRadius": "$k:r-sm",
                                   "stroke": "$k:border",
                                   "strokeWidth": 1,
                                   "padding": [
-                                    0,
+                                    11,
                                     12
                                   ],
                                   "justifyContent": "space_between",
-                                  "alignItems": "center",
                                   "children": [
                                     {
                                       "type": "text",
@@ -8033,17 +8239,15 @@
                                   "id": "CYorh",
                                   "name": "Заметки Box",
                                   "width": "fill_container",
-                                  "height": 38,
                                   "fill": "$k:surface",
                                   "cornerRadius": "$k:r-sm",
                                   "stroke": "$k:border",
                                   "strokeWidth": 1,
                                   "padding": [
-                                    0,
+                                    11,
                                     12
                                   ],
                                   "justifyContent": "space_between",
-                                  "alignItems": "center",
                                   "children": [
                                     {
                                       "type": "text",
@@ -9418,7 +9622,11 @@
                   "ref": "H92z8",
                   "name": "Row ПРГ-0157",
                   "width": "fill_container",
+                  "height": "fit_content",
                   "descendants": {
+                    "GLHZO": {
+                      "height": 32
+                    },
                     "E1YkGK": {
                       "content": "ПРГ-0157"
                     },
@@ -9454,7 +9662,11 @@
                   "ref": "H92z8",
                   "name": "Row ПРГ-0163",
                   "width": "fill_container",
+                  "height": "fit_content",
                   "descendants": {
+                    "GLHZO": {
+                      "height": 32
+                    },
                     "E1YkGK": {
                       "content": "ПРГ-0163"
                     },
@@ -9490,7 +9702,11 @@
                   "ref": "H92z8",
                   "name": "Row ПРГ-0171",
                   "width": "fill_container",
+                  "height": "fit_content",
                   "descendants": {
+                    "GLHZO": {
+                      "height": 32
+                    },
                     "E1YkGK": {
                       "content": "ПРГ-0171"
                     },
@@ -9526,7 +9742,11 @@
                   "ref": "H92z8",
                   "name": "Row ПРГ-0184",
                   "width": "fill_container",
+                  "height": "fit_content",
                   "descendants": {
+                    "GLHZO": {
+                      "height": 32
+                    },
                     "E1YkGK": {
                       "content": "ПРГ-0184"
                     },
@@ -11679,16 +11899,14 @@
                               "id": "V7y0bE",
                               "name": "Название Box",
                               "width": "fill_container",
-                              "height": 38,
                               "fill": "$k:surface",
                               "cornerRadius": "$k:r-sm",
                               "stroke": "$k:border",
                               "strokeWidth": 1,
                               "padding": [
-                                0,
+                                11,
                                 12
                               ],
-                              "alignItems": "center",
                               "children": [
                                 {
                                   "type": "text",
@@ -11730,16 +11948,14 @@
                               "id": "sJ0i3",
                               "name": "Факультет Box",
                               "width": "fill_container",
-                              "height": 38,
                               "fill": "$k:surface",
                               "cornerRadius": "$k:r-sm",
                               "stroke": "$k:border",
                               "strokeWidth": 1,
                               "padding": [
-                                0,
+                                11,
                                 12
                               ],
-                              "alignItems": "center",
                               "children": [
                                 {
                                   "type": "text",
@@ -11781,16 +11997,14 @@
                               "id": "kLw56",
                               "name": "Цена, ₽ Box",
                               "width": "fill_container",
-                              "height": 38,
                               "fill": "$k:surface",
                               "cornerRadius": "$k:r-sm",
                               "stroke": "$k:border",
                               "strokeWidth": 1,
                               "padding": [
-                                0,
+                                11,
                                 12
                               ],
-                              "alignItems": "center",
                               "children": [
                                 {
                                   "type": "text",
@@ -11832,16 +12046,14 @@
                               "id": "N8XVT",
                               "name": "Срок Box",
                               "width": "fill_container",
-                              "height": 38,
                               "fill": "$k:surface",
                               "cornerRadius": "$k:r-sm",
                               "stroke": "$k:border",
                               "strokeWidth": 1,
                               "padding": [
-                                0,
+                                11,
                                 12
                               ],
-                              "alignItems": "center",
                               "children": [
                                 {
                                   "type": "text",
@@ -12001,16 +12213,14 @@
                               "id": "GepJH",
                               "name": "Варианты оплаты Box",
                               "width": "fill_container",
-                              "height": 38,
                               "fill": "$k:surface",
                               "cornerRadius": "$k:r-sm",
                               "stroke": "$k:border",
                               "strokeWidth": 1,
                               "padding": [
-                                0,
+                                11,
                                 12
                               ],
-                              "alignItems": "center",
                               "children": [
                                 {
                                   "type": "text",
@@ -12052,16 +12262,14 @@
                               "id": "OXvv8",
                               "name": "Презентация Box",
                               "width": "fill_container",
-                              "height": 38,
                               "fill": "$k:surface",
                               "cornerRadius": "$k:r-sm",
                               "stroke": "$k:border",
                               "strokeWidth": 1,
                               "padding": [
-                                0,
+                                11,
                                 12
                               ],
-                              "alignItems": "center",
                               "children": [
                                 {
                                   "type": "text",
@@ -12103,16 +12311,14 @@
                               "id": "BZ2E9",
                               "name": "Учебный план Box",
                               "width": "fill_container",
-                              "height": 38,
                               "fill": "$k:surface",
                               "cornerRadius": "$k:r-sm",
                               "stroke": "$k:border",
                               "strokeWidth": 1,
                               "padding": [
-                                0,
+                                11,
                                 12
                               ],
-                              "alignItems": "center",
                               "children": [
                                 {
                                   "type": "text",
@@ -12154,16 +12360,14 @@
                               "id": "hEcOw",
                               "name": "Заметки Box",
                               "width": "fill_container",
-                              "height": 38,
                               "fill": "$k:surface",
                               "cornerRadius": "$k:r-sm",
                               "stroke": "$k:border",
                               "strokeWidth": 1,
                               "padding": [
-                                0,
+                                11,
                                 12
                               ],
-                              "alignItems": "center",
                               "children": [
                                 {
                                   "type": "text",
@@ -13231,7 +13435,7 @@
                           "type": "frame",
                           "id": "HmdD7",
                           "name": "Cell Группы поиска",
-                          "width": 330,
+                          "width": 370,
                           "height": "fill_container",
                           "gap": 6,
                           "alignItems": "center",
@@ -13380,7 +13584,7 @@
                           "type": "frame",
                           "id": "uouu0",
                           "name": "Cell Группы поиска",
-                          "width": 330,
+                          "width": 370,
                           "height": "fill_container",
                           "gap": 6,
                           "alignItems": "center",
@@ -13639,7 +13843,7 @@
                           "type": "frame",
                           "id": "o7EP5M",
                           "name": "Cell Группы поиска",
-                          "width": 330,
+                          "width": 370,
                           "height": "fill_container",
                           "gap": 6,
                           "alignItems": "center",
@@ -13898,7 +14102,7 @@
                           "type": "frame",
                           "id": "AHFCn",
                           "name": "Cell Группы поиска",
-                          "width": 330,
+                          "width": 370,
                           "height": "fill_container",
                           "gap": 6,
                           "alignItems": "center",
@@ -14157,7 +14361,7 @@
                           "type": "frame",
                           "id": "YdqC2",
                           "name": "Cell Группы поиска",
-                          "width": 330,
+                          "width": 370,
                           "height": "fill_container",
                           "gap": 6,
                           "alignItems": "center",
@@ -14441,7 +14645,7 @@
                           "type": "frame",
                           "id": "W5HmN",
                           "name": "Cell Группы поиска",
-                          "width": 330,
+                          "width": 370,
                           "height": "fill_container",
                           "gap": 6,
                           "alignItems": "center",
@@ -14700,7 +14904,7 @@
                           "type": "frame",
                           "id": "uwzXd",
                           "name": "Cell Группы поиска",
-                          "width": 330,
+                          "width": 370,
                           "height": "fill_container",
                           "gap": 6,
                           "alignItems": "center",
@@ -14959,7 +15163,7 @@
                           "type": "frame",
                           "id": "Xqg2Q",
                           "name": "Cell Группы поиска",
-                          "width": 330,
+                          "width": 370,
                           "height": "fill_container",
                           "gap": 6,
                           "alignItems": "center",
@@ -15213,7 +15417,7 @@
                           "type": "frame",
                           "id": "d0nT8j",
                           "name": "Cell Группы поиска",
-                          "width": 330,
+                          "width": 370,
                           "height": "fill_container",
                           "gap": 6,
                           "alignItems": "center",
@@ -15658,7 +15862,11 @@
                   "ref": "H92z8",
                   "name": "Row ПРГ-0138",
                   "width": "fill_container",
+                  "height": "fit_content",
                   "descendants": {
+                    "GLHZO": {
+                      "height": 32
+                    },
                     "E1YkGK": {
                       "content": "ПРГ-0138"
                     },
@@ -15695,7 +15903,11 @@
                   "name": "Row ПРГ-0142",
                   "width": "fill_container",
                   "fill": "$k:surface-alt",
+                  "height": "fit_content",
                   "descendants": {
+                    "GLHZO": {
+                      "height": 32
+                    },
                     "Yp4ad": {
                       "fill": "$k:ink",
                       "icon": "chevron-down"
@@ -15909,17 +16121,15 @@
                                   "id": "RnqRH",
                                   "name": "Специализация Box",
                                   "width": "fill_container",
-                                  "height": 38,
                                   "fill": "$k:surface",
                                   "cornerRadius": "$k:r-sm",
                                   "stroke": "$k:border",
                                   "strokeWidth": 1,
                                   "padding": [
-                                    0,
+                                    11,
                                     12
                                   ],
                                   "justifyContent": "space_between",
-                                  "alignItems": "center",
                                   "children": [
                                     {
                                       "type": "text",
@@ -15960,17 +16170,15 @@
                                   "id": "H2MGU9",
                                   "name": "Направление Box",
                                   "width": "fill_container",
-                                  "height": 38,
                                   "fill": "$k:surface",
                                   "cornerRadius": "$k:r-sm",
                                   "stroke": "$k:border",
                                   "strokeWidth": 1,
                                   "padding": [
-                                    0,
+                                    11,
                                     12
                                   ],
                                   "justifyContent": "space_between",
-                                  "alignItems": "center",
                                   "children": [
                                     {
                                       "type": "text",
@@ -16011,17 +16219,15 @@
                                   "id": "t17pR",
                                   "name": "Профиль Box",
                                   "width": "fill_container",
-                                  "height": 38,
                                   "fill": "$k:surface",
                                   "cornerRadius": "$k:r-sm",
                                   "stroke": "$k:border",
                                   "strokeWidth": 1,
                                   "padding": [
-                                    0,
+                                    11,
                                     12
                                   ],
                                   "justifyContent": "space_between",
-                                  "alignItems": "center",
                                   "children": [
                                     {
                                       "type": "text",
@@ -16062,17 +16268,15 @@
                                   "id": "M9Fde",
                                   "name": "Код направления Box",
                                   "width": "fill_container",
-                                  "height": 38,
                                   "fill": "$k:surface",
                                   "cornerRadius": "$k:r-sm",
                                   "stroke": "$k:border",
                                   "strokeWidth": 1,
                                   "padding": [
-                                    0,
+                                    11,
                                     12
                                   ],
                                   "justifyContent": "space_between",
-                                  "alignItems": "center",
                                   "children": [
                                     {
                                       "type": "text",
@@ -16122,17 +16326,15 @@
                                   "id": "i044hE",
                                   "name": "Уровень Box",
                                   "width": "fill_container",
-                                  "height": 38,
                                   "fill": "$k:surface",
                                   "cornerRadius": "$k:r-sm",
                                   "stroke": "$k:border",
                                   "strokeWidth": 1,
                                   "padding": [
-                                    0,
+                                    11,
                                     12
                                   ],
                                   "justifyContent": "space_between",
-                                  "alignItems": "center",
                                   "children": [
                                     {
                                       "type": "text",
@@ -16183,17 +16385,15 @@
                                   "id": "SQZcp",
                                   "name": "Организация Box",
                                   "width": "fill_container",
-                                  "height": 38,
                                   "fill": "$k:surface",
                                   "cornerRadius": "$k:r-sm",
                                   "stroke": "$k:border",
                                   "strokeWidth": 1,
                                   "padding": [
-                                    0,
+                                    11,
                                     12
                                   ],
                                   "justifyContent": "space_between",
-                                  "alignItems": "center",
                                   "children": [
                                     {
                                       "type": "text",
@@ -16244,17 +16444,15 @@
                                   "id": "rByj2",
                                   "name": "Факультет Box",
                                   "width": "fill_container",
-                                  "height": 38,
                                   "fill": "$k:surface",
                                   "cornerRadius": "$k:r-sm",
                                   "stroke": "$k:border",
                                   "strokeWidth": 1,
                                   "padding": [
-                                    0,
+                                    11,
                                     12
                                   ],
                                   "justifyContent": "space_between",
-                                  "alignItems": "center",
                                   "children": [
                                     {
                                       "type": "text",
@@ -16341,17 +16539,15 @@
                                   "id": "y0M51L",
                                   "name": "Заметки Box",
                                   "width": "fill_container",
-                                  "height": 38,
                                   "fill": "$k:surface",
                                   "cornerRadius": "$k:r-sm",
                                   "stroke": "$k:border",
                                   "strokeWidth": 1,
                                   "padding": [
-                                    0,
+                                    11,
                                     12
                                   ],
                                   "justifyContent": "space_between",
-                                  "alignItems": "center",
                                   "children": [
                                     {
                                       "type": "text",
@@ -17073,7 +17269,11 @@
                   "ref": "H92z8",
                   "name": "Row ПРГ-0157",
                   "width": "fill_container",
+                  "height": "fit_content",
                   "descendants": {
+                    "GLHZO": {
+                      "height": 32
+                    },
                     "E1YkGK": {
                       "content": "ПРГ-0157"
                     },
@@ -17109,7 +17309,11 @@
                   "ref": "H92z8",
                   "name": "Row ПРГ-0163",
                   "width": "fill_container",
+                  "height": "fit_content",
                   "descendants": {
+                    "GLHZO": {
+                      "height": 32
+                    },
                     "E1YkGK": {
                       "content": "ПРГ-0163"
                     },
@@ -17145,7 +17349,11 @@
                   "ref": "H92z8",
                   "name": "Row ПРГ-0171",
                   "width": "fill_container",
+                  "height": "fit_content",
                   "descendants": {
+                    "GLHZO": {
+                      "height": 32
+                    },
                     "E1YkGK": {
                       "content": "ПРГ-0171"
                     },
@@ -17181,7 +17389,11 @@
                   "ref": "H92z8",
                   "name": "Row ПРГ-0184",
                   "width": "fill_container",
+                  "height": "fit_content",
                   "descendants": {
+                    "GLHZO": {
+                      "height": 32
+                    },
                     "E1YkGK": {
                       "content": "ПРГ-0184"
                     },
@@ -18013,7 +18225,11 @@
                   "ref": "H92z8",
                   "name": "Row ПРГ-0138",
                   "width": "fill_container",
+                  "height": "fit_content",
                   "descendants": {
+                    "GLHZO": {
+                      "height": 32
+                    },
                     "E1YkGK": {
                       "content": "ПРГ-0138"
                     },
@@ -18050,7 +18266,11 @@
                   "name": "Row ПРГ-0142",
                   "width": "fill_container",
                   "fill": "$k:surface-alt",
+                  "height": "fit_content",
                   "descendants": {
+                    "GLHZO": {
+                      "height": 32
+                    },
                     "Yp4ad": {
                       "fill": "$k:ink",
                       "icon": "chevron-down"
@@ -18264,17 +18484,15 @@
                                   "id": "XCWCp",
                                   "name": "Специализация Box",
                                   "width": "fill_container",
-                                  "height": 38,
                                   "fill": "$k:surface",
                                   "cornerRadius": "$k:r-sm",
                                   "stroke": "$k:border",
                                   "strokeWidth": 1,
                                   "padding": [
-                                    0,
+                                    11,
                                     12
                                   ],
                                   "justifyContent": "space_between",
-                                  "alignItems": "center",
                                   "children": [
                                     {
                                       "type": "text",
@@ -18315,17 +18533,15 @@
                                   "id": "pCtIj",
                                   "name": "Направление Box",
                                   "width": "fill_container",
-                                  "height": 38,
                                   "fill": "$k:surface",
                                   "cornerRadius": "$k:r-sm",
                                   "stroke": "$k:border",
                                   "strokeWidth": 1,
                                   "padding": [
-                                    0,
+                                    11,
                                     12
                                   ],
                                   "justifyContent": "space_between",
-                                  "alignItems": "center",
                                   "children": [
                                     {
                                       "type": "text",
@@ -18366,17 +18582,15 @@
                                   "id": "uAeNH",
                                   "name": "Профиль Box",
                                   "width": "fill_container",
-                                  "height": 38,
                                   "fill": "$k:surface",
                                   "cornerRadius": "$k:r-sm",
                                   "stroke": "$k:border",
                                   "strokeWidth": 1,
                                   "padding": [
-                                    0,
+                                    11,
                                     12
                                   ],
                                   "justifyContent": "space_between",
-                                  "alignItems": "center",
                                   "children": [
                                     {
                                       "type": "text",
@@ -18417,17 +18631,15 @@
                                   "id": "ixJkU",
                                   "name": "Код направления Box",
                                   "width": "fill_container",
-                                  "height": 38,
                                   "fill": "$k:surface",
                                   "cornerRadius": "$k:r-sm",
                                   "stroke": "$k:border",
                                   "strokeWidth": 1,
                                   "padding": [
-                                    0,
+                                    11,
                                     12
                                   ],
                                   "justifyContent": "space_between",
-                                  "alignItems": "center",
                                   "children": [
                                     {
                                       "type": "text",
@@ -18477,17 +18689,15 @@
                                   "id": "IVl5E",
                                   "name": "Уровень Box",
                                   "width": "fill_container",
-                                  "height": 38,
                                   "fill": "$k:surface",
                                   "cornerRadius": "$k:r-sm",
                                   "stroke": "$k:border",
                                   "strokeWidth": 1,
                                   "padding": [
-                                    0,
+                                    11,
                                     12
                                   ],
                                   "justifyContent": "space_between",
-                                  "alignItems": "center",
                                   "children": [
                                     {
                                       "type": "text",
@@ -18538,17 +18748,15 @@
                                   "id": "A0z3a",
                                   "name": "Организация Box",
                                   "width": "fill_container",
-                                  "height": 38,
                                   "fill": "$k:surface",
                                   "cornerRadius": "$k:r-sm",
                                   "stroke": "$k:border",
                                   "strokeWidth": 1,
                                   "padding": [
-                                    0,
+                                    11,
                                     12
                                   ],
                                   "justifyContent": "space_between",
-                                  "alignItems": "center",
                                   "children": [
                                     {
                                       "type": "text",
@@ -18599,17 +18807,15 @@
                                   "id": "V23OT",
                                   "name": "Факультет Box",
                                   "width": "fill_container",
-                                  "height": 38,
                                   "fill": "$k:surface",
                                   "cornerRadius": "$k:r-sm",
                                   "stroke": "$k:border",
                                   "strokeWidth": 1,
                                   "padding": [
-                                    0,
+                                    11,
                                     12
                                   ],
                                   "justifyContent": "space_between",
-                                  "alignItems": "center",
                                   "children": [
                                     {
                                       "type": "text",
@@ -18696,17 +18902,15 @@
                                   "id": "I0x4y",
                                   "name": "Заметки Box",
                                   "width": "fill_container",
-                                  "height": 38,
                                   "fill": "$k:surface",
                                   "cornerRadius": "$k:r-sm",
                                   "stroke": "$k:border",
                                   "strokeWidth": 1,
                                   "padding": [
-                                    0,
+                                    11,
                                     12
                                   ],
                                   "justifyContent": "space_between",
-                                  "alignItems": "center",
                                   "children": [
                                     {
                                       "type": "text",
@@ -19428,7 +19632,11 @@
                   "ref": "H92z8",
                   "name": "Row ПРГ-0157",
                   "width": "fill_container",
+                  "height": "fit_content",
                   "descendants": {
+                    "GLHZO": {
+                      "height": 32
+                    },
                     "E1YkGK": {
                       "content": "ПРГ-0157"
                     },
@@ -19464,7 +19672,11 @@
                   "ref": "H92z8",
                   "name": "Row ПРГ-0163",
                   "width": "fill_container",
+                  "height": "fit_content",
                   "descendants": {
+                    "GLHZO": {
+                      "height": 32
+                    },
                     "E1YkGK": {
                       "content": "ПРГ-0163"
                     },
@@ -19500,7 +19712,11 @@
                   "ref": "H92z8",
                   "name": "Row ПРГ-0171",
                   "width": "fill_container",
+                  "height": "fit_content",
                   "descendants": {
+                    "GLHZO": {
+                      "height": 32
+                    },
                     "E1YkGK": {
                       "content": "ПРГ-0171"
                     },
@@ -19536,7 +19752,11 @@
                   "ref": "H92z8",
                   "name": "Row ПРГ-0184",
                   "width": "fill_container",
+                  "height": "fit_content",
                   "descendants": {
+                    "GLHZO": {
+                      "height": 32
+                    },
                     "E1YkGK": {
                       "content": "ПРГ-0184"
                     },
@@ -20283,7 +20503,7 @@
                           "type": "frame",
                           "id": "B75w4",
                           "name": "Cell Группы поиска",
-                          "width": 330,
+                          "width": 370,
                           "height": "fill_container",
                           "gap": 6,
                           "alignItems": "center",
@@ -20432,7 +20652,7 @@
                           "type": "frame",
                           "id": "KKv2i",
                           "name": "Cell Группы поиска",
-                          "width": 330,
+                          "width": 370,
                           "height": "fill_container",
                           "gap": 6,
                           "alignItems": "center",
@@ -20691,7 +20911,7 @@
                           "type": "frame",
                           "id": "DTkyX",
                           "name": "Cell Группы поиска",
-                          "width": 330,
+                          "width": 370,
                           "height": "fill_container",
                           "gap": 6,
                           "alignItems": "center",
@@ -20950,7 +21170,7 @@
                           "type": "frame",
                           "id": "NSvpF",
                           "name": "Cell Группы поиска",
-                          "width": 330,
+                          "width": 370,
                           "height": "fill_container",
                           "gap": 6,
                           "alignItems": "center",
@@ -21209,7 +21429,7 @@
                           "type": "frame",
                           "id": "vLzYE",
                           "name": "Cell Группы поиска",
-                          "width": 330,
+                          "width": 370,
                           "height": "fill_container",
                           "gap": 6,
                           "alignItems": "center",
@@ -21493,7 +21713,7 @@
                           "type": "frame",
                           "id": "HTRYU",
                           "name": "Cell Группы поиска",
-                          "width": 330,
+                          "width": 370,
                           "height": "fill_container",
                           "gap": 6,
                           "alignItems": "center",
@@ -21752,7 +21972,7 @@
                           "type": "frame",
                           "id": "EYv3C",
                           "name": "Cell Группы поиска",
-                          "width": 330,
+                          "width": 370,
                           "height": "fill_container",
                           "gap": 6,
                           "alignItems": "center",
@@ -22011,7 +22231,7 @@
                           "type": "frame",
                           "id": "MLQzu",
                           "name": "Cell Группы поиска",
-                          "width": 330,
+                          "width": 370,
                           "height": "fill_container",
                           "gap": 6,
                           "alignItems": "center",
@@ -22265,7 +22485,7 @@
                           "type": "frame",
                           "id": "rEf4Z",
                           "name": "Cell Группы поиска",
-                          "width": 330,
+                          "width": 370,
                           "height": "fill_container",
                           "gap": 6,
                           "alignItems": "center",

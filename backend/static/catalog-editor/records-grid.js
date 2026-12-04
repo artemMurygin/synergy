@@ -56,26 +56,28 @@ const FIELD_ROWS = {
             { key: 'organisationId', label: 'Организация', width: 280, select: 'organisation' },
             { key: 'faculty', label: 'Факультет', width: 220 },
             { key: 'governmentSupport', label: 'Господдержка', width: 150, bool: true },
-            { key: 'notes', label: 'Заметки', width: 350 },
+            { key: 'notes', label: 'Заметки', width: null },
         ],
         [
-            { key: 'qualificationDiploma', label: 'Диплом', width: 352 },
-            { key: 'presentation', label: 'Презентация', width: 352 },
-            { key: 'curriculum', label: 'Учебный план', width: 352 },
+            { key: 'qualificationDiploma', label: 'Диплом', width: 200 },
+            { key: 'presentation', label: 'Презентация', width: null },
+            { key: 'curriculum', label: 'Учебный план', width: null },
         ],
     ],
     course: [
         [
-            { key: 'name', label: 'Название', width: 352 },
-            { key: 'direction', label: 'Направление', width: 352 },
-            { key: 'document', label: 'Документ', width: 352 },
-            { key: 'curriculum', label: 'Учебный план', width: 160 },
+            { key: 'name', label: 'Название', width: null },
+            { key: 'direction', label: 'Направление', width: null },
+            { key: 'document', label: 'Документ', width: null },
         ],
         [
             { key: 'courseKind', label: 'Вид курса', width: 200, select: 'courseKind' },
             { key: 'organisationId', label: 'Организация', width: 280, select: 'organisation' },
-            { key: 'presentation', label: 'Презентация', width: 220 },
-            { key: 'notes', label: 'Заметки', width: 516 },
+            { key: 'notes', label: 'Заметки', width: null },
+        ],
+        [
+            { key: 'presentation', label: 'Презентация', width: null },
+            { key: 'curriculum', label: 'Учебный план', width: null },
         ],
     ],
 };
@@ -117,7 +119,7 @@ function firstError(fieldErrors) {
 }
 
 /** Ячейка в правке: клик - поле ввода, Enter сохраняет, Esc отменяет. `commit(value)` -> `true` | `false` | `{ error }`. */
-function editable({ display, value, type = 'text', options, commit, placeholder = DASH, className = '' }) {
+function editable({ display, value, type = 'text', options, commit, placeholder = DASH, className = '', multiline = false }) {
     const host = make('div', `rd-edit ${className}`.trim());
     const show = (invalid) => {
         const label = display === null || display === undefined || display === '' ? placeholder : display;
@@ -138,6 +140,10 @@ function editable({ display, value, type = 'text', options, commit, placeholder 
             input.append(new Option('Не выбрано', ''));
             for (const item of options) input.append(new Option(item.label, item.value));
             input.value = value ?? '';
+        } else if (multiline) {
+            input = make('textarea', 'rt-input rd-input rd-input-multiline');
+            input.rows = 1;
+            input.value = value === null || value === undefined ? '' : String(value);
         } else {
             input = make('input', 'rt-input rd-input');
             input.type = 'text';
@@ -174,6 +180,14 @@ function editable({ display, value, type = 'text', options, commit, placeholder 
         });
         input.addEventListener(options ? 'change' : 'blur', () => void finish(true));
         host.replaceChildren(input);
+        if (multiline) {
+            const fit = () => {
+                input.style.height = 'auto';
+                input.style.height = `${input.scrollHeight + 2}px`;
+            };
+            input.addEventListener('input', fit);
+            fit();
+        }
         input.focus();
         if (!options) input.select();
     };
@@ -207,7 +221,7 @@ export async function mountRecordsGrid(host, { kind, api, dictionaries, ui, tool
         const chip = make('label', 'rt-chip rt-filter');
         const select = make('select', 'rt-filter-select');
         select.setAttribute('aria-label', `Фильтр: ${label}`);
-        select.append(new Option(label, ''));
+        select.append(new Option(`${label}: все`, ''));
         for (const [value, text] of entries) select.append(new Option(text, value));
         select.addEventListener('change', () => {
             filters[name] = select.value;
@@ -233,7 +247,7 @@ export async function mountRecordsGrid(host, { kind, api, dictionaries, ui, tool
         filterChip('Организация', 'organisation', lookups.organisation),
         filterChip('Форма обучения', 'studyFormat', lookups.format),
         make('div', 'rt-spacer'),
-        button(kind === 'program' ? 'Добавить программу' : 'Добавить курс', { iconName: 'plus', onClick: () => void create() }),
+        button(kind === 'program' ? 'Новая программа' : 'Новый курс', { iconName: 'plus', onClick: () => void create() }),
     );
 
     // ---- Данные таблицы --------------------------------------------------------------------
@@ -245,9 +259,11 @@ export async function mountRecordsGrid(host, { kind, api, dictionaries, ui, tool
             record.kind === 'program'
                 ? (f.specialization || '').trim() || (f.direction || '').trim() || record.sourceId
                 : f.name || record.sourceId;
+        const subtitle = ((record.kind === 'program' ? f.profile : f.direction) || '').trim() || null;
         return {
             sourceId: record.sourceId,
             title,
+            subtitle,
             organisation: lookups.organisation.get(f.organisationId) ?? null,
             levelOrKind: (record.kind === 'program' ? f.level : f.courseKind) ?? null,
             offersCount: record.offers.length,
@@ -295,8 +311,12 @@ export async function mountRecordsGrid(host, { kind, api, dictionaries, ui, tool
                 }
                 case 'id':
                     return make('span', 'rt-code-muted', row.sourceId);
-                case 'title':
-                    return make('span', 'rt-title', row.title);
+                case 'title': {
+                    const box = make('div', 'rt-title-box');
+                    box.append(make('span', 'rt-title', row.title));
+                    if (row.subtitle) box.append(make('span', 'rt-subtitle', kind === 'program' ? `Профиль: ${row.subtitle}` : row.subtitle));
+                    return box;
+                }
                 case 'level':
                     return make('span', undefined, textOrDash(levelLookup.get(row.levelOrKind) ?? row.levelOrKind));
                 case 'organisation':
@@ -487,7 +507,7 @@ export async function mountRecordsGrid(host, { kind, api, dictionaries, ui, tool
         function fieldBox(def) {
             const value = record.fields[def.key];
             const box = make('div', 'rd-field');
-            box.style.flex = `0 1 ${def.width}px`;
+            box.style.flex = def.width === null ? '1 1 0' : `0 1 ${def.width}px`;
             box.append(make('span', 'rt-field-label', def.label));
             if (def.bool) {
                 const row = make('button', 'rd-switch-row');
@@ -509,6 +529,7 @@ export async function mountRecordsGrid(host, { kind, api, dictionaries, ui, tool
                     value: textOf(value),
                     options,
                     className: 'rd-box',
+                    multiline: !options,
                     commit: (next) => withHint({ kind: 'field', field: def.key, value: next.trim() === '' ? null : next.trim() }),
                 }),
             );
@@ -561,6 +582,7 @@ export async function mountRecordsGrid(host, { kind, api, dictionaries, ui, tool
                     options: source ? optionsOf(source) : undefined,
                     type: column.kind === 'number' ? 'number' : 'text',
                     className: column.id === 'notes' ? 'rd-muted' : '',
+                    multiline: !source && column.kind === 'text',
                     commit: (next) => withHint({ kind: 'offer', offerId: offer.id, field, value: next.trim() === '' ? null : next.trim() }),
                 }),
             );
