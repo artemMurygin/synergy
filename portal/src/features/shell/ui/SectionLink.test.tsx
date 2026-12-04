@@ -21,6 +21,16 @@ function renderAt(path: string, item: NavItem = support) {
 }
 
 describe("SectionLink", () => {
+  it("opens an external item in a new tab and never marks it current", () => {
+    const external: NavItem = { to: "http://localhost:3000/catalog-editor", label: "Ценовая политика", icon: "table", external: true };
+    const link = renderAt("/catalog", external);
+    expect(link.getAttribute("href")).toBe("http://localhost:3000/catalog-editor");
+    expect(link.getAttribute("target")).toBe("_blank");
+    expect(link.getAttribute("rel")).toBe("noopener noreferrer");
+    expect(link.getAttribute("aria-current")).toBeNull();
+    expect(link.className).toBe("is-idle");
+  });
+
   it("marks the exact path as current", () => {
     const link = renderAt("/bugs");
     expect(link.getAttribute("aria-current")).toBe("page");

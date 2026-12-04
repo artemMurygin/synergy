@@ -32,7 +32,8 @@ export const permissionsCatalogFixture: PermissionCatalogItem[] = [
   { permission: 'tasks.create', description: 'Создание задач', scoped: false },
   { permission: 'transcripts.read', description: 'Просмотр расшифровок', scoped: true },
   { permission: 'transcripts.update', description: 'Изменение расшифровок', scoped: true },
-  { permission: 'site_monitor.read', description: 'Просмотр отчётов мониторинга сайта', scoped: false }
+  { permission: 'site_monitor.read', description: 'Просмотр отчётов мониторинга сайта', scoped: false },
+  { permission: 'catalog.edit', description: 'Просмотр и правка каталога программ и курсов', scoped: false }
 ]
 
 export const developerRoleFixture: Role = {

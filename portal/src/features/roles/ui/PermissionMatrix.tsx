@@ -15,10 +15,11 @@ const SCOPES: readonly PermissionScope[] = ['own', 'department', 'subordinates',
 const GROUPS = [
   { id: 'tasks', title: 'Задачи' },
   { id: 'transcripts', title: 'Расшифровки встреч' },
-  { id: 'site_monitor', title: 'Монитор сайта' }
+  { id: 'site_monitor', title: 'Монитор сайта' },
+  { id: 'catalog', title: 'Ценовая политика' }
 ] as const
 
-const ACTION_LABEL: Record<string, string> = { read: 'Читать', update: 'Изменять', delete: 'Удалять', create: 'Создавать' }
+const ACTION_LABEL: Record<string, string> = { read: 'Читать', update: 'Изменять', delete: 'Удалять', create: 'Создавать', edit: 'Править' }
 
 const actionLabel = (permission: string) => ACTION_LABEL[permission.split('.')[1]] ?? permission
 

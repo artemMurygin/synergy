@@ -13,6 +13,13 @@ interface SectionLinkProps {
 /** A nav link that stays inactive on the sub-path of a sibling item (`/bugs` on `/bugs/queue`). */
 export function SectionLink({ item, className, onClick, children, "aria-label": ariaLabel }: SectionLinkProps) {
   const { pathname } = useLocation();
+  if (item.external) {
+    return (
+      <a href={item.to} target="_blank" rel="noopener noreferrer" aria-label={ariaLabel} onClick={onClick} className={className(false)}>
+        {children}
+      </a>
+    );
+  }
   const prefixOnly = !isItemActive(item, pathname) && (pathname === item.to || pathname.startsWith(`${item.to}/`));
   if (prefixOnly) {
     return (

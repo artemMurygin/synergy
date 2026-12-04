@@ -26,6 +26,6 @@ describe('roles queries', () => {
 
   it('permissionsCatalogQuery loads the catalog', async () => {
     stubFetch(() => json(permissionsCatalogFixture))
-    expect(await createTestClient().fetchQuery(permissionsCatalogQuery())).toHaveLength(7)
+    expect(await createTestClient().fetchQuery(permissionsCatalogQuery())).toHaveLength(8)
   })
 })

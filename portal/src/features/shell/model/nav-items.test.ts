@@ -26,6 +26,16 @@ describe("visibleGroups", () => {
     expect(monitoring.caption).toBe("Сайт");
     expect(monitoring.items).toEqual([{ to: "/site-monitor", label: "Монитор сайта", icon: "scan-search" }]);
   });
+  it("пункт Ценовая политика — только при праве catalog.edit: ссылка на редактор backend в новой вкладке", () => {
+    const priceRight = (p: string) => p === "catalog.edit";
+    expect(visibleGroups([], noRight)[0].items.some((i) => i.label === "Ценовая политика")).toBe(false);
+    const [main] = visibleGroups([], priceRight);
+    expect(keys([], priceRight)).toEqual(["main"]);
+    const item = main.items[main.items.length - 1];
+    expect(item).toMatchObject({ label: "Ценовая политика", icon: "table", external: true });
+    expect(item.to).toMatch(/\/catalog-editor$/);
+    expect(main.items).toHaveLength(6);
+  });
   it("подписи, aria-label и адреса групп", () => {
     const [main, dev, admin] = visibleGroups(["developer", "admin"], noRight);
     expect(main.caption).toBeNull();

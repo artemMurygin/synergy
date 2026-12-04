@@ -33,6 +33,14 @@ describe('PermissionMatrix', () => {
     expect(onChange).toHaveBeenCalledWith([{ permission: 'site_monitor.read' }])
   })
 
+  it('shows catalog.edit under "Ценовая политика" as a switch and toggles it', async () => {
+    const { onChange } = setup([])
+    const group = screen.getByRole('group', { name: 'Ценовая политика' })
+    const sw = within(group).getByRole('switch', { name: 'Ценовая политика: Править' })
+    await userEvent.click(sw)
+    expect(onChange).toHaveBeenCalledWith([{ permission: 'catalog.edit' }])
+  })
+
   it('shows the scope of each grant and "Нет" for absent ones', () => {
     setup([{ permission: 'tasks.read', scope: 'department' }])
     expect(screen.getByRole('combobox', { name: 'Задачи: Читать' }).textContent).toContain('Отдела')

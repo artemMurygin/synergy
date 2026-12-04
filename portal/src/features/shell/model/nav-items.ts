@@ -1,4 +1,5 @@
 import type { Permission } from "@/features/auth";
+import { apiUrl } from "@/lib/api-client";
 
 /** Key of a nav icon; the shell maps it to a glyph, so the model stays free of JSX. */
 export type NavIconName =
@@ -14,12 +15,15 @@ export type NavIconName =
   | "users"
   | "building-2"
   | "shield-check"
-  | "scan-search";
+  | "scan-search"
+  | "table";
 
 export interface NavItem {
   to: string;
   label: string;
   icon: NavIconName;
+  /** `to` is an absolute address outside the portal: opened in a new tab, never active. */
+  external?: boolean;
   /** A sub-path that belongs to another item: this one is not active there although `to` is its prefix. */
   excludePath?: string;
 }
@@ -44,6 +48,13 @@ const MAIN: NavGroup = {
     { to: "/bugs", label: "Поддержка", icon: "life-buoy", excludePath: "/bugs/queue" },
   ],
 };
+
+/** The price policy editor is a page of the backend, not of the portal. */
+const PRICE_POLICY_PERMISSION: Permission = "catalog.edit";
+
+function pricePolicyItem(): NavItem {
+  return { to: apiUrl("/catalog-editor"), label: "Ценовая политика", icon: "table", external: true };
+}
 
 const MONITORING: NavGroup = {
   key: "monitoring",
@@ -75,10 +86,10 @@ const ADMIN: NavGroup = {
   ],
 };
 
-/** The groups of the user: «Сайт» by the permission, the rest by roles. */
+/** The groups of the user: «Ценовая политика» and «Сайт» by permissions, the rest by roles. */
 export function visibleGroups(roles: readonly string[], can: (permission: Permission) => boolean): NavGroup[] {
   return [
-    MAIN,
+    can(PRICE_POLICY_PERMISSION) ? { ...MAIN, items: [...MAIN.items, pricePolicyItem()] } : MAIN,
     ...(can("site_monitor.read") ? [MONITORING] : []),
     ...(roles.includes("developer") ? [DEVELOPER] : []),
     ...(roles.includes("admin") ? [ADMIN] : []),
