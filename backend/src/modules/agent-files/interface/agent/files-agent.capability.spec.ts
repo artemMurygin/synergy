@@ -52,7 +52,13 @@ describe('FilesAgentCapability', () => {
             checkpointer: unknown;
         };
         expect(args.model).toBe(model);
-        expect(args.systemPrompt).toBe(buildFilesAgentPrompt({ visionEnabled: true }));
+        expect(args.systemPrompt).toBe(
+            buildFilesAgentPrompt({
+                visionEnabled: true,
+                sandboxEnabled: false,
+                officeEnabled: false,
+            }),
+        );
         expect(args.tools.map((t) => t.name)).toContain('publish_file');
         expect(args.checkpointer).toBe(checkpointer);
     });

@@ -4,12 +4,17 @@ import { z } from 'zod';
 import type { AgentRunContext } from '../../../../shared/agent-capability';
 import type { DocxUseCases } from '../../application/docx.use-cases';
 import type { ImportFileUseCase } from '../../application/import-file.use-case';
+import type { ConvertFileUseCase } from '../../application/convert-file.use-case';
+import type { PreviewFileUseCase } from '../../application/preview-file.use-case';
 import type { PublishFileUseCase } from '../../application/publish-file.use-case';
+import type { RecalcXlsxUseCase } from '../../application/recalc-xlsx.use-case';
+import type { RunScriptUseCase } from '../../application/run-script.use-case';
 import type { ViewImageUseCase } from '../../application/view-image.use-case';
 import type { WorkspaceFilesUseCases } from '../../application/workspace-files.use-cases';
 import type { XlsxUseCases } from '../../application/xlsx.use-cases';
 import { WorkspaceError } from '../../domain/errors';
 import { SheetSpec } from '../../domain/sheet-spec';
+import { ScriptRequest } from '../../domain/script-request';
 
 /** Зависимости инструментов файлов: только use cases; `viewImage` = null, если нет VISION_MODEL. */
 export interface FileToolsDeps {
@@ -19,6 +24,22 @@ export interface FileToolsDeps {
     readonly xlsx: XlsxUseCases;
     readonly docx: DocxUseCases;
     readonly publish: PublishFileUseCase;
+    /** null или не задано — `run_script` не регистрируется (песочница выключена или недоступна). */
+    readonly script?: ScriptToolDeps | null;
+    /** null или не задано — `xlsx_recalc`, `file_preview`, `file_convert` не регистрируются. */
+    readonly office?: OfficeToolDeps | null;
+}
+
+export interface ScriptToolDeps {
+    readonly run: RunScriptUseCase;
+    readonly defaultTimeoutSec: number;
+    readonly maxTimeoutSec: number;
+}
+
+export interface OfficeToolDeps {
+    readonly recalc: RecalcXlsxUseCase;
+    readonly preview: PreviewFileUseCase;
+    readonly convert: ConvertFileUseCase;
 }
 
 const FILE_NAME = z.string().min(1).max(255);
@@ -91,6 +112,19 @@ const Schemas = {
     docx_read: z.strictObject({ name: FILE_NAME, offset: z.number().int().min(0).optional() }),
     docx_create: z.strictObject({ name: FILE_NAME, blocks: z.array(docBlock).min(1).max(500) }),
     publish_file: z.strictObject({ name: FILE_NAME }),
+    run_script: z.strictObject({
+        language: z.string().min(1),
+        code: z.string().optional(),
+        file: FILE_NAME.optional(),
+        timeoutSec: z.number().int().positive().optional(),
+    }),
+    xlsx_recalc: z.strictObject({ file: FILE_NAME }),
+    file_preview: z.strictObject({
+        file: FILE_NAME,
+        pages: z.array(z.number().int().positive()).max(50).optional(),
+        question: z.string().max(1000).optional(),
+    }),
+    file_convert: z.strictObject({ file: FILE_NAME, target: z.enum(['pdf', 'docx', 'xlsx']) }),
 } as const;
 
 const DESCRIPTIONS: Record<keyof typeof Schemas, string> = {
@@ -118,7 +152,15 @@ const DESCRIPTIONS: Record<keyof typeof Schemas, string> = {
     docx_create:
         'Создаёт новый docx. Вход: name (*.docx), blocks: heading {level 1-3, text}, paragraph {runs:[{text,bold?,italic?}]}, list {ordered?, items}, table {header, rows}.',
     publish_file:
-        'Публикует файл рабочей папки (xlsx, docx и др. документы) пользователю. Вход: name. Возвращает вложение с fileId.',
+        'Публикует файл рабочей папки (xlsx, docx и др. документы) пользователю. Вход: name. Возвращает вложение с fileId и, если есть, warnings: замечания об ошибках формул, о них нужно сообщить пользователю. Повреждённый файл или xlsx с непросчитанными формулами публикация отклоняет.',
+    run_script:
+        'Запускает скрипт на python или node в рабочей папке без сети и без оболочки. Вход: language (python|node), code (текст скрипта) или file (имя скрипта в папке) — ровно одно из двух, timeoutSec (необязателен). Файлы читай и пиши по относительным путям в текущей папке. Ответ: exitCode, output (stdout и stderr; при длинном выводе сохраняются начало и конец, truncated=true), timedOut, durationMs, списки created, modified, removed, rejected (rejected — ссылки, каталоги и файлы с недопустимыми именами: они удалены).',
+    xlsx_recalc:
+        'Пересчитывает формулы xlsx и возвращает сводку: status (success|errors_found), totalFormulas, totalErrors, errors по типам (count, locations), notComputed. Исходные значения формул в файле обновляются. Вход: file.',
+    file_preview:
+        'Показывает, как выглядит документ после отрисовки: число страниц, текст страниц и (если доступно) описание вёрстки. Вход: file, pages (номера страниц, не больше 5, по умолчанию первые), question (что проверить в вёрстке).',
+    file_convert:
+        'Конвертирует документ в новый файл рабочей папки (исходник не меняется). Вход: file, target: pdf, docx или xlsx. Допустимо: doc в docx, xls в xlsx, любой документ в pdf.',
 };
 
 const DROPPED_KEYWORDS = new Set([
@@ -282,8 +324,57 @@ export function createFileTools(deps: FileToolsDeps, ctx: AgentRunContext, logge
         ),
     };
 
+    const scriptDeps = deps.script ?? null;
+    const script =
+        scriptDeps === null
+            ? {}
+            : {
+                  run_script: make('run_script', Schemas.run_script, async (input) => {
+                      const request = ScriptRequest.of(input, {
+                          defaultTimeoutSec: scriptDeps.defaultTimeoutSec,
+                          maxTimeoutSec: scriptDeps.maxTimeoutSec,
+                      });
+                      const result = await scriptDeps.run.execute(ctx, request);
+                      return json({
+                          exitCode: result.exitCode,
+                          output: result.output,
+                          truncated: result.truncatedChars > 0,
+                          truncatedChars: result.truncatedChars,
+                          timedOut: result.timedOut,
+                          durationMs: result.durationMs,
+                          created: result.changes.created,
+                          modified: result.changes.modified,
+                          removed: result.changes.removed,
+                          rejected: result.changes.rejected,
+                      });
+                  }),
+              };
+    const officeDeps = deps.office ?? null;
+    const office =
+        officeDeps === null
+            ? {}
+            : {
+                  xlsx_recalc: make('xlsx_recalc', Schemas.xlsx_recalc, async ({ file }) =>
+                      json(await officeDeps.recalc.execute(ctx, file)),
+                  ),
+                  file_preview: make(
+                      'file_preview',
+                      Schemas.file_preview,
+                      async ({ file, pages, question }) =>
+                          json(await officeDeps.preview.execute(ctx, file, pages, question)),
+                  ),
+                  file_convert: make(
+                      'file_convert',
+                      Schemas.file_convert,
+                      async ({ file, target }) =>
+                          json(await officeDeps.convert.execute(ctx, file, target)),
+                  ),
+              };
+
     const viewer = deps.viewImage;
     return {
+        ...script,
+        ...office,
         ...(viewer === null
             ? {}
             : {

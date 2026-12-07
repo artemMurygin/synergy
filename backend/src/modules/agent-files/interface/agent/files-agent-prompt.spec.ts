@@ -2,7 +2,11 @@ import { describe, expect, it } from 'vitest';
 import { FILES_AGENT_DESCRIPTION, buildFilesAgentPrompt } from './files-agent-prompt';
 
 describe('buildFilesAgentPrompt', () => {
-    const prompt = buildFilesAgentPrompt({ visionEnabled: true });
+    const prompt = buildFilesAgentPrompt({
+        visionEnabled: true,
+        sandboxEnabled: false,
+        officeEnabled: false,
+    });
 
     it('задаёт порядок скопируй → прочитай → собери → опубликуй', () => {
         const copy = prompt.indexOf('import_file');
@@ -35,7 +39,13 @@ describe('buildFilesAgentPrompt', () => {
 
     it('упоминает view_image только при включённой vision-модели', () => {
         expect(prompt).toContain('view_image');
-        expect(buildFilesAgentPrompt({ visionEnabled: false })).not.toContain('view_image');
+        expect(
+            buildFilesAgentPrompt({
+                visionEnabled: false,
+                sandboxEnabled: false,
+                officeEnabled: false,
+            }),
+        ).not.toContain('view_image');
     });
 
     it('описание для оркестратора говорит, когда выбирать специалиста', () => {

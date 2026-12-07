@@ -11,7 +11,10 @@ import type { PinoLogger } from 'nestjs-pino';
 import { createFileTools, type FileToolsDeps } from './file-tools';
 import { FILES_AGENT_DESCRIPTION, buildFilesAgentPrompt } from './files-agent-prompt';
 
-/** Capability `files`: специалист по файлам (изображения, xlsx, docx) с историей чата (fork). */
+/**
+ * Capability `files`: специалист по файлам (изображения, xlsx, docx) с историей чата (fork).
+ * Флаги промпта берутся из состава инструментов: `deps.script` и `deps.office` (null — недоступны).
+ */
 export class FilesAgentCapability implements AgentCapability {
     readonly name = 'files';
 
@@ -29,7 +32,11 @@ export class FilesAgentCapability implements AgentCapability {
         return createAgent({
             model: this.model,
             tools: Object.values(createFileTools(this.deps, ctx, this.logger)),
-            systemPrompt: buildFilesAgentPrompt({ visionEnabled: this.deps.viewImage !== null }),
+            systemPrompt: buildFilesAgentPrompt({
+                visionEnabled: this.deps.viewImage !== null,
+                sandboxEnabled: (this.deps.script ?? null) !== null,
+                officeEnabled: (this.deps.office ?? null) !== null,
+            }),
             ...(options?.checkpointer === undefined ? {} : { checkpointer: options.checkpointer }),
         });
     }
