@@ -32,6 +32,7 @@ export const AuthErrorCode = {
     SeedPasswordsCorrupted: 'SEED_PASSWORDS_CORRUPTED',
     SeedPasswordsCleanupFailed: 'SEED_PASSWORDS_CLEANUP_FAILED',
     SeedInputInvalid: 'SEED_INPUT_INVALID',
+    UserImportInvalid: 'USER_IMPORT_INVALID',
 } as const;
 
 export class InvalidCredentialsError extends BaseError {
@@ -289,6 +290,14 @@ export class SeedInputInvalidError extends BaseError {
 
     constructor(metadata: { reason: string }) {
         super('The employee seed file cannot be loaded', undefined, metadata);
+    }
+}
+
+export class UserImportInvalidError extends BaseError {
+    readonly code = AuthErrorCode.UserImportInvalid;
+
+    constructor(readonly problems: string[]) {
+        super('The users snapshot cannot be imported');
     }
 }
 

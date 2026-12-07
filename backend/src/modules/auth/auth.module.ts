@@ -108,6 +108,11 @@ import { SlonikUserRepository } from './infrastructure/slonik-user.repository';
 import { SystemClock } from './infrastructure/system-clock';
 import { registerAuthErrorStatuses } from './interface/auth-error-status';
 import { AuthHttpSettings } from './interface/auth-http.settings';
+import { UserTransferController } from './interface/http/user-transfer.controller';
+import { ExportUsersUseCase } from './application/export-users.use-case';
+import { ImportUsersUseCase } from './application/import-users.use-case';
+import { UserTransferExportQuery } from './domain/ports/user-transfer-export-query.port';
+import { SlonikUserTransferExportQuery } from './infrastructure/slonik-user-transfer-export.query';
 import { AuthController } from './interface/http/auth.controller';
 import { JwtAuthGuard } from './interface/http/jwt-auth.guard';
 import { LoginThrottlerGuard } from './interface/http/login-throttler.guard';
@@ -137,6 +142,7 @@ class RedisLifecycle implements OnApplicationShutdown {
         AdminPasswordResetRequestsController,
         AdminDepartmentsController,
         AdminSeedPasswordsController,
+        UserTransferController,
     ],
     providers: [
         LoginUseCase,
@@ -147,6 +153,9 @@ class RedisLifecycle implements OnApplicationShutdown {
         FindActiveUserUseCase,
         ListActiveUsersUseCase,
         SeedDirectoryUseCase,
+        ExportUsersUseCase,
+        ImportUsersUseCase,
+        { provide: UserTransferExportQuery, useClass: SlonikUserTransferExportQuery },
         ProvisionEmployee,
         ActiveAdminGuard,
         AccessScopeResolver,

@@ -55,20 +55,23 @@ function resolveHttpExceptionMessage(exception: HttpException): string {
 
 type ErrorExtras = Pick<
     ApiErrorResponse,
-    'violations' | 'retryAfterSeconds' | 'fileId' | 'assignmentCount'
+    'violations' | 'problems' | 'retryAfterSeconds' | 'fileId' | 'assignmentCount'
 >;
 
 function readExtras(source: unknown): ErrorExtras {
     if (typeof source !== 'object' || source === null) {
         return {};
     }
-    const { violations, retryAfterSeconds, fileId, assignmentCount } = source as Record<
+    const { violations, problems, retryAfterSeconds, fileId, assignmentCount } = source as Record<
         string,
         unknown
     >;
     return {
         ...(Array.isArray(violations) && violations.every((v) => typeof v === 'string')
             ? { violations: violations }
+            : {}),
+        ...(Array.isArray(problems) && problems.every((v) => typeof v === 'string')
+            ? { problems: problems }
             : {}),
         ...(typeof retryAfterSeconds === 'number' ? { retryAfterSeconds } : {}),
         ...(typeof fileId === 'string' ? { fileId } : {}),

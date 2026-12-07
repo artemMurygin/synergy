@@ -32,6 +32,13 @@ export class ApiErrorResponse {
 
     @ApiProperty({
         required: false,
+        type: [String],
+        description: 'USER_IMPORT_INVALID: problems found in the snapshot',
+    })
+    readonly problems?: string[];
+
+    @ApiProperty({
+        required: false,
         example: 30,
         description: 'RATE_LIMITED: seconds until the next attempt',
     })
@@ -59,6 +66,7 @@ export class ApiErrorResponse {
         this.requestId = props.requestId;
         if (props.code !== undefined) this.code = props.code;
         if (props.violations !== undefined) this.violations = props.violations;
+        if (props.problems !== undefined) this.problems = props.problems;
         if (props.retryAfterSeconds !== undefined) this.retryAfterSeconds = props.retryAfterSeconds;
         if (props.fileId !== undefined) this.fileId = props.fileId;
         if (props.assignmentCount !== undefined) this.assignmentCount = props.assignmentCount;

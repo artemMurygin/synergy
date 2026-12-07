@@ -5,6 +5,8 @@ export const LOG_REDACT_PATHS = [
     'res.headers["set-cookie"]',
     'req.query.token',
     '*.password',
+    '*.passwordHash',
+    '*.*.passwordHash',
     '*.apiKey',
     '*.temporaryPassword',
     '*.*.temporaryPassword',

@@ -72,3 +72,20 @@ describe('LOG_REDACT_PATHS', () => {
         });
     });
 });
+
+describe('LOG_REDACT_PATHS password hash', () => {
+    it('hides passwordHash in a request body and in a response', () => {
+        const lines: string[] = [];
+        const logger = pino(
+            { redact: { paths: [...LOG_REDACT_PATHS], censor: '[Redacted]' } },
+            { write: (line: string) => lines.push(line) },
+        );
+
+        logger.info({ body: { passwordHash: '$argon2id$hash-one' } });
+        logger.info({ res: { body: { passwordHash: '$argon2id$hash-two' } } });
+
+        const output = lines.join('');
+        expect(output).not.toContain('hash-one');
+        expect(output).not.toContain('hash-two');
+    });
+});
