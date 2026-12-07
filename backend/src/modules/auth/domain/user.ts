@@ -19,21 +19,39 @@ export type UserProps = Omit<UserState, 'roleIds'> & { roleIds?: readonly string
 export class User {
     private constructor(private props: UserState) {}
 
+    static create(input: {
+        id: string;
+        login: Login;
+        passwordHash: PasswordHash;
+        mustChangePassword: boolean;
+        isActive: boolean;
+        createdAt: Date;
+    }): User {
+        return new User({
+            id: input.id,
+            login: input.login,
+            passwordHash: input.passwordHash,
+            mustChangePassword: input.mustChangePassword,
+            isActive: input.isActive,
+            createdAt: input.createdAt,
+            passwordChangedAt: input.createdAt,
+            roleIds: [],
+        });
+    }
+
     static createWithTemporaryPassword(input: {
         id: string;
         login: Login;
         passwordHash: PasswordHash;
         now: Date;
     }): User {
-        return new User({
+        return User.create({
             id: input.id,
             login: input.login,
             passwordHash: input.passwordHash,
             mustChangePassword: true,
             isActive: true,
             createdAt: input.now,
-            passwordChangedAt: input.now,
-            roleIds: [],
         });
     }
 

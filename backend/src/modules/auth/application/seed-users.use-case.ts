@@ -4,7 +4,7 @@ import { Department } from '../domain/department';
 import { DepartmentName, InvalidDepartmentNameError } from '../domain/department-name';
 import { Email, InvalidEmailError } from '../domain/email';
 import { InvalidLoginError, Login } from '../domain/login';
-import type { PasswordHash } from '../domain/password-hash';
+import { PasswordHash } from '../domain/password-hash';
 import { InvalidPersonNameError, PersonName } from '../domain/person-name';
 import { Clock } from '../domain/ports/clock.port';
 import { DepartmentRepository } from '../domain/ports/department-repository.port';
@@ -12,6 +12,7 @@ import { PasswordGenerator } from '../domain/ports/password-generator.port';
 import { PasswordHasher } from '../domain/ports/password-hasher.port';
 import { UserProfileRepository } from '../domain/ports/user-profile-repository.port';
 import { UserRepository } from '../domain/ports/user-repository.port';
+import { InvalidPasswordHashError } from '../domain/errors';
 import { InvalidRoleError, Role } from '../domain/role';
 import { User } from '../domain/user';
 import { TransactionRunnerPort } from '../../../database/postgres/transaction-runner.port';
@@ -42,6 +43,12 @@ export interface SeedUserEntry {
     email?: string;
     scrmEmployeeId?: string;
     password?: string;
+    /** Argon2id hash stored as is (user transfer); excludes `password`. */
+    passwordHash?: string;
+    /** Defaults to `true`. */
+    mustChangePassword?: boolean;
+    /** Defaults to `true`. */
+    isActive?: boolean;
     /** Raw role names; an unknown one aborts the run before anything is written. */
     roles?: string[];
 }
@@ -84,6 +91,7 @@ const VALUE_OBJECT_ERRORS = [
     InvalidPersonNameError,
     InvalidEmailError,
     InvalidDepartmentNameError,
+    InvalidPasswordHashError,
 ];
 
 interface PlannedDepartment {
@@ -104,6 +112,9 @@ interface PlannedUser {
     scrmEmployeeId?: string;
     roles: Role[];
     password?: string;
+    passwordHash?: PasswordHash;
+    mustChangePassword: boolean;
+    isActive: boolean;
 }
 
 interface Credentials {
@@ -307,11 +318,23 @@ export class SeedDirectoryUseCase {
             if (!hasName && profileFieldGiven) {
                 problems.push(`${label}: last name and first name are required for a profile`);
             }
+            if (entry.password !== undefined && entry.passwordHash !== undefined) {
+                problems.push(`${label}: password and passwordHash are mutually exclusive`);
+            }
+            const passwordHash =
+                entry.passwordHash === undefined
+                    ? undefined
+                    : this.guard(label, problems, () =>
+                          PasswordHash.ofArgon2(entry.passwordHash ?? ''),
+                      );
             planned.push({
                 id,
                 hasGivenId: givenId !== undefined,
                 login,
                 roles: roles ?? [],
+                mustChangePassword: entry.mustChangePassword ?? true,
+                isActive: entry.isActive ?? true,
+                ...(passwordHash === undefined ? {} : { passwordHash }),
                 ...(name === undefined ? {} : { name }),
                 ...(departmentId === undefined ? {} : { departmentId }),
                 ...(position === undefined ? {} : { position }),
@@ -353,7 +376,13 @@ export class SeedDirectoryUseCase {
         const newUserIds = new Set(ctx.newUsers.filter((u) => u.hasGivenId).map((u) => u.id));
         for (const department of ctx.plannedDepartments) {
             const head = department.head;
-            if (head === undefined || newUserIds.has(head)) continue;
+            if (head === undefined) continue;
+            if (newUserIds.has(head)) {
+                if (ctx.newUsers.some((u) => u.id === head && !u.isActive)) {
+                    problems.push(`department "${department.id}": head "${head}" is dismissed`);
+                }
+                continue;
+            }
             const user = await this.users.findById(head);
             if (user === null) {
                 if (!fileUserIds.has(head)) {
@@ -423,6 +452,7 @@ export class SeedDirectoryUseCase {
     }
 
     private async prepareUserCredentials(user: PlannedUser): Promise<Credentials> {
+        if (user.passwordHash !== undefined) return { passwordHash: user.passwordHash };
         if (user.password !== undefined) {
             return { passwordHash: await this.hasher.hash(user.password) };
         }
@@ -523,14 +553,18 @@ export class SeedDirectoryUseCase {
                 scrmEmployeeId: planned.scrmEmployeeId,
                 roles: planned.roles,
                 credentials,
+                mustChangePassword: planned.mustChangePassword,
+                isActive: planned.isActive,
             });
             return;
         }
-        const user = User.createWithTemporaryPassword({
+        const user = User.create({
             id: planned.id,
             login: planned.login,
             passwordHash: credentials.passwordHash,
-            now: this.clock.now(),
+            mustChangePassword: planned.mustChangePassword,
+            isActive: planned.isActive,
+            createdAt: this.clock.now(),
         });
         await this.users.save(user);
         if (planned.roles.length > 0) await this.users.assignRoles(user.id, planned.roles);

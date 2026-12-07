@@ -291,3 +291,6 @@ export class SeedInputInvalidError extends BaseError {
         super('The employee seed file cannot be loaded', undefined, metadata);
     }
 }
+
+/** A transferred password hash is not an argon2id hash. */
+export class InvalidPasswordHashError extends Error {}

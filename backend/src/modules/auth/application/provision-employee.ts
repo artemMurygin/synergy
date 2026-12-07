@@ -32,6 +32,10 @@ export interface ProvisionEmployeeInput {
     password?: string;
     /** Hash prepared by the caller (before its transaction), so no hashing happens here. */
     credentials?: { passwordHash: PasswordHash; generatedPassword?: string };
+    /** Defaults to `true`. */
+    mustChangePassword?: boolean;
+    /** Defaults to `true`; `false` creates a dismissed employee (user transfer). */
+    isActive?: boolean;
 }
 
 export interface ProvisionEmployeeResult {
@@ -77,11 +81,13 @@ export class ProvisionEmployee {
             generatedPassword = input.credentials.generatedPassword;
             passwordHash = input.credentials.passwordHash;
         }
-        const user = User.createWithTemporaryPassword({
+        const user = User.create({
             id: input.userId ?? randomUUID(),
             login: input.login,
             passwordHash,
-            now: this.clock.now(),
+            mustChangePassword: input.mustChangePassword ?? true,
+            isActive: input.isActive ?? true,
+            createdAt: this.clock.now(),
         });
         user.replaceRoleIds(input.roleIds ?? []);
         await this.users.save(user);

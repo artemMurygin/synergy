@@ -27,6 +27,9 @@ const employeeSchema = z
         email: z.string().optional(),
         scrmEmployeeId: z.string().optional(),
         password: z.string().min(1).optional(),
+        passwordHash: z.string().min(1).optional(),
+        mustChangePassword: z.boolean().optional(),
+        isActive: z.boolean().optional(),
         roles: z.array(roleName).optional(),
     })
     .strict();
