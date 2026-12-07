@@ -13,8 +13,10 @@ interface Call {
 
 const PROBE_OPTIONS = {
     pythonBin: '/opt/py/bin/python3',
+    nodeBin: '/opt/node/bin/node',
     nodeModulesDir: '/opt/node/node_modules',
 };
+const PYTHON_PATH = '/opt/py/bin/python3.12';
 
 function fakeRunner(respond: (call: Call) => CommandResult | 'throw'): {
     runner: CommandRunner;
@@ -31,7 +33,7 @@ function fakeRunner(respond: (call: Call) => CommandResult | 'throw'): {
     return { runner, calls };
 }
 
-const ok: CommandResult = { exitCode: 0 };
+const ok: CommandResult = { exitCode: 0, stdout: `${PYTHON_PATH}\n` };
 
 describe('SandboxProbe.detect', () => {
     it('reports everything available when all commands succeed', async () => {
@@ -44,30 +46,50 @@ describe('SandboxProbe.detect', () => {
             officeAvailable: true,
             pythonAvailable: true,
             nodeAvailable: true,
+            softLimiter: 'prlimit',
+            pythonPath: PYTHON_PATH,
         });
-        expect(calls).toContainEqual(
-            expect.objectContaining({
-                command: 'bwrap',
-                args: expect.arrayContaining([
-                    '--ro-bind',
-                    '/usr',
-                    '/usr',
-                    '/usr/bin/true',
-                ]) as string[],
-            }),
-        );
-        expect(calls.map((c) => c.command)).toEqual(
-            expect.arrayContaining(['soffice', 'pdftoppm', '/opt/py/bin/python3', 'node']),
-        );
+        const bwrap = calls.find((c) => c.command === 'bwrap');
+        expect(bwrap?.args).toEqual(expect.arrayContaining(['--ro-bind', '/usr', '/usr']));
+        expect(bwrap?.args.at(-1)).toBe('true');
+        expect(bwrap?.args).not.toContain('/usr/bin/true');
         expect(calls).toContainEqual(
             expect.objectContaining({
                 command: '/opt/py/bin/python3',
-                args: ['-c', 'import openpyxl, pandas, docx'],
+                args: ['-c', 'import openpyxl, pandas, docx, sys; print(sys.executable)'],
             }),
         );
-        const node = calls.find((c) => c.command === 'node');
+        const node = calls.find((c) => c.command === '/opt/node/bin/node');
         expect(node?.args).toEqual(['-e', "require('docx'); require('exceljs')"]);
-        expect(node?.env?.NODE_PATH).toBe('/opt/node/node_modules');
+        expect(node?.env).toEqual({ NODE_PATH: '/opt/node/node_modules' });
+    });
+
+    it('без prlimit: soft через ulimit, strict недоступен', async () => {
+        const { runner } = fakeRunner((c) => (c.command === 'prlimit' ? 'throw' : ok));
+
+        const caps = await new SandboxProbe(runner, PROBE_OPTIONS).detect();
+
+        expect(caps.softLimiter).toBe('ulimit');
+        expect(caps.strictAvailable).toBe(false);
+    });
+
+    it('ни prlimit, ни ulimit: softLimiter null', async () => {
+        const { runner } = fakeRunner((c) =>
+            c.command === 'prlimit' || c.command === '/bin/sh' ? { exitCode: 1 } : ok,
+        );
+
+        expect((await new SandboxProbe(runner, PROBE_OPTIONS).detect()).softLimiter).toBeNull();
+    });
+
+    it('python без абсолютного пути в выводе считается недоступным', async () => {
+        const { runner } = fakeRunner((c) =>
+            c.command === '/opt/py/bin/python3' ? { exitCode: 0, stdout: '' } : ok,
+        );
+
+        const caps = await new SandboxProbe(runner, PROBE_OPTIONS).detect();
+
+        expect(caps.pythonAvailable).toBe(false);
+        expect(caps.pythonPath).toBeNull();
     });
 
     it('checks soffice --version and pdftoppm -v', async () => {
@@ -102,6 +124,8 @@ describe('SandboxProbe.detect', () => {
             officeAvailable: false,
             pythonAvailable: false,
             nodeAvailable: false,
+            softLimiter: null,
+            pythonPath: null,
         });
     });
 
@@ -114,7 +138,9 @@ describe('SandboxProbe.detect', () => {
     });
 
     it('pythonAvailable and nodeAvailable are independent', async () => {
-        const { runner } = fakeRunner((c) => (c.command === 'node' ? { exitCode: 1 } : ok));
+        const { runner } = fakeRunner((c) =>
+            c.command === '/opt/node/bin/node' ? { exitCode: 1 } : ok,
+        );
 
         const caps = await new SandboxProbe(runner, PROBE_OPTIONS).detect();
 

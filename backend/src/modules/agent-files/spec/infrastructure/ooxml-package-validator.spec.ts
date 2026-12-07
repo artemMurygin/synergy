@@ -92,16 +92,34 @@ describe('OoxmlPackageValidator', () => {
         expect(problems[0]?.detail).toContain('Лист!B6');
     });
 
-    it('формула с результатом-пустой строкой считается вычисленной', async () => {
+    async function xlsxWithCellXml(cellXml: string): Promise<Buffer> {
         const xlsx = await xlsxWith((s) => {
-            s.getCell('B2').value = { formula: 'IF(A2="","",A2)', result: '' };
+            s.getCell('B2').value = { formula: 'A1*2', result: 2 };
         });
-        const patched = await mutate(xlsx, async (zip) => {
+        return mutate(xlsx, async (zip) => {
             const path = 'xl/worksheets/sheet1.xml';
-            const xml = await zip.file(path)?.async('string');
-            const fixed = (xml ?? '').replace(/<v\s*\/>/, '<v></v>');
-            zip.file(path, /<v[\s>]/.test(fixed) ? fixed : fixed.replace('</f>', '</f><v></v>'));
+            const xml = (await zip.file(path)?.async('string')) ?? '';
+            zip.file(path, xml.replace(/<c r="B2"[\s\S]*?<\/c>/, cellXml));
         });
+    }
+
+    it('пустой <v/> у формулы, как пишет openpyxl, считается непересчитанным', async () => {
+        const patched = await xlsxWithCellXml('<c r="B2"><f>A1*2</f><v/></c>');
+        const problems = await validator.validate(patched, 'xlsx');
+        expect(problems).toHaveLength(1);
+        expect(problems[0]?.kind).toBe('uncalculated-formulas');
+        expect(problems[0]?.detail).toContain('Лист!B2');
+    });
+
+    it('пустой <v></v> без строкового типа считается непересчитанным', async () => {
+        const patched = await xlsxWithCellXml('<c r="B2"><f>A1*2</f><v></v></c>');
+        expect((await validator.validate(patched, 'xlsx'))[0]?.kind).toBe('uncalculated-formulas');
+    });
+
+    it('строковый результат-пустая строка (t="str") считается вычисленным', async () => {
+        const patched = await xlsxWithCellXml(
+            '<c r="B2" t="str"><f>IF(A2="","",A2)</f><v></v></c>',
+        );
         expect(await validator.validate(patched, 'xlsx')).toEqual([]);
     });
 

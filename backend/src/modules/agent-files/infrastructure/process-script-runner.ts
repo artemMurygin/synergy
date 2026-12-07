@@ -1,6 +1,6 @@
 import { spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import { copyFile, lstat, mkdir, writeFile } from 'node:fs/promises';
+import { copyFile, lstat, mkdir, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { WorkspaceError, WorkspaceErrorCode } from '../domain/errors';
 import {
@@ -11,6 +11,7 @@ import {
 import type { ScriptLanguage } from '../domain/script-request';
 import { MARKER_NAME, WORKSPACE_ID } from './disk-workspace-storage';
 import { buildSandboxCommand } from './sandbox-command';
+import type { SoftLimiter } from './sandbox-probe';
 
 export interface ProcessScriptRunnerOptions {
     /** Корень папок запусков: рабочая папка — `<root>/<workspaceId>`. */
@@ -18,6 +19,7 @@ export interface ProcessScriptRunnerOptions {
     pythonBin: string;
     nodeBin?: string;
     nodeModulesDir: string;
+    softLimiter?: SoftLimiter;
 }
 
 const SCRIPT_EXTENSION: Record<ScriptLanguage, string> = { python: 'py', node: 'js' };
@@ -72,6 +74,9 @@ export class ProcessScriptRunner extends ScriptRunnerPort {
             scriptPath,
             limits,
             nodeModulesDir: this.options.nodeModulesDir,
+            ...(this.options.softLimiter === undefined
+                ? {}
+                : { softLimiter: this.options.softLimiter }),
         });
         try {
             return await execute(
@@ -89,11 +94,13 @@ export class ProcessScriptRunner extends ScriptRunnerPort {
     }
 }
 
+/** Скрипт мог подменить маркер каталогом или ссылкой: такую запись снимок не видит, поэтому она заменяется файлом. */
 async function restoreMarker(workDir: string): Promise<void> {
     const marker = join(workDir, MARKER_NAME);
-    if ((await lstat(marker).catch(() => null)) === null) {
-        await writeFile(marker, '', { flag: 'wx' }).catch(() => undefined);
-    }
+    const info = await lstat(marker).catch(() => null);
+    if (info?.isFile() === true) return;
+    if (info !== null) await rm(marker, { recursive: true, force: true });
+    await writeFile(marker, '', { flag: 'wx' });
 }
 
 /** Голова и хвост объединённого вывода; середина отбрасывается, но считается. */

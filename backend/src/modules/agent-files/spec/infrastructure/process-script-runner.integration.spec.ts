@@ -18,8 +18,8 @@ const which = (bin: string): string | null => {
 const python = which('python3');
 const prlimit = which('prlimit');
 const bwrap = which('bwrap');
-const canRunSoft = python !== null && prlimit !== null;
-const canRunStrict = canRunSoft && bwrap !== null && bwrapWorks();
+const canRunSoft = python !== null;
+const canRunStrict = canRunSoft && prlimit !== null && bwrap !== null && bwrapWorks();
 
 function bwrapWorks(): boolean {
     return spawnSync('bwrap', ['--unshare-all', 'true']).status === 0;
@@ -68,6 +68,7 @@ function suite(mode: IsolationMode): void {
             pythonBin: python ?? 'python3',
             nodeBin: which('node') ?? process.execPath,
             nodeModulesDir: join(base, 'node_modules'),
+            softLimiter: prlimit === null ? 'ulimit' : 'prlimit',
         });
         await mkdir(join(base, 'node_modules'));
     });
@@ -91,6 +92,19 @@ function suite(mode: IsolationMode): void {
 
         expect(result.exitCode).toBe(0);
         expect(await readFile(join(workDir, 'a.txt'), 'utf8')).toBe('1');
+        expect(await readFile(join(workDir, '.agent-workspace'), 'utf8')).toBe('');
+    });
+
+    it('маркер, подменённый каталогом с данными, заменяется файлом', async () => {
+        const result = await run(
+            request(
+                'python',
+                "import os\nos.remove('.agent-workspace')\nos.mkdir('.agent-workspace')\n" +
+                    "open('.agent-workspace/big.bin', 'w').write('x' * 1000)",
+            ),
+        );
+
+        expect(result.exitCode).toBe(0);
         expect(await readFile(join(workDir, '.agent-workspace'), 'utf8')).toBe('');
     });
 

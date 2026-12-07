@@ -25,9 +25,9 @@ export class DiskWorkspaceInspector extends WorkspaceInspectorPort {
         await this.assertInside(dir);
         const entries: SnapshotEntry[] = [];
         for (const name of await readdir(dir)) {
-            if (name === MARKER_NAME) continue;
             const info = await lstat(join(dir, name)).catch(() => null);
             if (info === null) continue;
+            if (name === MARKER_NAME && info.isFile()) continue;
             entries.push({
                 name,
                 size: info.size,

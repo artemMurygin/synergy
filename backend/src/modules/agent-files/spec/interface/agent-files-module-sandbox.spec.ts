@@ -49,6 +49,8 @@ const ALL: SandboxCapabilities = {
     officeAvailable: true,
     pythonAvailable: true,
     nodeAvailable: true,
+    softLimiter: 'prlimit',
+    pythonPath: '/usr/bin/python3',
 };
 
 async function toolsAndPrompt(
@@ -172,6 +174,23 @@ describe('resolveToolAvailability', () => {
             resolveToolAvailability(settings({ isolation: 'soft', sandboxAllowed: false }), ALL)
                 .script,
         ).toBe(false);
+    });
+
+    it('soft без prlimit и ulimit: run_script нет', () => {
+        expect(
+            resolveToolAvailability(settings({ isolation: 'soft' }), { ...ALL, softLimiter: null })
+                .script,
+        ).toBe(false);
+    });
+
+    it('soft через ulimit (macOS): run_script есть', () => {
+        expect(
+            resolveToolAvailability(settings({ isolation: 'soft' }), {
+                ...ALL,
+                strictAvailable: false,
+                softLimiter: 'ulimit',
+            }).script,
+        ).toBe(true);
     });
 
     it('нет ни python, ни node: run_script нет', () => {

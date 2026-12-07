@@ -47,9 +47,8 @@ function binary(name: string): string | null {
 
 const python = binary('python3');
 const hasOpenpyxl = python !== null && spawnSync(python, ['-c', 'import openpyxl']).status === 0;
-const base = ['prlimit', 'soffice', 'pdftoppm', 'pdfinfo', 'pdftotext'].every(
-    (b) => binary(b) !== null,
-);
+const base = ['soffice', 'pdftoppm', 'pdfinfo', 'pdftotext'].every((b) => binary(b) !== null);
+const softLimiter = binary('prlimit') === null ? 'ulimit' : 'prlimit';
 const NODE_MODULES = resolve(__dirname, '..', '..', '..', '..', '..', 'node_modules');
 
 /** Двойник модуля files: сохранённые документы остаются в памяти. */
@@ -156,6 +155,7 @@ describe.skipIf(!base || !hasOpenpyxl)(
                                 pythonBin: python ?? 'python3',
                                 nodeBin: binary('node') ?? process.execPath,
                                 nodeModulesDir: NODE_MODULES,
+                                softLimiter,
                             }),
                             sandboxLimits,
                             'soft',

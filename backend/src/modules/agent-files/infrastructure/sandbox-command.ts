@@ -1,6 +1,7 @@
 import { basename, dirname } from 'node:path';
 import type { IsolationMode } from '../domain/isolation-mode';
 import type { SandboxLimits } from '../domain/sandbox-limits';
+import type { SoftLimiter } from './sandbox-probe';
 
 export interface SandboxCommandSpec {
     /** Путь к bwrap. */
@@ -40,6 +41,8 @@ export interface SandboxCommandInput {
     scriptPath: string;
     limits: SandboxLimits;
     nodeModulesDir: string;
+    /** Только для soft: без `prlimit` (macOS) лимиты ставит `ulimit` оболочки. По умолчанию `prlimit`. */
+    softLimiter?: SoftLimiter;
 }
 
 export interface SandboxCommand {
@@ -54,6 +57,13 @@ const SANDBOX_WORK_DIR = '/work';
 const SANDBOX_EXEC_DIR = '/exec';
 const SANDBOX_TMP_DIR = '/tmp';
 const BASE_PATH = '/usr/local/bin:/usr/bin:/bin';
+const ULIMIT_BLOCK_BYTES = 512;
+/**
+ * Лимиты передаются позиционными аргументами, не подставляются в текст команды.
+ * `ulimit -v` на macOS не поддерживается ядром, поэтому его отказ не прерывает запуск.
+ */
+const ULIMIT_SCRIPT =
+    'ulimit -t "$1" -n "$2" -f "$3" || exit 125; ulimit -v "$4" 2>/dev/null; shift 4; exec nice -n 10 "$@"';
 
 /**
  * Две формы:
@@ -96,8 +106,9 @@ function pathFor(interpreter: string): string {
 
 function softCommand(input: SandboxCommandInput): SandboxCommand {
     return {
-        command: 'prlimit',
-        args: [...limitArgs(input), input.scriptPath],
+        ...(input.softLimiter === 'ulimit'
+            ? { command: '/bin/sh', args: ulimitArgs(input) }
+            : { command: 'prlimit', args: [...limitArgs(input), input.scriptPath] }),
         env: {
             PATH: pathFor(input.interpreter),
             HOME: input.execDir,
@@ -107,6 +118,21 @@ function softCommand(input: SandboxCommandInput): SandboxCommand {
             PYTHONDONTWRITEBYTECODE: '1',
         },
     };
+}
+
+function ulimitArgs(input: SandboxCommandInput): string[] {
+    const { limits } = input;
+    return [
+        '-c',
+        ULIMIT_SCRIPT,
+        'sandbox',
+        String(limits.cpuSec),
+        String(NOFILE_LIMIT),
+        String(Math.ceil(limits.maxFileBytes / ULIMIT_BLOCK_BYTES)),
+        String(limits.memoryMb * 1024),
+        input.interpreter,
+        input.scriptPath,
+    ];
 }
 
 function strictCommand(input: SandboxCommandInput): SandboxCommand {

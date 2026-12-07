@@ -126,13 +126,17 @@
 ```bash
 brew install --cask libreoffice   # soffice
 brew install poppler              # pdftoppm, pdftotext, pdfinfo
-pip install openpyxl pandas python-docx
+python3 -m venv ~/.venvs/agent-files
+~/.venvs/agent-files/bin/pip install openpyxl pandas python-docx
+source ~/.venvs/agent-files/bin/activate   # перед npm run start:dev и тестами
 ```
 
-Профиль development использует `soft`, которому нужен `prlimit` (util-linux, на macOS его нет): без него `run_script` в локальной среде не запустится, а интеграционные тесты со скриптами пропускаются. `strict` (bwrap) работает только в Linux.
+Homebrew-Python не даёт ставить пакеты глобально (PEP 668), поэтому нужен venv. Проба при старте запускает `python3` из `PATH`, берёт абсолютный путь интерпретатора (`sys.executable`) и запускает скрипты им же: PATH скрипта урезан, без этого нашёлся бы системный `/usr/bin/python3` без пакетов.
+
+Профиль development использует `soft`. На Linux лимиты ставит `prlimit`, на macOS его нет, и лимиты ставит встроенный `ulimit` оболочки (`/bin/sh`): время CPU, число файлов и размер файла соблюдаются, лимит памяти ядро macOS игнорирует. Итог пробы виден в логе старта (`Sandbox probed`, поля `softLimiter`, `pythonPath`, `officeAvailable`). `strict` (bwrap) работает только в Linux.
 
 ## Тесты
 
 `agent-files.e2e.spec.ts` — сквозной сценарий на двойниках `files` и vision (вложение xlsx → `import_file` → `xlsx_read` → `xlsx_create` → `publish_file` → `ctx.attachments` и событие, папка удалена).
 
-`spec/e2e/sandbox-flow.e2e.spec.ts` — сквозные сценарии песочницы на реальных адаптерах в режиме `soft` (двойники `files` и vision): Python (openpyxl) -> `publish_file` отклонён -> `xlsx_recalc` -> `file_preview` -> `publish_file` -> очистка; Node (docx) -> `file_convert` в PDF -> публикация. Пропускается без `python3` с openpyxl, `prlimit`, `soffice`, `pdftoppm`/`pdfinfo`/`pdftotext`. Интеграционные тесты адаптеров: `spec/infrastructure/*.integration.spec.ts`.
+`spec/e2e/sandbox-flow.e2e.spec.ts` — сквозные сценарии песочницы на реальных адаптерах в режиме `soft` (двойники `files` и vision): Python (openpyxl) -> `publish_file` отклонён -> `xlsx_recalc` -> `file_preview` -> `publish_file` -> очистка; Node (docx) -> `file_convert` в PDF -> публикация. Пропускается без `python3` с openpyxl, `soffice`, `pdftoppm`/`pdfinfo`/`pdftotext`. Интеграционные тесты адаптеров: `spec/infrastructure/*.integration.spec.ts`.

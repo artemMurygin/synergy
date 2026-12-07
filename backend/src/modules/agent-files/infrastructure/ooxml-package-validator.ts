@@ -13,8 +13,9 @@ const MAIN_PART = { xlsx: 'xl/workbook.xml', docx: 'word/document.xml' } as cons
 const CELL = /<c\b([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g;
 const CELL_REF = /\br="([^"]+)"/;
 const FORMULA = /<f[\s>/]/;
-/** `<v>` с любым содержимым, в том числе пустым: так записана формула с результатом-пустой строкой. */
-const VALUE = /<v(?:\s[^>]*)?\/?>/;
+const NON_EMPTY_VALUE = /<v(?:\s[^>]*)?>[^<]+<\/v>/;
+const ANY_VALUE = /<v(?:\s[^>]*)?\/?>/;
+const STRING_TYPE = /\bt="str"/;
 
 /** Структурная проверка OOXML-пакета (без XSD): ZIP, обязательные части, связи, разбор XML, формулы без значений. */
 @Injectable()
@@ -122,7 +123,7 @@ function uncalculated(texts: Map<string, string>, ignore: Set<string>): string[]
         if (xml === undefined) continue;
         for (const match of xml.matchAll(CELL)) {
             const inner = match.at(2);
-            if (inner === undefined || !FORMULA.test(inner) || VALUE.test(inner)) continue;
+            if (inner === undefined || !FORMULA.test(inner) || hasValue(match[1], inner)) continue;
             const ref = CELL_REF.exec(match[1])?.[1];
             if (ref === undefined) continue;
             const address = `${sheetName}!${ref}`;
@@ -130,6 +131,15 @@ function uncalculated(texts: Map<string, string>, ignore: Set<string>): string[]
         }
     }
     return found;
+}
+
+/**
+ * openpyxl пишет у каждой непересчитанной формулы пустой `<v/>`, поэтому пустое значение
+ * считается вычисленным только у строкового результата (`t="str"`), как его пишут Excel и LibreOffice.
+ */
+function hasValue(cellAttrs: string, inner: string): boolean {
+    if (NON_EMPTY_VALUE.test(inner)) return true;
+    return STRING_TYPE.test(cellAttrs) && ANY_VALUE.test(inner);
 }
 
 /** Путь части листа -> имя листа по workbook.xml и его связям. */

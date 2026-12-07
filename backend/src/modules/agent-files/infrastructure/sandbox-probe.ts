@@ -3,6 +3,7 @@ import { execFile } from 'node:child_process';
 export interface CommandResult {
     /** null — процесс убит сигналом или по таймауту. */
     exitCode: number | null;
+    stdout?: string;
 }
 
 export type CommandRunner = (
@@ -11,15 +12,31 @@ export type CommandRunner = (
     options?: { env?: Record<string, string>; timeoutMs?: number },
 ) => Promise<CommandResult>;
 
+/** Чем ограничивать ресурсы скрипта в soft-режиме: `prlimit` (Linux) или встроенный `ulimit` оболочки (macOS). */
+export type SoftLimiter = 'prlimit' | 'ulimit';
+
 export interface SandboxCapabilities {
     readonly strictAvailable: boolean;
     readonly officeAvailable: boolean;
     readonly pythonAvailable: boolean;
     readonly nodeAvailable: boolean;
+    readonly softLimiter: SoftLimiter | null;
+    /** Абсолютный путь интерпретатора Python, найденного при пробе: PATH скрипта урезан. */
+    readonly pythonPath: string | null;
 }
+
+export const NO_SANDBOX_CAPABILITIES: SandboxCapabilities = {
+    strictAvailable: false,
+    officeAvailable: false,
+    pythonAvailable: false,
+    nodeAvailable: false,
+    softLimiter: null,
+    pythonPath: null,
+};
 
 export interface SandboxProbeOptions {
     readonly pythonBin: string;
+    readonly nodeBin: string;
     readonly nodeModulesDir: string;
 }
 
@@ -41,28 +58,34 @@ export const BWRAP_PROBE_ARGS: readonly string[] = [
     '--ro-bind-try',
     '/bin',
     '/bin',
-    '/usr/bin/true',
+    '--setenv',
+    'PATH',
+    '/usr/bin:/bin',
+    'true',
 ];
 
-/** Запуск команды без оболочки; ошибки запуска превращаются в исключение, их ловит SandboxProbe. */
+export const ULIMIT_PROBE_ARGS: readonly string[] = ['-c', 'ulimit -t 60 -n 256 -f 1024'];
+
+const PYTHON_PROBE_SCRIPT = 'import openpyxl, pandas, docx, sys; print(sys.executable)';
+
+/** Запуск команды без оболочки; без `env` окружение наследуется. Ошибки запуска — исключение, его ловит SandboxProbe. */
 export const defaultCommandRunner: CommandRunner = (command, args, options) =>
     new Promise((resolve, reject) => {
         execFile(
             command,
             [...args],
             {
-                env: options?.env ?? process.env,
+                ...(options?.env === undefined ? {} : { env: options.env }),
                 timeout: options?.timeoutMs ?? PROBE_TIMEOUT_MS,
                 windowsHide: true,
             },
-            (error) => {
+            (error, stdout) => {
                 if (error === null) {
-                    resolve({ exitCode: 0 });
+                    resolve({ exitCode: 0, stdout });
                     return;
                 }
-                const code = (error as NodeJS.ErrnoException & { code?: unknown }).code;
-                if (typeof code === 'number') {
-                    resolve({ exitCode: code });
+                if (typeof error.code === 'number') {
+                    resolve({ exitCode: error.code, stdout });
                     return;
                 }
                 if (error.killed === true) {
@@ -82,24 +105,37 @@ export class SandboxProbe {
     ) {}
 
     async detect(): Promise<SandboxCapabilities> {
-        const { pythonBin, nodeModulesDir } = this.options;
-        const [strictAvailable, soffice, pdftoppm, pythonAvailable, nodeAvailable] =
+        const { pythonBin, nodeBin, nodeModulesDir } = this.options;
+        const [bwrap, prlimit, ulimit, soffice, pdftoppm, pythonPath, nodeAvailable] =
             await Promise.all([
                 this.succeeds('bwrap', BWRAP_PROBE_ARGS),
+                this.succeeds('prlimit', ['--version']),
+                this.succeeds('/bin/sh', ULIMIT_PROBE_ARGS),
                 this.succeeds('soffice', ['--version']),
                 this.succeeds('pdftoppm', ['-v']),
-                this.succeeds(pythonBin, ['-c', 'import openpyxl, pandas, docx']),
-                this.succeeds('node', ['-e', "require('docx'); require('exceljs')"], {
-                    ...(process.env as Record<string, string>),
+                this.resolvePython(pythonBin),
+                this.succeeds(nodeBin, ['-e', "require('docx'); require('exceljs')"], {
                     NODE_PATH: nodeModulesDir,
                 }),
             ]);
         return {
-            strictAvailable,
+            strictAvailable: bwrap && prlimit,
             officeAvailable: soffice && pdftoppm,
-            pythonAvailable,
+            pythonAvailable: pythonPath !== null,
             nodeAvailable,
+            softLimiter: prlimit ? 'prlimit' : ulimit ? 'ulimit' : null,
+            pythonPath,
         };
+    }
+
+    private async resolvePython(pythonBin: string): Promise<string | null> {
+        try {
+            const result = await this.run(pythonBin, ['-c', PYTHON_PROBE_SCRIPT]);
+            const path = result.stdout?.trim() ?? '';
+            return result.exitCode === 0 && path.startsWith('/') ? path : null;
+        } catch {
+            return null;
+        }
     }
 
     private async succeeds(

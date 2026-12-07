@@ -108,6 +108,34 @@ describe('buildSandboxCommand', () => {
         });
     });
 
+    describe('soft через ulimit (нет prlimit, macOS)', () => {
+        const cmd = buildSandboxCommand('soft', { ...input, softLimiter: 'ulimit' });
+
+        it('запускает /bin/sh, лимиты и интерпретатор передаются позиционными аргументами', () => {
+            expect(cmd.command).toBe('/bin/sh');
+            expect(cmd.args[0]).toBe('-c');
+            expect(cmd.args.slice(2)).toEqual([
+                'sandbox',
+                '120',
+                '256',
+                '2',
+                String(768 * 1024),
+                '/opt/agent-python/bin/python3',
+                '/data/ws/abc.exec/script-1.py',
+            ]);
+        });
+
+        it('текст оболочки не содержит путей и значений лимитов', () => {
+            expect(cmd.args[1]).toContain('ulimit -t "$1" -n "$2" -f "$3"');
+            expect(cmd.args[1]).toContain('exec nice -n 10 "$@"');
+            expect(cmd.args[1]).not.toContain('/opt/agent-python');
+        });
+
+        it('окружение то же, что у soft через prlimit', () => {
+            expect(cmd.env).toEqual(buildSandboxCommand('soft', input).env);
+        });
+    });
+
     it('секрет из process.env не попадает в env ни в одном режиме', () => {
         process.env.AGENT_SECRET_FOR_TEST = 'top-secret';
         for (const mode of ['strict', 'soft'] as const) {

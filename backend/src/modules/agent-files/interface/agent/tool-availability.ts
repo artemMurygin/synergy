@@ -22,7 +22,8 @@ export function resolveToolAvailability(
     { sandbox, office }: ToolAvailabilitySettings,
     caps: SandboxCapabilities,
 ): ToolAvailability {
-    const modeAvailable = sandbox.isolation === 'strict' ? caps.strictAvailable : true;
+    const modeAvailable =
+        sandbox.isolation === 'strict' ? caps.strictAvailable : caps.softLimiter !== null;
     return {
         script:
             sandbox.enabled &&

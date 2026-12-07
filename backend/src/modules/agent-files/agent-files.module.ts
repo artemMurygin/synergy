@@ -47,6 +47,7 @@ import { OpenAiVision, type VisionChatModel } from './infrastructure/openai-visi
 import { PopplerRenderer } from './infrastructure/poppler-renderer';
 import { ProcessScriptRunner } from './infrastructure/process-script-runner';
 import {
+    NO_SANDBOX_CAPABILITIES,
     SandboxProbe,
     defaultCommandRunner,
     type SandboxCapabilities,
@@ -140,15 +141,12 @@ class StructuralOnlyValidator extends OoxmlValidatorPort {
                 settings: AgentFilesSettings,
                 logger: PinoLogger,
             ): Promise<SandboxCapabilities> => {
-                const none: SandboxCapabilities = {
-                    strictAvailable: false,
-                    officeAvailable: false,
-                    pythonAvailable: false,
-                    nodeAvailable: false,
-                };
-                if (!settings.sandbox.enabled && !settings.office.enabled) return none;
+                if (!settings.sandbox.enabled && !settings.office.enabled) {
+                    return NO_SANDBOX_CAPABILITIES;
+                }
                 const caps = await new SandboxProbe(defaultCommandRunner, {
                     pythonBin: settings.sandbox.pythonBin,
+                    nodeBin: process.execPath,
                     nodeModulesDir: settings.sandbox.nodeModulesDir,
                 }).detect();
                 logger.info({ ...caps, isolation: settings.sandbox.isolation }, 'Sandbox probed');
@@ -180,12 +178,16 @@ class StructuralOnlyValidator extends OoxmlValidatorPort {
         },
         {
             provide: ScriptRunnerPort,
-            inject: [SETTINGS],
-            useFactory: (settings: AgentFilesSettings): ProcessScriptRunner =>
+            inject: [SETTINGS, SANDBOX_CAPABILITIES],
+            useFactory: (
+                settings: AgentFilesSettings,
+                caps: SandboxCapabilities,
+            ): ProcessScriptRunner =>
                 new ProcessScriptRunner({
                     root: settings.workspaceRoot,
-                    pythonBin: settings.sandbox.pythonBin,
+                    pythonBin: caps.pythonPath ?? settings.sandbox.pythonBin,
                     nodeModulesDir: settings.sandbox.nodeModulesDir,
+                    ...(caps.softLimiter === null ? {} : { softLimiter: caps.softLimiter }),
                 }),
         },
         {

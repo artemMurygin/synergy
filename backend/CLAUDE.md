@@ -213,7 +213,7 @@ Change `vocal-ai-daily-quality-report`. Раз в день (09:00 МСК) в Tel
 - Откат флагами в `agent-files.config.ts`: `sandbox.enabled = false` (нет `run_script`), `office.enabled = false` (нет пересчёта, превью, конвертации и проверки формул). Новых env нет.
 - `soft` в production запрещён без `sandbox.allowSoftInProduction`; `strict` требует bwrap и разрешённых user namespaces в seccomp пода.
 - Подробности, таблица настроек и локальный запуск на macOS: `src/modules/agent-files/README.md`.
-- Сквозной тест (пропускается без `python3`+openpyxl, `prlimit`, `soffice`, poppler): `npx vitest run src/modules/agent-files/spec/e2e`.
+- Сквозной тест (пропускается без `python3`+openpyxl, `soffice`, poppler; на macOS soft-режим лимитирует через `ulimit`): `npx vitest run src/modules/agent-files/spec/e2e`.
 
 ## Прочее
 
