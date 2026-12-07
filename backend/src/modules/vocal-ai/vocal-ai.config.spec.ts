@@ -16,6 +16,16 @@ describe('VOCAL_AI_CONFIG', () => {
             referenceSyncCron: '0 3 * * *',
             analyticsStatementTimeoutMs: 5000,
             toolResponseMaxChars: 12000,
+            qualityReport: {
+                cron: '0 9 * * *',
+                projectId: '515',
+                chatId: null,
+                belowThresholdPercent: 70,
+                stableDeltaPercent: 0.5,
+                reservationMs: 120_000,
+                attempts: 5,
+                backoffMs: 60_000,
+            },
         });
     });
 

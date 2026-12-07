@@ -1,5 +1,20 @@
 import { defineModuleConfig } from '../../shared/config/define-module-config';
 
+/** Ежедневный отчёт качества звонков в Telegram. */
+export interface QualityReportConfig {
+    /** Cron (Europe/Moscow) формирования отчёта. */
+    readonly cron: string;
+    readonly projectId: string;
+    /** ID группового чата Telegram строкой (`-100…`); `null`: чат не настроен, отчёт пропускается. */
+    readonly chatId: string | null;
+    readonly belowThresholdPercent: number;
+    /** Изменение оценки (в процентных пунктах) не больше этого модуля считается «без изменений». */
+    readonly stableDeltaPercent: number;
+    readonly reservationMs: number;
+    readonly attempts: number;
+    readonly backoffMs: number;
+}
+
 export interface VocalAiBaseConfig {
     /** ID проектов VocalAI для синхронизации; пустой список: планировщик не регистрирует ни одного job. */
     readonly projectIds: readonly string[];
@@ -18,6 +33,7 @@ export interface VocalAiBaseConfig {
     /** Тулы аналитики речи: statement_timeout запросов (мс) и бюджет размера ответа тула (символы). */
     readonly analyticsStatementTimeoutMs: number;
     readonly toolResponseMaxChars: number;
+    readonly qualityReport: QualityReportConfig;
 }
 
 const base: VocalAiBaseConfig = {
@@ -33,6 +49,16 @@ const base: VocalAiBaseConfig = {
     referenceSyncCron: '0 3 * * *',
     analyticsStatementTimeoutMs: 5000,
     toolResponseMaxChars: 12000,
+    qualityReport: {
+        cron: '0 9 * * *',
+        projectId: '515',
+        chatId: null,
+        belowThresholdPercent: 70,
+        stableDeltaPercent: 0.5,
+        reservationMs: 120_000,
+        attempts: 5,
+        backoffMs: 60_000,
+    },
 };
 
 /** URL, логин и пароль VocalAI (`VOCAL_AI_BASE_URL`, `VOCAL_AI_SYNERGY_*`) остаются в env. Профильных различий нет. */

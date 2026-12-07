@@ -21,6 +21,7 @@ import { TelegramModule } from './modules/telegram/telegram.module';
 import { MeetingChatModule } from './modules/transcription/meeting/meeting-chat.module';
 import { EssayCheckModule } from './modules/essay-check/essay-check.module';
 import { SiteMonitorModule } from './modules/site-monitor/site-monitor.module';
+import { VocalAiQualityReportModule } from './modules/vocal-ai/vocal-ai-quality-report.module';
 
 @Module({
     imports: [
@@ -43,6 +44,7 @@ import { SiteMonitorModule } from './modules/site-monitor/site-monitor.module';
         MeetingChatModule,
         EssayCheckModule,
         SiteMonitorModule,
+        VocalAiQualityReportModule,
     ],
     providers: [{ provide: APP_FILTER, useClass: HttpExceptionFilter }],
 })
