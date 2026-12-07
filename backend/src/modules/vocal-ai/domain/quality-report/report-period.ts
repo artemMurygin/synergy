@@ -6,7 +6,7 @@ const pad = (n: number): string => String(n).padStart(2, '0');
 const mskMonthStart = (year: number, month: number): Date =>
     new Date(Date.UTC(year, month, 1) - MSK_OFFSET_MS);
 
-const monthKey = (year: number, month: number): string => `${year}-${pad(month + 1)}-01`;
+const monthKey = (year: number, month: number): string => `${String(year)}-${pad(month + 1)}-01`;
 
 /**
  * Период отчёта (Europe/Moscow, UTC+3 без перехода на летнее время).
@@ -27,7 +27,7 @@ export class ReportPeriod {
         const year = msk.getUTCFullYear();
         const month = msk.getUTCMonth();
         const day = msk.getUTCDate();
-        const reportDate = `${year}-${pad(month + 1)}-${pad(day)}`;
+        const reportDate = `${String(year)}-${pad(month + 1)}-${pad(day)}`;
 
         if (day === 1) {
             const prevYear = month === 0 ? year - 1 : year;

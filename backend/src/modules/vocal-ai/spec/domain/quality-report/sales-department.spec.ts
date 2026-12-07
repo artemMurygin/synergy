@@ -28,7 +28,8 @@ describe('SalesDepartment.fromFieldValue', () => {
 
 describe('DepartmentScore', () => {
     it('неизменяемая строка', () => {
-        const department = SalesDepartment.fromFieldValue('ОП 10')!;
+        const department = SalesDepartment.fromFieldValue('ОП 10');
+        if (department === null) throw new Error('department expected');
         const score = QualityScore.fromPercent(80);
         const row = DepartmentScore.create(department, score, 7);
         expect(row.department).toBe(department);

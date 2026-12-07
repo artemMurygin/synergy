@@ -17,7 +17,7 @@ export class SalesDepartment {
 
     static fromFieldValue(raw: string | null | undefined): SalesDepartment | null {
         const key = raw?.trim();
-        if (!key) return null;
+        if (key === undefined || key === '') return null;
         const match = CITY_PATTERN.exec(key);
         if (!match) return new SalesDepartment(key, key);
         const city = CITY_BY_SUFFIX[match[2].toUpperCase()];

@@ -198,6 +198,15 @@ Change `site-monitor-reports`. Монитор synergy.ru присылает еж
 - Сквозной тест: `PROGRAMS_ETL_TEST_ADMIN_URL=... npx vitest run src/modules/site-monitor/site-monitor.e2e.spec.ts`.
 - Откат миграции 057: убрать `SiteMonitorModule` из `AppModule`; `DROP TABLE` в порядке `site_monitor_digests, _reliability_pages, _pages_removed, _pages_added, _block_shots, _card_blocks, _card_pages, _cards, _runs`; `DELETE FROM auth_role_permissions WHERE permission = 'site_monitor.read'`; `DELETE FROM schema_migrations WHERE name = '057'` (точный текст отката — комментарий в начале файла миграции).
 
+## Ежедневный отчёт качества Vocal AI (`src/modules/vocal-ai`)
+
+Change `vocal-ai-daily-quality-report`. Раз в день (09:00 МСК) в Telegram-канал уходит оценка качества звонков проекта и рейтинг отделов с изменениями к прошлому отчёту месяца; 1-го числа — «Итог за <месяц>». Подробности, статусы и включение канала — `src/modules/vocal-ai/README.md`.
+
+- Модуль `VocalAiQualityReportModule` (в `AppModule`); `VocalAiModule` не импортирует `TelegramModule` (цикл).
+- Очередь `vocal-ai-quality-report`; конфиг — блок `qualityReport` в `vocal-ai.config.ts` (`chatId: null` — канал выключен, отчёты сохраняются как `skipped`). Новых env нет.
+- Таблицы `vocal_ai_quality_reports`, `vocal_ai_quality_report_departments`, миграция `061_vocal_ai_daily_quality_reports.sql` (откат — комментарий в начале файла).
+- Сквозной тест: `PROGRAMS_ETL_TEST_ADMIN_URL=... npx vitest run src/modules/vocal-ai/spec/e2e/quality-report.e2e.spec.ts`.
+
 ## Прочее
 
 - Переменные окружения (секреты, URL, `NODE_ENV`) — только через `src/shared/config/env.schema.ts` и `.env.example`; остальные настройки — `<module>.config.ts` с профилями `development`/`production`.
