@@ -59,9 +59,12 @@
 - Статусы базы не важны: сохранённый результат дня — база, даже если в тот день сообщение не ушло (канал не настроен или ошибка Telegram).
 
 ### D6. Расписание и задание BullMQ
-- Очередь `vocal-ai-quality-report`, планировщик `upsertJobScheduler` с cron `0 9 * * *`, `tz: Europe/Moscow` — по образцу `VocalAiReferenceScheduler`. Задание повторяется до 5 раз с экспоненциальным backoff от 1 минуты.
-- Дата формирования и конец периода берутся из `job.timestamp`: момента, когда планировщик создал задание, а не начала обработки. Повторы того же задания получают ту же дату. Сохранённая строка фиксирует `period_to` при первом расчёте.
-- Обработчик — тонкий: вызывает `SendDailyQualityReportUseCase.execute({ formedAt })`. `RetryLaterDeliveryError` превращается в выброшенную ошибку, и BullMQ повторяет задание. Постоянные ошибки фиксируются в строке и не бросаются: повтор не нужен.
+- Очередь `vocal-ai-quality-report`, планировщик `upsertJobScheduler` с cron `0 9 * * *`, `tz: Europe/Moscow` — по образцу `VocalAiReferenceScheduler`. `attempts` и экспоненциальный backoff задания действуют для непредвиденных ошибок (например, сбой БД).
+- Дата формирования и конец периода — время срабатывания cron: `job.opts.prevMillis`, иначе `job.timestamp + opts.delay`. Сам `job.timestamp` у заданий планировщика — момент создания задания предыдущим запуском, поэтому не годится. Повторы того же задания получают ту же дату. Сохранённая строка фиксирует `period_to` при первом расчёте.
+- Обработчик вызывает `SendDailyQualityReportUseCase.execute({ formedAt })`.
+  - `RetryLaterDeliveryError`: задание переносится через `moveToDelayed` и `DelayedError` на `max(retryAfterMs, backoffMs × 2^n)`, где n — число уже сделанных повторов. Счётчик хранится в `job.data.transientRetries`, потому что `DelayedError` не тратит `attempts` BullMQ. Каждый перенос пишет `warn`. После `attempts` повторов — `UnrecoverableError` и лог `error`, строка отчёта остаётся `pending`.
+  - `PermanentDeliveryError`: `UnrecoverableError` без повторов и лог `error`.
+  - Постоянные ошибки Telegram фиксируются в строке (`failed`) самим use case и не бросаются.
 
 ### D7. Однократная доставка — как у сводки монитора сайта
 - Резерв: `UPDATE ... SET status='sending', reserved_at=now() WHERE report_date=$1 AND (status='pending' OR (status='sending' AND reserved_at < $staleBefore)) RETURNING *`. Не получилось — строка уже `sent`, `failed` или `skipped` (выход `already_handled`) либо её прямо сейчас отправляет другой экземпляр (повтор позже).
