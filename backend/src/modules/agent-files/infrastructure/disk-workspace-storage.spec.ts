@@ -174,6 +174,22 @@ describe('DiskWorkspaceStorage', () => {
             expect(existsSync(join(root, 'not-a-workspace'))).toBe(true);
         });
 
+        it('removes stale <uuid>.exec directories and keeps fresh ones', async () => {
+            const oldExec = join(root, `${randomUUID()}.exec`);
+            const freshExec = join(root, `${randomUUID()}.exec`);
+            const foreign = join(root, 'something.exec');
+            for (const path of [oldExec, freshExec, foreign]) await mkdir(path);
+            const old = new Date(Date.now() - 2 * DAY);
+            await utimes(oldExec, old, old);
+            await utimes(foreign, old, old);
+
+            await storage.sweepStale();
+
+            expect(existsSync(oldExec)).toBe(false);
+            expect(existsSync(freshExec)).toBe(true);
+            expect(existsSync(foreign)).toBe(true);
+        });
+
         it('runs on module init and tolerates a missing root', async () => {
             const missing = new DiskWorkspaceStorage(join(root, 'absent'));
 

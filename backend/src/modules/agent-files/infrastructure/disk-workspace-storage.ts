@@ -19,10 +19,12 @@ import type { WorkspaceFileEntry } from '../domain/run-workspace';
 import type { WorkspaceFileName } from '../domain/workspace-file-name';
 
 const STALE_AFTER_MS = 24 * 60 * 60 * 1000;
-const WORKSPACE_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const TEMP_PREFIX = '.tmp-';
+export const WORKSPACE_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+export const TEMP_PREFIX = '.tmp-';
 /** Маркер своего каталога запуска: без него подметание не удаляет каталог (даже с именем-UUID). */
-const MARKER_NAME = '.agent-workspace';
+export const MARKER_NAME = '.agent-workspace';
+/** Суффикс служебного каталога скрипта `<uuid>.exec` рядом с рабочей папкой. */
+export const EXEC_SUFFIX = '.exec';
 
 /**
  * Рабочие папки запусков на диске: `<root>/<uuid>/<имя>`. Перед каждым доступом проверяются
@@ -41,7 +43,7 @@ export class DiskWorkspaceStorage extends WorkspaceStoragePort {
         await this.sweepStale();
     }
 
-    /** Страховка: удаляет каталоги запусков (uuid) старше суток; трогает только каталоги с маркером модуля. */
+    /** Страховка: удаляет каталоги запусков (uuid) и служебные `<uuid>.exec` старше суток; трогает только каталоги с маркером модуля. */
     async sweepStale(now: number = Date.now()): Promise<void> {
         let entries;
         try {
@@ -53,11 +55,20 @@ export class DiskWorkspaceStorage extends WorkspaceStoragePort {
             return;
         }
         for (const entry of entries) {
-            if (!entry.isDirectory() || !WORKSPACE_ID.test(entry.name)) continue;
+            if (!entry.isDirectory()) continue;
+            const isExec =
+                entry.name.endsWith(EXEC_SUFFIX) &&
+                WORKSPACE_ID.test(entry.name.slice(0, -EXEC_SUFFIX.length));
+            if (!isExec && !WORKSPACE_ID.test(entry.name)) continue;
             const path = join(this.root, entry.name);
             try {
                 const info = await lstat(path);
                 if (now - info.mtimeMs <= STALE_AFTER_MS) continue;
+                if (isExec) {
+                    // Служебный каталог скрипта маркера не имеет: имя `<uuid>.exec` достаточно.
+                    await rm(path, { recursive: true, force: true });
+                    continue;
+                }
                 const marker = await lstat(join(path, MARKER_NAME)).catch(() => null);
                 if (marker?.isFile() !== true) continue;
                 await rm(path, { recursive: true, force: true });

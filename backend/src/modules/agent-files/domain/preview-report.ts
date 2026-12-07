@@ -9,4 +9,6 @@ export interface PreviewReport {
     pageCount: number;
     pages: PagePreview[];
     visionAvailable: boolean;
+    /** Пояснения агенту: отброшенные страницы, сбои vision, обрезка списка. */
+    notes: string[];
 }
