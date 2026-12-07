@@ -34,9 +34,14 @@ spec:
             requests:
               memory: {{ $globals.resources.requests.memory }}
               cpu: {{ $globals.resources.requests.cpu }}
+              ephemeral-storage: {{ dig "resources" "requests" "ephemeralStorage" "512Mi" $globals }}
             limits:
               memory: {{ $globals.resources.limits.memory }}
-              cpu: {{ $globals.resources.limits.cpu }}     
+              cpu: {{ $globals.resources.limits.cpu }}
+              ephemeral-storage: {{ dig "resources" "limits" "ephemeralStorage" "2Gi" $globals }}
+          volumeMounts:
+            - name: agent-workspaces
+              mountPath: /app/data/agent-workspaces
           env:
 {{ include "apps-env-var-values" . | indent 12 }}
             - name: HOST
@@ -58,6 +63,10 @@ spec:
             periodSeconds: 10
             failureThreshold: 3
             timeoutSeconds: 5
+      volumes:
+        - name: agent-workspaces
+          emptyDir:
+            sizeLimit: {{ dig "agentWorkspaces" "sizeLimit" "1Gi" $globals }}
       imagePullSecrets:
         - name: docker-registry{{- if ne .Values.global.env_name "prod" }}-dev{{- end}}
 ---

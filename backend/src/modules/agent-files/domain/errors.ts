@@ -17,6 +17,11 @@ export const WorkspaceErrorCode = {
     BinaryFile: 'AGENT_FILES.BINARY_FILE',
     Expired: 'AGENT_FILES.EXPIRED',
     UnsupportedKind: 'AGENT_FILES.UNSUPPORTED_KIND',
+    InvalidScript: 'AGENT_FILES.INVALID_SCRIPT',
+    ExecutionBusy: 'AGENT_FILES.EXECUTION_BUSY',
+    ScriptTimeout: 'AGENT_FILES.SCRIPT_TIMEOUT',
+    ConversionFailed: 'AGENT_FILES.CONVERSION_FAILED',
+    OfficeTimeout: 'AGENT_FILES.OFFICE_TIMEOUT',
 } as const;
 
 export type WorkspaceErrorCode = (typeof WorkspaceErrorCode)[keyof typeof WorkspaceErrorCode];
@@ -40,5 +45,36 @@ export class WorkspaceLimitError extends WorkspaceError {
         readonly limit: number,
     ) {
         super(code, message);
+    }
+}
+
+/** Все слоты выполнения заняты дольше времени ожидания. */
+export class ExecutionBusyError extends WorkspaceError {
+    constructor() {
+        super(WorkspaceErrorCode.ExecutionBusy, 'сервис файлов занят, повторите позже');
+    }
+}
+
+/** Скрипт не уложился во время выполнения; процесс и потомки завершены. */
+export class ScriptTimeoutError extends WorkspaceError {
+    constructor(readonly limitSec: number) {
+        super(
+            WorkspaceErrorCode.ScriptTimeout,
+            `превышено время выполнения: ${String(limitSec)} с`,
+        );
+    }
+}
+
+/** Конвертация или рендер LibreOffice не удались (файл повреждён, неподдерживаемый формат). */
+export class ConversionFailedError extends WorkspaceError {
+    constructor(reason: string, cause?: Error) {
+        super(WorkspaceErrorCode.ConversionFailed, `не удалось сконвертировать: ${reason}`, cause);
+    }
+}
+
+/** Операция LibreOffice (конвертация, пересчёт, рендер) превысила время. */
+export class OfficeTimeoutError extends WorkspaceError {
+    constructor() {
+        super(WorkspaceErrorCode.OfficeTimeout, 'превышено время конвертации');
     }
 }

@@ -1,0 +1,10 @@
+{
+  "name": "agent-node-sandbox",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Библиотеки Node для скриптов агента в песочнице (версии = backend/package.json)",
+  "dependencies": {
+    "docx": "9.14.0",
+    "exceljs": "4.4.0"
+  }
+}
