@@ -1,7 +1,13 @@
+import { randomUUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import type { PinoLogger } from 'nestjs-pino';
 import type { AgentRunContext } from '../../../shared/agent-capability';
-import { WorkspaceError, WorkspaceErrorCode, WorkspaceLimitError } from '../domain/errors';
+import {
+    ScriptTimeoutError,
+    WorkspaceError,
+    WorkspaceErrorCode,
+    WorkspaceLimitError,
+} from '../domain/errors';
 import type { ExecutionSlots } from '../domain/execution-slots';
 import type { IsolationMode } from '../domain/isolation-mode';
 import type { ScriptRunnerPort } from '../domain/ports/script-runner.port';
@@ -40,8 +46,10 @@ export class RunScriptUseCase {
         const workspaceId = this.factory.workspaceIdOf(ctx);
 
         const release = await this.slots.acquire(this.queueWaitSec * 1000);
+        // Свой подкаталог на запуск: параллельные операции того же запуска не стирают друг другу файлы.
+        const scope = `script-${randomUUID()}`;
         try {
-            const execDir = await this.inspector.execDir(workspaceId);
+            const execDir = await this.inspector.execDir(workspaceId, scope);
             const before = await this.inspector.snapshot(workspaceId);
             const run = await this.runner.run({
                 workspaceId,
@@ -72,6 +80,13 @@ export class RunScriptUseCase {
                 throw new WorkspaceLimitError(overLimit.code, overLimit.message, overLimit.limit);
             }
             await this.removeRejected(workspaceId, changes.rejected);
+            if (run.timedOut) {
+                this.logger.warn(
+                    { language: request.language, durationMs: run.durationMs, result: 'timeout' },
+                    'Script timed out',
+                );
+                throw new ScriptTimeoutError(request.timeoutSec);
+            }
 
             this.logger.info(
                 {
@@ -94,7 +109,7 @@ export class RunScriptUseCase {
             });
         } finally {
             try {
-                await this.inspector.clearExecDir(workspaceId);
+                await this.inspector.clearExecDir(workspaceId, scope);
             } finally {
                 release();
             }

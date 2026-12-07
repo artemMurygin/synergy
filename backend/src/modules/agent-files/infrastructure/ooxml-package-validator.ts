@@ -13,7 +13,8 @@ const MAIN_PART = { xlsx: 'xl/workbook.xml', docx: 'word/document.xml' } as cons
 const CELL = /<c\b([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g;
 const CELL_REF = /\br="([^"]+)"/;
 const FORMULA = /<f[\s>/]/;
-const VALUE = /<v(?:\s[^>]*)?>[^<]/;
+/** `<v>` с любым содержимым, в том числе пустым: так записана формула с результатом-пустой строкой. */
+const VALUE = /<v(?:\s[^>]*)?\/?>/;
 
 /** Структурная проверка OOXML-пакета (без XSD): ZIP, обязательные части, связи, разбор XML, формулы без значений. */
 @Injectable()

@@ -48,7 +48,12 @@ describe('SandboxProbe.detect', () => {
         expect(calls).toContainEqual(
             expect.objectContaining({
                 command: 'bwrap',
-                args: ['--unshare-all', '--die-with-parent', 'true'],
+                args: expect.arrayContaining([
+                    '--ro-bind',
+                    '/usr',
+                    '/usr',
+                    '/usr/bin/true',
+                ]) as string[],
             }),
         );
         expect(calls.map((c) => c.command)).toEqual(

@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { existsSync } from 'node:fs';
-import { mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises';
+import { lstat, mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -53,10 +53,22 @@ describe('DiskWorkspaceInspector', () => {
             expect(snapshot.entries.find((e) => e.name === 'a.txt')?.size).toBe(5);
         });
 
-        it('не показывает маркер модуля и временные файлы записи', async () => {
+        it('не показывает маркер модуля, но показывает файлы .tmp- как недопустимые имена', async () => {
+            await writeFile(join(dir, '.agent-workspace'), '');
             await writeFile(join(dir, '.tmp-123'), 'x');
 
-            expect(await kinds()).toEqual({});
+            expect(await kinds()).toEqual({ '.tmp-123': 'invalid-name' });
+        });
+
+        it('execDir и clearExecDir со scope работают в подкаталоге и не трогают соседний', async () => {
+            const a = await inspector.execDir(id, 'a');
+            const b = await inspector.execDir(id, 'b');
+            await writeFile(join(b, 'f'), 'x');
+
+            await inspector.clearExecDir(id, 'a');
+
+            expect(await lstat(a).catch(() => null)).toBeNull();
+            expect((await lstat(join(b, 'f'))).isFile()).toBe(true);
         });
 
         it('пустой снимок для несуществующей папки', async () => {

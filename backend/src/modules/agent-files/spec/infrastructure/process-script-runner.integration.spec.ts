@@ -79,6 +79,21 @@ function suite(mode: IsolationMode): void {
     const run = (req: ScriptRequest, lim = limits()): Promise<ScriptRunOutput> =>
         runner.run({ workspaceId: id, execDir, request: req, limits: lim, mode });
 
+    it('создаёт рабочую папку с маркером, если её ещё нет, и восстанавливает удалённый маркер', async () => {
+        await rm(workDir, { recursive: true, force: true });
+
+        const result = await run(
+            request(
+                'python',
+                "import os\nopen('a.txt', 'w').write('1')\nos.remove('.agent-workspace')",
+            ),
+        );
+
+        expect(result.exitCode).toBe(0);
+        expect(await readFile(join(workDir, 'a.txt'), 'utf8')).toBe('1');
+        expect(await readFile(join(workDir, '.agent-workspace'), 'utf8')).toBe('');
+    });
+
     it('python: скрипт создаёт файл в рабочей папке и печатает вывод', async () => {
         const result = await run(
             request('python', "open('out.txt', 'w').write('hi')\nprint('done')"),

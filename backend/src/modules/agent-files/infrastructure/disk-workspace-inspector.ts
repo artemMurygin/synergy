@@ -8,7 +8,7 @@ import {
     type SnapshotEntryKind,
 } from '../domain/workspace-snapshot';
 import { WorkspaceFileName } from '../domain/workspace-file-name';
-import { EXEC_SUFFIX, MARKER_NAME, TEMP_PREFIX, WORKSPACE_ID } from './disk-workspace-storage';
+import { EXEC_SUFFIX, MARKER_NAME, WORKSPACE_ID } from './disk-workspace-storage';
 
 /**
  * Осмотр папки запуска на диске после скрипта. Всё через lstat: ссылки не разыменовываются;
@@ -25,7 +25,7 @@ export class DiskWorkspaceInspector extends WorkspaceInspectorPort {
         await this.assertInside(dir);
         const entries: SnapshotEntry[] = [];
         for (const name of await readdir(dir)) {
-            if (name === MARKER_NAME || name.startsWith(TEMP_PREFIX)) continue;
+            if (name === MARKER_NAME) continue;
             const info = await lstat(join(dir, name)).catch(() => null);
             if (info === null) continue;
             entries.push({
@@ -51,18 +51,25 @@ export class DiskWorkspaceInspector extends WorkspaceInspectorPort {
         }
     }
 
-    async execDir(workspaceId: string): Promise<string> {
-        const path = this.execPath(workspaceId);
-        const info = await lstat(path).catch(() => null);
+    async execDir(workspaceId: string, scope?: string): Promise<string> {
+        const base = this.execPath(workspaceId);
+        const info = await lstat(base).catch(() => null);
         if (info !== null && (info.isSymbolicLink() || !info.isDirectory())) {
-            await rm(path, { recursive: true, force: true });
+            await rm(base, { recursive: true, force: true });
         }
+        await mkdir(base, { recursive: true });
+        if (scope === undefined) return base;
+        const path = join(base, scopeName(scope));
         await mkdir(path, { recursive: true });
         return path;
     }
 
-    async clearExecDir(workspaceId: string): Promise<void> {
-        await rm(this.execPath(workspaceId), { recursive: true, force: true });
+    async clearExecDir(workspaceId: string, scope?: string): Promise<void> {
+        const base = this.execPath(workspaceId);
+        await rm(scope === undefined ? base : join(base, scopeName(scope)), {
+            recursive: true,
+            force: true,
+        });
     }
 
     private dirPath(workspaceId: string): string {
@@ -111,6 +118,11 @@ function isPlainEntryName(name: string): boolean {
         !name.includes('\\') &&
         !name.includes('\0')
     );
+}
+
+function scopeName(scope: string): string {
+    if (!isPlainEntryName(scope)) throw outside();
+    return scope;
 }
 
 function outside(): WorkspaceError {

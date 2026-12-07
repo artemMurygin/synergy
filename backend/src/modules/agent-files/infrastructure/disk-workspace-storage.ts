@@ -134,7 +134,10 @@ export class DiskWorkspaceStorage extends WorkspaceStoragePort {
 
     async destroy(workspaceId: string): Promise<void> {
         // rm не следует за символической ссылкой на сам каталог: удаляется только ссылка.
-        await rm(this.dirPath(workspaceId), { recursive: true, force: true });
+        const dir = this.dirPath(workspaceId);
+        await rm(dir, { recursive: true, force: true });
+        // Служебный каталог скрипта и LibreOffice тоже принадлежит запуску.
+        await rm(`${dir}${EXEC_SUFFIX}`, { recursive: true, force: true });
     }
 
     private dirPath(workspaceId: string): string {

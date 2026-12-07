@@ -9,7 +9,7 @@ import {
     type ScriptRunOutput,
 } from '../domain/ports/script-runner.port';
 import type { ScriptLanguage } from '../domain/script-request';
-import { WORKSPACE_ID } from './disk-workspace-storage';
+import { MARKER_NAME, WORKSPACE_ID } from './disk-workspace-storage';
 import { buildSandboxCommand } from './sandbox-command';
 
 export interface ProcessScriptRunnerOptions {
@@ -38,6 +38,9 @@ export class ProcessScriptRunner extends ScriptRunnerPort {
             throw new WorkspaceError(WorkspaceErrorCode.PathOutside, 'путь вне рабочей папки');
         }
         const workDir = join(this.options.root, input.workspaceId);
+        // Папка создаётся лениво при первой записи файла; скрипту она нужна до неё (cwd, bind /work).
+        await mkdir(workDir, { recursive: true });
+        await restoreMarker(workDir);
         await mkdir(execDir, { recursive: true });
         const scriptPath = join(
             execDir,
@@ -70,14 +73,26 @@ export class ProcessScriptRunner extends ScriptRunnerPort {
             limits,
             nodeModulesDir: this.options.nodeModulesDir,
         });
-        return execute(
-            command,
-            args,
-            env,
-            workDir,
-            request.timeoutSec * 1000,
-            limits.outputMaxChars,
-        );
+        try {
+            return await execute(
+                command,
+                args,
+                env,
+                workDir,
+                request.timeoutSec * 1000,
+                limits.outputMaxChars,
+            );
+        } finally {
+            // Скрипт мог удалить маркер: без него подметание не уберёт каталог после сбоя пода.
+            await restoreMarker(workDir).catch(() => undefined);
+        }
+    }
+}
+
+async function restoreMarker(workDir: string): Promise<void> {
+    const marker = join(workDir, MARKER_NAME);
+    if ((await lstat(marker).catch(() => null)) === null) {
+        await writeFile(marker, '', { flag: 'wx' }).catch(() => undefined);
     }
 }
 

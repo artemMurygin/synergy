@@ -6,7 +6,8 @@ export abstract class WorkspaceInspectorPort {
     abstract snapshot(workspaceId: string): Promise<WorkspaceSnapshot>;
     /** Удаляет без перехода по ссылкам. */
     abstract removeEntries(workspaceId: string, names: string[]): Promise<void>;
-    /** Служебный HOME/TMPDIR скрипта и LibreOffice. */
-    abstract execDir(workspaceId: string): Promise<string>;
-    abstract clearExecDir(workspaceId: string): Promise<void>;
+    /** Служебный HOME/TMPDIR скрипта и LibreOffice; со `scope` — свой подкаталог операции. */
+    abstract execDir(workspaceId: string, scope?: string): Promise<string>;
+    /** Без `scope` очищает весь служебный каталог, со `scope` только подкаталог операции. */
+    abstract clearExecDir(workspaceId: string, scope?: string): Promise<void>;
 }

@@ -18,9 +18,11 @@ export class FakeWorkspaceInspector extends WorkspaceInspectorPort {
         return Promise.resolve();
     }
 
-    execDir(workspaceId: string): Promise<string> {
+    execDir(workspaceId: string, scope?: string): Promise<string> {
         this.execDirs.push(workspaceId);
-        return Promise.resolve(`/exec/${workspaceId}`);
+        return Promise.resolve(
+            scope === undefined ? `/exec/${workspaceId}` : `/exec/${workspaceId}/${scope}`,
+        );
     }
 
     clearExecDir(workspaceId: string): Promise<void> {

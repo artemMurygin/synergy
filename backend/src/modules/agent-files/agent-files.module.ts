@@ -214,9 +214,13 @@ class StructuralOnlyValidator extends OoxmlValidatorPort {
         },
         {
             provide: OoxmlValidatorPort,
-            inject: [SETTINGS],
-            useFactory: (settings: AgentFilesSettings): OoxmlValidatorPort =>
-                settings.office.enabled
+            inject: [SETTINGS, SANDBOX_CAPABILITIES],
+            useFactory: (
+                settings: AgentFilesSettings,
+                caps: SandboxCapabilities,
+            ): OoxmlValidatorPort =>
+                // Проверка «формула без значения» требует xlsx_recalc: без LibreOffice его нет.
+                settings.office.enabled && caps.officeAvailable
                     ? new OoxmlPackageValidator()
                     : new StructuralOnlyValidator(new OoxmlPackageValidator()),
         },

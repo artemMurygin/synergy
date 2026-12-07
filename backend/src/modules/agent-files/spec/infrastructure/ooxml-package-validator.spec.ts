@@ -92,6 +92,19 @@ describe('OoxmlPackageValidator', () => {
         expect(problems[0]?.detail).toContain('Лист!B6');
     });
 
+    it('формула с результатом-пустой строкой считается вычисленной', async () => {
+        const xlsx = await xlsxWith((s) => {
+            s.getCell('B2').value = { formula: 'IF(A2="","",A2)', result: '' };
+        });
+        const patched = await mutate(xlsx, async (zip) => {
+            const path = 'xl/worksheets/sheet1.xml';
+            const xml = await zip.file(path)?.async('string');
+            const fixed = (xml ?? '').replace(/<v\s*\/>/, '<v></v>');
+            zip.file(path, /<v[\s>]/.test(fixed) ? fixed : fixed.replace('</f>', '</f><v></v>'));
+        });
+        expect(await validator.validate(patched, 'xlsx')).toEqual([]);
+    });
+
     it('ignoreCells исключает ячейки из проверки формул', async () => {
         const xlsx = await xlsxWith((s) => {
             s.getCell('B5').value = { formula: 'A1*2' };

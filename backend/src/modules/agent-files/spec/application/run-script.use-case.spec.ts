@@ -4,7 +4,12 @@ import { AgentRunContext } from '../../../../shared/agent-capability';
 import { RunScriptUseCase } from '../../application/run-script.use-case';
 import { InMemoryWorkspaceStorage } from '../../application/test-doubles';
 import { WorkspaceFactory } from '../../application/workspace-factory';
-import { ExecutionBusyError, WorkspaceErrorCode, WorkspaceLimitError } from '../../domain/errors';
+import {
+    ExecutionBusyError,
+    ScriptTimeoutError,
+    WorkspaceErrorCode,
+    WorkspaceLimitError,
+} from '../../domain/errors';
 import { ExecutionSlots } from '../../domain/execution-slots';
 import { SandboxLimits } from '../../domain/sandbox-limits';
 import { ScriptRequest } from '../../domain/script-request';
@@ -81,14 +86,15 @@ describe('RunScriptUseCase', () => {
         expect(result.timedOut).toBe(false);
     });
 
-    it('reports a timeout in the result', async () => {
+    it('throws ScriptTimeoutError with the limit on timeout and still clears exec dir', async () => {
         const s = setup();
         s.runner.output = { ...s.runner.output, exitCode: null, timedOut: true, durationMs: 60000 };
 
-        const result = await s.useCase.execute(s.ctx, request());
+        const error = await s.useCase.execute(s.ctx, request()).catch((e: unknown) => e);
 
-        expect(result.timedOut).toBe(true);
-        expect(result.exitCode).toBeNull();
+        expect(error).toBeInstanceOf(ScriptTimeoutError);
+        expect((error as ScriptTimeoutError).message).toContain('превышено время выполнения');
+        expect(s.inspector.clearedExec).toHaveLength(1);
     });
 
     it('rolls back created and modified files when the folder limit is exceeded', async () => {

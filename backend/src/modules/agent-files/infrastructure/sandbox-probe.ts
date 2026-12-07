@@ -25,6 +25,25 @@ export interface SandboxProbeOptions {
 
 const PROBE_TIMEOUT_MS = 30_000;
 
+/** Корень bwrap пуст (tmpfs): без привязок `true` не находится, поэтому монтируем системные каталоги. */
+export const BWRAP_PROBE_ARGS: readonly string[] = [
+    '--unshare-all',
+    '--die-with-parent',
+    '--ro-bind',
+    '/usr',
+    '/usr',
+    '--ro-bind-try',
+    '/lib',
+    '/lib',
+    '--ro-bind-try',
+    '/lib64',
+    '/lib64',
+    '--ro-bind-try',
+    '/bin',
+    '/bin',
+    '/usr/bin/true',
+];
+
 /** Запуск команды без оболочки; ошибки запуска превращаются в исключение, их ловит SandboxProbe. */
 export const defaultCommandRunner: CommandRunner = (command, args, options) =>
     new Promise((resolve, reject) => {
@@ -66,7 +85,7 @@ export class SandboxProbe {
         const { pythonBin, nodeModulesDir } = this.options;
         const [strictAvailable, soffice, pdftoppm, pythonAvailable, nodeAvailable] =
             await Promise.all([
-                this.succeeds('bwrap', ['--unshare-all', '--die-with-parent', 'true']),
+                this.succeeds('bwrap', BWRAP_PROBE_ARGS),
                 this.succeeds('soffice', ['--version']),
                 this.succeeds('pdftoppm', ['-v']),
                 this.succeeds(pythonBin, ['-c', 'import openpyxl, pandas, docx']),
