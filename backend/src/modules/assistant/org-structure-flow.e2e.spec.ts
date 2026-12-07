@@ -16,6 +16,8 @@ import { SlonikRoleRepository } from '../auth/infrastructure/slonik-role.reposit
 import { SlonikUserRepository } from '../auth/infrastructure/slonik-user.repository';
 import { SlonikEmployeeQuery } from '../auth/infrastructure/slonik-employee.query';
 import { silentLogger } from '../files/application/test-doubles';
+import { FakeChatFiles } from '../tasks/spec/support/fake-chat-files';
+import { AttachChatFilesUseCase } from '../tasks/application/attach-chat-files.use-case';
 import { CreateTasksFromDraftUseCase } from '../tasks/application/create-tasks-from-draft.use-case';
 import { ProposeTasksUseCase } from '../tasks/application/propose-tasks.use-case';
 import type { TasksReportDocument } from '../tasks/application/tasks-report-document';
@@ -26,6 +28,8 @@ import { SearchPeopleTasksUseCase } from '../tasks/application/search-people-tas
 import {
     FakeAccessPolicy,
     FakeMeetingRecordings,
+    FakeTasksSettings,
+    InMemoryFileStorage,
     InMemoryTaskBatchDraftRepository,
     FakeUserDirectory,
     InMemoryAttachmentRepository,
@@ -121,6 +125,7 @@ describe.skipIf(adminUrl === undefined)('org structure flow: router tools -> sea
     ): ReturnType<typeof createTaskTools> {
         const transactions = new SnapshotTransactionRunner([tasks, drafts]);
         const attachments = new InMemoryAttachmentRepository();
+        const chatFiles = new FakeChatFiles();
         return createTaskTools(
             {
                 proposeTasks: new ProposeTasksUseCase(
@@ -129,6 +134,7 @@ describe.skipIf(adminUrl === undefined)('org structure flow: router tools -> sea
                     new FakeMeetingRecordings(),
                     fakeClock,
                     transactions,
+                    chatFiles,
                 ),
                 createTasksFromDraft: new CreateTasksFromDraftUseCase(
                     drafts,
@@ -136,6 +142,15 @@ describe.skipIf(adminUrl === undefined)('org structure flow: router tools -> sea
                     directory,
                     Object.create(null) as TasksReportDocument,
                     silentLogger(),
+                    new AttachChatFilesUseCase(
+                        tasks,
+                        attachments,
+                        new InMemoryFileStorage(),
+                        new FakeTasksSettings(),
+                        policy,
+                        fakeClock,
+                        chatFiles,
+                    ),
                 ),
                 searchPeopleTasks,
                 updateTask: new UpdateTaskUseCase(tasks, attachments, directory, policy, fakeClock),

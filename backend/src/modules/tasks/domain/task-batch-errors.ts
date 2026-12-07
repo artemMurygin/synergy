@@ -93,3 +93,26 @@ export class MeetingRecordingNotFoundError extends BaseError {
         super(`Meeting recording ${fileId} of the owner not found`);
     }
 }
+
+export const DraftFileErrorCode = {
+    NotFound: 'TASK_DRAFT_FILE_NOT_FOUND',
+    Expired: 'TASK_DRAFT_FILE_EXPIRED',
+} as const;
+
+/** Файл чата для вложения не найден среди файлов владельца (чужой или несуществующий). */
+export class DraftFileNotFoundError extends BaseError {
+    readonly code = DraftFileErrorCode.NotFound;
+
+    constructor(readonly fileId: string) {
+        super(`файл не найден: ${fileId}`);
+    }
+}
+
+/** Срок хранения файла чата истёк: вложить его нельзя. */
+export class DraftFileExpiredError extends BaseError {
+    readonly code = DraftFileErrorCode.Expired;
+
+    constructor(readonly fileName: string) {
+        super(`срок хранения истёк: ${fileName}`);
+    }
+}

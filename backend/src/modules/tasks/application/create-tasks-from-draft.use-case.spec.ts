@@ -4,6 +4,8 @@ import { silentLogger } from '../../files/application/test-doubles';
 import { Actor } from '../domain/actor';
 import { DraftOrigin } from '../domain/draft-origin';
 import { DraftAlreadyUsedError, DraftNotFoundError } from '../domain/task-batch-errors';
+import { FakeChatFiles } from '../spec/support/fake-chat-files';
+import { AttachChatFilesUseCase } from './attach-chat-files.use-case';
 import { CreateTaskUseCase } from './create-task.use-case';
 import { CreateTasksFromDraftUseCase } from './create-tasks-from-draft.use-case';
 import { ProposeTasksUseCase, type ProposedItemInput } from './propose-tasks.use-case';
@@ -11,7 +13,10 @@ import type { TasksReportDocument } from './tasks-report-document';
 import {
     FakeMeetingRecordings,
     FakeAccessPolicy,
+    FakeTasksSettings,
     FakeUserDirectory,
+    InMemoryAttachmentRepository,
+    InMemoryFileStorage,
     InMemoryTaskBatchDraftRepository,
     InMemoryTaskRepository,
     RecordingEventPublisher,
@@ -42,6 +47,7 @@ let drafts: InMemoryTaskBatchDraftRepository;
 let directory: FakeUserDirectory;
 let transactions: SnapshotTransactionRunner;
 let createTask: CreateTaskUseCase;
+const chatFiles = new FakeChatFiles();
 let issue: ReturnType<typeof vi.fn>;
 let useCase: CreateTasksFromDraftUseCase;
 
@@ -69,6 +75,15 @@ beforeEach(() => {
         directory,
         { issue } as unknown as TasksReportDocument,
         silentLogger(),
+        new AttachChatFilesUseCase(
+            tasks,
+            new InMemoryAttachmentRepository(),
+            new InMemoryFileStorage(),
+            new FakeTasksSettings(),
+            new FakeAccessPolicy(),
+            fakeClock,
+            chatFiles,
+        ),
     );
 });
 
@@ -78,7 +93,14 @@ async function propose(items: ProposedItemInput[], origin?: DraftOrigin): Promis
             ? []
             : [{ ownerId: 'me', fileId: origin.fileId, name: origin.recordingName }],
     );
-    const propose = new ProposeTasksUseCase(drafts, directory, recordings, fakeClock, transactions);
+    const propose = new ProposeTasksUseCase(
+        drafts,
+        directory,
+        recordings,
+        fakeClock,
+        transactions,
+        chatFiles,
+    );
     const { draftId } = await propose.execute(me, {
         threadId: THREAD,
         items,

@@ -10,6 +10,8 @@ import { UserDirectory } from '../domain/ports/user-directory.port';
 import { DraftAlreadyUsedError, DraftNotFoundError } from '../domain/task-batch-errors';
 import { TaskBatchResult, type TaskBatchResultItem } from '../domain/task-batch-result';
 import { TaskAccessDeniedError } from '../domain/access-denied.error';
+import { AttachOutcome } from '../domain/attach-outcome';
+import { AttachChatFilesUseCase } from './attach-chat-files.use-case';
 import { CreateTaskUseCase } from './create-task.use-case';
 import type { TaskUserRef } from './task-view';
 import { TasksReportDocument } from './tasks-report-document';
@@ -40,6 +42,7 @@ export class CreateTasksFromDraftUseCase {
         private readonly users: UserDirectory,
         private readonly reportDocument: TasksReportDocument,
         private readonly logger: PinoLogger,
+        private readonly attachChatFiles: AttachChatFilesUseCase,
     ) {
         this.logger.setContext(CreateTasksFromDraftUseCase.name);
     }
@@ -133,7 +136,10 @@ export class CreateTasksFromDraftUseCase {
                 watcherIds: item.watcherIds,
                 creatorId: item.creatorId,
             });
-            return { index, status: 'created', taskId: task.id };
+            const attachments = await this.attachFiles(actor, draftId, index, task.id, item);
+            return attachments.length === 0
+                ? { index, status: 'created', taskId: task.id }
+                : { index, status: 'created', taskId: task.id, attachments };
         } catch (error: unknown) {
             const reason = failureReason(error, item);
             if (reason === null) {
@@ -141,6 +147,37 @@ export class CreateTasksFromDraftUseCase {
                 this.logger.error({ draftId, index, err: error }, 'Failed to create a draft task');
             }
             return { index, status: 'failed', reason: reason ?? 'внутренняя ошибка' };
+        }
+    }
+
+    /** Сбой вложений не отменяет созданную задачу: он попадает в итог по файлам. */
+    private async attachFiles(
+        actor: Actor,
+        draftId: string,
+        index: number,
+        taskId: string,
+        item: DraftTaskItem,
+    ): Promise<AttachOutcome[]> {
+        if (item.files.length === 0) return [];
+        try {
+            return await this.attachChatFiles.execute(
+                actor,
+                taskId,
+                item.files.map((file) => file.fileId),
+                { accessChecked: true },
+            );
+        } catch (error: unknown) {
+            this.logger.error(
+                { draftId, index, taskId, err: error },
+                'Failed to attach draft files',
+            );
+            return item.files.map((file) =>
+                AttachOutcome.failed({
+                    fileId: file.fileId,
+                    name: file.name,
+                    reason: 'внутренняя ошибка',
+                }),
+            );
         }
     }
 

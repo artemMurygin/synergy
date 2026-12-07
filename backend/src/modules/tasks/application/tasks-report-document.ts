@@ -20,6 +20,8 @@ export interface IssueTasksReportInput {
 const TITLE = 'Поставленные задачи';
 const HEADER = ['№', 'Задача', 'Исполнитель', 'Постановщик', 'Срок', 'Результат'] as const;
 
+const FILES_HEADER = 'Файлы';
+
 const moscowDate = new Intl.DateTimeFormat('ru-RU', {
     timeZone: 'Europe/Moscow',
     day: '2-digit',
@@ -47,6 +49,9 @@ export class TasksReportDocument {
     async issue(input: IssueTasksReportInput): Promise<StoredFileView> {
         const logins = await this.loginsOf(input.items);
         const recording = DraftOrigin.recordingTitle(input.origin);
+        const sorted = [...input.result.items].sort((a, b) => a.index - b.index);
+        // Колонка «Файлы» появляется, только если хоть к одной задаче прикреплён файл.
+        const withFiles = sorted.some((outcome) => attachedNames(outcome) !== null);
         const model = DocumentModel.of({
             title: `${TITLE} — ${recording}`,
             blocks: [
@@ -56,10 +61,11 @@ export class TasksReportDocument {
                 },
                 {
                     kind: 'table',
-                    header: HEADER,
-                    rows: [...input.result.items]
-                        .sort((a, b) => a.index - b.index)
-                        .map((outcome) => toRow(outcome, input.items, logins)),
+                    header: withFiles ? [...HEADER, FILES_HEADER] : HEADER,
+                    rows: sorted.map((outcome) => {
+                        const row = toRow(outcome, input.items, logins);
+                        return withFiles ? [...row, attachedNames(outcome)] : row;
+                    }),
                 },
             ],
         });
@@ -113,4 +119,12 @@ function toRow(
         item.deadline === null ? null : moscowDate.format(item.deadline),
         result,
     ];
+}
+
+function attachedNames(outcome: TaskBatchResultItem): string | null {
+    if (outcome.status !== 'created') return null;
+    const names = (outcome.attachments ?? [])
+        .filter((a) => a.status === 'attached')
+        .map((a) => a.name);
+    return names.length === 0 ? null : names.join(', ');
 }

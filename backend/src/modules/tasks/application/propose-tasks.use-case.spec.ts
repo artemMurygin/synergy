@@ -6,6 +6,7 @@ import {
     TooManyDraftTasksError,
     UnknownDraftUserError,
 } from '../domain/task-batch-errors';
+import { FakeChatFiles } from '../spec/support/fake-chat-files';
 import { ProposeTasksUseCase, type ProposedItemInput } from './propose-tasks.use-case';
 import {
     FakeMeetingRecordings,
@@ -33,7 +34,14 @@ beforeEach(() => {
     ]);
     transactions = new SnapshotTransactionRunner([drafts]);
     recordings = new FakeMeetingRecordings([{ ownerId: 'me', fileId: 'f1', name: 'Планёрка.m4a' }]);
-    useCase = new ProposeTasksUseCase(drafts, directory, recordings, fakeClock, transactions);
+    useCase = new ProposeTasksUseCase(
+        drafts,
+        directory,
+        recordings,
+        fakeClock,
+        transactions,
+        new FakeChatFiles(),
+    );
 });
 
 async function caught(promise: Promise<unknown>): Promise<unknown> {
@@ -67,6 +75,7 @@ describe('ProposeTasksUseCase', () => {
                 onBehalf: false,
                 watchers: [],
                 sourceNote: '[00:01:02]',
+                files: [],
             },
             {
                 number: 2,
@@ -78,6 +87,7 @@ describe('ProposeTasksUseCase', () => {
                 onBehalf: true,
                 watchers: [{ id: 'anna', login: 'anna' }],
                 sourceNote: null,
+                files: [],
             },
         ]);
         const stored = drafts.byId.get(draftId);

@@ -4,13 +4,17 @@ import { TransactionRunnerPort } from '../../../database/postgres/transaction-ru
 import { ArgumentInvalidError } from '../../../shared/errors';
 import type { Actor } from '../domain/actor';
 import { DraftOrigin } from '../domain/draft-origin';
+import type { DraftFile } from '../domain/draft-file';
 import { DraftTaskItem } from '../domain/draft-task-item';
+import { ChatFilesPort } from '../domain/ports/chat-files.port';
 import { Clock } from '../domain/ports/clock.port';
 import { MeetingRecordingsPort } from '../domain/ports/meeting-recordings.port';
 import { TaskBatchDraftRepositoryPort } from '../domain/ports/task-batch-draft-repository.port';
 import { UserDirectory } from '../domain/ports/user-directory.port';
 import { TaskBatchDraft } from '../domain/task-batch-draft';
 import {
+    DraftFileExpiredError,
+    DraftFileNotFoundError,
     InvalidDraftItemError,
     MeetingRecordingNotFoundError,
     UnknownDraftUserError,
@@ -27,6 +31,8 @@ export interface ProposedItemInput {
     creatorId?: string;
     watcherIds?: readonly string[];
     sourceNote?: string | null;
+    /** Файлы чата для вложений (id из блоков вложений или ответов агентов). */
+    fileIds?: readonly string[];
 }
 
 export interface ProposeTasksInput {
@@ -49,6 +55,8 @@ export interface DraftCardView {
     onBehalf: boolean;
     watchers: TaskUserRef[];
     sourceNote: string | null;
+    /** Имена файлов, которые будут вложены в задачу. */
+    files: string[];
 }
 
 export interface ProposeTasksResult {
@@ -68,6 +76,7 @@ export class ProposeTasksUseCase {
         private readonly recordings: MeetingRecordingsPort,
         private readonly clock: Clock,
         private readonly transactions: TransactionRunnerPort,
+        private readonly chatFiles: ChatFilesPort,
     ) {}
 
     async execute(actor: Actor, input: ProposeTasksInput): Promise<ProposeTasksResult> {
@@ -75,7 +84,10 @@ export class ProposeTasksUseCase {
         let logins: Map<string, string>;
         try {
             assertBatchSize(input.items.length);
-            const items = input.items.map((item, i) => toDraftItem(actor, item, i + 1));
+            const filesByItem = await this.resolveFiles(actor, input.items);
+            const items = input.items.map((item, i) =>
+                toDraftItem(actor, item, filesByItem[i] ?? [], i + 1),
+            );
             const [resolvedLogins, origin] = await Promise.all([
                 this.resolveUsers(items),
                 this.resolveOrigin(actor, input.meetingFileId ?? null),
@@ -110,8 +122,29 @@ export class ProposeTasksUseCase {
                 onBehalf: item.creatorId !== actor.userId,
                 watchers: item.watcherIds.map(ref),
                 sourceNote: item.sourceNote,
+                files: item.files.map((file) => file.name),
             })),
         };
+    }
+
+    /** Проверяет файлы всех задач одним запросом; порядок fileIds элемента сохраняется. */
+    private async resolveFiles(
+        actor: Actor,
+        items: readonly ProposedItemInput[],
+    ): Promise<DraftFile[][]> {
+        const ids = [...new Set(items.flatMap((item) => item.fileIds ?? []))];
+        if (ids.length === 0) return items.map(() => []);
+        const owned = new Map(
+            (await this.chatFiles.findOwned(actor.userId, ids)).map((file) => [file.fileId, file]),
+        );
+        return items.map((item) =>
+            (item.fileIds ?? []).map((fileId) => {
+                const ref = owned.get(fileId);
+                if (ref === undefined) throw new DraftFileNotFoundError(fileId);
+                if (ref.status === 'expired') throw new DraftFileExpiredError(ref.name);
+                return { fileId, name: ref.name };
+            }),
+        );
     }
 
     private async resolveOrigin(
@@ -153,9 +186,15 @@ export class ProposeTasksUseCase {
     }
 }
 
-function toDraftItem(actor: Actor, item: ProposedItemInput, index: number): DraftTaskItem {
+function toDraftItem(
+    actor: Actor,
+    item: ProposedItemInput,
+    files: readonly DraftFile[],
+    index: number,
+): DraftTaskItem {
     try {
-        return DraftTaskItem.of({ ...item, creatorId: item.creatorId ?? actor.userId });
+        const { fileIds: _fileIds, ...rest } = item;
+        return DraftTaskItem.of({ ...rest, creatorId: item.creatorId ?? actor.userId, files });
     } catch (error: unknown) {
         if (error instanceof ArgumentInvalidError) {
             throw new InvalidDraftItemError(index, error.message);

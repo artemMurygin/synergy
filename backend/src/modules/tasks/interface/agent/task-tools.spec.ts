@@ -4,6 +4,8 @@ import { AgentRunContext } from '../../../../shared/agent-capability';
 import { ArgumentInvalidError } from '../../../../shared/errors';
 import type { StoredFileView } from '../../../files/application/stored-file-view';
 import { silentLogger } from '../../../files/application/test-doubles';
+import { FakeChatFiles } from '../../spec/support/fake-chat-files';
+import { AttachChatFilesUseCase } from '../../application/attach-chat-files.use-case';
 import { CreateTaskUseCase, type CreateTaskInput } from '../../application/create-task.use-case';
 import { CreateTasksFromDraftUseCase } from '../../application/create-tasks-from-draft.use-case';
 import { ListTasksUseCase } from '../../application/list-tasks.use-case';
@@ -14,8 +16,10 @@ import {
     FakeAccessPolicy,
     FakeDepartmentMembers,
     FakeMeetingRecordings,
+    FakeTasksSettings,
     FakeUserDirectory,
     InMemoryAttachmentRepository,
+    InMemoryFileStorage,
     InMemoryTaskBatchDraftRepository,
     InMemoryTaskRepository,
     RecordingEventPublisher,
@@ -66,6 +70,7 @@ function build(userId = 'me', threadId = 'thread-1'): TaskTools {
     const transactions = new SnapshotTransactionRunner([tasks, drafts]);
     const events = new RecordingEventPublisher(transactions);
     const attachments = new InMemoryAttachmentRepository();
+    const chatFiles = new FakeChatFiles();
     createTask = new CreateTaskUseCase(tasks, directory, fakeClock, transactions, events, policy);
     ctx = AgentRunContext.create({ userId, threadId });
     return createTaskTools(
@@ -76,6 +81,7 @@ function build(userId = 'me', threadId = 'thread-1'): TaskTools {
                 new FakeMeetingRecordings([{ ownerId: 'me', fileId: 'f-1', name: 'Планёрка.m4a' }]),
                 fakeClock,
                 transactions,
+                chatFiles,
             ),
             createTasksFromDraft: new CreateTasksFromDraftUseCase(
                 drafts,
@@ -83,6 +89,15 @@ function build(userId = 'me', threadId = 'thread-1'): TaskTools {
                 directory,
                 { issue: issueReport } as unknown as TasksReportDocument,
                 silentLogger(),
+                new AttachChatFilesUseCase(
+                    tasks,
+                    attachments,
+                    new InMemoryFileStorage(),
+                    new FakeTasksSettings(),
+                    policy,
+                    fakeClock,
+                    chatFiles,
+                ),
             ),
             searchPeopleTasks: new SearchPeopleTasksUseCase(
                 new FakeDepartmentMembers(
