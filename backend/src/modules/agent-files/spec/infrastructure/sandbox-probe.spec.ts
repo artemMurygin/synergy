@@ -47,6 +47,7 @@ describe('SandboxProbe.detect', () => {
             pythonAvailable: true,
             nodeAvailable: true,
             softLimiter: 'prlimit',
+            procMountAvailable: true,
             pythonPath: PYTHON_PATH,
         });
         const bwrap = calls.find((c) => c.command === 'bwrap');
@@ -62,6 +63,17 @@ describe('SandboxProbe.detect', () => {
         const node = calls.find((c) => c.command === '/opt/node/bin/node');
         expect(node?.args).toEqual(['-e', "require('docx'); require('exceljs')"]);
         expect(node?.env).toEqual({ NODE_PATH: '/opt/node/node_modules' });
+    });
+
+    it('procfs в bwrap не монтируется (Docker): strict есть, procMountAvailable false', async () => {
+        const { runner } = fakeRunner((c) =>
+            c.command === 'bwrap' && c.args.includes('--proc') ? { exitCode: 1 } : ok,
+        );
+
+        const caps = await new SandboxProbe(runner, PROBE_OPTIONS).detect();
+
+        expect(caps.strictAvailable).toBe(true);
+        expect(caps.procMountAvailable).toBe(false);
     });
 
     it('без prlimit: soft через ulimit, strict недоступен', async () => {
@@ -125,6 +137,7 @@ describe('SandboxProbe.detect', () => {
             pythonAvailable: false,
             nodeAvailable: false,
             softLimiter: null,
+            procMountAvailable: false,
             pythonPath: null,
         });
     });

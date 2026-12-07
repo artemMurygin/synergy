@@ -52,7 +52,7 @@ describe('buildSandboxCommand', () => {
             );
             expect(joined).toContain('--bind /data/ws/abc /work');
             expect(joined).toContain('--tmpfs /tmp');
-            expect(joined).toContain('--proc /proc');
+            expect(joined).not.toContain('--proc');
             expect(joined).toContain('--dev /dev');
             expect(joined).toContain('--chdir /work');
         });

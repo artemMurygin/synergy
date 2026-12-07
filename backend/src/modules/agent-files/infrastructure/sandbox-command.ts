@@ -135,6 +135,10 @@ function ulimitArgs(input: SandboxCommandInput): string[] {
     ];
 }
 
+/**
+ * `/proc` скрипту не монтируется: в Docker и k8s свежий procfs внутри user namespace запрещён
+ * (маскированные пути), а python и node без него работают.
+ */
 function strictCommand(input: SandboxCommandInput): SandboxCommand {
     const env: Record<string, string> = {
         PATH: pathFor(input.interpreter),
@@ -175,8 +179,6 @@ function strictCommand(input: SandboxCommandInput): SandboxCommand {
         SANDBOX_EXEC_DIR,
         '--tmpfs',
         SANDBOX_TMP_DIR,
-        '--proc',
-        '/proc',
         '--dev',
         '/dev',
         '--chdir',

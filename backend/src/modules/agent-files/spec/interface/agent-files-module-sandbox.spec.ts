@@ -50,6 +50,7 @@ const ALL: SandboxCapabilities = {
     pythonAvailable: true,
     nodeAvailable: true,
     softLimiter: 'prlimit',
+    procMountAvailable: true,
     pythonPath: '/usr/bin/python3',
 };
 

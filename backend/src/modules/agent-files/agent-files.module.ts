@@ -208,7 +208,9 @@ class StructuralOnlyValidator extends OoxmlValidatorPort {
                         renderTimeoutMs: settings.office.renderTimeoutSec * 1000,
                         renderDpi: settings.office.renderDpi,
                         recalcMaxLocations: settings.office.recalcMaxLocations,
-                        ...(settings.sandbox.isolation === 'strict' && caps.strictAvailable
+                        ...(settings.sandbox.isolation === 'strict' &&
+                        caps.strictAvailable &&
+                        caps.procMountAvailable
                             ? { bwrap: 'bwrap' }
                             : {}),
                     },

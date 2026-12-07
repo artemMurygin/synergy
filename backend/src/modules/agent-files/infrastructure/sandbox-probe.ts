@@ -21,6 +21,8 @@ export interface SandboxCapabilities {
     readonly pythonAvailable: boolean;
     readonly nodeAvailable: boolean;
     readonly softLimiter: SoftLimiter | null;
+    /** Монтируется ли procfs внутри bwrap: без него LibreOffice в песочнице не работает. */
+    readonly procMountAvailable: boolean;
     /** Абсолютный путь интерпретатора Python, найденного при пробе: PATH скрипта урезан. */
     readonly pythonPath: string | null;
 }
@@ -31,6 +33,7 @@ export const NO_SANDBOX_CAPABILITIES: SandboxCapabilities = {
     pythonAvailable: false,
     nodeAvailable: false,
     softLimiter: null,
+    procMountAvailable: false,
     pythonPath: null,
 };
 
@@ -61,6 +64,13 @@ export const BWRAP_PROBE_ARGS: readonly string[] = [
     '--setenv',
     'PATH',
     '/usr/bin:/bin',
+    'true',
+];
+
+export const BWRAP_PROC_PROBE_ARGS: readonly string[] = [
+    ...BWRAP_PROBE_ARGS.slice(0, -1),
+    '--proc',
+    '/proc',
     'true',
 ];
 
@@ -106,9 +116,10 @@ export class SandboxProbe {
 
     async detect(): Promise<SandboxCapabilities> {
         const { pythonBin, nodeBin, nodeModulesDir } = this.options;
-        const [bwrap, prlimit, ulimit, soffice, pdftoppm, pythonPath, nodeAvailable] =
+        const [bwrap, procMount, prlimit, ulimit, soffice, pdftoppm, pythonPath, nodeAvailable] =
             await Promise.all([
                 this.succeeds('bwrap', BWRAP_PROBE_ARGS),
+                this.succeeds('bwrap', BWRAP_PROC_PROBE_ARGS),
                 this.succeeds('prlimit', ['--version']),
                 this.succeeds('/bin/sh', ULIMIT_PROBE_ARGS),
                 this.succeeds('soffice', ['--version']),
@@ -124,6 +135,7 @@ export class SandboxProbe {
             pythonAvailable: pythonPath !== null,
             nodeAvailable,
             softLimiter: prlimit ? 'prlimit' : ulimit ? 'ulimit' : null,
+            procMountAvailable: bwrap && procMount,
             pythonPath,
         };
     }
