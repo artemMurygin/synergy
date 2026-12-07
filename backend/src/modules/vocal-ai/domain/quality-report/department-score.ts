@@ -11,7 +11,11 @@ export class DepartmentScore {
         Object.freeze(this);
     }
 
-    static create(department: SalesDepartment, score: QualityScore, calls: number): DepartmentScore {
+    static create(
+        department: SalesDepartment,
+        score: QualityScore,
+        calls: number,
+    ): DepartmentScore {
         return new DepartmentScore(department, score, calls);
     }
 }

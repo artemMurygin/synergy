@@ -15,6 +15,7 @@ export const VocalAiErrorCode = {
     RemoteCallNotFound: 'VOCAL_AI_REMOTE_CALL_NOT_FOUND',
     TranscriptNotLoaded: 'VOCAL_AI_TRANSCRIPT_NOT_LOADED',
     AnalyticsQueryTimeout: 'VOCAL_AI_ANALYTICS_QUERY_TIMEOUT',
+    QualityReportInvalidTransition: 'VOCAL_AI_QUALITY_REPORT_INVALID_TRANSITION',
 } as const;
 
 /** `lineIndex` of the transcript lines is not a contiguous, monotonically increasing sequence from 0. */
@@ -71,4 +72,9 @@ export class AnalyticsQueryTimeoutError extends BaseError {
     constructor(message = 'Analytics query exceeded statement timeout') {
         super(message);
     }
+}
+
+/** Недопустимый переход статуса ежедневного отчёта качества (например, из терминального статуса). */
+export class QualityReportTransitionError extends ConflictError {
+    override readonly code: string = VocalAiErrorCode.QualityReportInvalidTransition;
 }

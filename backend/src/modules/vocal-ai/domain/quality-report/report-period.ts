@@ -39,6 +39,11 @@ export class ReportPeriod {
                 mskMonthStart(year, month),
             );
         }
-        return new ReportPeriod(reportDate, monthKey(year, month), mskMonthStart(year, month), new Date(formedAt.getTime()));
+        return new ReportPeriod(
+            reportDate,
+            monthKey(year, month),
+            mskMonthStart(year, month),
+            new Date(formedAt.getTime()),
+        );
     }
 }
