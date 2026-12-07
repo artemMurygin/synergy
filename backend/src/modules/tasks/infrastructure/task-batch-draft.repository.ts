@@ -17,6 +17,15 @@ const storedItem = z.object({
     creatorId: z.string(),
     watcherIds: z.array(z.string()),
     sourceNote: z.string().nullable(),
+    /** Файлы чата; у старых черновиков поля нет. */
+    files: z.array(z.object({ fileId: z.string(), name: z.string() })).default([]),
+});
+
+const storedAttachment = z.object({
+    fileId: z.string(),
+    name: z.string(),
+    status: z.enum(['attached', 'failed']),
+    reason: z.string().nullable(),
 });
 
 const storedOrigin = z.object({
@@ -26,7 +35,13 @@ const storedOrigin = z.object({
 });
 
 const storedResultItem = z.discriminatedUnion('status', [
-    z.object({ index: z.number(), status: z.literal('created'), taskId: z.string() }),
+    z.object({
+        index: z.number(),
+        status: z.literal('created'),
+        taskId: z.string(),
+        /** У старых итогов поля нет. */
+        attachments: z.array(storedAttachment).default([]),
+    }),
     z.object({ index: z.number(), status: z.literal('failed'), reason: z.string() }),
 ]);
 
@@ -41,7 +56,7 @@ const draftRow = z.object({
     created_at: z.number(),
 });
 
-function toStoredItem(item: DraftTaskItem): z.infer<typeof storedItem> {
+export function toStoredItem(item: DraftTaskItem): z.infer<typeof storedItem> {
     return {
         title: item.title.value,
         description: item.description,
@@ -50,10 +65,24 @@ function toStoredItem(item: DraftTaskItem): z.infer<typeof storedItem> {
         creatorId: item.creatorId,
         watcherIds: [...item.watcherIds],
         sourceNote: item.sourceNote,
+        files: item.files.map((file) => ({ fileId: file.fileId, name: file.name })),
     };
 }
 
-function toDraft(raw: unknown): TaskBatchDraft {
+export function resultToStored(result: TaskBatchResult): { items: Record<string, unknown>[] } {
+    return {
+        items: result.items.map((item) =>
+            item.status === 'created'
+                ? {
+                      ...item,
+                      attachments: (item.attachments ?? []).map((a) => ({ ...a })),
+                  }
+                : { ...item },
+        ),
+    };
+}
+
+export function rowToDraft(raw: unknown): TaskBatchDraft {
     const row = draftRow.parse(raw);
     return TaskBatchDraft.restore({
         id: row.id,
@@ -86,7 +115,7 @@ export class TaskBatchDraftRepository extends TaskBatchDraftRepositoryPort {
                     ${sql.jsonb(draft.items.map(toStoredItem))},
                     ${draft.origin === null ? null : sql.jsonb({ ...draft.origin })},
                     ${draft.status},
-                    ${draft.result === null ? null : sql.jsonb({ items: draft.result.items.map((i) => ({ ...i })) })},
+                    ${draft.result === null ? null : sql.jsonb(resultToStored(draft.result))},
                     ${sql.timestamp(draft.createdAt)})`);
     }
 
@@ -96,7 +125,7 @@ export class TaskBatchDraftRepository extends TaskBatchDraftRepositoryPort {
                    (extract(epoch FROM created_at) * 1000)::float8 AS created_at
             FROM task_batch_draft
             WHERE id = ${id} AND owner_id = ${ownerId}`);
-        return row === null ? null : toDraft(row);
+        return row === null ? null : rowToDraft(row);
     }
 
     async supersedeActive(threadId: string, ownerId: string): Promise<void> {
@@ -116,7 +145,7 @@ export class TaskBatchDraftRepository extends TaskBatchDraftRepositoryPort {
     async saveResult(id: string, result: TaskBatchResult): Promise<void> {
         await this.transactions.executor().query(sql.unsafe`
             UPDATE task_batch_draft
-            SET result = ${sql.jsonb({ items: result.items.map((item) => ({ ...item })) })}
+            SET result = ${sql.jsonb(resultToStored(result))}
             WHERE id = ${id}`);
     }
 }

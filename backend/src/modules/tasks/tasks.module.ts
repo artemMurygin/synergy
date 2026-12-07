@@ -11,6 +11,7 @@ import type { Env } from '../../shared/config/env.schema';
 import { createChatModel } from '../../shared/llm';
 import { TASKS_AGENT_CONFIG } from './tasks.config';
 import { DomainEventRegistry } from '../../shared/outbox/application/domain-event-registry';
+import { AttachChatFilesUseCase } from './application/attach-chat-files.use-case';
 import { CreateAttachmentDownloadLinkUseCase } from './application/create-attachment-download-link.use-case';
 import { CreateTaskUseCase } from './application/create-task.use-case';
 import { CreateTasksFromDraftUseCase } from './application/create-tasks-from-draft.use-case';
@@ -27,6 +28,7 @@ import { UpdateTaskUseCase } from './application/update-task.use-case';
 import { UploadAttachmentUseCase } from './application/upload-attachment.use-case';
 import { registerTaskEvents } from './contracts/register-task-events';
 import { AttachmentDownloadTokenPort } from './domain/ports/attachment-download-token.port';
+import { ChatFilesPort } from './domain/ports/chat-files.port';
 import { Clock } from './domain/ports/clock.port';
 import { DepartmentMembersPort } from './domain/ports/department-members.port';
 import { FileStorage } from './domain/ports/file-storage.port';
@@ -40,6 +42,7 @@ import { TaskRepository } from './domain/ports/task-repository.port';
 import { TasksSettings } from './domain/ports/tasks-settings.port';
 import { UserDirectory } from './domain/ports/user-directory.port';
 import { AuthTaskAccessScopes } from './infrastructure/auth-task-access-scopes';
+import { ChatFiles } from './infrastructure/chat-files';
 import { DepartmentMembers } from './infrastructure/department-members';
 import { EnvTasksSettings } from './infrastructure/env-tasks-settings';
 import { GeneratedDocumentStore } from './infrastructure/generated-document-store';
@@ -87,6 +90,7 @@ import { registerTaskErrorStatuses } from './interface/tasks-error-status';
         CreateAttachmentDownloadLinkUseCase,
         DownloadAttachmentByTokenUseCase,
         DeleteAttachmentUseCase,
+        AttachChatFilesUseCase,
         ProposeTasksUseCase,
         CreateTasksFromDraftUseCase,
         TasksReportDocument,
@@ -96,6 +100,7 @@ import { registerTaskErrorStatuses } from './interface/tasks-error-status';
         { provide: TaskAttachmentRepository, useClass: SlonikTaskAttachmentRepository },
         { provide: TaskBatchDraftRepositoryPort, useClass: TaskBatchDraftRepository },
         { provide: GeneratedDocumentStorePort, useClass: GeneratedDocumentStore },
+        { provide: ChatFilesPort, useClass: ChatFiles },
         { provide: MeetingRecordingsPort, useClass: MeetingRecordings },
         { provide: DepartmentMembersPort, useClass: DepartmentMembers },
         { provide: UserDirectory, useClass: SlonikUserDirectory },
