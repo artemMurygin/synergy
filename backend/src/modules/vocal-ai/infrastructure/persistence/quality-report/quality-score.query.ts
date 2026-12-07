@@ -7,6 +7,10 @@ import {
     type QualityScoresForPeriod,
 } from '../../../domain/ports/quality-score-query.port';
 
+/** Тот же набор пробельных символов, что убирает JS `trim()` в `SalesDepartment` (btrim знает только U+0020). */
+const TRIM_PATTERN =
+    '^[\\t\\n\\v\\f\\r \\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000\\ufeff]+|[\\t\\n\\v\\f\\r \\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000\\ufeff]+$';
+
 const scoreRow = z.object({
     is_total: z.boolean(),
     field_value: z.string().nullable(),
@@ -30,17 +34,21 @@ export class QualityScoreQuery extends QualityScoreQueryPort {
         to: Date,
     ): Promise<QualityScoresForPeriod> {
         const result = await this.transactions.executor().any(sql.unsafe`
-            SELECT GROUPING(btrim(field3)) = 1 AS is_total,
-                   btrim(field3) AS field_value,
-                   AVG(total_score / max_score * 100)::float8 AS percent,
+            SELECT GROUPING(department) = 1 AS is_total,
+                   department AS field_value,
+                   AVG(percent)::float8 AS percent,
                    COUNT(*)::int AS calls
-            FROM vocal_ai_calls
-            WHERE project_id = ${projectId}
-              AND total_score IS NOT NULL
-              AND max_score > 0
-              AND call_created_at >= ${from.toISOString()}
-              AND call_created_at < ${to.toISOString()}
-            GROUP BY GROUPING SETS ((), (btrim(field3)))`);
+            FROM (
+                SELECT regexp_replace(field3, ${TRIM_PATTERN}, '', 'g') AS department,
+                       total_score / max_score * 100 AS percent
+                FROM vocal_ai_calls
+                WHERE project_id = ${projectId}
+                  AND total_score IS NOT NULL
+                  AND max_score > 0
+                  AND call_created_at >= ${from.toISOString()}
+                  AND call_created_at < ${to.toISOString()}
+            ) scored
+            GROUP BY GROUPING SETS ((), (department))`);
 
         const rows = result.map((row) => scoreRow.parse(row));
         const total = rows.find((r) => r.is_total);

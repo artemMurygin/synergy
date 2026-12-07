@@ -136,6 +136,16 @@ describe.skipIf(adminUrl === undefined)('QualityScoreQuery', () => {
         expect(result.company).toEqual({ percent: 100, calls: 1 });
     });
 
+    it('нормализует field3 так же, как JS trim: табуляция, перевод строки и NBSP не создают отдельных групп', async () => {
+        await seed({ total: 8, max: 10, field3: '3 ЯР' });
+        await seed({ total: 8, max: 10, field3: '3 ЯР\u00a0' });
+        await seed({ total: 8, max: 10, field3: '\t3 ЯР\n' });
+
+        const result = await query.scoresForPeriod('515', from, to);
+
+        expect(result.departments).toEqual([{ fieldValue: '3 ЯР', percent: 80, calls: 3 }]);
+    });
+
     it('trims field3 whitespace so padded values form one department', async () => {
         await seed({ total: 8, max: 10, field3: ' 10 ' });
         await seed({ total: 6, max: 10, field3: '10' });
