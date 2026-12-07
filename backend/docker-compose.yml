@@ -26,6 +26,9 @@ services:
       LOKI_URL: ""
       AGENT_WORKSPACE_ROOT: /app/data/agent-workspaces
       AUTH_SEED_PASSWORDS_FILE: /app/data/seed/passwords.json
+    # bwrap (strict-песочница run_script агента файлов) создаёт user namespaces: стандартный seccomp Docker их запрещает.
+    security_opt:
+      - seccomp=unconfined
     volumes:
       - backend_data:/app/data
     ports:
