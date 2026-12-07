@@ -102,4 +102,13 @@ describe('buildFilesAgentPrompt: сочетания флагов', () => {
 
         expect(prompt).toContain('сразу скажи, что сейчас это недоступно, до сборки файла');
     });
+    it.each(COMBINATIONS)(
+        '%s: опубликованный fileId попадает в ответ, прошлые файлы импортируются',
+        (_, flags) => {
+            const prompt = buildFilesAgentPrompt(flags);
+
+            expect(prompt).toContain('«id=<fileId>; <имя файла>»');
+            expect(prompt).toContain('import_file(fileId)');
+        },
+    );
 });
