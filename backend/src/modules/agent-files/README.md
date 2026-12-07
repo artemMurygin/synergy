@@ -31,7 +31,7 @@
 
 | Параметр | По умолчанию | Смысл |
 |---|---|---|
-| `visionModel` | `null` | Мультимодальная модель; `null` — `view_image` не регистрируется и не упоминается в промптах |
+| `visionModel` | `anthropic/claude-sonnet-5.5` (OpenRouter) | Мультимодальная модель для `view_image` и `file_preview`; `null` — `view_image` не регистрируется, `file_preview` отдаёт только текст страниц |
 | `visionMaxSidePx` | 2000 | Длинная сторона изображения перед отправкой модели (sharp, JPEG, без метаданных) |
 | `workspaceMaxMb` | 100 | Суммарный размер файлов папки одного запуска |
 | `workspaceMaxFiles` | 20 | Число файлов в папке одного запуска |

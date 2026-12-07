@@ -20,14 +20,19 @@ export const FILES_AGENT_CONFIG: { readonly model: ChatModelSetting } = {
     model: TASKS_AGENT_CONFIG.model,
 };
 
+/** null — vision выключен: нет `view_image`, `file_preview` отдаёт только текст страниц. */
+const FILES_VISION_MODEL: ChatModelSetting | null = {
+    name: 'anthropic/claude-sonnet-5.5',
+    provider: 'openrouter',
+};
+
 /**
  * Настройки модуля. В env остаётся только `AGENT_WORKSPACE_ROOT` (путь развёртывания).
  * Профили различаются режимом изоляции скриптов и путями интерпретаторов.
  */
 export const AGENT_FILES_CONFIG = defineModuleConfig({
     base: {
-        /** null — модель ещё не выбрана, `view_image` не регистрируется. */
-        visionModel: null as ChatModelSetting | null,
+        visionModel: FILES_VISION_MODEL,
         /** Максимальная сторона изображения для vision, px. */
         visionMaxSidePx: 2000,
         /** Лимит размера рабочей папки запуска, МБ. */

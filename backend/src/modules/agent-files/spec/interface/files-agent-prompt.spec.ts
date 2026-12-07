@@ -72,4 +72,34 @@ describe('buildFilesAgentPrompt: сочетания флагов', () => {
         expect(prompt).toMatch(/пакеты не устанавлива/i);
         expect(prompt).toMatch(/формул[а-я]* вместо чисел/i);
     });
+    it.each(COMBINATIONS)(
+        '%s: исправлять без подтверждения и не публиковать неполный файл',
+        (_, flags) => {
+            const prompt = buildFilesAgentPrompt(flags);
+
+            expect(prompt).toContain('Не спрашивай разрешения исправить свою работу');
+            expect(prompt).toContain('Публикуй файл, только когда он выполняет все пункты запроса');
+            expect(prompt).toContain('не обещай форматы, оформление или диаграммы, которых нет');
+        },
+    );
+
+    it('с песочницей стили и диаграммы направляются в run_script', () => {
+        const prompt = buildFilesAgentPrompt({
+            visionEnabled: false,
+            sandboxEnabled: true,
+            officeEnabled: false,
+        });
+
+        expect(prompt).toContain('диаграммы делай через run_script');
+    });
+
+    it('без песочницы агент заранее говорит, что стилей и диаграмм нет', () => {
+        const prompt = buildFilesAgentPrompt({
+            visionEnabled: false,
+            sandboxEnabled: false,
+            officeEnabled: true,
+        });
+
+        expect(prompt).toContain('сразу скажи, что сейчас это недоступно, до сборки файла');
+    });
 });

@@ -13,15 +13,18 @@ import {
 describe('AGENT_FILES_CONFIG', () => {
     it('keeps the current defaults in base', () => {
         expect(AGENT_FILES_CONFIG.base).toMatchObject({
-            visionModel: null,
+            visionModel: { name: 'anthropic/claude-sonnet-5.5', provider: 'openrouter' },
             visionMaxSidePx: 2000,
             workspaceMaxMb: 100,
             workspaceMaxFiles: 20,
         });
     });
 
-    it.each(['development', 'production'] as const)('has no vision model in %s', (profile) => {
-        expect(AGENT_FILES_CONFIG.forProfile(profile).visionModel).toBeNull();
+    it.each(['development', 'production'] as const)('uses the vision model in %s', (profile) => {
+        expect(AGENT_FILES_CONFIG.forProfile(profile).visionModel).toEqual({
+            name: 'anthropic/claude-sonnet-5.5',
+            provider: 'openrouter',
+        });
     });
 });
 
@@ -36,7 +39,7 @@ describe('resolveAgentFilesSettings', () => {
 
         expect(settings.limits.maxFiles).toBe(20);
         expect(settings.limits.maxBytes).toBe(100 * 1024 * 1024);
-        expect(settings.visionModel).toBeNull();
+        expect(settings.visionModel?.name).toBe('anthropic/claude-sonnet-5.5');
         expect(settings.visionMaxSidePx).toBe(2000);
     });
 
