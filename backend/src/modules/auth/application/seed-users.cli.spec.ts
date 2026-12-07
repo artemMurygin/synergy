@@ -55,9 +55,8 @@ describe('parseSeedInput: file format', () => {
         expect(input.users).toHaveLength(1);
     });
 
-    it('requires last and first name for users of the object format', () => {
-        expect(() => parseSeedInput('{"users":[{"login":"a"}]}')).toThrow();
-        expect(() => parseSeedInput('{"users":[{"login":"a","lastName":"А"}]}')).toThrow();
+    it('rejects an empty name (a half-filled name is checked by the seed)', () => {
+        expect(() => parseSeedInput('{"users":[{"login":"a","lastName":""}]}')).toThrow();
     });
 
     it('rejects an unknown role, a wrong type and unknown keys', () => {
@@ -339,5 +338,26 @@ describe('publishSeedReport', () => {
         });
         expect(output.report).toContain('ivanov\tSecret-1');
         expect(output.warning).toMatch(/Cannot write the passwords file \/run\/p\.json: EACCES/);
+    });
+});
+
+describe('parseSeedInput: a user without a profile', () => {
+    it('accepts an export entry without a name', () => {
+        const input = parseSeedInput(
+            JSON.stringify({
+                users: [
+                    {
+                        id: 'u1',
+                        login: 'legacy',
+                        passwordHash: '$argon2id$x',
+                        mustChangePassword: true,
+                        isActive: true,
+                        roles: [],
+                    },
+                ],
+            }),
+        );
+
+        expect(input.users[0]?.login).toBe('legacy');
     });
 });

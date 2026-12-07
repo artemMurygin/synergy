@@ -19,8 +19,8 @@ const employeeSchema = z
     .object({
         id: z.string().min(1).optional(),
         login: z.string().min(1),
-        lastName: z.string().min(1),
-        firstName: z.string().min(1),
+        lastName: z.string().min(1).optional(),
+        firstName: z.string().min(1).optional(),
         middleName: z.string().optional(),
         departmentId: z.string().optional(),
         position: z.string().optional(),
@@ -34,7 +34,7 @@ const employeeSchema = z
     })
     .strict();
 
-const fileSchema = z
+export const seedFileSchema = z
     .object({
         departments: z.array(departmentSchema).default([]),
         users: z.array(employeeSchema),
@@ -56,7 +56,7 @@ const legacySchema = z.array(
 export function parseSeedInput(raw: string): SeedInput {
     const json: unknown = JSON.parse(raw);
     if (Array.isArray(json)) return { departments: [], users: legacySchema.parse(json) };
-    return fileSchema.parse(json);
+    return seedFileSchema.parse(json);
 }
 
 export interface LoadSeedInputOptions {

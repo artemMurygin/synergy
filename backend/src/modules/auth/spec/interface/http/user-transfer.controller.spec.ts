@@ -68,8 +68,8 @@ describe('UserTransferController', () => {
     });
 
     it('passes dryRun=true and dryRun=false', async () => {
-        await post('?dryRun=true', {});
-        await post('?dryRun=false', {});
+        await post('?dryRun=true', { users: [] });
+        await post('?dryRun=false', { users: [] });
 
         expect(importUseCase.execute.mock.calls.map((call: unknown[]) => call[1])).toEqual([
             { dryRun: true },
@@ -77,10 +77,39 @@ describe('UserTransferController', () => {
         ]);
     });
 
+    const HASH = '$argon2id$v=19$m=65536,t=3,p=4$c2FsdA$aGFzaA';
+
+    it.each([
+        ['a plain password', { login: 'a', lastName: 'A', firstName: 'B', password: 'P@ss1' }],
+        ['no hash', { login: 'a', lastName: 'A', firstName: 'B' }],
+    ])('rejects a user with %s before the use case', async (_name, user) => {
+        const res = await post('', { users: [user] });
+
+        expect(res.status).toBe(400);
+        expect(await res.json()).toMatchObject({ code: 'USER_IMPORT_INVALID' });
+        expect(importUseCase.execute).not.toHaveBeenCalled();
+    });
+
+    it('rejects the legacy array and unknown fields', async () => {
+        expect((await post('', [{ login: 'a' }])).status).toBe(400);
+        const res = await post('', { users: [{ login: 'a', passwordHash: HASH, foo: 1 }] });
+        expect(res.status).toBe(400);
+        expect(importUseCase.execute).not.toHaveBeenCalled();
+    });
+
+    it('accepts a user without a profile (no name) with a hash', async () => {
+        const res = await post('', {
+            users: [{ id: 'u1', login: 'legacy', passwordHash: HASH, mustChangePassword: true }],
+        });
+
+        expect(res.status).toBe(200);
+        expect(importUseCase.execute).toHaveBeenCalled();
+    });
+
     it('answers 400 USER_IMPORT_INVALID with problems', async () => {
         importUseCase.execute.mockRejectedValue(new UserImportInvalidError(['bad hash']));
 
-        const res = await post('', {});
+        const res = await post('', { users: [] });
 
         expect(res.status).toBe(400);
         expect(await res.json()).toMatchObject({

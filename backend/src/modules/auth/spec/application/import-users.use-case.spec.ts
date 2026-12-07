@@ -112,18 +112,6 @@ describe('ImportUsersUseCase', () => {
         await expect(useCase.execute(body(), { dryRun: false })).rejects.toThrow('boom');
     });
 
-    it('rejects a body that fails the schema', async () => {
-        const { useCase } = setup();
-
-        const error = await useCase
-            .execute({ users: [{ login: 'x' }] }, { dryRun: false })
-            .catch((caught: unknown) => caught);
-
-        expect(error).toBeInstanceOf(UserImportInvalidError);
-        expect((error as UserImportInvalidError).code).toBe('USER_IMPORT_INVALID');
-        expect((error as UserImportInvalidError).problems.length).toBeGreaterThan(0);
-    });
-
     it('turns a seed validation error into UserImportInvalidError and creates nothing', async () => {
         const { useCase, users } = setup();
         const invalid = body();

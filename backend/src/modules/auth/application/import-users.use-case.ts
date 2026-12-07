@@ -1,7 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { ZodError } from 'zod';
 import { UserImportInvalidError } from '../domain/errors';
-import { parseSeedInput } from './seed-users.cli';
 import {
     type SeedInput,
     type SeedResult,
@@ -25,8 +23,7 @@ class DryRunRollback extends Error {
 export class ImportUsersUseCase {
     constructor(private readonly seed: SeedDirectoryUseCase) {}
 
-    async execute(body: unknown, options: { dryRun: boolean }): Promise<UserImportReport> {
-        const input = this.parse(body);
+    async execute(input: SeedInput, options: { dryRun: boolean }): Promise<UserImportReport> {
         const result = await this.load(input, options.dryRun);
         return {
             dryRun: options.dryRun,
@@ -36,22 +33,6 @@ export class ImportUsersUseCase {
                 skipped: result.users.skipped,
             },
         };
-    }
-
-    private parse(body: unknown): SeedInput {
-        try {
-            return parseSeedInput(JSON.stringify(body));
-        } catch (error: unknown) {
-            if (error instanceof ZodError) {
-                throw new UserImportInvalidError(
-                    error.issues.map((issue) => `${issue.path.join('.')}: ${issue.message}`),
-                );
-            }
-            if (error instanceof SyntaxError) {
-                throw new UserImportInvalidError(['body: must be a JSON object']);
-            }
-            throw error;
-        }
     }
 
     private async load(input: SeedInput, isDryRun: boolean): Promise<SeedResult> {
