@@ -96,3 +96,34 @@
 | `GET /tasks` обычного сотрудника (область `own`) | 75-76 мс | 104-131 мс |
 
 Вывод: укладывается в разумное время, дополнительные индексы не нужны. Проверен индекс `task(initiator_id)`: заметного выигрыша нет (121 и 55 мс), в миграцию не добавлялся. Ограничение: при более чем 5000 подчинённых список обрезается (риск из design; следующий шаг — подзапрос без материализации).
+
+## Перенос пользователей (временно)
+
+Одноразовый перенос отделов и сотрудников с develop на prod. Эндпоинты **без авторизации** (`@Public()`, без RolesGuard и OriginGuard) и отдают хэши паролей; **после переноса их нужно удалить** (`UserTransferController`, `ExportUsersUseCase`, `ImportUsersUseCase`, `SlonikUserTransferExportQuery`, порт и тип снимка; миграций нет).
+
+| Метод и путь | Что делает |
+|---|---|
+| `GET /admin/users/export` | 200 `{ departments, users }`, `Cache-Control: no-store` |
+| `POST /admin/users/import?dryRun=true\|false` | тело = формат выгрузки; 200 `{ dryRun, departments: { created, skipped }, users: { created: [{ userId, login }], skipped } }` |
+
+Формат совпадает с файлом сида (`{ departments, users }`). Отделы: `id`, `name`, `parent`, `head` (только активный руководитель). Сотрудники, включая уволенных: `id`, `login`, `passwordHash` (argon2id как есть), `mustChangePassword`, `isActive`, непустые поля профиля, `roles` только системные `admin`/`developer`; без профиля (legacy) только `id`, `login`, `passwordHash`, `mustChangePassword`, `isActive`. Загружаются только новые, существующие пропускаются (повторная загрузка ничего не меняет); пароль переносится хэшем, временных паролей нет.
+
+`dryRun=true` выполняет полную загрузку и откатывает её: в базе ничего не остаётся, отчёт равен боевому (ловит и ошибки уровня БД).
+
+Ошибки: 400 `USER_IMPORT_INVALID` + `problems: string[]` (схема не прошла, хэш не argon2id, `isActive:false` у руководителя отдела из того же файла и т.п.), ничего не создаётся; 413 при теле больше 2 МБ.
+
+Не переносятся: кастомные роли и их назначения, сессии, токены, заявки на сброс пароля, обновление уже существующих пользователей.
+
+Порядок переноса (`DEV` и `PROD` — адреса сервисов):
+
+```bash
+curl -sS "$DEV/admin/users/export" -o users-export.json
+curl -sS -X POST "$PROD/admin/users/import?dryRun=true" -H 'Content-Type: application/json' --data-binary @users-export.json
+curl -sS -X POST "$PROD/admin/users/import" -H 'Content-Type: application/json' --data-binary @users-export.json
+curl -sS -X POST "$PROD/auth/login" -H 'Content-Type: application/json' -d '{"login":"<login>","password":"<прежний пароль>"}'
+rm users-export.json
+```
+
+Файл содержит хэши паролей: после проверки входа удалить его, затем удалить эндпоинты.
+
+Сквозной сценарий на двух временных базах (нужен `PROGRAMS_ETL_TEST_ADMIN_URL`): `spec/e2e/user-transfer-flow.e2e.spec.ts`.
