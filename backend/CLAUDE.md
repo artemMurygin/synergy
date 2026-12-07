@@ -207,6 +207,14 @@ Change `vocal-ai-daily-quality-report`. Раз в день (09:00 МСК) в Tel
 - Таблицы `vocal_ai_quality_reports`, `vocal_ai_quality_report_departments`, миграция `061_vocal_ai_daily_quality_reports.sql` (откат — комментарий в начале файла).
 - Сквозной тест: `PROGRAMS_ETL_TEST_ADMIN_URL=... npx vitest run src/modules/vocal-ai/spec/e2e/quality-report.e2e.spec.ts`.
 
+## Песочница специалиста по файлам (`src/modules/agent-files`)
+
+- Включено по умолчанию: `run_script` (Python/Node в песочнице; production `strict` через bwrap, development `soft`), `xlsx_recalc`, `file_preview`, `file_convert` (LibreOffice + poppler), проверка структуры и непересчитанных формул в `publish_file`.
+- Откат флагами в `agent-files.config.ts`: `sandbox.enabled = false` (нет `run_script`), `office.enabled = false` (нет пересчёта, превью, конвертации и проверки формул). Новых env нет.
+- `soft` в production запрещён без `sandbox.allowSoftInProduction`; `strict` требует bwrap и разрешённых user namespaces в seccomp пода.
+- Подробности, таблица настроек и локальный запуск на macOS: `src/modules/agent-files/README.md`.
+- Сквозной тест (пропускается без `python3`+openpyxl, `prlimit`, `soffice`, poppler): `npx vitest run src/modules/agent-files/spec/e2e`.
+
 ## Прочее
 
 - Переменные окружения (секреты, URL, `NODE_ENV`) — только через `src/shared/config/env.schema.ts` и `.env.example`; остальные настройки — `<module>.config.ts` с профилями `development`/`production`.
