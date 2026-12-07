@@ -13,6 +13,7 @@ import { HttpExceptionFilter } from '../../../../shared/http/http-exception.filt
 import { DomainEventRegistry } from '../../../../shared/outbox/application/domain-event-registry';
 import { AuthModule } from '../../auth.module';
 import { AUTH_REDIS } from '../../auth.tokens';
+import { Argon2PasswordHasher } from '../../infrastructure/argon2-password-hasher';
 import { LoginAttemptStore } from '../../domain/ports/login-attempt-store.port';
 import { InMemoryLoginAttemptStore } from '../../interface/http/testing/in-memory-login-attempt-store';
 
@@ -128,6 +129,8 @@ describe.skipIf(adminUrl === undefined)('user transfer: export, dry run, import,
         source = await startNode();
         target = await startNode();
 
+        const hasher = new Argon2PasswordHasher();
+        const hashOf = async (plain: string): Promise<string> => (await hasher.hash(plain)).value;
         const seeded = await post(source, '/admin/users/import', {
             departments: [
                 { id: 'sales', name: 'Продажи', head: IDS.ivanov },
@@ -141,7 +144,7 @@ describe.skipIf(adminUrl === undefined)('user transfer: export, dry run, import,
                     firstName: 'Иван',
                     departmentId: 'sales',
                     position: 'Директор',
-                    password: 'Ivanov-pass-1',
+                    passwordHash: await hashOf('Ivanov-pass-1'),
                     mustChangePassword: false,
                     roles: ['admin'],
                 },
@@ -151,7 +154,7 @@ describe.skipIf(adminUrl === undefined)('user transfer: export, dry run, import,
                     lastName: 'Петров',
                     firstName: 'Пётр',
                     departmentId: 'sales-east',
-                    password: 'Petrov-pass-1',
+                    passwordHash: await hashOf('Petrov-pass-1'),
                     mustChangePassword: false,
                 },
                 {
@@ -160,10 +163,10 @@ describe.skipIf(adminUrl === undefined)('user transfer: export, dry run, import,
                     lastName: 'Сидоров',
                     firstName: 'Сидор',
                     departmentId: 'sales-east',
-                    password: 'Fired-pass-1',
+                    passwordHash: await hashOf('Fired-pass-1'),
                     isActive: false,
                 },
-                { id: IDS.legacy, login: 'legacy', password: 'Legacy-pass-1' },
+                { id: IDS.legacy, login: 'legacy', passwordHash: await hashOf('Legacy-pass-1') },
             ],
         });
         expect(seeded.status).toBe(200);
