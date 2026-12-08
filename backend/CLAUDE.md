@@ -204,7 +204,8 @@ Change `site-monitor-reports`. Монитор synergy.ru присылает еж
 Change `vocal-ai-daily-quality-report`. Раз в день (09:00 МСК) в Telegram-канал уходит оценка качества звонков проекта и рейтинг отделов с изменениями к прошлому отчёту месяца; 1-го числа — «Итог за <месяц>». Подробности, статусы и включение канала — `src/modules/vocal-ai/README.md`.
 
 - Модуль `VocalAiQualityReportModule` (в `AppModule`); `VocalAiModule` не импортирует `TelegramModule` (цикл).
-- Очередь `vocal-ai-quality-report`; конфиг — блок `qualityReport` в `vocal-ai.config.ts` (`chatId` — группа отчёта, `null` — канал выключен, отчёты сохраняются как `skipped`). Новых env нет.
+- Очередь `vocal-ai-quality-report`; конфиг — блок `qualityReport` в `vocal-ai.config.ts` (`chatId` — группа отчёта, `null` — канал выключен, отчёты сохраняются как `skipped`; на проде группу задаёт env `VOCAL_AI_QUALITY_REPORT_CHAT_ID`).
+- Ручной запуск за дату: `POST /admin/vocal-ai/quality-report/run` `{ date?, send }` (admin): `send=false` сохраняет отчёт без отправки (база сравнения, `skipped`/`manual_no_send`), `send=true` — как cron. Группа на проде — env `VOCAL_AI_QUALITY_REPORT_CHAT_ID` (дев и прод оба `NODE_ENV=production`), иначе `qualityReport.chatId`.
 - Тестовая отправка: `POST /admin/vocal-ai/quality-report/send-test` `{ date?, chatId?, dryRun? }` (admin; без `chatId` — в группу `qualityReport.chatId`), таблицы отчётов не меняет, повторяется сколько угодно.
 - Таблицы `vocal_ai_quality_reports`, `vocal_ai_quality_report_departments`, миграция `061_vocal_ai_daily_quality_reports.sql` (откат — комментарий в начале файла).
 - Сквозной тест: `PROGRAMS_ETL_TEST_ADMIN_URL=... npx vitest run src/modules/vocal-ai/spec/e2e/quality-report.e2e.spec.ts`.

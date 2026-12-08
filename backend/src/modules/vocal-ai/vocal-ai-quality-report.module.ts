@@ -5,6 +5,7 @@ import { PostgresModule } from '../../database/postgres/postgres.module';
 import type { Env } from '../../shared/config/env.schema';
 import { TelegramModule } from '../telegram/telegram.module';
 import { QualityReportSettingsPort } from './application/quality-report/quality-report-settings.port';
+import { RunQualityReportUseCase } from './application/quality-report/run-quality-report.use-case';
 import { SendTestQualityReportUseCase } from './application/quality-report/send-test-quality-report.use-case';
 import { SendDailyQualityReportUseCase } from './application/quality-report/send-daily-quality-report.use-case';
 import { ClockPort } from './domain/ports/clock.port';
@@ -44,6 +45,7 @@ import { VocalAiQualityReportProcessor } from './interface/queue/vocal-ai-qualit
         { provide: ClockPort, useClass: SystemClock },
         SendDailyQualityReportUseCase,
         SendTestQualityReportUseCase,
+        RunQualityReportUseCase,
         VocalAiQualityReportScheduler,
         VocalAiQualityReportProcessor,
     ],

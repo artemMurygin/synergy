@@ -13,7 +13,7 @@ import { QualityScoreQueryPort } from '../../domain/ports/quality-score-query.po
 import { compareWithBaseline } from '../../domain/quality-report/compare-with-baseline';
 import { formatQualityReport } from '../../domain/quality-report/format-quality-report';
 import { ReportPeriod } from '../../domain/quality-report/report-period';
-import { calculateQualityReport } from './calculate-quality-report';
+import { calculateQualityReport, formationMoment } from './calculate-quality-report';
 import { QualityReportSettingsPort } from './quality-report-settings.port';
 
 export interface SendTestQualityReportInput {
@@ -33,8 +33,6 @@ export type SendTestQualityReportResult =
           readonly messageId: bigint | null;
           readonly failureReason: string | null;
       };
-
-const FORMATION_TIME_MSK = 'T09:00:00+03:00';
 
 const GROUP_CHAT_ERRORS = [
     GroupChatTransientError,
@@ -69,10 +67,7 @@ export class SendTestQualityReportUseCase {
     }
 
     async execute(input: SendTestQualityReportInput): Promise<SendTestQualityReportResult> {
-        const formedAt =
-            input.reportDate === undefined
-                ? this.clock.now()
-                : new Date(`${input.reportDate}${FORMATION_TIME_MSK}`);
+        const formedAt = formationMoment(input.reportDate, this.clock.now());
         const period = ReportPeriod.forFormation(formedAt);
         const report = await calculateQualityReport(this.scores, this.settings.projectId, period);
         if (report === null) return { outcome: 'no_calls', reportDate: period.reportDate };

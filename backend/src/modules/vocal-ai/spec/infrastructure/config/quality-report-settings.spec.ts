@@ -77,6 +77,18 @@ describe('QualityReportSettings', () => {
         expect(settings.chatId).toBeNull();
     });
 
+    it('VOCAL_AI_QUALITY_REPORT_CHAT_ID из env важнее qualityReport.chatId конфига', () => {
+        const settings = QualityReportSettings.fromConfig(
+            configFrom({ VOCAL_AI_QUALITY_REPORT_CHAT_ID: '-1003289675141' }),
+        );
+
+        expect(settings.chatId).toBe(-1003289675141n);
+    });
+
+    it('без VOCAL_AI_QUALITY_REPORT_CHAT_ID берётся qualityReport.chatId (по умолчанию null)', () => {
+        expect(QualityReportSettings.fromConfig(configFrom({})).chatId).toBeNull();
+    });
+
     it('isBotConfigured: токена нет', () => {
         const settings = QualityReportSettings.fromConfig(configFrom({}));
 

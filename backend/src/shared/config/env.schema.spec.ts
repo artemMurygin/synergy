@@ -433,4 +433,22 @@ describe('validateEnv site monitor settings', () => {
             token,
         );
     });
+
+    it('treats VOCAL_AI_QUALITY_REPORT_CHAT_ID as optional, empty string as absent', () => {
+        expect(validateEnv(REQUIRED_ENV).VOCAL_AI_QUALITY_REPORT_CHAT_ID).toBeUndefined();
+        expect(
+            validateEnv({ ...REQUIRED_ENV, VOCAL_AI_QUALITY_REPORT_CHAT_ID: '' })
+                .VOCAL_AI_QUALITY_REPORT_CHAT_ID,
+        ).toBeUndefined();
+    });
+
+    it('accepts an integer VOCAL_AI_QUALITY_REPORT_CHAT_ID and rejects anything else', () => {
+        expect(
+            validateEnv({ ...REQUIRED_ENV, VOCAL_AI_QUALITY_REPORT_CHAT_ID: '-1003289675141' })
+                .VOCAL_AI_QUALITY_REPORT_CHAT_ID,
+        ).toBe('-1003289675141');
+        expect(() =>
+            validateEnv({ ...REQUIRED_ENV, VOCAL_AI_QUALITY_REPORT_CHAT_ID: '@channel' }),
+        ).toThrow('VOCAL_AI_QUALITY_REPORT_CHAT_ID');
+    });
 });

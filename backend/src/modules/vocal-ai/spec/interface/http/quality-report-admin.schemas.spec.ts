@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { zodToOpenApi } from '../../../../../shared/http/zod-openapi';
 import {
+    runQualityReportSchema,
     sendTestQualityReportBodySchema,
     sendTestQualityReportSchema,
 } from '../../../interface/http/quality-report-admin.schemas';
@@ -38,5 +39,26 @@ describe('sendTestQualityReportSchema', () => {
 
     it('схема тела переводится в OpenAPI для Swagger', () => {
         expect(() => zodToOpenApi(sendTestQualityReportBodySchema)).not.toThrow();
+    });
+
+    describe('runQualityReportSchema', () => {
+        it('send обязателен, date необязательна', () => {
+            expect(runQualityReportSchema.parse({ send: false })).toEqual({ send: false });
+            expect(runQualityReportSchema.parse({ date: '2026-12-08', send: true })).toEqual({
+                date: '2026-12-08',
+                send: true,
+            });
+        });
+
+        it.each([{}, { send: 'no' }, { send: false, date: '2026-02-30' }, { send: false, x: 1 }])(
+            'отклоняет %o',
+            (body) => {
+                expect(runQualityReportSchema.safeParse(body).success).toBe(false);
+            },
+        );
+
+        it('переводится в OpenAPI для Swagger', () => {
+            expect(() => zodToOpenApi(runQualityReportSchema)).not.toThrow();
+        });
     });
 });

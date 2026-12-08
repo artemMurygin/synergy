@@ -19,7 +19,10 @@ function parseChatId(raw: string | null): bigint | null {
     return BigInt(raw);
 }
 
-/** Настройки отчёта качества: значения конфига профиля; бот считается настроенным при наличии `TELEGRAM_BOT_TOKEN`. */
+/**
+ * Настройки отчёта качества: значения конфига профиля; группа — `VOCAL_AI_QUALITY_REPORT_CHAT_ID` из env, иначе `qualityReport.chatId`
+ * (дев-стенды и прод оба с `NODE_ENV=production`, поэтому группа задаётся окружением). Бот настроен при наличии `TELEGRAM_BOT_TOKEN`.
+ */
 export class QualityReportSettings extends QualityReportSettingsPort {
     readonly projectId: string;
     readonly chatId: bigint | null;
@@ -47,6 +50,10 @@ export class QualityReportSettings extends QualityReportSettingsPort {
     static fromConfig(config: ConfigService<Env, true>): QualityReportSettings {
         const { qualityReport } = VOCAL_AI_CONFIG.forProfile(configProfile(config));
         const token = config.get('TELEGRAM_BOT_TOKEN', { infer: true });
-        return new QualityReportSettings(qualityReport, token !== undefined && token !== '');
+        const chatId = config.get('VOCAL_AI_QUALITY_REPORT_CHAT_ID', { infer: true });
+        return new QualityReportSettings(
+            { ...qualityReport, chatId: chatId ?? qualityReport.chatId },
+            token !== undefined && token !== '',
+        );
     }
 }

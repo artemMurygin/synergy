@@ -30,3 +30,10 @@ export async function calculateQualityReport(
         departments,
     });
 }
+
+const FORMATION_TIME_MSK = 'T09:00:00+03:00';
+
+/** Момент формирования для ручного запуска: дата (YYYY-MM-DD, МСК) — как cron в 09:00 этого дня; без даты — `now`. */
+export function formationMoment(reportDate: string | undefined, now: Date): Date {
+    return reportDate === undefined ? now : new Date(`${reportDate}${FORMATION_TIME_MSK}`);
+}
