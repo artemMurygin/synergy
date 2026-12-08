@@ -1,3 +1,5 @@
+import { FindOwnedFilesUseCase } from '../files/application/find-owned-files.use-case';
+import { OpenFileForProcessingUseCase } from '../files/application/open-file-for-processing.use-case';
 import { Global, Module, type INestApplication } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { APP_FILTER, APP_GUARD } from '@nestjs/core';
@@ -104,8 +106,22 @@ class LoggerStubModule {}
             provide: GetFileUseCase,
             useValue: { execute: () => Promise.reject(new Error('not used in this flow')) },
         },
+        {
+            provide: FindOwnedFilesUseCase,
+            useValue: { execute: () => Promise.resolve([]) },
+        },
+        {
+            provide: OpenFileForProcessingUseCase,
+            useValue: { execute: () => Promise.resolve(null) },
+        },
     ],
-    exports: [ObjectStoragePort, StoreGeneratedFileUseCase, GetFileUseCase],
+    exports: [
+        ObjectStoragePort,
+        StoreGeneratedFileUseCase,
+        GetFileUseCase,
+        FindOwnedFilesUseCase,
+        OpenFileForProcessingUseCase,
+    ],
 })
 class NoFilesModule {}
 

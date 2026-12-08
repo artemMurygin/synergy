@@ -43,6 +43,8 @@ const deps = {
     searchPeopleTasks: { execute: vi.fn() },
     updateTask: { execute: vi.fn() },
     users: { findActiveByIds: vi.fn(), searchActive: vi.fn() },
+    attachChatFiles: { execute: vi.fn() },
+    maxFilesPerTask: 10,
 } as unknown as TaskToolsDeps;
 const ctx = AgentRunContext.create({ userId: 'u-1', threadId: 't-1' });
 const NOW = new Date('2026-11-11T09:00:00.000Z');
@@ -65,7 +67,7 @@ describe('TasksAgentCapability', () => {
         expect(capability.description.length).toBeGreaterThan(20);
     });
 
-    it('builds an agent with exactly the five task tools', () => {
+    it('builds an agent with exactly the six task tools', () => {
         capability.buildAgent(ctx);
 
         expect(createAgent).toHaveBeenCalledTimes(1);
@@ -74,6 +76,7 @@ describe('TasksAgentCapability', () => {
             model: unknown;
         };
         expect(options.tools.map((tool) => tool.name).sort()).toEqual([
+            'attach_files_to_task',
             'create_tasks',
             'find_users',
             'propose_tasks',
@@ -118,11 +121,13 @@ describe('TasksAgentCapability', () => {
         );
     });
 
-    it('gives the agent no delete or attachment tools', () => {
+    it('gives the agent no delete tools and no tool to remove or replace attachments', () => {
         capability.buildAgent(ctx);
 
         const { tools } = createAgent.mock.calls[0][0] as { tools: { name: string }[] };
-        expect(tools.map((tool) => tool.name).join(' ')).not.toMatch(/delete|attach/i);
+        expect(tools.map((tool) => tool.name).join(' ')).not.toMatch(
+            /delete|detach|remove|replace/i,
+        );
     });
 
     it('uses the tasks prompt built for the current clock time as the system prompt', () => {

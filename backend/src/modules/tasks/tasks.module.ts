@@ -135,6 +135,8 @@ import { registerTaskErrorStatuses } from './interface/tasks-error-status';
                 UpdateTaskUseCase,
                 UserDirectory,
                 Clock,
+                AttachChatFilesUseCase,
+                TasksSettings,
             ],
             useFactory: (
                 config: ConfigService<Env, true>,
@@ -144,10 +146,20 @@ import { registerTaskErrorStatuses } from './interface/tasks-error-status';
                 updateTask: UpdateTaskUseCase,
                 users: UserDirectory,
                 clock: Clock,
+                attachChatFiles: AttachChatFilesUseCase,
+                settings: TasksSettings,
             ): TasksAgentCapability => {
                 assertTaskSkillsPresent(TASKS_AGENT_SKILLS_DIR);
                 return new TasksAgentCapability(
-                    { proposeTasks, createTasksFromDraft, searchPeopleTasks, updateTask, users },
+                    {
+                        proposeTasks,
+                        createTasksFromDraft,
+                        searchPeopleTasks,
+                        updateTask,
+                        users,
+                        attachChatFiles,
+                        maxFilesPerTask: settings.maxFilesPerTask,
+                    },
                     createChatModel(config, TASKS_AGENT_CONFIG.model),
                     clock,
                     TASKS_AGENT_SKILLS_DIR,

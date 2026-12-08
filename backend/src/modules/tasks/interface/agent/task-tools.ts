@@ -2,6 +2,7 @@ import { tool } from 'langchain';
 import { z } from 'zod';
 import { AttachmentRef, type AgentRunContext } from '../../../../shared/agent-capability';
 import { ArgumentInvalidError, BaseError } from '../../../../shared/errors';
+import type { AttachChatFilesUseCase } from '../../application/attach-chat-files.use-case';
 import type {
     CreateTasksFromDraftUseCase,
     DraftTaskOutcomeView,
@@ -20,6 +21,8 @@ import { TaskErrorCode } from '../../domain/errors';
 import type { UserDirectory } from '../../domain/ports/user-directory.port';
 import {
     DraftAlreadyUsedError,
+    DraftFileExpiredError,
+    DraftFileNotFoundError,
     DraftNotFoundError,
     EmptyTaskBatchError,
     InvalidDraftItemError,
@@ -38,6 +41,9 @@ export interface TaskToolsDeps {
     readonly searchPeopleTasks: SearchPeopleTasksUseCase;
     readonly updateTask: UpdateTaskUseCase;
     readonly users: UserDirectory;
+    readonly attachChatFiles: AttachChatFilesUseCase;
+    /** Upper bound of file ids per task (the tasks settings). */
+    readonly maxFilesPerTask: number;
 }
 
 const DEFAULT_SEARCH_LIMIT = 10;
@@ -83,6 +89,12 @@ function explainBatch(error: unknown): string | null {
     }
     if (error instanceof InvalidDraftItemError) {
         return `Некорректное значение: ${error.message}`;
+    }
+    if (error instanceof DraftFileNotFoundError) {
+        return `файл не найден: ${error.fileId}. Бери id только из блоков [Вложения] сообщений пользователя или из строк «id=…» в ответах агентов; не придумывай их`;
+    }
+    if (error instanceof DraftFileExpiredError) {
+        return `Срок хранения файла «${error.fileName}» истёк: его нельзя приложить, скажи об этом пользователю`;
     }
     if (error instanceof MeetingRecordingNotFoundError) {
         return 'Запись встречи не найдена среди записей пользователя: передай в origin идентификатор файла записи от специалиста по встречам или не передавай origin';
@@ -163,6 +175,7 @@ function presentCard(card: DraftCardView): Record<string, unknown> {
         onBehalf: card.onBehalf,
         watchers: card.watchers.map(login),
         sourceNote: card.sourceNote,
+        files: card.files,
     };
 }
 
@@ -189,6 +202,12 @@ const proposedItemSchema = z.object({
         .string()
         .optional()
         .describe('Where the task came from, e.g. a quote and a timecode of the meeting'),
+    fileIds: z
+        .array(z.string())
+        .optional()
+        .describe(
+            'Ids of files to attach to the task: ids from the [Вложения] blocks of the user messages or from the «id=…» lines in agent answers',
+        ),
 });
 
 type ProposedItemArgs = z.infer<typeof proposedItemSchema>;
@@ -222,6 +241,7 @@ export function createTaskTools(deps: TaskToolsDeps, ctx: AgentRunContext) {
             ...(input.creatorId === undefined ? {} : { creatorId: input.creatorId }),
             ...(input.watcherIds === undefined ? {} : { watcherIds: input.watcherIds }),
             ...(input.sourceNote === undefined ? {} : { sourceNote: input.sourceNote }),
+            ...(input.fileIds === undefined ? {} : { fileIds: input.fileIds }),
         };
     };
 
@@ -313,6 +333,11 @@ export function createTaskTools(deps: TaskToolsDeps, ctx: AgentRunContext) {
             creator: login(view.creator),
             onBehalf: view.creator.id !== actor.userId,
             deadline: view.deadline?.toISOString() ?? null,
+            attachments: (outcome.attachments ?? []).map((a) => ({
+                name: a.name,
+                status: a.status,
+                ...(a.reason === null ? {} : { reason: a.reason }),
+            })),
         };
     }
 
@@ -505,7 +530,37 @@ export function createTaskTools(deps: TaskToolsDeps, ctx: AgentRunContext) {
         },
     );
 
-    return { proposeTasks, createTasks, searchTasks, findUsers, updateTask };
+    const attachFilesToTask = tool(
+        async (input) => {
+            try {
+                const attached = await deps.attachChatFiles.execute(
+                    actor,
+                    input.taskId,
+                    input.fileIds,
+                    { accessChecked: false },
+                );
+                return json({ attached });
+            } catch (error) {
+                return json({ error: explain(error) });
+            }
+        },
+        {
+            name: 'attach_files_to_task',
+            description: `Attach chat files to an existing task. Call it only after you showed the user the task and the files and the user explicitly confirmed. fileIds are ids from the [Вложения] blocks of the user messages or from the «id=…» lines in agent answers. The answer has the outcome of every file (attached or failed with a reason); a failed file does not stop the others. Cannot delete or replace attachments. At most ${String(deps.maxFilesPerTask)} files.`,
+            schema: z
+                .object({
+                    taskId: z.string().describe('Task id from search_tasks'),
+                    fileIds: z
+                        .array(z.string().min(1))
+                        .min(1)
+                        .max(deps.maxFilesPerTask)
+                        .describe('File ids to attach, from [Вложения] blocks or «id=…» lines'),
+                })
+                .strict(),
+        },
+    );
+
+    return { proposeTasks, createTasks, searchTasks, findUsers, updateTask, attachFilesToTask };
 }
 
 export type TaskTools = ReturnType<typeof createTaskTools>;

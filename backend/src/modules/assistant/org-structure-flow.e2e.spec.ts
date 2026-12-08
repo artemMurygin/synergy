@@ -126,6 +126,15 @@ describe.skipIf(adminUrl === undefined)('org structure flow: router tools -> sea
         const transactions = new SnapshotTransactionRunner([tasks, drafts]);
         const attachments = new InMemoryAttachmentRepository();
         const chatFiles = new FakeChatFiles();
+        const attachChatFiles = new AttachChatFilesUseCase(
+            tasks,
+            attachments,
+            new InMemoryFileStorage(),
+            new FakeTasksSettings(),
+            policy,
+            fakeClock,
+            chatFiles,
+        );
         return createTaskTools(
             {
                 proposeTasks: new ProposeTasksUseCase(
@@ -142,19 +151,13 @@ describe.skipIf(adminUrl === undefined)('org structure flow: router tools -> sea
                     directory,
                     Object.create(null) as TasksReportDocument,
                     silentLogger(),
-                    new AttachChatFilesUseCase(
-                        tasks,
-                        attachments,
-                        new InMemoryFileStorage(),
-                        new FakeTasksSettings(),
-                        policy,
-                        fakeClock,
-                        chatFiles,
-                    ),
+                    attachChatFiles,
                 ),
                 searchPeopleTasks,
                 updateTask: new UpdateTaskUseCase(tasks, attachments, directory, policy, fakeClock),
                 users: directory,
+                attachChatFiles,
+                maxFilesPerTask: 10,
             },
             AgentRunContext.create({ userId, threadId: 't' }),
         );

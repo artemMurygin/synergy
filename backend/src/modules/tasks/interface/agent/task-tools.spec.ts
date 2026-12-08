@@ -72,6 +72,15 @@ function build(userId = 'me', threadId = 'thread-1'): TaskTools {
     const attachments = new InMemoryAttachmentRepository();
     const chatFiles = new FakeChatFiles();
     createTask = new CreateTaskUseCase(tasks, directory, fakeClock, transactions, events, policy);
+    const attachChatFiles = new AttachChatFilesUseCase(
+        tasks,
+        attachments,
+        new InMemoryFileStorage(),
+        new FakeTasksSettings(),
+        policy,
+        fakeClock,
+        chatFiles,
+    );
     ctx = AgentRunContext.create({ userId, threadId });
     return createTaskTools(
         {
@@ -89,15 +98,7 @@ function build(userId = 'me', threadId = 'thread-1'): TaskTools {
                 directory,
                 { issue: issueReport } as unknown as TasksReportDocument,
                 silentLogger(),
-                new AttachChatFilesUseCase(
-                    tasks,
-                    attachments,
-                    new InMemoryFileStorage(),
-                    new FakeTasksSettings(),
-                    policy,
-                    fakeClock,
-                    chatFiles,
-                ),
+                attachChatFiles,
             ),
             searchPeopleTasks: new SearchPeopleTasksUseCase(
                 new FakeDepartmentMembers(
@@ -111,6 +112,8 @@ function build(userId = 'me', threadId = 'thread-1'): TaskTools {
             ),
             updateTask: new UpdateTaskUseCase(tasks, attachments, directory, policy, fakeClock),
             users: directory,
+            attachChatFiles,
+            maxFilesPerTask: 10,
         },
         ctx,
     );
@@ -158,6 +161,7 @@ describe('tool contracts', () => {
             'search_tasks',
             'find_users',
             'update_task',
+            'attach_files_to_task',
         ]);
     });
 
