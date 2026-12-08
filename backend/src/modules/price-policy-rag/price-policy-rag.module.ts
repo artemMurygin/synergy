@@ -31,6 +31,8 @@ import { CatalogSnapshotStore } from './infrastructure/persistence/catalog-snaps
 import { CatalogAgentCapability } from './interface/agent/catalog-agent.capability';
 import { registerCatalogErrorStatuses } from './interface/catalog-error-status';
 import { CatalogOffersController } from './interface/http/catalog-offers.controller';
+import { CatalogMcpController } from './interface/mcp/catalog-mcp.controller';
+import { CatalogMcpTokenGuard } from './interface/mcp/catalog-mcp-token.guard';
 import { CatalogSnapshotSeeder } from './interface/startup/catalog-snapshot.seeder';
 import { CATALOG_AGENT_CONFIG, PRICE_POLICY_RAG_CONFIG } from './price-policy-rag.config';
 
@@ -41,8 +43,9 @@ import { CATALOG_AGENT_CONFIG, PRICE_POLICY_RAG_CONFIG } from './price-policy-ra
  */
 @Module({
     imports: [PostgresModule],
-    controllers: [CatalogOffersController],
+    controllers: [CatalogOffersController, CatalogMcpController],
     providers: [
+        CatalogMcpTokenGuard,
         {
             provide: CatalogOffersQueryPort,
             inject: [PG_POOL],
