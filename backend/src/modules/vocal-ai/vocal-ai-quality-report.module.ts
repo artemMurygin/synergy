@@ -5,6 +5,7 @@ import { PostgresModule } from '../../database/postgres/postgres.module';
 import type { Env } from '../../shared/config/env.schema';
 import { TelegramModule } from '../telegram/telegram.module';
 import { QualityReportSettingsPort } from './application/quality-report/quality-report-settings.port';
+import { SendTestQualityReportUseCase } from './application/quality-report/send-test-quality-report.use-case';
 import { SendDailyQualityReportUseCase } from './application/quality-report/send-daily-quality-report.use-case';
 import { ClockPort } from './domain/ports/clock.port';
 import { DailyQualityReportRepositoryPort } from './domain/ports/daily-quality-report-repository.port';
@@ -15,6 +16,7 @@ import { QualityScoreQuery } from './infrastructure/persistence/quality-report/q
 import { QUEUE_NAMES } from './infrastructure/queue/queue.constants';
 import { VocalAiQualityReportScheduler } from './infrastructure/queue/vocal-ai-quality-report-scheduler';
 import { SystemClock } from './infrastructure/system-clock';
+import { QualityReportAdminController } from './interface/http/quality-report-admin.controller';
 import { VocalAiQualityReportProcessor } from './interface/queue/vocal-ai-quality-report.processor';
 
 /**
@@ -28,6 +30,7 @@ import { VocalAiQualityReportProcessor } from './interface/queue/vocal-ai-qualit
         // Повторы и backoff задаются шаблоном job в планировщике.
         BullModule.registerQueue({ name: QUEUE_NAMES.VOCAL_AI_QUALITY_REPORT }),
     ],
+    controllers: [QualityReportAdminController],
     providers: [
         {
             provide: QualityReportSettings,
@@ -40,6 +43,7 @@ import { VocalAiQualityReportProcessor } from './interface/queue/vocal-ai-qualit
         { provide: QualityScoreQueryPort, useClass: QualityScoreQuery },
         { provide: ClockPort, useClass: SystemClock },
         SendDailyQualityReportUseCase,
+        SendTestQualityReportUseCase,
         VocalAiQualityReportScheduler,
         VocalAiQualityReportProcessor,
     ],

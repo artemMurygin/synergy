@@ -16,11 +16,9 @@ import { DailyQualityReportRepositoryPort } from '../../domain/ports/daily-quali
 import { QualityScoreQueryPort } from '../../domain/ports/quality-score-query.port';
 import { compareWithBaseline } from '../../domain/quality-report/compare-with-baseline';
 import { DailyQualityReport } from '../../domain/quality-report/daily-quality-report';
-import { DepartmentScore } from '../../domain/quality-report/department-score';
 import { formatQualityReport } from '../../domain/quality-report/format-quality-report';
-import { QualityScore } from '../../domain/quality-report/quality-score';
 import { ReportPeriod } from '../../domain/quality-report/report-period';
-import { SalesDepartment } from '../../domain/quality-report/sales-department';
+import { calculateQualityReport } from './calculate-quality-report';
 import { QualityReportSettingsPort } from './quality-report-settings.port';
 
 export type SendDailyQualityReportOutcome =
@@ -85,29 +83,14 @@ export class SendDailyQualityReportUseCase {
         if (existing !== null) return existing;
 
         const { projectId } = this.settings;
-        const scores = await this.scores.scoresForPeriod(projectId, period.from, period.to);
-        if (scores.company === null) {
+        const report = await calculateQualityReport(this.scores, projectId, period);
+        if (report === null) {
             this.logger.warn(
                 { date: period.reportDate, projectId },
                 'Quality report not formed: no scored calls for the period',
             );
             return null;
         }
-        const departments: DepartmentScore[] = [];
-        for (const d of scores.departments) {
-            const department = SalesDepartment.fromFieldValue(d.fieldValue);
-            if (department === null) continue;
-            departments.push(
-                DepartmentScore.create(department, QualityScore.fromPercent(d.percent), d.calls),
-            );
-        }
-        const report = DailyQualityReport.create({
-            period,
-            projectId,
-            company: QualityScore.fromPercent(scores.company.percent),
-            companyCalls: scores.company.calls,
-            departments,
-        });
         return this.reports.createIfAbsent(report);
     }
 

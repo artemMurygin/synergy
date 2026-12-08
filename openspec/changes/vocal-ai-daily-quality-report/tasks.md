@@ -72,6 +72,14 @@
 - [x] 6.1 TDD: сквозной тест на реальной БД с фейковым `GroupChatMessengerPort` и фиксированными часами: засев звонков проекта 515 и другого проекта; отчёт 7 декабря без базы (без скобок) → отчёт 8 декабря с изменениями и значками к сохранённому 7-му, переоценка звонка между днями не меняет базу; повторный запуск 8-го не шлёт второе сообщение; 1 января — «Итог за декабрь» со сравнением с 31 декабря; 2 января — без изменений; `chatId: null` — `skipped` с сохранённым результатом. Тесты: backend/src/modules/vocal-ai/spec/e2e/quality-report.e2e.spec.ts (нужен `PROGRAMS_ETL_TEST_ADMIN_URL`)
 - [x] 6.2 Документация, без тестов: раздел «Ежедневный отчёт качества» в `backend/src/modules/vocal-ai/README.md` (что, когда, конфиг `qualityReport`, как включить канал: добавить бота администратором канала и вписать `chatId`, миграция 061 и откат) и короткий раздел в `backend/CLAUDE.md`. Новых env нет — `.env.example` не меняется. Готово, когда полный `npm test`, `npm run typecheck` и `npm run lint` в backend зелёные
 
+## 6a. Тестовая отправка и группы
+> track: backend
+> depends: 5
+
+- [x] 6a.1 TDD: `qualityReport.chatId` остаётся `null` до добавления бота в основную группу `-1003289675141`; тестовая группа `-5435298211` передаётся в запросе. Тесты: spec/infrastructure/config/quality-report-settings.spec.ts, vocal-ai.config.spec.ts
+- [x] 6a.2 TDD: расчёт отчёта вынесен в `calculateQualityReport`; `SendTestQualityReportUseCase` считает отчёт заново за дату (09:00 МСК) или текущий момент, сравнивает с сохранённой базой и шлёт в `chatId` из запроса, по умолчанию в `qualityReport.chatId`; таблицы отчётов не меняет; `dryRun` возвращает HTML; ошибки Telegram — `failed` с причиной. Тесты: spec/application/quality-report/send-test-quality-report.use-case.spec.ts
+- [x] 6a.3 `POST /admin/vocal-ai/quality-report/send-test` (admin), Zod-схема тела. Тесты: spec/interface/http/quality-report-admin.schemas.spec.ts. Документация — README модуля, backend/CLAUDE.md
+
 ## 7. Code review
 > track: review
 > depends: 1, 2, 3, 4, 5, 6

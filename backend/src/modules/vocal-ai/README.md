@@ -34,7 +34,7 @@ Change `vocal-ai-daily-quality-report`. Каждый день в 09:00 МСК в
 |---|---|---|
 | `cron` | `0 9 * * *` | расписание (МСК) |
 | `projectId` | `515` | проект Vocal AI |
-| `chatId` | `null` | id канала (строка вида `-100...`); `null` — канал не настроен |
+| `chatId` | `null` | id группы ежедневного отчёта (строка вида `-100...`); `null` — канал не настроен. Основная группа — `-1003289675141`, включить после добавления бота |
 | `belowThresholdPercent` | `70` | порог для строки «Ниже порога» |
 | `stableDeltaPercent` | `0.5` | граница значков 🟢/🔴 |
 | `reservationMs` | `120000` | срок резерва отправки |
@@ -47,6 +47,26 @@ Change `vocal-ai-daily-quality-report`. Каждый день в 09:00 МСК в
 1. Добавить Telegram-бота администратором канала (право публикации сообщений).
 2. Вписать id канала в `qualityReport.chatId` в `vocal-ai.config.ts` и задеплоить.
 3. Пока `chatId` равен `null`, отчёты считаются и сохраняются со статусом `skipped` (`not_configured`), в Telegram ничего не уходит. Сообщения за прошлые даты задним числом не отправляются.
+
+### Тестовая отправка
+
+`POST /admin/vocal-ai/quality-report/send-test` (JWT, роль `admin`) считает отчёт заново и отправляет его в Telegram. Таблицы отчётов не меняются: запуск можно повторять за любую дату, ежедневной отправке он не мешает. База для сравнения берётся из уже сохранённых ежедневных отчётов.
+
+Тело (все поля необязательны):
+
+| Поле | Смысл |
+|---|---|
+| `date` | `YYYY-MM-DD` — отчёт как при запуске в 09:00 МСК этого дня; без поля — на текущий момент |
+| `chatId` | id чата строкой; по умолчанию `qualityReport.chatId` (группа ежедневного отчёта). Тестовая группа — `-5435298211` |
+| `dryRun` | `true` — только сформировать и вернуть HTML |
+
+Ответ 200: `outcome` (`sent`, `dry_run`, `failed`, `no_calls`), `reportDate`, `chatId`, `html`, `messageId`, `failureReason` (`chat_not_configured`, `bot_not_configured` или код ошибки Telegram с текстом). Ошибки Telegram не повторяются.
+
+```bash
+curl -X POST "$API/admin/vocal-ai/quality-report/send-test" \
+  -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
+  -d '{"date":"2026-12-08","chatId":"-5435298211"}'
+```
 
 ### Миграция 061 и откат
 
