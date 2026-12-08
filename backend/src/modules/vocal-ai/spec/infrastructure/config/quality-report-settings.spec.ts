@@ -85,6 +85,15 @@ describe('QualityReportSettings', () => {
         expect(settings.chatId).toBe(-1003289675141n);
     });
 
+    it('пустой VOCAL_AI_QUALITY_REPORT_CHAT_ID (так его отдаёт Helm деву) — как отсутствие, старт не падает', () => {
+        const raw = new ConfigService<Env, true>({
+            ...validateEnv(REQUIRED_ENV),
+            VOCAL_AI_QUALITY_REPORT_CHAT_ID: '',
+        });
+
+        expect(QualityReportSettings.fromConfig(raw).chatId).toBeNull();
+    });
+
     it('без VOCAL_AI_QUALITY_REPORT_CHAT_ID берётся qualityReport.chatId (по умолчанию null)', () => {
         expect(QualityReportSettings.fromConfig(configFrom({})).chatId).toBeNull();
     });

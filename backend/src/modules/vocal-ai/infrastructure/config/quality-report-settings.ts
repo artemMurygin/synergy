@@ -50,9 +50,12 @@ export class QualityReportSettings extends QualityReportSettingsPort {
     static fromConfig(config: ConfigService<Env, true>): QualityReportSettings {
         const { qualityReport } = VOCAL_AI_CONFIG.forProfile(configProfile(config));
         const token = config.get('TELEGRAM_BOT_TOKEN', { infer: true });
-        const chatId = config.get('VOCAL_AI_QUALITY_REPORT_CHAT_ID', { infer: true });
+        // ConfigService.get читает process.env напрямую: пустая строка из Helm не отброшена валидацией.
+        const envChatId = config.get('VOCAL_AI_QUALITY_REPORT_CHAT_ID', { infer: true });
+        const chatId =
+            envChatId === undefined || envChatId === '' ? qualityReport.chatId : envChatId;
         return new QualityReportSettings(
-            { ...qualityReport, chatId: chatId ?? qualityReport.chatId },
+            { ...qualityReport, chatId },
             token !== undefined && token !== '',
         );
     }
