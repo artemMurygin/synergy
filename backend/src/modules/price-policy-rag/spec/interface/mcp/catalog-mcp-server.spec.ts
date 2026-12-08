@@ -3,7 +3,10 @@ import type { JSONRPCMessage } from '@modelcontextprotocol/server';
 import type { PinoLogger } from 'nestjs-pino';
 import { describe, expect, it, vi } from 'vitest';
 import { AgentRunContext } from '../../../../../shared/agent-capability';
-import { createCatalogTools } from '../../../interface/agent/catalog-tools';
+import {
+    createCatalogToolHandlers,
+    createCatalogTools,
+} from '../../../interface/agent/catalog-tools';
 import { buildCatalogMcpServer } from '../../../interface/mcp/catalog-mcp-server';
 
 interface Rpc {
@@ -54,7 +57,8 @@ async function connect(deps = fakeDeps()): Promise<Connected> {
         deps as never,
         AgentRunContext.create({ userId: 'mcp', threadId: 't-1' }),
     );
-    const server = buildCatalogMcpServer(tools, logger as unknown as PinoLogger);
+    const handlers = createCatalogToolHandlers(deps as never);
+    const server = buildCatalogMcpServer(Object.values(handlers), logger as unknown as PinoLogger);
     const [client, serverSide] = InMemoryTransport.createLinkedPair();
     await server.connect(serverSide);
 
@@ -117,8 +121,10 @@ describe('buildCatalogMcpServer', () => {
         expect(JSON.parse(res.result.content[0].text)).toHaveProperty('error');
     });
 
-    it('неверный тип аргумента (ToolInputParsingException) приходит текстом, не ошибкой протокола и не error в лог', async () => {
-        const { request, logger } = await connect();
+    it('неверный тип аргумента: подробный текст проверки Zod, не ошибка протокола, isError в лог', async () => {
+        const deps = fakeDeps();
+        const { request, logger } = await connect(deps);
+        const handlers = createCatalogToolHandlers(deps as never);
         const bad = [
             { name: 'search_catalog', arguments: { query: 123 } },
             { name: 'search_catalog', arguments: { query: 'x', filters: 'bad' } },
@@ -128,13 +134,18 @@ describe('buildCatalogMcpServer', () => {
         for (const params of bad) {
             const res = await request('tools/call', params);
             expect(res.error).toBeUndefined();
-            expect(res.result.content).toHaveLength(1);
-            expect(JSON.parse(res.result.content[0].text)).toHaveProperty('error');
+            const expected = await handlers[params.name as 'search_catalog'].run(params.arguments);
+            expect(res.result.content).toEqual([{ type: 'text', text: expected }]);
+            expect(expected).not.toContain('Received tool input');
+            expect(expected).not.toMatch(/\bat \S+:\d+/);
         }
         expect(logger.error).not.toHaveBeenCalled();
+        const infos = logger.info.mock.calls.map((c) => c[0] as Record<string, unknown>);
+        expect(infos).toHaveLength(bad.length);
+        expect(infos.every((entry) => entry.isError === true)).toBe(true);
     });
 
-    it('arguments отсутствуют: вызывается invoke({})', async () => {
+    it('arguments отсутствуют: вызывается run({})', async () => {
         const { request } = await connect();
         const res = await request('tools/call', { name: 'get_details' });
         expect(res.error).toBeUndefined();
@@ -148,7 +159,7 @@ describe('buildCatalogMcpServer', () => {
         expect(res.error?.message).toContain('update_price');
     });
 
-    it('исключение в invoke - ошибка протокола без деталей, error в лог', async () => {
+    it('исключение в run - ошибка протокола без деталей, error в лог', async () => {
         const deps = fakeDeps({
             search: () => Promise.reject(new Error('db password leaked: secret')),
         });
@@ -160,6 +171,7 @@ describe('buildCatalogMcpServer', () => {
         expect(res.error).toBeDefined();
         expect(JSON.stringify(res)).not.toContain('secret');
         expect(logger.error).toHaveBeenCalledTimes(1);
+        expect(logger.info.mock.calls[0][0]).toMatchObject({ isError: true });
     });
 
     it('info на вызов: toolName, durationMs, isError', async () => {

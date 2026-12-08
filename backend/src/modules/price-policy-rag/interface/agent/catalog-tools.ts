@@ -105,56 +105,78 @@ function explain(error: unknown): string {
 const validationText = (error: z.ZodError, schema: z.ZodType): string =>
     JSON.stringify({ error: formatValidationError(error, schema) });
 
-/** Инструменты агента каталога: search_catalog и get_details. */
-// eslint-disable-next-line @typescript-eslint/explicit-function-return-type -- tool() generics are inferred per tool
-export function createCatalogTools(deps: CatalogToolsDeps, _ctx: AgentRunContext) {
-    const searchCatalog = tool(
-        async (raw: unknown) => {
-            const parsed = SearchCatalogToolInput.safeParse(raw);
-            if (!parsed.success) return validationText(parsed.error, SearchCatalogToolInput);
-            try {
-                const outcome = await deps.search.execute(toSearchCatalogInput(parsed.data));
-                return fitSearchResponse(presentSearch(outcome), deps.responseMaxChars);
-            } catch (error) {
-                return explain(error);
-            }
-        },
-        {
+export type CatalogToolName = (typeof CATALOG_TOOL_NAMES)[number];
+
+/** Инструмент каталога без обёртки LangChain: `run` сам проверяет аргументы Zod-схемой и всегда отвечает строкой для модели. */
+export interface CatalogToolHandler {
+    readonly name: CatalogToolName;
+    readonly description: string;
+    readonly schema: ReturnType<typeof toModelJsonSchema>;
+    run(raw: unknown): Promise<string>;
+}
+
+export function createCatalogToolHandlers(
+    deps: CatalogToolsDeps,
+): Readonly<Record<CatalogToolName, CatalogToolHandler>> {
+    return {
+        search_catalog: {
             name: 'search_catalog',
             description: SEARCH_DESCRIPTION,
             schema: toModelJsonSchema(SearchCatalogToolInput),
+            run: async (raw: unknown): Promise<string> => {
+                const parsed = SearchCatalogToolInput.safeParse(raw);
+                if (!parsed.success) return validationText(parsed.error, SearchCatalogToolInput);
+                try {
+                    const outcome = await deps.search.execute(toSearchCatalogInput(parsed.data));
+                    return fitSearchResponse(presentSearch(outcome), deps.responseMaxChars);
+                } catch (error) {
+                    return explain(error);
+                }
+            },
         },
-    );
-
-    const getDetails = tool(
-        async (raw: unknown) => {
-            const parsed = GetDetailsToolInput.safeParse(raw);
-            if (!parsed.success) return validationText(parsed.error, GetDetailsToolInput);
-            try {
-                const result = await deps.details.execute(parsed.data);
-                return fitDetailsResponse(
-                    {
-                        records: result.records.map((r) => ({
-                            entity: r.entity,
-                            source_id: r.id,
-                            sections: r.sections,
-                        })),
-                        not_found: result.notFound,
-                    },
-                    parsed.data.fields === 'all'
-                        ? deps.detailsAllResponseMaxChars
-                        : deps.responseMaxChars,
-                );
-            } catch (error) {
-                return explain(error);
-            }
-        },
-        {
+        get_details: {
             name: 'get_details',
             description: DETAILS_DESCRIPTION,
             schema: toModelJsonSchema(GetDetailsToolInput),
+            run: async (raw: unknown): Promise<string> => {
+                const parsed = GetDetailsToolInput.safeParse(raw);
+                if (!parsed.success) return validationText(parsed.error, GetDetailsToolInput);
+                try {
+                    const result = await deps.details.execute(parsed.data);
+                    return fitDetailsResponse(
+                        {
+                            records: result.records.map((r) => ({
+                                entity: r.entity,
+                                source_id: r.id,
+                                sections: r.sections,
+                            })),
+                            not_found: result.notFound,
+                        },
+                        parsed.data.fields === 'all'
+                            ? deps.detailsAllResponseMaxChars
+                            : deps.responseMaxChars,
+                    );
+                } catch (error) {
+                    return explain(error);
+                }
+            },
         },
-    );
+    };
+}
 
+/** Инструменты агента каталога: search_catalog и get_details. */
+// eslint-disable-next-line @typescript-eslint/explicit-function-return-type -- tool() generics are inferred per tool
+export function createCatalogTools(deps: CatalogToolsDeps, _ctx: AgentRunContext) {
+    const { search_catalog: search, get_details: details } = createCatalogToolHandlers(deps);
+    const searchCatalog = tool(async (raw: unknown) => search.run(raw), {
+        name: search.name,
+        description: search.description,
+        schema: search.schema,
+    });
+    const getDetails = tool(async (raw: unknown) => details.run(raw), {
+        name: details.name,
+        description: details.description,
+        schema: details.schema,
+    });
     return { search_catalog: searchCatalog, get_details: getDetails };
 }

@@ -1,15 +1,13 @@
-import { randomUUID } from 'node:crypto';
 import { Controller, Delete, Get, HttpCode, Post, Req, Res, UseGuards } from '@nestjs/common';
 import { ApiExcludeController } from '@nestjs/swagger';
 import { NodeStreamableHTTPServerTransport } from '@modelcontextprotocol/node';
 import type { Request, Response } from 'express';
 import { PinoLogger } from 'nestjs-pino';
-import { AgentRunContext } from '../../../../shared/agent-capability';
 import { Public } from '../../../auth/interface/http/decorators';
 import { GetCatalogDetailsUseCase } from '../../application/use-cases/get-catalog-details.use-case';
 import { SearchCatalogUseCase } from '../../application/use-cases/search-catalog.use-case';
 import { PRICE_POLICY_RAG_CONFIG } from '../../price-policy-rag.config';
-import { createCatalogTools } from '../agent/catalog-tools';
+import { createCatalogToolHandlers } from '../agent/catalog-tools';
 import { buildCatalogMcpServer } from './catalog-mcp-server';
 import { CatalogMcpTokenGuard } from './catalog-mcp-token.guard';
 
@@ -31,16 +29,13 @@ export class CatalogMcpController {
     @Post()
     async handlePost(@Req() req: Request, @Res() res: Response): Promise<void> {
         const { base } = PRICE_POLICY_RAG_CONFIG;
-        const tools = createCatalogTools(
-            {
-                search: this.search,
-                details: this.details,
-                responseMaxChars: base.maxToolResponseChars,
-                detailsAllResponseMaxChars: base.maxDetailsAllResponseChars,
-            },
-            AgentRunContext.create({ userId: 'mcp', threadId: randomUUID() }),
-        );
-        const server = buildCatalogMcpServer(tools, this.logger);
+        const handlers = createCatalogToolHandlers({
+            search: this.search,
+            details: this.details,
+            responseMaxChars: base.maxToolResponseChars,
+            detailsAllResponseMaxChars: base.maxDetailsAllResponseChars,
+        });
+        const server = buildCatalogMcpServer(Object.values(handlers), this.logger);
         const transport = new NodeStreamableHTTPServerTransport({ sessionIdGenerator: undefined });
         res.on('close', () => {
             void transport.close();

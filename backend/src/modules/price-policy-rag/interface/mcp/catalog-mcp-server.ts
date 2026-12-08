@@ -1,26 +1,11 @@
 /* eslint-disable @typescript-eslint/no-deprecated -- низкоуровневый Server нужен намеренно (D3) */
 import { ProtocolError, ProtocolErrorCode, Server } from '@modelcontextprotocol/server';
-import { ToolInputParsingException } from '@langchain/core/tools';
 import type { PinoLogger } from 'nestjs-pino';
-import { CATALOG_TOOL_NAMES } from '../agent/catalog-tools';
-
-/** Инструмент агента каталога в том виде, в котором его отдаёт `createCatalogTools`. */
-export interface CatalogMcpTool {
-    readonly name: string;
-    readonly description: string;
-    /** JSON Schema входа (`toModelJsonSchema`). */
-    readonly schema: unknown;
-    invoke(input: unknown): Promise<unknown>;
-}
-
-export type CatalogMcpTools = Readonly<Record<string, CatalogMcpTool | undefined>>;
+import type { CatalogToolHandler } from '../agent/catalog-tools';
 
 const SERVER_INFO = { name: 'catalog', version: '1.0.0' } as const;
 
-const toText = (output: unknown): string =>
-    typeof output === 'string' ? output : JSON.stringify(output);
-
-/** Предметная ошибка инструмента приходит текстом вида `{"error": "..."}`. */
+/** Предметная ошибка и ошибка аргументов приходят от инструмента текстом вида `{"error": "..."}`. */
 function isErrorText(text: string): boolean {
     try {
         const parsed: unknown = JSON.parse(text);
@@ -31,58 +16,51 @@ function isErrorText(text: string): boolean {
 }
 
 /**
- * MCP-сервер каталога (только чтение): те же search_catalog и get_details, что у агента.
- * Низкоуровневые обработчики: проверку аргументов и тексты ошибок делает сам `invoke`.
+ * MCP-сервер каталога (только чтение) поверх обработчиков инструментов агента:
+ * аргументы проверяет и тексты ошибок пишет сам `run`, исключение `run` — сбой сервера.
  */
-export function buildCatalogMcpServer(tools: CatalogMcpTools, logger: PinoLogger): Server {
-    const exposed = new Map<string, CatalogMcpTool>();
-    for (const name of CATALOG_TOOL_NAMES) {
-        const found = tools[name];
-        if (found !== undefined) exposed.set(name, found);
-    }
-
+export function buildCatalogMcpServer(
+    handlers: readonly CatalogToolHandler[],
+    logger: PinoLogger,
+): Server {
+    const handlerByName = new Map<string, CatalogToolHandler>(
+        handlers.map((handler) => [handler.name, handler]),
+    );
     const server = new Server(SERVER_INFO, { capabilities: { tools: {} } });
 
     server.setRequestHandler('tools/list', () => ({
-        tools: [...exposed.values()].map((t) => ({
-            name: t.name,
-            description: t.description,
-            inputSchema: t.schema as { type: 'object'; [key: string]: unknown },
+        tools: handlers.map((handler) => ({
+            name: handler.name,
+            description: handler.description,
+            inputSchema: { ...handler.schema, type: 'object' as const },
         })),
     }));
 
     server.setRequestHandler('tools/call', async (request) => {
         const { name, arguments: args } = request.params;
-        const tool = exposed.get(name);
-        if (!tool) {
+        const handler = handlerByName.get(name);
+        if (handler === undefined) {
             throw new ProtocolError(ProtocolErrorCode.InvalidParams, `Unknown tool: ${name}`);
         }
 
         const startedAt = Date.now();
-        let text: string;
+        let text: string | null = null;
         try {
-            text = toText(await tool.invoke(args ?? {}));
-        } catch (error) {
-            if (error instanceof ToolInputParsingException) {
-                // Ошибка аргументов - предметный ответ инструмента, не сбой сервера.
-                text = JSON.stringify({ error: `Неверные аргументы: ${error.message}` });
-                logger.info(
-                    { toolName: name, durationMs: Date.now() - startedAt, isError: true },
-                    'catalog MCP tool call',
-                );
-                return { content: [{ type: 'text' as const, text }] };
-            }
-            logger.error({ err: error, toolName: name }, 'catalog MCP tool failed');
-            logger.info(
-                { toolName: name, durationMs: Date.now() - startedAt, isError: true },
-                'catalog MCP tool call',
-            );
-            throw new ProtocolError(ProtocolErrorCode.InternalError, 'Internal error');
+            text = await handler.run(args ?? {});
+        } catch (error: unknown) {
+            logger.error({ err: error, toolName: name }, 'Catalog MCP tool failed');
         }
         logger.info(
-            { toolName: name, durationMs: Date.now() - startedAt, isError: isErrorText(text) },
-            'catalog MCP tool call',
+            {
+                toolName: name,
+                durationMs: Date.now() - startedAt,
+                isError: text === null || isErrorText(text),
+            },
+            'Catalog MCP tool call',
         );
+        if (text === null) {
+            throw new ProtocolError(ProtocolErrorCode.InternalError, 'Internal error');
+        }
         return { content: [{ type: 'text' as const, text }] };
     });
 

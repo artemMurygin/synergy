@@ -27,7 +27,7 @@
 |---|---|---|
 | SearchCatalogUseCase (existing) | application | поиск записей каталога — `application/use-cases/search-catalog.use-case.ts` |
 | GetCatalogDetailsUseCase (existing) | application | подробности и разделы записи, включая цены — `application/use-cases/get-catalog-details.use-case.ts` |
-| createCatalogTools (existing) | interface (agent) | описания, JSON Schema, проверка аргументов и тексты ответов `search_catalog`, `get_details` — `interface/agent/catalog-tools.ts` |
+| createCatalogTools (existing) / createCatalogToolHandlers (new) | interface (agent) | обработчики `search_catalog`, `get_details` (описание, JSON Schema, `run` с проверкой аргументов и текстами ответов); `createCatalogTools` оборачивает их в LangChain `tool()` — `interface/agent/catalog-tools.ts` |
 | CatalogMcpTokenGuard (new) | interface (http) | доступ по `CATALOG_MCP_TOKEN`: не задан → 404, нет/чужой токен → 401 — `interface/mcp/catalog-mcp-token.guard.ts` |
 | buildCatalogMcpServer (new) | interface (mcp) | MCP-сервер с обработчиками `tools/list` и `tools/call` поверх набора инструментов — `interface/mcp/catalog-mcp-server.ts` |
 | CatalogMcpController (new) | interface (http) | `POST /mcp` → транспорт Streamable HTTP без сессий; `GET`/`DELETE` → 405 — `interface/mcp/catalog-mcp.controller.ts` |
@@ -37,7 +37,7 @@
 | Service.Method | Params | Returns | Краткое описание |
 |---|---|---|---|
 | CatalogMcpTokenGuard.canActivate | `context: ExecutionContext` | `boolean` (или исключение 404/401) | сравнение Bearer-токена с секретом за постоянное время |
-| buildCatalogMcpServer | `tools: CatalogMcpTools` (набор `{ name, description, schema, invoke }` из `createCatalogTools`), `logger: PinoLogger` | MCP `Server` | `tools/list` — список; `tools/call` — `invoke` → один текстовый блок; неизвестное имя — ошибка протокола |
+| buildCatalogMcpServer | `handlers: readonly CatalogToolHandler[]` (из `createCatalogToolHandlers`), `logger: PinoLogger` | MCP `Server` | `tools/list` — список; `tools/call` — `run` → один текстовый блок; неизвестное имя — ошибка протокола |
 | CatalogMcpController.handlePost | `req: Request`, `res: Response` | `Promise<void>` | собирает инструменты (`userId: 'mcp'`), сервер и транспорт на запрос, `handleRequest(req, res, req.body)`, закрытие после ответа |
 | CatalogMcpController.rejectMethod | `res: Response` | `void` | `GET`/`DELETE` → 405 с JSON-RPC ошибкой |
 
