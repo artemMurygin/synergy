@@ -413,4 +413,24 @@ describe('validateEnv site monitor settings', () => {
 
         expect(env.SITE_MONITOR_INGEST_TOKEN).toBe(SECRET);
     });
+
+    it('treats CATALOG_MCP_TOKEN as optional, empty string as absent', () => {
+        expect(validateEnv(REQUIRED_ENV).CATALOG_MCP_TOKEN).toBeUndefined();
+        expect(
+            validateEnv({ ...REQUIRED_ENV, CATALOG_MCP_TOKEN: '' }).CATALOG_MCP_TOKEN,
+        ).toBeUndefined();
+    });
+
+    it('rejects a CATALOG_MCP_TOKEN shorter than 32 characters', () => {
+        expect(() => validateEnv({ ...REQUIRED_ENV, CATALOG_MCP_TOKEN: 'short' })).toThrow(
+            'CATALOG_MCP_TOKEN',
+        );
+    });
+
+    it('accepts a CATALOG_MCP_TOKEN of 32 characters', () => {
+        const token = 'c'.repeat(32);
+        expect(validateEnv({ ...REQUIRED_ENV, CATALOG_MCP_TOKEN: token }).CATALOG_MCP_TOKEN).toBe(
+            token,
+        );
+    });
 });
