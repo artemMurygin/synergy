@@ -156,6 +156,7 @@ Change `programs-catalog-search-agent`. Агент `catalog` (`mode='isolated'`)
 - Карточка поиска: `formats_short` (подписи групп форм) рядом с полными `formats`; ответ `search_catalog`: `related_courses` (курсы к любому запросу о программах, отбрасываются последними; `total` агенту не передаётся, есть `has_more`).
 - Порядок после деплоя (до работы с чатом, пока у записей нет `source_id`, поиск их не показывает): 1) миграция `052` применяется при старте; 2) `npm run catalog:load -- --dry-run` и проверить счётчик `program_exams` (около 400 строк); 3) `npm run catalog:load -- --replace` (перенос эмбеддингов по `content_hash`, досчёт изменённых ~300 документов); при сбое эмбеддингов — `--embeddings-only`; 4) вручную: замер `catalog:search-eval`, выбор `CATALOG_RERANK_MODEL`.
 - Откат: при необходимости `DROP TABLE program_exams; ALTER TABLE programs DROP COLUMN source_id; ALTER TABLE courses DROP COLUMN source_id; DELETE FROM schema_migrations WHERE name LIKE '052%';`; перезалить каталог прежней версией загрузчика.
+- MCP-доступ к каталогу на чтение (change `catalog-mcp-readonly`): `POST /mcp` (Streamable HTTP без сессий, `@Public()` + `CatalogMcpTokenGuard`, заголовок `Authorization: Bearer <CATALOG_MCP_TOKEN>`), инструменты `search_catalog` и `get_details` как у агента; `CATALOG_MCP_TOKEN` не задан -> 404, чужой токен/JWT -> 401, `GET`/`DELETE` -> 405. Код `price-policy-rag/interface/mcp/`, подробности - README модуля.
 
 ## Редактор каталога (`src/modules/catalog-editor`)
 

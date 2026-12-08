@@ -30,6 +30,18 @@
 
 Ответ: `records[]` в порядке `ids` (раздел `overview` всегда; нет данных — явное «нет данных»), `not_found[]` для неизвестных id. Раздел чужой сущности — ошибка с перечнем. Длинные тексты усекаются с пометкой; `overview` и `prices` не усекаются.
 
+## MCP-доступ (только чтение)
+
+Change `catalog-mcp-readonly`. Каталог доступен внешним MCP-клиентам (Claude Code и др.) по `POST /mcp`: Streamable HTTP без сессий, вместо JWT статичный токен.
+
+- Инструменты: ровно `search_catalog` и `get_details`, имена, описания и схемы те же, что у агента каталога (`createCatalogTools`). Инструментов изменения нет. Ответ - один текстовый блок; предметные ошибки (например, нет `query` и фильтров) приходят текстом с HTTP 200, неизвестный инструмент - ошибка протокола MCP.
+- Секрет: `CATALOG_MCP_TOKEN` (не короче 32 символов, необязателен). Сгенерировать: `openssl rand -hex 32`. Задаётся в окружении стенда (Helm-секреты).
+- Подключение: `claude mcp add --transport http catalog https://<стенд>/mcp --header "Authorization: Bearer <секрет>"`.
+- Коды: 404 - `CATALOG_MCP_TOKEN` не задан (endpoint выключен, для любого токена); 401 - нет Bearer, чужой токен или JWT сотрудника; 405 - `GET`/`DELETE` (тело JSON-RPC `-32000`); 200 - успех.
+- Лог: на каждый `tools/call` строка `info` (toolName, durationMs, isError); аргументы, ответ и токен не пишутся.
+- Ротация: сгенерировать новый секрет, обновить `CATALOG_MCP_TOKEN` на стенде, перезапустить сервис, обновить заголовок у клиентов (`claude mcp remove catalog` и `claude mcp add ...`). Старый токен перестаёт работать сразу.
+- Откат: убрать `CATALOG_MCP_TOKEN` из окружения и перезапустить - endpoint отвечает 404. Миграций нет.
+
 ## Эндпоинт цен и документов записи
 
 `GET /catalog/records/:sourceId/offers` (`interface/http/catalog-offers.controller.ts`) — для кнопок «Цены» и «Документы» в карточках чата и деталях. JWT общего guard, отдельного права и роли нет; только чтение, без LLM. Сценарий: `GetCatalogOffersUseCase` -> `CatalogOffersQueryPort` (1 запрос цен + 1 запрос документов).
