@@ -81,7 +81,7 @@ export class SendTestQualityReportUseCase {
         const html = formatQualityReport({
             report,
             comparison: compareWithBaseline(report, baseline),
-            belowThresholdPercent: this.settings.belowThresholdPercent,
+            targetPercent: this.settings.targetPercent,
             stableDeltaPercent: this.settings.stableDeltaPercent,
         });
         const chatId = input.chatId ?? this.settings.chatId;

@@ -29,7 +29,7 @@ describe('VOCAL_AI_CONFIG.qualityReport', () => {
             cron: '0 9 * * *',
             projectId: '515',
             chatId: null,
-            belowThresholdPercent: 70,
+            targetPercent: 90,
             stableDeltaPercent: 0.5,
             reservationMs: 120_000,
             attempts: 5,
@@ -44,7 +44,7 @@ describe('QualityReportSettings', () => {
 
         expect(settings).toBeInstanceOf(QualityReportSettingsPort);
         expect(settings.projectId).toBe('515');
-        expect(settings.belowThresholdPercent).toBe(70);
+        expect(settings.targetPercent).toBe(90);
         expect(settings.stableDeltaPercent).toBe(0.5);
         expect(settings.reservationMs).toBe(120_000);
         expect(settings.cron).toBe('0 9 * * *');

@@ -24,7 +24,7 @@ export class QualityReportSettings extends QualityReportSettingsPort {
     readonly projectId: string;
     readonly chatId: bigint | null;
     readonly isBotConfigured: boolean;
-    readonly belowThresholdPercent: number;
+    readonly targetPercent: number;
     readonly stableDeltaPercent: number;
     readonly reservationMs: number;
     readonly cron: string;
@@ -36,7 +36,7 @@ export class QualityReportSettings extends QualityReportSettingsPort {
         this.projectId = values.projectId;
         this.chatId = parseChatId(values.chatId);
         this.isBotConfigured = isBotConfigured;
-        this.belowThresholdPercent = values.belowThresholdPercent;
+        this.targetPercent = values.targetPercent;
         this.stableDeltaPercent = values.stableDeltaPercent;
         this.reservationMs = values.reservationMs;
         this.cron = values.cron;

@@ -5,7 +5,8 @@ import { TrendMark } from './trend-mark';
 export interface FormatQualityReportInput {
     report: DailyQualityReport;
     comparison: ReportComparison;
-    belowThresholdPercent: number;
+    /** Целевой показатель качества в процентах (строка в шапке сообщения). */
+    targetPercent: number;
     stableDeltaPercent: number;
 }
 
@@ -50,41 +51,12 @@ const monthTitle = (reportMonth: string): string => {
     return `${MONTHS[Number(month) - 1]} ${year}`;
 };
 
-/** HTML-сообщение отчёта (parse_mode=HTML). */
-export const formatQualityReport = ({
-    report,
-    comparison,
-    belowThresholdPercent,
-    stableDeltaPercent,
-}: FormatQualityReportInput): string => {
-    const stableTenths = Math.round(stableDeltaPercent * 10);
-    const thresholdTenths = Math.round(belowThresholdPercent * 10);
-    const rows = report.departments.map((d, i) => ({
-        label: escapeHtml(d.department.label),
-        tenths: d.score.tenths,
-        delta: comparison.deltaByKey.get(d.department.key) ?? null,
-        rank: i + 1,
-    }));
-
-    const lines: string[] = ['📊 Оценка качества звонков · Vocal AI'];
-    if (report.period.reportDate.endsWith('-01')) {
-        lines.push(`Итог за ${monthTitle(report.period.reportMonth)}`);
-    }
-    lines.push(
-        `Общая оценка по компании: ${withDelta(report.company.tenths, comparison.companyDelta)}`,
-        '',
-        'Рейтинг отделов продаж',
-        '',
-    );
-    for (const r of rows) {
-        const icon =
-            r.delta === null
-                ? ''
-                : `${TrendMark.icon(TrendMark.fromDelta(r.delta, stableTenths))} `;
-        lines.push(`${icon}${String(r.rank)}. ${r.label} — ${withDelta(r.tenths, r.delta)}`);
-    }
-
-    const summary: string[] = [];
+const pickExtremes = (
+    rows: readonly { label: string; delta: number | null }[],
+): {
+    best: { label: string; delta: number } | null;
+    worst: { label: string; delta: number } | null;
+} => {
     let best: { label: string; delta: number } | null = null;
     let worst: { label: string; delta: number } | null = null;
     for (const r of rows) {
@@ -94,16 +66,46 @@ export const formatQualityReport = ({
         if (r.delta < 0 && (worst === null || r.delta < worst.delta))
             worst = { label: r.label, delta: r.delta };
     }
-    if (best) summary.push(`📈 Лучший рост: ${best.label} (${signed(best.delta)})`);
-    if (worst) summary.push(`📉 Сильнейшее падение: ${worst.label} (${signed(worst.delta)})`);
-    const below = rows.filter((r) => r.tenths < thresholdTenths);
-    if (below.length > 0) {
-        const list = below.map((r) => `${r.label} (${percent(r.tenths)})`).join(', ');
-        summary.push(
-            `⚠️ Ниже порога ${numberFormat.format(belowThresholdPercent).replace(/,0$/, '')}%: ${list}`,
-        );
+    return { best, worst };
+};
+
+/** HTML-сообщение отчёта (parse_mode=HTML): итоговые показатели сверху, затем рейтинг. */
+export const formatQualityReport = ({
+    report,
+    comparison,
+    targetPercent,
+    stableDeltaPercent,
+}: FormatQualityReportInput): string => {
+    const stableTenths = Math.round(stableDeltaPercent * 10);
+    const rows = report.departments.map((d, i) => ({
+        label: escapeHtml(d.department.label),
+        tenths: d.score.tenths,
+        delta: comparison.deltaByKey.get(d.department.key) ?? null,
+        rank: i + 1,
+    }));
+
+    const lines: string[] = [
+        '📊 Оценка качества звонков · Vocal AI',
+        `Целевой показатель: ${String(Math.round(targetPercent))}%`,
+    ];
+    if (report.period.reportDate.endsWith('-01')) {
+        lines.push(`Итог за ${monthTitle(report.period.reportMonth)}`);
     }
-    if (summary.length > 0) lines.push('', ...summary);
+    lines.push(
+        `Общая оценка по компании: ${withDelta(report.company.tenths, comparison.companyDelta)}`,
+    );
+    const { best, worst } = pickExtremes(rows);
+    if (best) lines.push(`📈 Лучший рост: ${best.label} (${signed(best.delta)})`);
+    if (worst) lines.push(`📉 Сильнейшее падение: ${worst.label} (${signed(worst.delta)})`);
+
+    lines.push('', 'Рейтинг отделов продаж', '');
+    for (const r of rows) {
+        const icon =
+            r.delta === null
+                ? ''
+                : `${TrendMark.icon(TrendMark.fromDelta(r.delta, stableTenths))} `;
+        lines.push(`${icon}${String(r.rank)}. ${r.label} — ${withDelta(r.tenths, r.delta)}`);
+    }
 
     return lines.join('\n');
 };
