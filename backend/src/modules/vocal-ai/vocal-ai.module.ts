@@ -60,9 +60,9 @@ const BACKFILL_PAGE_WINDOW_DAYS = 1;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 const VOCAL_AI_AGENT_MODEL: ChatModelSetting = {
-    name: 'anthropic/claude-haiku-5.5',
+    name: 'anthropic/claude-sonnet-5.5',
     provider: 'openrouter',
-    reasoningEffort: 'low',
+    reasoningEffort: 'medium',
     promptCache: true,
 };
 
