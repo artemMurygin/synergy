@@ -117,6 +117,23 @@ describe('buildCatalogMcpServer', () => {
         expect(JSON.parse(res.result.content[0].text)).toHaveProperty('error');
     });
 
+    it('неверный тип аргумента (ToolInputParsingException) приходит текстом, не ошибкой протокола и не error в лог', async () => {
+        const { request, logger } = await connect();
+        const bad = [
+            { name: 'search_catalog', arguments: { query: 123 } },
+            { name: 'search_catalog', arguments: { query: 'x', filters: 'bad' } },
+            { name: 'get_details', arguments: { entity: 'program', ids: 'ПРГ-0012' } },
+            { name: 'get_details', arguments: { entity: 1 } },
+        ];
+        for (const params of bad) {
+            const res = await request('tools/call', params);
+            expect(res.error).toBeUndefined();
+            expect(res.result.content).toHaveLength(1);
+            expect(JSON.parse(res.result.content[0].text)).toHaveProperty('error');
+        }
+        expect(logger.error).not.toHaveBeenCalled();
+    });
+
     it('arguments отсутствуют: вызывается invoke({})', async () => {
         const { request } = await connect();
         const res = await request('tools/call', { name: 'get_details' });

@@ -1,5 +1,6 @@
 /* eslint-disable @typescript-eslint/no-deprecated -- низкоуровневый Server нужен намеренно (D3) */
 import { ProtocolError, ProtocolErrorCode, Server } from '@modelcontextprotocol/server';
+import { ToolInputParsingException } from '@langchain/core/tools';
 import type { PinoLogger } from 'nestjs-pino';
 import { CATALOG_TOOL_NAMES } from '../agent/catalog-tools';
 
@@ -62,6 +63,15 @@ export function buildCatalogMcpServer(tools: CatalogMcpTools, logger: PinoLogger
         try {
             text = toText(await tool.invoke(args ?? {}));
         } catch (error) {
+            if (error instanceof ToolInputParsingException) {
+                // Ошибка аргументов - предметный ответ инструмента, не сбой сервера.
+                text = JSON.stringify({ error: `Неверные аргументы: ${error.message}` });
+                logger.info(
+                    { toolName: name, durationMs: Date.now() - startedAt, isError: true },
+                    'catalog MCP tool call',
+                );
+                return { content: [{ type: 'text' as const, text }] };
+            }
             logger.error({ err: error, toolName: name }, 'catalog MCP tool failed');
             logger.info(
                 { toolName: name, durationMs: Date.now() - startedAt, isError: true },
