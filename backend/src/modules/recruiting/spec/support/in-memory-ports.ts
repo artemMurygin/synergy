@@ -14,7 +14,11 @@ import { RecruitingAccessPort } from '../../domain/ports/recruiting-access.port'
 import { ResumeEvaluationRepositoryPort } from '../../domain/ports/resume-evaluation-repository.port';
 import { ResumeEvaluatorPort } from '../../domain/ports/resume-evaluator.port';
 import { ScreeningNotifierPort } from '../../domain/ports/screening-notifier.port';
-import { ScreeningQueuePort } from '../../domain/ports/screening-queue.port';
+import {
+    type EnqueueStepOptions,
+    ScreeningQueuePort,
+} from '../../domain/ports/screening-queue.port';
+import { UnitOfWorkPort } from '../../domain/ports/unit-of-work.port';
 import { ScreeningRepositoryPort } from '../../domain/ports/screening-repository.port';
 import {
     type SheetDescription,
@@ -130,9 +134,25 @@ export class InMemoryScreeningRepository extends ScreeningRepositoryPort {
         this.items.set(screening.id, screening);
         return Promise.resolve();
     }
-    save(screening: Screening): Promise<void> {
+    save(screening: Screening): Promise<boolean> {
+        const stored = this.items.get(screening.id);
+        if (stored && stored !== screening && stored.isFinished) return Promise.resolve(false);
         this.items.set(screening.id, screening);
-        return Promise.resolve();
+        return Promise.resolve(true);
+    }
+    saveCancelledFromQueued(screening: Screening): Promise<boolean> {
+        const stored = this.items.get(screening.id);
+        if (stored && stored !== screening && stored.status !== 'queued') {
+            return Promise.resolve(false);
+        }
+        this.items.set(screening.id, screening);
+        return Promise.resolve(true);
+    }
+    markCancelRequested(id: string): Promise<boolean> {
+        const stored = this.items.get(id);
+        if (stored?.status !== 'running') return Promise.resolve(false);
+        stored.requestCancel(new Date());
+        return Promise.resolve(true);
     }
     findOwned(id: string, ownerId: string): Promise<Screening | null> {
         const item = this.items.get(id);
@@ -208,10 +228,24 @@ export class InMemoryResumeEvaluationRepository extends ResumeEvaluationReposito
     }
 }
 
+export class InMemoryUnitOfWork extends UnitOfWorkPort {
+    run<T>(work: () => Promise<T>): Promise<T> {
+        return work();
+    }
+}
+
 export class InMemoryScreeningQueue extends ScreeningQueuePort {
-    readonly steps: { screeningId: string; delayMs: number | undefined }[] = [];
-    enqueueStep(screeningId: string, delayMs?: number): Promise<void> {
-        this.steps.push({ screeningId, delayMs });
+    readonly steps: {
+        screeningId: string;
+        delayMs: number | undefined;
+        continuation: boolean;
+    }[] = [];
+    enqueueStep(
+        screeningId: string,
+        delayMs?: number,
+        options?: EnqueueStepOptions,
+    ): Promise<void> {
+        this.steps.push({ screeningId, delayMs, continuation: options?.continuation === true });
         return Promise.resolve();
     }
 }

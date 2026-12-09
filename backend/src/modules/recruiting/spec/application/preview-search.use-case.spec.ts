@@ -8,7 +8,8 @@ import {
 import { PreviewSearchUseCase } from '../../application/preview-search.use-case';
 import { RecruitingPermissionGuard } from '../../application/recruiting-permission-guard';
 import { SearchParams } from '../../domain/search-params';
-import { SearchResumeItem } from '../../domain/search-resume-item';
+import { type SearchResumeItem } from '../../domain/search-resume-item';
+import { parseSearchResumeItem } from '../../infrastructure/hh/search-resume-item.schema';
 import {
     InMemoryHhAccessToken,
     InMemoryHhResumeSearch,
@@ -18,7 +19,7 @@ import {
 const search = SearchParams.create({ text: 'ВЭД' });
 
 function item(n: number): SearchResumeItem {
-    return SearchResumeItem.parse({
+    return parseSearchResumeItem({
         id: `r${String(n)}`,
         alternate_url: `https://hh.ru/resume/r${String(n)}`,
         title: `Менеджер ${String(n)}`,

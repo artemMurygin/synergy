@@ -21,7 +21,9 @@ import { PreviewSearchUseCase } from './application/preview-search.use-case';
 import { RecruitingPermissionGuard } from './application/recruiting-permission-guard';
 import { RunScreeningStepUseCase } from './application/run-screening-step.use-case';
 import { SCREENING_BATCH_SIZE } from './application/screening-batch-size';
+import { SCREENING_PLAN_LIMITS } from './application/screening-plan-limits';
 import { StartScreeningUseCase } from './application/start-screening.use-case';
+import { type ScreeningPlanLimits } from './domain/screening-plan';
 import { ClockPort } from './domain/ports/clock.port';
 import { HhAccessTokenPort } from './domain/ports/hh-access-token.port';
 import { HhResumeSearchPort } from './domain/ports/hh-resume-search.port';
@@ -32,6 +34,7 @@ import { ResumeEvaluatorPort } from './domain/ports/resume-evaluator.port';
 import { ScreeningNotifierPort } from './domain/ports/screening-notifier.port';
 import { ScreeningQueuePort } from './domain/ports/screening-queue.port';
 import { ScreeningRepositoryPort } from './domain/ports/screening-repository.port';
+import { UnitOfWorkPort } from './domain/ports/unit-of-work.port';
 import { SpreadsheetPort } from './domain/ports/spreadsheet.port';
 import { AgentFilesImageReader } from './infrastructure/agent-files-image-reader';
 import { SystemMessageScreeningNotifier } from './infrastructure/assistant/system-message-screening-notifier';
@@ -43,7 +46,12 @@ import { HttpHhResumeSearch } from './infrastructure/hh/http-hh-resume-search';
 import { LlmResumeEvaluator } from './infrastructure/llm/llm-resume-evaluator';
 import { SlonikResumeEvaluationRepository } from './infrastructure/persistence/slonik-resume-evaluation.repository';
 import { SlonikScreeningRepository } from './infrastructure/persistence/slonik-screening.repository';
+import { SlonikUnitOfWork } from './infrastructure/persistence/slonik-unit-of-work';
 import { BullmqScreeningQueue } from './infrastructure/queue/bullmq-screening.queue';
+import {
+    SCREENING_QUEUE_SETTINGS,
+    type ScreeningQueueSettings,
+} from './infrastructure/queue/screening-queue-settings';
 import { SCREENING_QUEUE_NAME } from './infrastructure/queue/screening-queue.constants';
 import { ScreeningRecoveryOnBoot } from './infrastructure/queue/screening-recovery.on-boot';
 import { ScreeningStepProcessor } from './infrastructure/queue/screening-step.processor';
@@ -81,11 +89,29 @@ type Settings = ReturnType<typeof recruitingConfig.forProfile>;
             inject: [RECRUITING_SETTINGS],
             useFactory: (settings: Settings): number => settings.batchSize,
         },
+        {
+            provide: SCREENING_PLAN_LIMITS,
+            inject: [RECRUITING_SETTINGS],
+            useFactory: (settings: Settings): ScreeningPlanLimits => ({
+                targetMax: settings.targetMax,
+                maxViewedCap: settings.maxViewedCap,
+                defaultViewedPerTarget: settings.defaultViewedPerTarget,
+            }),
+        },
+        {
+            provide: SCREENING_QUEUE_SETTINGS,
+            inject: [RECRUITING_SETTINGS],
+            useFactory: (settings: Settings): ScreeningQueueSettings => ({
+                stepAttempts: settings.stepAttempts,
+                stepBackoffMs: settings.stepBackoffMs,
+            }),
+        },
         { provide: ClockPort, useClass: SystemClock },
         { provide: HhAccessTokenPort, useClass: CodeHhAccessToken },
         { provide: RecruitingAccessPort, useClass: AccessScopeRecruitingAccess },
         { provide: ScreeningRepositoryPort, useClass: SlonikScreeningRepository },
         { provide: ResumeEvaluationRepositoryPort, useClass: SlonikResumeEvaluationRepository },
+        { provide: UnitOfWorkPort, useClass: SlonikUnitOfWork },
         { provide: ScreeningQueuePort, useClass: BullmqScreeningQueue },
         { provide: PostSystemMessagePort, useClass: SystemMessageQueue },
         { provide: ScreeningNotifierPort, useClass: SystemMessageScreeningNotifier },

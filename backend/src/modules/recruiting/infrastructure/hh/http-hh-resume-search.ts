@@ -1,7 +1,9 @@
 import { z } from 'zod';
 import { HhResumeSearchPort, type SearchPage } from '../../domain/ports/hh-resume-search.port';
 import { type SearchParams } from '../../domain/search-params';
-import { SearchResumeItem } from '../../domain/search-resume-item';
+import { InvalidSearchItemError } from '../../domain/errors';
+import { type SearchResumeItem } from '../../domain/search-resume-item';
+import { parseSearchResumeItem } from './search-resume-item.schema';
 
 export const HH_MAX_DEPTH = 2000;
 
@@ -39,7 +41,19 @@ export class HttpHhResumeSearch extends HhResumeSearchPort {
         return {
             found: raw.found,
             pages: raw.pages,
-            items: raw.items.map((entry) => SearchResumeItem.parse(entry)),
+            items: parseItems(raw.items),
         };
     }
+}
+
+/** Битый элемент выдачи пропускается: одно резюме не должно валить всю задачу. */
+function parseItems(entries: unknown[]): SearchResumeItem[] {
+    return entries.flatMap((entry) => {
+        try {
+            return [parseSearchResumeItem(entry)];
+        } catch (error: unknown) {
+            if (error instanceof InvalidSearchItemError) return [];
+            throw error;
+        }
+    });
 }

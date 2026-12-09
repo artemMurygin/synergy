@@ -3,6 +3,7 @@ import { RunScreeningStepUseCase } from '../../application/run-screening-step.us
 import {
     HhAuthorizationLostError,
     HhDailyLimitError,
+    HhInvalidParamsError,
     HhTemporaryError,
     SheetAccessDeniedError,
     TransientStepError,
@@ -14,7 +15,8 @@ import { Screening } from '../../domain/screening';
 import { ScreeningCriteria } from '../../domain/screening-criteria';
 import { ScreeningPlan } from '../../domain/screening-plan';
 import { SearchParams } from '../../domain/search-params';
-import { SearchResumeItem } from '../../domain/search-resume-item';
+import { type SearchResumeItem } from '../../domain/search-resume-item';
+import { parseSearchResumeItem } from '../../infrastructure/hh/search-resume-item.schema';
 import { SheetTarget } from '../../domain/sheet-target';
 import {
     InMemoryClock,
@@ -25,6 +27,7 @@ import {
     InMemoryScreeningQueue,
     InMemoryScreeningRepository,
     InMemorySpreadsheet,
+    InMemoryUnitOfWork,
 } from '../support/in-memory-ports';
 
 const verdict = (
@@ -35,7 +38,7 @@ const verdict = (
     ResumeVerdict.create({ decision, score, summary: `Саммари ${decision}.`, unverifiable });
 
 const item = (id: string): SearchResumeItem =>
-    SearchResumeItem.parse({
+    parseSearchResumeItem({
         id,
         alternate_url: `https://hh.ru/resume/${id}`,
         title: `Менеджер ${id}`,
@@ -84,6 +87,7 @@ function build(setup: Setup = {}): Ctx {
         queue,
         notifier,
         clock,
+        new InMemoryUnitOfWork(),
         setup.batchSize ?? 10,
     );
     const screening = Screening.create({
@@ -149,7 +153,9 @@ describe('RunScreeningStepUseCase: первый шаг и страница', () 
             'https://hh.ru/resume/a',
             'https://hh.ru/resume/c',
         ]);
-        expect(ctx.queue.steps).toEqual([{ screeningId: 's1', delayMs: undefined }]);
+        expect(ctx.queue.steps).toEqual([
+            { screeningId: 's1', delayMs: undefined, continuation: true },
+        ]);
         expect(ctx.notifier.finishedCalls).toHaveLength(0);
         expect(ctx.evaluations.items).toHaveLength(3);
         expect(ctx.evaluations.items.filter((e) => e.isWritten)).toHaveLength(2);
@@ -352,13 +358,48 @@ describe('RunScreeningStepUseCase: финал и ошибки', () => {
         expect(ctx.screening.isFinished).toBe(false);
     });
 
-    it('конечная задача -> skipped без обращений во внешние системы', async () => {
+    it('конечная задача -> skipped без поиска; итог отправляется повторно (идемпотентно по dedupKey)', async () => {
         const ctx = build();
         ctx.screening.requestCancel(new Date());
         const result = await ctx.useCase.execute({ screeningId: 's1' });
         expect(result).toBe('skipped');
         expect(ctx.search.calls).toHaveLength(0);
-        expect(ctx.notifier.finishedCalls).toHaveLength(0);
+        expect(ctx.notifier.finishedCalls).toHaveLength(1);
+    });
+
+    it('сбой записи в лист: вердикты не сохранены, повтор записывает подошедших и считает страницу', async () => {
+        const ctx = build();
+        ctx.search.pages = [page(['a', 'b', 'c'])];
+        const append = ctx.sheet.appendRows.bind(ctx.sheet);
+        let failures = 1;
+        ctx.sheet.appendRows = (target, rows) => {
+            if (failures-- > 0) return Promise.reject(new Error('sheets 503'));
+            return append(target, rows);
+        };
+
+        await expect(ctx.useCase.execute({ screeningId: 's1' })).rejects.toThrow('sheets 503');
+        expect(ctx.evaluations.items).toHaveLength(0);
+        expect(ctx.screening.counters.viewed).toBe(0);
+
+        expect(await ctx.useCase.execute({ screeningId: 's1' })).toBe('continued');
+        expect(ctx.sheet.written).toHaveLength(3);
+        expect(ctx.screening.counters).toMatchObject({ viewed: 3, matched: 3, written: 3 });
+        expect(ctx.evaluations.items.filter((e) => e.isWritten)).toHaveLength(3);
+    });
+
+    it('HhInvalidParamsError не повторяется: failed/internal', async () => {
+        const ctx = build();
+        ctx.search.error = new HhInvalidParamsError('bad text');
+        expect(await ctx.useCase.execute({ screeningId: 's1' })).toBe('finished');
+        expect(ctx.screening.outcome).toEqual({ kind: 'failed', code: 'internal' });
+    });
+
+    it('задача завершена параллельно: итог не отправляется второй раз', async () => {
+        const ctx = build();
+        ctx.search.pages = [page(['a'])];
+        ctx.screenings.save = () => Promise.resolve(false);
+        expect(await ctx.useCase.execute({ screeningId: 's1' })).toBe('skipped');
+        expect(ctx.search.calls).toHaveLength(0);
     });
 
     it('несуществующая задача -> skipped', async () => {

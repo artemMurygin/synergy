@@ -1,12 +1,18 @@
 import { randomUUID } from 'node:crypto';
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable, Optional } from '@nestjs/common';
 import { Screening } from '../domain/screening';
-import { ScreeningPlan, type ScreeningPlanInput } from '../domain/screening-plan';
+import {
+    DEFAULT_PLAN_LIMITS,
+    ScreeningPlan,
+    type ScreeningPlanInput,
+    type ScreeningPlanLimits,
+} from '../domain/screening-plan';
 import { ClockPort } from '../domain/ports/clock.port';
 import { ScreeningQueuePort } from '../domain/ports/screening-queue.port';
 import { ScreeningRepositoryPort } from '../domain/ports/screening-repository.port';
 import { ActiveScreeningExistsError } from './errors';
 import { RecruitingPermissionGuard } from './recruiting-permission-guard';
+import { SCREENING_PLAN_LIMITS } from './screening-plan-limits';
 
 export interface StartScreeningInput {
     userId: string;
@@ -26,13 +32,16 @@ export class StartScreeningUseCase {
         private readonly screenings: ScreeningRepositoryPort,
         private readonly queue: ScreeningQueuePort,
         private readonly clock: ClockPort,
+        @Optional()
+        @Inject(SCREENING_PLAN_LIMITS)
+        private readonly limits: ScreeningPlanLimits = DEFAULT_PLAN_LIMITS,
     ) {}
 
     async execute(input: StartScreeningInput): Promise<StartScreeningResult> {
         await this.guard.ensureCanScreen(input.userId);
         const active = await this.screenings.findActiveOwned(input.userId);
         if (active !== null) throw new ActiveScreeningExistsError(active.number);
-        const plan = ScreeningPlan.create(input.plan);
+        const plan = ScreeningPlan.create(input.plan, this.limits);
 
         const screening = Screening.create({
             id: randomUUID(),

@@ -80,7 +80,7 @@ describe('ScreeningStepProcessor', () => {
         expect(notifier.finishedCalls[0]?.screening.id).toBe('s1');
     });
 
-    it('исчерпание попыток на уже завершённой задаче ничего не дублирует', async () => {
+    it('исчерпание попыток на уже завершённой задаче не меняет исход, итог переотправляется по dedupKey', async () => {
         const { processor, screenings, notifier } = setup(() =>
             Promise.reject(new TransientStepError('5xx')),
         );
@@ -94,7 +94,7 @@ describe('ScreeningStepProcessor', () => {
             kind: 'failed',
             code: 'hh_daily_limit',
         });
-        expect(notifier.finishedCalls).toHaveLength(0);
+        expect(notifier.finishedCalls).toHaveLength(1);
     });
 
     it('неожиданная ошибка тоже повторяется, а на последней попытке даёт failed/internal', async () => {

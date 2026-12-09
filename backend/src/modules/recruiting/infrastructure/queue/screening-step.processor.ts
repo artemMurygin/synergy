@@ -69,9 +69,12 @@ export class ScreeningStepProcessor extends WorkerHost {
 
     private async failInternal(screeningId: string): Promise<void> {
         const screening = await this.screenings.findById(screeningId);
-        if (screening === null || screening.isFinished) return;
-        screening.fail('internal', this.clock.now());
-        await this.screenings.save(screening);
+        if (screening === null) return;
+        // Уже завершённая задача: итог мог не уйти, повторная отправка идемпотентна по dedupKey.
+        if (!screening.isFinished) {
+            screening.fail('internal', this.clock.now());
+            if (!(await this.screenings.save(screening))) return;
+        }
         const top = await this.evaluations.topWritten(screeningId, SUMMARY_TOP_LIMIT);
         await this.notifier.finished(screening, top);
     }

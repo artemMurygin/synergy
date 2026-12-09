@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { ResumeProjection } from '../../domain/resume-projection';
-import { SearchResumeItem } from '../../domain/search-resume-item';
+import { parseSearchResumeItem } from '../../infrastructure/hh/search-resume-item.schema';
 import fixture from '../support/search-item.fixture.json';
 
 describe('ResumeProjection', () => {
-    const item = SearchResumeItem.parse(fixture);
+    const item = parseSearchResumeItem(fixture);
 
     it('parses id and alternateUrl', () => {
         expect(item.id).toBe('a1b2c3d4e5f6');
@@ -68,7 +68,7 @@ describe('ResumeProjection', () => {
     });
 
     it('tolerates missing optional fields', () => {
-        const minimal = SearchResumeItem.parse({
+        const minimal = parseSearchResumeItem({
             id: 'x',
             alternate_url: 'https://hh.ru/resume/x',
         });

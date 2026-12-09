@@ -10,6 +10,26 @@ export const MAX_VIEWED_CAP = 2000;
 export const DEFAULT_VIEWED_PER_TARGET = 20;
 export const TITLE_MAX_LENGTH = 100;
 
+/** Пределы плана; значения берутся из `recruitingConfig`, константы выше - значения по умолчанию. */
+export interface ScreeningPlanLimits {
+    targetMax: number;
+    maxViewedCap: number;
+    defaultViewedPerTarget: number;
+}
+
+export const DEFAULT_PLAN_LIMITS: ScreeningPlanLimits = {
+    targetMax: TARGET_MAX,
+    maxViewedCap: MAX_VIEWED_CAP,
+    defaultViewedPerTarget: DEFAULT_VIEWED_PER_TARGET,
+};
+
+/** Для восстановления сохранённого плана: он уже прошёл проверку при старте. */
+export const UNBOUNDED_PLAN_LIMITS: ScreeningPlanLimits = {
+    targetMax: Number.MAX_SAFE_INTEGER,
+    maxViewedCap: Number.MAX_SAFE_INTEGER,
+    defaultViewedPerTarget: DEFAULT_VIEWED_PER_TARGET,
+};
+
 export interface ScreeningPlanInput {
     title: string;
     search: SearchParams;
@@ -29,29 +49,33 @@ export class ScreeningPlan {
         readonly sheet: SheetTarget,
     ) {}
 
-    static create(input: ScreeningPlanInput): ScreeningPlan {
+    static create(
+        input: ScreeningPlanInput,
+        limits: ScreeningPlanLimits = DEFAULT_PLAN_LIMITS,
+    ): ScreeningPlan {
         const violations: string[] = [];
         const title = input.title.trim();
         if (title.length === 0 || title.length > TITLE_MAX_LENGTH) {
             violations.push(`название: от 1 до ${String(TITLE_MAX_LENGTH)} символов`);
         }
-        if (!isIntegerInRange(input.target, TARGET_MIN, TARGET_MAX)) {
+        if (!isIntegerInRange(input.target, TARGET_MIN, limits.targetMax)) {
             violations.push(
-                `target: целое в диапазоне ${String(TARGET_MIN)}..${String(TARGET_MAX)}`,
+                `target: целое в диапазоне ${String(TARGET_MIN)}..${String(limits.targetMax)}`,
             );
         }
         if (
             input.maxViewed !== undefined &&
-            !isIntegerInRange(input.maxViewed, MAX_VIEWED_MIN, MAX_VIEWED_CAP)
+            !isIntegerInRange(input.maxViewed, MAX_VIEWED_MIN, limits.maxViewedCap)
         ) {
             violations.push(
-                `maxViewed: целое в диапазоне ${String(MAX_VIEWED_MIN)}..${String(MAX_VIEWED_CAP)}`,
+                `maxViewed: целое в диапазоне ${String(MAX_VIEWED_MIN)}..${String(limits.maxViewedCap)}`,
             );
         }
         if (violations.length > 0) throw new InvalidScreeningPlanError(violations);
 
         const maxViewed =
-            input.maxViewed ?? Math.min(input.target * DEFAULT_VIEWED_PER_TARGET, MAX_VIEWED_CAP);
+            input.maxViewed ??
+            Math.min(input.target * limits.defaultViewedPerTarget, limits.maxViewedCap);
         return new ScreeningPlan(
             title,
             input.search,

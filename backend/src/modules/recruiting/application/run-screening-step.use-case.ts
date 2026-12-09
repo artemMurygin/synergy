@@ -2,7 +2,9 @@ import { Inject, Injectable } from '@nestjs/common';
 import {
     HhAuthorizationLostError,
     HhDailyLimitError,
+    HhInvalidParamsError,
     HhTemporaryError,
+    RecruitingNotConfiguredError,
     SheetAccessDeniedError,
     SheetNotFoundError,
     TransientStepError,
@@ -14,6 +16,7 @@ import { ResumeEvaluatorPort } from '../domain/ports/resume-evaluator.port';
 import { ScreeningNotifierPort } from '../domain/ports/screening-notifier.port';
 import { ScreeningQueuePort } from '../domain/ports/screening-queue.port';
 import { ScreeningRepositoryPort } from '../domain/ports/screening-repository.port';
+import { UnitOfWorkPort } from '../domain/ports/unit-of-work.port';
 import { SpreadsheetPort } from '../domain/ports/spreadsheet.port';
 import { ResumeEvaluation } from '../domain/resume-evaluation';
 import { ResumeProjection } from '../domain/resume-projection';
@@ -55,6 +58,7 @@ export class RunScreeningStepUseCase {
         private readonly queue: ScreeningQueuePort,
         private readonly notifier: ScreeningNotifierPort,
         private readonly clock: ClockPort,
+        private readonly unitOfWork: UnitOfWorkPort,
         @Inject(SCREENING_BATCH_SIZE) private readonly batchSize: number,
     ) {}
 
@@ -63,10 +67,15 @@ export class RunScreeningStepUseCase {
      */
     async execute(input: RunScreeningStepInput): Promise<StepResult> {
         const screening = await this.screenings.findById(input.screeningId);
-        if (!screening || screening.isFinished) return 'skipped';
+        if (!screening) return 'skipped';
+        if (screening.isFinished) {
+            // Повтор job'а после сбоя отправки итога: сообщение идемпотентно по dedupKey.
+            await this.notifyFinished(screening);
+            return 'skipped';
+        }
 
         screening.start(this.clock.now());
-        await this.screenings.save(screening);
+        if (!(await this.screenings.save(screening))) return 'skipped';
 
         try {
             return await this.processPage(screening);
@@ -95,19 +104,21 @@ export class RunScreeningStepUseCase {
         const evaluated = await this.evaluateAll(screening, candidates);
 
         const matches = evaluated.filter((entry) => entry.verdict.decision === 'match');
+        // Сначала лист: если запись упала, вердикты не сохранены и повтор оценит страницу заново.
+        const written = await this.writeMatches(screening, matches);
+
         const now = this.clock.now();
-        const records = evaluated.map((entry) =>
-            ResumeEvaluation.create({
+        const records = evaluated.map((entry) => {
+            const record = ResumeEvaluation.create({
                 screeningId: screening.id,
                 resumeId: entry.item.id,
                 resumeUrl: entry.item.alternateUrl,
                 verdict: entry.verdict,
                 evaluatedAt: now,
-            }),
-        );
-        await this.evaluations.insertMany(records);
-
-        const written = await this.writeMatches(screening, matches);
+            });
+            if (written.includes(entry.item.id)) record.markWritten(now);
+            return record;
+        });
 
         screening.recordPage({
             viewed: candidates.length,
@@ -120,12 +131,16 @@ export class RunScreeningStepUseCase {
 
         const next = screening.nextAfterPage();
         if (next === 'continue') {
-            await this.screenings.save(screening);
-            await this.queue.enqueueStep(screening.id);
+            // Вердикты и прогресс страницы фиксируются вместе: повтор не потеряет и не задвоит их.
+            await this.unitOfWork.run(async () => {
+                await this.evaluations.insertMany(records);
+                await this.screenings.save(screening);
+            });
+            await this.queue.enqueueStep(screening.id, undefined, { continuation: true });
             return 'continued';
         }
         screening.finish(next, this.clock.now());
-        return this.publishFinal(screening);
+        return this.publishFinal(screening, records);
     }
 
     private async readSheetKeys(screening: Screening): Promise<Set<string>> {
@@ -197,9 +212,7 @@ export class RunScreeningStepUseCase {
                 summary: entry.verdict.toSheetSummary(),
             })),
         );
-        const ids = toWrite.map((entry) => entry.item.id);
-        await this.evaluations.markWritten(screening.id, ids, this.clock.now());
-        return ids;
+        return toWrite.map((entry) => entry.item.id);
     }
 
     /** Отмена могла прийти во время шага: подхватываем флаг из хранилища. */
@@ -214,11 +227,22 @@ export class RunScreeningStepUseCase {
         return this.publishFinal(screening);
     }
 
-    private async publishFinal(screening: Screening): Promise<StepResult> {
-        await this.screenings.save(screening);
+    private async publishFinal(
+        screening: Screening,
+        records: ResumeEvaluation[] = [],
+    ): Promise<StepResult> {
+        const saved = await this.unitOfWork.run(async () => {
+            await this.evaluations.insertMany(records);
+            return this.screenings.save(screening);
+        });
+        if (!saved) return 'skipped';
+        await this.notifyFinished(screening);
+        return 'finished';
+    }
+
+    private async notifyFinished(screening: Screening): Promise<void> {
         const top = await this.evaluations.topWritten(screening.id, SUMMARY_TOP_LIMIT);
         await this.notifier.finished(screening, top);
-        return 'finished';
     }
 }
 
@@ -227,6 +251,10 @@ function failedCodeOf(error: unknown): FailedCode | null {
     if (error instanceof HhDailyLimitError) return 'hh_daily_limit';
     if (error instanceof SheetAccessDeniedError || error instanceof SheetNotFoundError) {
         return 'sheet_access_lost';
+    }
+    // Повтор не поможет: параметры поиска отклонены или модуль не настроен.
+    if (error instanceof HhInvalidParamsError || error instanceof RecruitingNotConfiguredError) {
+        return 'internal';
     }
     return null;
 }

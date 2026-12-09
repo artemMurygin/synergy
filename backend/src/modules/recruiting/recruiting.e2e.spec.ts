@@ -15,7 +15,8 @@ import { RecruitingPermissionGuard } from './application/recruiting-permission-g
 import { RunScreeningStepUseCase } from './application/run-screening-step.use-case';
 import { StartScreeningUseCase } from './application/start-screening.use-case';
 import { ResumeVerdict } from './domain/resume-verdict';
-import { SearchResumeItem } from './domain/search-resume-item';
+import { type SearchResumeItem } from './domain/search-resume-item';
+import { parseSearchResumeItem } from './infrastructure/hh/search-resume-item.schema';
 import { SystemMessageScreeningNotifier } from './infrastructure/assistant/system-message-screening-notifier';
 import { ScreeningStepProcessor } from './infrastructure/queue/screening-step.processor';
 import { createRecruitingTools } from './interface/agent/recruiting-tools';
@@ -29,6 +30,7 @@ import {
     InMemoryResumeEvaluator,
     InMemoryScreeningQueue,
     InMemoryScreeningRepository,
+    InMemoryUnitOfWork,
     InMemorySpreadsheet,
 } from './spec/support/in-memory-ports';
 
@@ -56,7 +58,7 @@ class FakeChat extends PostSystemMessagePort {
 }
 
 const item = (id: string): SearchResumeItem =>
-    SearchResumeItem.parse({
+    parseSearchResumeItem({
         id,
         alternate_url: `https://hh.ru/resume/${id}`,
         title: `Менеджер ${id}`,
@@ -125,6 +127,7 @@ function build() {
         queue,
         notifier,
         clock,
+        new InMemoryUnitOfWork(),
         10,
     );
     const processor = new ScreeningStepProcessor(

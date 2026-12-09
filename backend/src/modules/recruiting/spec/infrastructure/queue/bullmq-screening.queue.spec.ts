@@ -51,4 +51,31 @@ describe('BullmqScreeningQueue', () => {
         ).enqueueStep('x');
         expect(add).not.toHaveBeenCalled();
     });
+
+    it('продолжение задачи ставится lifo, первый шаг - нет', async () => {
+        const add = vi.fn().mockResolvedValue(undefined);
+        const screenings = new InMemoryScreeningRepository();
+        await screenings.insert(makeScreening({ id: 's1' }));
+        const queue = new BullmqScreeningQueue({ add } as unknown as Queue, screenings);
+
+        await queue.enqueueStep('s1');
+        await queue.enqueueStep('s1', undefined, { continuation: true });
+
+        expect(add.mock.calls[0]?.[2]).not.toHaveProperty('lifo');
+        expect(add.mock.calls[1]?.[2]).toMatchObject({ lifo: true });
+    });
+
+    it('попытки и backoff берутся из настроек', async () => {
+        const add = vi.fn().mockResolvedValue(undefined);
+        const screenings = new InMemoryScreeningRepository();
+        await screenings.insert(makeScreening({ id: 's1' }));
+        await new BullmqScreeningQueue({ add } as unknown as Queue, screenings, {
+            stepAttempts: 9,
+            stepBackoffMs: 1234,
+        }).enqueueStep('s1');
+        expect(add.mock.calls[0]?.[2]).toMatchObject({
+            attempts: 9,
+            backoff: { type: 'exponential', delay: 1234 },
+        });
+    });
 });

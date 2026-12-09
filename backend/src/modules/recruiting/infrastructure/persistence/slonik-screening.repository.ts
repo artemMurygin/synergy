@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { sql, UniqueIntegrityConstraintViolationError } from 'slonik';
+import { type FragmentSqlToken, sql, UniqueIntegrityConstraintViolationError } from 'slonik';
 import { z } from 'zod';
 import { millisColumn, toTimestampOrNull } from '../../../../database/postgres/sql-time';
 import { TransactionRunnerPort } from '../../../../database/postgres/transaction-runner.port';
@@ -9,7 +9,7 @@ import { Screening } from '../../domain/screening';
 import { ScreeningCounters } from '../../domain/screening-counters';
 import { ScreeningCriteria } from '../../domain/screening-criteria';
 import { COMPLETED_REASONS, FAILED_CODES, ScreeningOutcome } from '../../domain/screening-outcome';
-import { ScreeningPlan } from '../../domain/screening-plan';
+import { ScreeningPlan, UNBOUNDED_PLAN_LIMITS } from '../../domain/screening-plan';
 import { SCREENING_STATUSES } from '../../domain/screening-status';
 import { SearchCursor } from '../../domain/search-cursor';
 import { SearchParams } from '../../domain/search-params';
@@ -101,14 +101,17 @@ function toScreening(raw: unknown): Screening {
         number: row.number,
         ownerId: row.owner_id,
         sessionId: row.session_id,
-        plan: ScreeningPlan.create({
-            title: row.plan.title,
-            search: SearchParams.create(row.plan.search),
-            criteria: ScreeningCriteria.create(row.plan.criteria),
-            target: row.plan.target,
-            maxViewed: row.plan.maxViewed,
-            sheet: SheetTarget.create(row.plan.sheet),
-        }),
+        plan: ScreeningPlan.create(
+            {
+                title: row.plan.title,
+                search: SearchParams.create(row.plan.search),
+                criteria: ScreeningCriteria.create(row.plan.criteria),
+                target: row.plan.target,
+                maxViewed: row.plan.maxViewed,
+                sheet: SheetTarget.create(row.plan.sheet),
+            },
+            UNBOUNDED_PLAN_LIMITS,
+        ),
         status: row.status,
         outcome: outcomeOf(row),
         counters: ScreeningCounters.create({
@@ -167,9 +170,24 @@ export class SlonikScreeningRepository extends ScreeningRepositoryPort {
         }
     }
 
-    async save(screening: Screening): Promise<void> {
+    async save(screening: Screening): Promise<boolean> {
+        return this.update(screening, sql.fragment`status IN ('queued', 'running')`);
+    }
+
+    async saveCancelledFromQueued(screening: Screening): Promise<boolean> {
+        return this.update(screening, sql.fragment`status = 'queued'`);
+    }
+
+    async markCancelRequested(id: string): Promise<boolean> {
+        const result = await this.transactions.executor().query(sql.unsafe`
+            UPDATE recruiting_screenings SET cancel_requested = true
+            WHERE id = ${id} AND status = 'running'`);
+        return result.rowCount > 0;
+    }
+
+    private async update(screening: Screening, guard: FragmentSqlToken): Promise<boolean> {
         const { counters, outcome } = screening;
-        await this.transactions.executor().query(sql.unsafe`
+        const result = await this.transactions.executor().query(sql.unsafe`
             UPDATE recruiting_screenings SET
                 status = ${screening.status},
                 outcome_reason = ${outcome?.kind === 'completed' ? outcome.reason : null},
@@ -179,10 +197,11 @@ export class SlonikScreeningRepository extends ScreeningRepositoryPort {
                 matched = ${counters.matched},
                 written = ${counters.written},
                 next_page = ${screening.cursor.nextPage},
-                cancel_requested = ${screening.cancelRequested},
+                cancel_requested = cancel_requested OR ${screening.cancelRequested},
                 started_at = ${toTimestampOrNull(screening.startedAt)},
                 finished_at = ${toTimestampOrNull(screening.finishedAt)}
-            WHERE id = ${screening.id}`);
+            WHERE id = ${screening.id} AND ${guard}`);
+        return result.rowCount > 0;
     }
 
     async findOwned(id: string, ownerId: string): Promise<Screening | null> {

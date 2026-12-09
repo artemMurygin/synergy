@@ -48,4 +48,14 @@ describe('HttpHhResumeSearch.searchPage', () => {
         await search.searchPage(SearchParams.create({ text: 'a' }), 19, 100);
         expect(get).toHaveBeenCalledTimes(1);
     });
+
+    it('битый элемент выдачи пропускается, остальные возвращаются', async () => {
+        const { search } = create({
+            found: 2,
+            pages: 1,
+            items: [{ id: 'broken' }, item],
+        });
+        const page = await search.searchPage(SearchParams.create({ text: 'x' }), 0, 100);
+        expect(page.items.map((entry) => entry.id)).toEqual([(item as { id: string }).id]);
+    });
 });

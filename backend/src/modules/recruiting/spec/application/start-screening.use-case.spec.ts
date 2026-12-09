@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ActiveScreeningExistsError, RecruitingAccessDeniedError } from '../../application/errors';
+import { type ScreeningPlanLimits } from '../../domain/screening-plan';
 import { RecruitingPermissionGuard } from '../../application/recruiting-permission-guard';
 import { StartScreeningUseCase } from '../../application/start-screening.use-case';
 import { InvalidScreeningPlanError } from '../../domain/errors';
@@ -33,7 +34,7 @@ function planInput(over: Partial<ScreeningPlanInput> = {}): ScreeningPlanInput {
     };
 }
 
-function setup(): {
+function setup(limits?: ScreeningPlanLimits): {
     access: InMemoryRecruitingAccess;
     screenings: InMemoryScreeningRepository;
     queue: InMemoryScreeningQueue;
@@ -48,6 +49,7 @@ function setup(): {
         screenings,
         queue,
         new InMemoryClock(),
+        limits,
     );
     return { access, screenings, queue, useCase };
 }
@@ -68,7 +70,9 @@ describe('StartScreeningUseCase', () => {
             sessionId: 'chat-1',
             number: 1,
         });
-        expect(queue.steps).toEqual([{ screeningId: result.screeningId, delayMs: undefined }]);
+        expect(queue.steps).toEqual([
+            { screeningId: result.screeningId, delayMs: undefined, continuation: false },
+        ]);
     });
 
     it('следующая задача получает следующий номер после завершения предыдущей', async () => {
@@ -109,5 +113,15 @@ describe('StartScreeningUseCase', () => {
         ).rejects.toBeInstanceOf(RecruitingAccessDeniedError);
         expect(screenings.items.size).toBe(0);
         expect(queue.steps).toHaveLength(0);
+    });
+
+    it('пределы плана берутся из конфига', async () => {
+        const { screenings, useCase } = setup({
+            targetMax: 500,
+            maxViewedCap: 5000,
+            defaultViewedPerTarget: 10,
+        });
+        await useCase.execute({ userId: 'u1', sessionId: 'c', plan: planInput({ target: 300 }) });
+        expect([...screenings.items.values()][0]?.plan.maxViewed).toBe(3000);
     });
 });

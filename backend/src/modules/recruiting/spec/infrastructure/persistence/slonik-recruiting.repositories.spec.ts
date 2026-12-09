@@ -49,6 +49,12 @@ describe.skipIf(adminUrl === undefined)('Slonik recruiting repositories', () => 
         return result.rows[0]?.id ?? '';
     }
 
+    async function load(id: string): Promise<Screening> {
+        const found = await screenings.findById(id);
+        if (found === null) throw new Error('screening not found');
+        return found;
+    }
+
     async function newScreening(ownerId: string, sessionId: string): Promise<Screening> {
         const base = makeScreening({ id: randomUUID(), ownerId, target: 30 });
         return Screening.restore({
@@ -214,6 +220,49 @@ describe.skipIf(adminUrl === undefined)('Slonik recruiting repositories', () => 
         await screenings.insert(screening);
         screening.start(T0);
         screening.requestCancel(T1);
+        await screenings.save(screening);
+        expect((await screenings.findById(screening.id))?.cancelRequested).toBe(true);
+    });
+
+    it('конечный статус не откатывается устаревшим save', async () => {
+        const owner = await createUser();
+        const screening = await newScreening(owner, await createChat(owner));
+        await screenings.insert(screening);
+        screening.start(T0);
+        await screenings.save(screening);
+        const stale = await load(screening.id);
+        screening.finish(ScreeningOutcome.completed('target_reached'), T1);
+        expect(await screenings.save(screening)).toBe(true);
+
+        expect(await screenings.save(stale)).toBe(false);
+        expect((await screenings.findById(screening.id))?.status).toBe('completed');
+        expect(await screenings.markCancelRequested(screening.id)).toBe(false);
+    });
+
+    it('отмена queued не затирает уже запущенную задачу, флаг отмены не теряет счётчики', async () => {
+        const owner = await createUser();
+        const screening = await newScreening(owner, await createChat(owner));
+        await screenings.insert(screening);
+        const stale = await load(screening.id);
+        screening.start(T0);
+        screening.recordPage({
+            viewed: 10,
+            evaluated: 10,
+            matched: 2,
+            written: 2,
+            pageWasEmpty: false,
+        });
+        await screenings.save(screening);
+
+        stale.requestCancel(T1);
+        expect(await screenings.saveCancelledFromQueued(stale)).toBe(false);
+        expect(await screenings.markCancelRequested(screening.id)).toBe(true);
+
+        const loaded = await load(screening.id);
+        expect(loaded.status).toBe('running');
+        expect(loaded.cancelRequested).toBe(true);
+        expect(loaded.counters).toMatchObject({ viewed: 10, written: 2 });
+        // Шаг воркера с локальным cancelRequested=false флаг не сбрасывает.
         await screenings.save(screening);
         expect((await screenings.findById(screening.id))?.cancelRequested).toBe(true);
     });
