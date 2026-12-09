@@ -3,11 +3,11 @@ import type { TokenVaultPort } from './application/token-vault.port'
 import { AuthApiClient, type FetchPort } from './infrastructure/auth-api-client'
 
 interface AuthServiceOptions {
-  backendUrl: string
+  getBaseUrl: () => string
   fetchFn: FetchPort
   vault: TokenVaultPort
 }
 
-export function createAuthService({ backendUrl, fetchFn, vault }: AuthServiceOptions): AuthService {
-  return new AuthService({ api: new AuthApiClient(backendUrl, fetchFn), vault })
+export function createAuthService({ getBaseUrl, fetchFn, vault }: AuthServiceOptions): AuthService {
+  return new AuthService({ api: new AuthApiClient(getBaseUrl, fetchFn), vault })
 }

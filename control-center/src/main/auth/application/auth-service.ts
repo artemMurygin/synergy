@@ -107,6 +107,19 @@ export class AuthService {
     return { serverRevoked: isServerRevoked }
   }
 
+  /** Ends the session before the backend address changes: best-effort revoke on the current address, no warning. */
+  async endSessionForServerChange(): Promise<void> {
+    const token = this.refreshToken ?? (await this.vault.load())
+    if (token !== null) {
+      try {
+        await this.api.logout(token)
+      } catch {
+        // the old server may be unreachable; the local session is dropped anyway
+      }
+    }
+    await this.wipe()
+  }
+
   async refresh(): Promise<AccessToken> {
     const issued = await this.exchange()
     return issued.access

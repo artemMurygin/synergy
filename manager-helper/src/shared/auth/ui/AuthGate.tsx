@@ -1,10 +1,9 @@
-import { ChangePasswordDialog, ConnectionError, LoginForm, RestoringScreen } from '@synergy/ui-kit'
+import { ChangePasswordDialog, ConnectionError, LoginForm, RestoringScreen, ServerLine } from '@synergy/ui-kit'
 import { useEffect, useState, type ReactNode } from 'react'
 import { getBackendUrl } from '@/shared/settings'
 import { InvalidCredentialsError, RateLimitedError } from '../auth-api'
 import { useAuthSession } from '../use-auth-session'
 import { passwordErrorText } from './password-error'
-import { ServerLine } from './ServerLine'
 
 function openSettings(): void {
   void chrome.runtime.openOptionsPage()

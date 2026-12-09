@@ -148,7 +148,7 @@ describe('cc-api proxy with real auth stack', () => {
   beforeEach(async () => {
     backend = await startBackend()
     auth = createAuthService({
-      backendUrl: backend.baseUrl,
+      getBaseUrl: () => backend.baseUrl,
       fetchFn: (url, init) => fetch(url, init),
       vault: createMemoryVault()
     })
@@ -160,7 +160,7 @@ describe('cc-api proxy with real auth stack', () => {
   })
 
   it('sends the bearer token obtained at login with /threads', async () => {
-    const response = await forward(proxyRequest('/threads'), backend.baseUrl, auth)
+    const response = await forward(proxyRequest('/threads'), () => backend.baseUrl, auth)
 
     expect(response.status).toBe(200)
     expect(await response.json()).toEqual([{ id: 'thread-1' }])
@@ -172,9 +172,9 @@ describe('cc-api proxy with real auth stack', () => {
     backend.expireAccessTokens(3)
 
     const responses = await Promise.all([
-      forward(proxyRequest('/threads'), backend.baseUrl, auth),
-      forward(proxyRequest('/threads'), backend.baseUrl, auth),
-      forward(proxyRequest('/threads'), backend.baseUrl, auth)
+      forward(proxyRequest('/threads'), () => backend.baseUrl, auth),
+      forward(proxyRequest('/threads'), () => backend.baseUrl, auth),
+      forward(proxyRequest('/threads'), () => backend.baseUrl, auth)
     ])
 
     expect(responses.map((response) => response.status)).toEqual([200, 200, 200])
@@ -189,9 +189,9 @@ describe('cc-api proxy with real auth stack', () => {
     backend.delayExpiredResponses([0, 400, 800])
 
     const responses = await Promise.all([
-      forward(proxyRequest('/threads'), backend.baseUrl, auth),
-      forward(proxyRequest('/threads'), backend.baseUrl, auth),
-      forward(proxyRequest('/threads'), backend.baseUrl, auth)
+      forward(proxyRequest('/threads'), () => backend.baseUrl, auth),
+      forward(proxyRequest('/threads'), () => backend.baseUrl, auth),
+      forward(proxyRequest('/threads'), () => backend.baseUrl, auth)
     ])
 
     expect(responses.map((response) => response.status)).toEqual([200, 200, 200])
@@ -204,7 +204,7 @@ describe('cc-api proxy with real auth stack', () => {
 
   it('delivers the /agent stream in chunks before the response completes', async () => {
     const startedAt = Date.now()
-    const response = await forward(proxyRequest('/agent', { method: 'POST', body: '{}' }), backend.baseUrl, auth)
+    const response = await forward(proxyRequest('/agent', { method: 'POST', body: '{}' }), () => backend.baseUrl, auth)
     const reader = response.body?.getReader()
     if (!reader) throw new Error('Response has no body')
 
@@ -225,7 +225,7 @@ describe('cc-api proxy with real auth stack', () => {
   it('retries /agent exactly once after 401 TOKEN_EXPIRED', async () => {
     backend.expireAccessTokens()
 
-    const response = await forward(proxyRequest('/agent', { method: 'POST', body: '{}' }), backend.baseUrl, auth)
+    const response = await forward(proxyRequest('/agent', { method: 'POST', body: '{}' }), () => backend.baseUrl, auth)
     await response.text()
 
     expect(response.status).toBe(200)

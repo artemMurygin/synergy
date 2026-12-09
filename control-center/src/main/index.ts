@@ -75,12 +75,12 @@ void app.whenReady().then(() => {
   try {
     const backendUrl = resolveBackendUrl({ stored: null, env: process.env['CC_BACKEND_URL'] }).url.value
     auth = createAuthService({
-      backendUrl,
+      getBaseUrl: () => backendUrl,
       fetchFn: (url, init) => net.fetch(url, init),
       vault: new TokenVault(safeStorage, join(app.getPath('userData'), 'refresh-token.bin'))
     })
     registerAuthIpc({ ipcMain, auth, getWindows: () => BrowserWindow.getAllWindows() })
-    installCcApi(backendUrl, auth)
+    installCcApi(() => backendUrl, auth)
     const notifications = createNotificationsConnection(backendUrl, auth)
     registerNotificationsIpc({ ipcMain, socket: notifications, getWindows: () => BrowserWindow.getAllWindows() })
     registerPortalIpc({ ipcMain, portalUrl: getPortalUrl(), openExternal: (url) => shell.openExternal(url) })

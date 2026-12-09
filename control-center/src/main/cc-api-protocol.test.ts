@@ -55,8 +55,18 @@ describe('forward', () => {
     auth = createAuth()
   })
 
+  it('reads the backend address on every request', async () => {
+    let current = 'http://first.test'
+    await forward(new Request('cc-api://backend/threads'), () => current, auth)
+    current = 'http://second.test'
+    await forward(new Request('cc-api://backend/threads'), () => current, auth)
+
+    expect(fetchMock.mock.calls[0][0]).toBe('http://first.test/threads')
+    expect(fetchMock.mock.calls[1][0]).toBe('http://second.test/threads')
+  })
+
   it('rewrites the URL to the backend, keeping path and query', async () => {
-    await forward(new Request('cc-api://backend/threads?x=1'), BACKEND, auth)
+    await forward(new Request('cc-api://backend/threads?x=1'), () => BACKEND, auth)
     expect(fetchMock).toHaveBeenCalledTimes(1)
     expect(fetchMock.mock.calls[0][0]).toBe('http://localhost:3000/threads?x=1')
   })
@@ -64,7 +74,7 @@ describe('forward', () => {
   it('allows the /catalog prefix (prices and documents of catalog records)', async () => {
     const res = await forward(
       new Request('cc-api://backend/catalog/records/%D0%9F%D0%A0%D0%93-0160/offers'),
-      BACKEND,
+      () => BACKEND,
       auth
     )
     expect(res.status).not.toBe(403)
@@ -79,7 +89,7 @@ describe('forward', () => {
         headers: { 'content-type': 'application/json', accept: 'text/event-stream' },
         body
       }),
-      BACKEND,
+      () => BACKEND,
       auth
     )
     const [, init] = fetchMock.mock.calls[0]
@@ -101,7 +111,7 @@ describe('forward', () => {
     const upstream = new Response(stream, { headers: { 'content-type': 'text/event-stream' } })
     fetchMock.mockResolvedValue(upstream)
 
-    const res = await forward(new Request('cc-api://backend/agent'), BACKEND, auth)
+    const res = await forward(new Request('cc-api://backend/agent'), () => BACKEND, auth)
     expect(res).toBe(upstream)
 
     const reader = res.body!.getReader()
@@ -116,7 +126,7 @@ describe('forward', () => {
 
   it('returns 502 with a JSON message on network error', async () => {
     fetchMock.mockRejectedValue(new Error('connect ECONNREFUSED'))
-    const res = await forward(new Request('cc-api://backend/threads'), BACKEND, auth)
+    const res = await forward(new Request('cc-api://backend/threads'), () => BACKEND, auth)
     expect(res.status).toBe(502)
     expect(res.headers.get('content-type')).toContain('application/json')
     const json = await res.json()
@@ -126,7 +136,7 @@ describe('forward', () => {
   })
 
   it('does not follow redirects', async () => {
-    await forward(new Request('cc-api://backend/threads'), BACKEND, auth)
+    await forward(new Request('cc-api://backend/threads'), () => BACKEND, auth)
     expect(fetchMock.mock.calls[0][1].redirect).toBe('manual')
   })
 
@@ -135,7 +145,7 @@ describe('forward', () => {
       new Request('cc-api://backend/threads', {
         headers: { authorization: 'Bearer x', cookie: 'a=b', host: 'evil', connection: 'close', accept: 'application/json' }
       }),
-      BACKEND,
+      () => BACKEND,
       auth
     )
     const headers = new Headers(fetchMock.mock.calls[0][1].headers)
@@ -164,7 +174,7 @@ describe('forward', () => {
   ])(
     'allows path %s',
     async (path) => {
-      await forward(new Request(`cc-api://backend${path}`), BACKEND, auth)
+      await forward(new Request(`cc-api://backend${path}`), () => BACKEND, auth)
       expect(fetchMock).toHaveBeenCalledTimes(1)
       expect(fetchMock.mock.calls[0][0]).toBe(`http://localhost:3000${path}`)
     }
@@ -173,7 +183,7 @@ describe('forward', () => {
   it('keeps the multipart content-type with its boundary', async () => {
     const form = new FormData()
     form.append('file', new Blob(['hello'], { type: 'text/plain' }), 'a.txt')
-    await forward(new Request('cc-api://backend/tasks/t1/attachments', { method: 'POST', body: form }), BACKEND, auth)
+    await forward(new Request('cc-api://backend/tasks/t1/attachments', { method: 'POST', body: form }), () => BACKEND, auth)
     const [, init] = fetchMock.mock.calls[0]
     expect(new Headers(init.headers).get('content-type')).toMatch(/^multipart\/form-data; boundary=.+/)
     expect(await new Response(init.body).text()).toContain('hello')
@@ -184,54 +194,54 @@ describe('forward', () => {
     fetchMock.mockResolvedValue(
       new Response(bytes, { headers: { 'content-disposition': "attachment; filename*=UTF-8''a.bin" } })
     )
-    const res = await forward(new Request('cc-api://backend/tasks/t1/attachments/a1'), BACKEND, auth)
+    const res = await forward(new Request('cc-api://backend/tasks/t1/attachments/a1'), () => BACKEND, auth)
     expect(new Uint8Array(await res.arrayBuffer())).toEqual(bytes)
     expect(res.headers.get('content-disposition')).toContain('a.bin')
   })
 
   it.each(['/other', '/taskss', '/usersx', '/admin/tasks', '/threadsx', '/admin/threads', '/notificationsx', '/admin/notifications', '/telegramx', '/admin/telegram', '/filesx', '/admin/files', '/transcripts', '/transcripts/t1'])('rejects path %s with 403', async (path) => {
-    const res = await forward(new Request(`cc-api://backend${path}`), BACKEND, auth)
+    const res = await forward(new Request(`cc-api://backend${path}`), () => BACKEND, auth)
     expect(res.status).toBe(403)
     expect(fetchMock).not.toHaveBeenCalled()
   })
 
   it('rejects a host other than backend with 400', async () => {
-    const res = await forward(new Request('cc-api://evil/threads'), BACKEND, auth)
+    const res = await forward(new Request('cc-api://evil/threads'), () => BACKEND, auth)
     expect(res.status).toBe(400)
     expect(fetchMock).not.toHaveBeenCalled()
   })
 
   it('adds the bearer token and requests it with a 30 second minimum ttl', async () => {
-    await forward(new Request('cc-api://backend/threads'), BACKEND, auth)
+    await forward(new Request('cc-api://backend/threads'), () => BACKEND, auth)
     expect(auth.getAccessToken).toHaveBeenCalledWith(30_000)
     expect(headersOf(0).get('authorization')).toBe('Bearer access-1')
   })
 
   it('replaces a renderer supplied authorization header with the main one', async () => {
-    await forward(new Request('cc-api://backend/threads', { headers: { authorization: 'Bearer forged' } }), BACKEND, auth)
+    await forward(new Request('cc-api://backend/threads', { headers: { authorization: 'Bearer forged' } }), () => BACKEND, auth)
     expect(headersOf(0).get('authorization')).toBe('Bearer access-1')
   })
 
   it('forwards the x-client-app header from the renderer', async () => {
-    await forward(new Request('cc-api://backend/threads', { headers: { 'x-client-app': 'manager-app' } }), BACKEND, auth)
+    await forward(new Request('cc-api://backend/threads', { headers: { 'x-client-app': 'manager-app' } }), () => BACKEND, auth)
     expect(headersOf(0).get('x-client-app')).toBe('manager-app')
   })
 
   it('drops the x-client-type header from the renderer', async () => {
-    await forward(new Request('cc-api://backend/threads', { headers: { 'x-client-type': 'web' } }), BACKEND, auth)
+    await forward(new Request('cc-api://backend/threads', { headers: { 'x-client-type': 'web' } }), () => BACKEND, auth)
     expect(headersOf(0).has('x-client-type')).toBe(false)
   })
 
   it('answers 401 JSON without calling the backend when there is no session', async () => {
     auth.getAccessToken.mockResolvedValue(null)
-    const res = await forward(new Request('cc-api://backend/threads'), BACKEND, auth)
+    const res = await forward(new Request('cc-api://backend/threads'), () => BACKEND, auth)
     expect(res.status).toBe(401)
     expect(res.headers.get('content-type')).toContain('application/json')
     expect(fetchMock).not.toHaveBeenCalled()
   })
 
   it('keeps /auth closed even with a session', async () => {
-    const res = await forward(new Request('cc-api://backend/auth/login', { method: 'POST', body: '{}' }), BACKEND, auth)
+    const res = await forward(new Request('cc-api://backend/auth/login', { method: 'POST', body: '{}' }), () => BACKEND, auth)
     expect(res.status).toBe(403)
     expect(fetchMock).not.toHaveBeenCalled()
   })
@@ -246,7 +256,7 @@ describe('forward', () => {
 
     const res = await forward(
       new Request('cc-api://backend/threads', { method: 'POST', headers: { 'content-type': 'application/json' }, body }),
-      BACKEND,
+      () => BACKEND,
       auth
     )
 
@@ -261,7 +271,7 @@ describe('forward', () => {
   it('does not retry a second time when the retry is also 401 TOKEN_EXPIRED', async () => {
     fetchMock.mockImplementation(async () => jsonResponse(401, { code: 'TOKEN_EXPIRED' }))
     auth.refresh.mockResolvedValue(createAccessToken())
-    const res = await forward(new Request('cc-api://backend/threads'), BACKEND, auth)
+    const res = await forward(new Request('cc-api://backend/threads'), () => BACKEND, auth)
     expect(res.status).toBe(401)
     expect(auth.refresh).toHaveBeenCalledTimes(1)
     expect(fetchMock).toHaveBeenCalledTimes(2)
@@ -270,7 +280,7 @@ describe('forward', () => {
   it('returns the original 401 when refresh fails', async () => {
     fetchMock.mockResolvedValueOnce(jsonResponse(401, { code: 'TOKEN_EXPIRED' }))
     auth.refresh.mockRejectedValue(new AuthError('TOKEN_INVALID'))
-    const res = await forward(new Request('cc-api://backend/threads'), BACKEND, auth)
+    const res = await forward(new Request('cc-api://backend/threads'), () => BACKEND, auth)
     expect(res.status).toBe(401)
     expect((await res.json()).code).toBe('TOKEN_EXPIRED')
     expect(fetchMock).toHaveBeenCalledTimes(1)
@@ -282,7 +292,7 @@ describe('forward', () => {
     ['403 other code', 403, { code: 'FORBIDDEN' }]
   ])('does not refresh on %s', async (_label, status, body) => {
     fetchMock.mockResolvedValueOnce(jsonResponse(status, body))
-    const res = await forward(new Request('cc-api://backend/threads'), BACKEND, auth)
+    const res = await forward(new Request('cc-api://backend/threads'), () => BACKEND, auth)
     expect(res.status).toBe(status)
     expect(auth.refresh).not.toHaveBeenCalled()
     expect(auth.markPasswordChangeRequired).not.toHaveBeenCalled()
@@ -290,7 +300,7 @@ describe('forward', () => {
 
   it('passes 401 with a non JSON body through without refreshing', async () => {
     fetchMock.mockResolvedValueOnce(new Response('nope', { status: 401 }))
-    const res = await forward(new Request('cc-api://backend/threads'), BACKEND, auth)
+    const res = await forward(new Request('cc-api://backend/threads'), () => BACKEND, auth)
     expect(res.status).toBe(401)
     expect(await res.text()).toBe('nope')
     expect(auth.refresh).not.toHaveBeenCalled()
@@ -298,7 +308,7 @@ describe('forward', () => {
 
   it('passes 403 PASSWORD_CHANGE_REQUIRED through intact and marks the session', async () => {
     fetchMock.mockResolvedValueOnce(jsonResponse(403, { code: 'PASSWORD_CHANGE_REQUIRED', message: 'change it' }))
-    const res = await forward(new Request('cc-api://backend/threads'), BACKEND, auth)
+    const res = await forward(new Request('cc-api://backend/threads'), () => BACKEND, auth)
     expect(res.status).toBe(403)
     expect(await res.json()).toEqual({ code: 'PASSWORD_CHANGE_REQUIRED', message: 'change it' })
     expect(auth.markPasswordChangeRequired).toHaveBeenCalledTimes(1)
@@ -307,7 +317,7 @@ describe('forward', () => {
   })
 
   it('passes the session signal to the backend request', async () => {
-    await forward(new Request('cc-api://backend/threads'), BACKEND, auth)
+    await forward(new Request('cc-api://backend/threads'), () => BACKEND, auth)
     const signal: AbortSignal = fetchMock.mock.calls[0][1].signal
     expect(signal.aborted).toBe(false)
     sessionController.abort()
@@ -316,7 +326,7 @@ describe('forward', () => {
 
   it('aborts the backend request when the renderer request is aborted', async () => {
     const controller = new AbortController()
-    await forward(new Request('cc-api://backend/threads', { signal: controller.signal }), BACKEND, auth)
+    await forward(new Request('cc-api://backend/threads', { signal: controller.signal }), () => BACKEND, auth)
     const signal: AbortSignal = fetchMock.mock.calls[0][1].signal
     controller.abort()
     expect(signal.aborted).toBe(true)
@@ -329,7 +339,7 @@ describe('forward', () => {
           init.signal?.addEventListener('abort', () => { reject(new Error('aborted')); })
         })
     )
-    const pending = forward(new Request('cc-api://backend/threads'), BACKEND, auth)
+    const pending = forward(new Request('cc-api://backend/threads'), () => BACKEND, auth)
     await vi.waitFor(() => { expect(fetchMock).toHaveBeenCalled(); })
     sessionController.abort()
     const res = await pending
@@ -341,7 +351,7 @@ describe('forward', () => {
       headers: { 'content-type': 'text/event-stream' }
     })
     fetchMock.mockResolvedValue(upstream)
-    const res = await forward(new Request('cc-api://backend/agent', { method: 'POST', body: '{}' }), BACKEND, auth)
+    const res = await forward(new Request('cc-api://backend/agent', { method: 'POST', body: '{}' }), () => BACKEND, auth)
     expect(res).toBe(upstream)
     expect(upstream.bodyUsed).toBe(false)
   })

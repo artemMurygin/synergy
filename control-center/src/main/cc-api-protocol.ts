@@ -48,7 +48,7 @@ async function readErrorCode(response: Response): Promise<string | null> {
 }
 
 // Rewrites cc-api://backend/<path> to <backendUrl>/<path>, adds the bearer token and streams the response back
-export async function forward(request: Request, backendUrl: string, auth: ProxyAuthPort): Promise<Response> {
+export async function forward(request: Request, getBackendUrl: () => string, auth: ProxyAuthPort): Promise<Response> {
   const source = new URL(request.url)
   if (source.hostname !== HOST) return jsonError(400, `Unknown cc-api host: ${source.hostname}`)
 
@@ -60,6 +60,7 @@ export async function forward(request: Request, backendUrl: string, auth: ProxyA
   const baseHeaders = new Headers(request.headers)
   for (const name of DROPPED_HEADERS) baseHeaders.delete(name)
 
+  const backendUrl = getBackendUrl()
   const target = `${backendUrl}${source.pathname}${source.search}`
   const hasBody = request.method !== 'GET' && request.method !== 'HEAD'
   const bufferedBody = hasBody ? await request.arrayBuffer() : undefined
@@ -106,6 +107,6 @@ export async function forward(request: Request, backendUrl: string, auth: ProxyA
 }
 
 // Must be called after app.whenReady
-export function install(backendUrl: string, auth: ProxyAuthPort): void {
-  protocol.handle(SCHEME, (request) => forward(request, backendUrl, auth))
+export function install(getBackendUrl: () => string, auth: ProxyAuthPort): void {
+  protocol.handle(SCHEME, (request) => forward(request, getBackendUrl, auth))
 }

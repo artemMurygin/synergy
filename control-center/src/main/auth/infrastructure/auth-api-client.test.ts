@@ -41,10 +41,23 @@ describe('AuthApiClient', () => {
 
   beforeEach(() => {
     fetchMock.mockReset()
-    client = new AuthApiClient(BACKEND, fetchMock)
+    client = new AuthApiClient(() => BACKEND, fetchMock)
   })
 
   describe('requests', () => {
+    it('sends each request to the address returned by the getter at that moment', async () => {
+      let current = 'http://first.test'
+      client = new AuthApiClient(() => current, fetchMock)
+      fetchMock.mockImplementation(async () => jsonResponse(200, tokensBody()))
+
+      await client.login('anna', 'secret')
+      expect(lastRequest().url).toBe('http://first.test/auth/login')
+
+      current = 'http://second.test'
+      await client.login('anna', 'secret')
+      expect(lastRequest().url).toBe('http://second.test/auth/login')
+    })
+
     it('logs in as a desktop client without Authorization or Cookie', async () => {
       fetchMock.mockResolvedValue(jsonResponse(200, tokensBody()))
 
