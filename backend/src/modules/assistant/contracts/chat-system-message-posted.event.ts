@@ -1,16 +1,21 @@
 import { z } from 'zod';
 import { DomainEvent, type DomainEventProps } from '../../../shared/ddd';
-import { SYSTEM_MESSAGE_TOPICS, type SystemMessageTopic } from './system-message.command';
+import {
+    topicSubjectSchema,
+    type SystemMessageSubject,
+    type SystemMessageTopic,
+    type TopicSubject,
+} from './system-message.command';
 
 export const CHAT_SYSTEM_MESSAGE_POSTED_EVENT_TYPE = 'chat.system-message-posted';
 
 /** Without the message text: notifications build their own title from the topic and subject. */
-export const chatSystemMessagePostedPayloadSchema = z.object({
-    ownerId: z.string().min(1),
-    messageId: z.number().int().positive(),
-    topic: z.enum(SYSTEM_MESSAGE_TOPICS),
-    subject: z.object({ fileId: z.string().min(1), fileName: z.string().min(1) }),
-});
+export const chatSystemMessagePostedPayloadSchema = z
+    .object({
+        ownerId: z.string().min(1),
+        messageId: z.number().int().positive(),
+    })
+    .and(topicSubjectSchema);
 
 export type ChatSystemMessagePostedPayload = z.infer<typeof chatSystemMessagePostedPayloadSchema>;
 
@@ -22,7 +27,7 @@ export class ChatSystemMessagePostedEvent extends DomainEvent {
 
     readonly topic: SystemMessageTopic;
 
-    readonly subject: ChatSystemMessagePostedPayload['subject'];
+    readonly subject: SystemMessageSubject;
 
     constructor(props: DomainEventProps<ChatSystemMessagePostedPayload>) {
         super(props);
@@ -30,6 +35,11 @@ export class ChatSystemMessagePostedEvent extends DomainEvent {
         this.messageId = props.messageId;
         this.topic = props.topic;
         this.subject = props.subject;
+    }
+
+    /** Topic with its own kind of subject: narrows `subject` by checking `topic`. */
+    get topicSubject(): TopicSubject {
+        return { topic: this.topic, subject: this.subject } as TopicSubject;
     }
 
     get sessionId(): string {

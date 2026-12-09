@@ -8,6 +8,7 @@ export const PERMISSIONS = [
     'transcripts.update',
     'site_monitor.read',
     'catalog.edit',
+    'recruiting.screen',
 ] as const;
 
 export type Permission = (typeof PERMISSIONS)[number];
@@ -17,6 +18,7 @@ export const UNSCOPED_PERMISSIONS: readonly Permission[] = [
     'tasks.create',
     'site_monitor.read',
     'catalog.edit',
+    'recruiting.screen',
 ];
 
 export function isPermission(raw: unknown): raw is Permission {

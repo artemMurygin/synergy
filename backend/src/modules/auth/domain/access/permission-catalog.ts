@@ -19,6 +19,7 @@ const DESCRIPTIONS: Record<Permission, string> = {
     'transcripts.update': 'Изменение расшифровок и повторный запуск',
     'site_monitor.read': 'Просмотр отчётов мониторинга сайта',
     'catalog.edit': 'Просмотр и правка каталога программ и курсов',
+    'recruiting.screen': 'Подбор резюме hh.ru через агента',
 };
 
 /** Closed catalog of permissions and the scopes each of them allows. */

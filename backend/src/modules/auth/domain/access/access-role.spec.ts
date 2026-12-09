@@ -91,6 +91,13 @@ describe('AccessRole', () => {
         }
     });
 
+    it('admin gets recruiting.screen without scope; developer and employee do not by default', () => {
+        expect(system('admin', []).grants).toContainEqual({ permission: 'recruiting.screen' });
+        for (const key of ['developer', 'employee'] as const) {
+            expect(system(key).grants.map((g) => g.permission)).not.toContain('recruiting.screen');
+        }
+    });
+
     it('a role with site_monitor.read = all is rejected', () => {
         const role = custom();
         expect(() => {

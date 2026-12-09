@@ -78,7 +78,7 @@ describe('PostSystemMessageUseCase', () => {
             topic: 'meeting-transcript.ready',
             subject: { fileId: 'rec-1', fileName: 'встреча.m4a' },
             ...overrides,
-        };
+        } as SystemMessageCommand;
     }
 
     beforeEach(async () => {
@@ -153,6 +153,19 @@ describe('PostSystemMessageUseCase', () => {
             subject: { fileId: 'rec-1', fileName: 'встреча.m4a' },
         });
         expect(JSON.stringify(event)).not.toContain('спикера');
+    });
+
+    it('carries the screening subject into the event as is', async () => {
+        await useCase.execute(
+            command({
+                topic: 'resume-screening.completed',
+                subject: { screeningId: 'scr-1', title: '№42 Менеджеры ВЭД' },
+                dedupKey: 'screening:scr-1:completed',
+            }),
+        );
+        const event = published[0] as ChatSystemMessagePostedEvent;
+        expect(event.topic).toBe('resume-screening.completed');
+        expect(event.subject).toEqual({ screeningId: 'scr-1', title: '№42 Менеджеры ВЭД' });
     });
 
     it('throws RunInProgressError while the chat has an active run and writes nothing', async () => {
