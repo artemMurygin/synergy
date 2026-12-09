@@ -20,4 +20,7 @@ export abstract class DailyQualityReportRepositoryPort {
     ): Promise<DailyQualityReport | null>;
 
     abstract save(report: DailyQualityReport): Promise<void>;
+
+    /** Удалить отчёты (с отделами) за даты формирования [fromDate, toDate] включительно; возвращает число удалённых. */
+    abstract deleteBetween(fromDate: string, toDate: string): Promise<number>;
 }

@@ -16,10 +16,15 @@ const REQUIRED_ENV = {
 const configFrom = (raw: Record<string, unknown>): ConfigService<Env, true> =>
     new ConfigService<Env, true>(validateEnv({ ...REQUIRED_ENV, ...raw }));
 
+/** Без validateEnv: NODE_ENV=production требует продовых секретов, а здесь проверяется только выбор профиля. */
+const rawConfig = (raw: Record<string, unknown>): ConfigService<Env, true> =>
+    new ConfigService<Env, true>({ ...validateEnv(REQUIRED_ENV), ...raw });
+
 const values = (
     overrides: Partial<QualityReportSettingsValues> = {},
 ): QualityReportSettingsValues => ({
     ...VOCAL_AI_CONFIG.base.qualityReport,
+    chatId: null,
     ...overrides,
 });
 
@@ -28,13 +33,18 @@ describe('VOCAL_AI_CONFIG.qualityReport', () => {
         expect(VOCAL_AI_CONFIG.base.qualityReport).toEqual({
             cron: '0 9 * * *',
             projectId: '515',
-            chatId: null,
+            mainMetricGroupId: '2462',
             targetPercent: 90,
             stableDeltaPercent: 0.5,
             reservationMs: 120_000,
             attempts: 5,
             backoffMs: 60_000,
         });
+    });
+
+    it('группа отчёта задаётся профилем: development — нет, production — основная группа', () => {
+        expect(VOCAL_AI_CONFIG.forProfile('development').qualityReportChatId).toBeNull();
+        expect(VOCAL_AI_CONFIG.forProfile('production').qualityReportChatId).toBe('-1003289675141');
     });
 });
 
@@ -77,24 +87,23 @@ describe('QualityReportSettings', () => {
         expect(settings.chatId).toBeNull();
     });
 
-    it('VOCAL_AI_QUALITY_REPORT_CHAT_ID из env важнее qualityReport.chatId конфига', () => {
+    it('APP_ENV=prod — основная группа из профиля production', () => {
         const settings = QualityReportSettings.fromConfig(
-            configFrom({ VOCAL_AI_QUALITY_REPORT_CHAT_ID: '-1003289675141' }),
+            rawConfig({ NODE_ENV: 'production', APP_ENV: 'prod' }),
         );
 
         expect(settings.chatId).toBe(-1003289675141n);
     });
 
-    it('пустой VOCAL_AI_QUALITY_REPORT_CHAT_ID (так его отдаёт Helm деву) — как отсутствие, старт не падает', () => {
-        const raw = new ConfigService<Env, true>({
-            ...validateEnv(REQUIRED_ENV),
-            VOCAL_AI_QUALITY_REPORT_CHAT_ID: '',
-        });
+    it('APP_ENV=dev — группы нет даже при NODE_ENV=production (дев-стенды не шлют в основную группу)', () => {
+        const settings = QualityReportSettings.fromConfig(
+            rawConfig({ NODE_ENV: 'production', APP_ENV: 'dev' }),
+        );
 
-        expect(QualityReportSettings.fromConfig(raw).chatId).toBeNull();
+        expect(settings.chatId).toBeNull();
     });
 
-    it('без VOCAL_AI_QUALITY_REPORT_CHAT_ID берётся qualityReport.chatId (по умолчанию null)', () => {
+    it('локально (NODE_ENV=development, без APP_ENV) — группы нет', () => {
         expect(QualityReportSettings.fromConfig(configFrom({})).chatId).toBeNull();
     });
 

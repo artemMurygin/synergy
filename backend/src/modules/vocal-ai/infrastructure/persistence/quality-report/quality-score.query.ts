@@ -19,8 +19,9 @@ const scoreRow = z.object({
 });
 
 /**
- * Средний процент оценки звонков проекта за [from, to): общий и по значению field3 (отдел).
- * Один SQL с GROUPING SETS; учитываются только оценённые звонки (total_score задан, max_score > 0).
+ * Средний процент выполнения группы критериев (как «Основной критерий» в VocalAI) по звонкам проекта за [from, to):
+ * общий и по значению field3 (отдел). Процент звонка — score_sum / score_sum_max группы из деталей звонка;
+ * звонки без итога группы или с нулевым максимумом не учитываются. Один SQL с GROUPING SETS.
  */
 @Injectable()
 export class QualityScoreQuery extends QualityScoreQueryPort {
@@ -30,6 +31,7 @@ export class QualityScoreQuery extends QualityScoreQueryPort {
 
     async scoresForPeriod(
         projectId: string,
+        metricGroupId: string,
         from: Date,
         to: Date,
     ): Promise<QualityScoresForPeriod> {
@@ -39,14 +41,15 @@ export class QualityScoreQuery extends QualityScoreQueryPort {
                    AVG(percent)::float8 AS percent,
                    COUNT(*)::int AS calls
             FROM (
-                SELECT regexp_replace(field3, ${TRIM_PATTERN}, '', 'g') AS department,
-                       total_score / max_score * 100 AS percent
-                FROM vocal_ai_calls
-                WHERE project_id = ${projectId}
-                  AND total_score IS NOT NULL
-                  AND max_score > 0
-                  AND call_created_at >= ${from.toISOString()}
-                  AND call_created_at < ${to.toISOString()}
+                SELECT regexp_replace(c.field3, ${TRIM_PATTERN}, '', 'g') AS department,
+                       gs.score_sum / gs.score_sum_max * 100 AS percent
+                FROM vocal_ai_calls c
+                JOIN vocal_ai_call_group_scores gs
+                  ON gs.call_id = c.call_id AND gs.group_id = ${metricGroupId}::bigint
+                WHERE c.project_id = ${projectId}
+                  AND gs.score_sum_max > 0
+                  AND c.call_created_at >= ${from.toISOString()}
+                  AND c.call_created_at < ${to.toISOString()}
             ) scored
             GROUP BY GROUPING SETS ((), (department))`);
 

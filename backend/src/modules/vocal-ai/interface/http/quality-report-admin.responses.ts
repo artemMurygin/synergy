@@ -74,3 +74,20 @@ export class RunQualityReportResponse {
         this.status = result.status;
     }
 }
+
+export class DeleteQualityReportsResponse {
+    @ApiProperty({ example: '2026-12-08' })
+    readonly from: string;
+
+    @ApiProperty({ example: '2026-12-09' })
+    readonly to: string;
+
+    @ApiProperty({ example: 2, description: 'Сколько сохранённых отчётов удалено' })
+    readonly deleted: number;
+
+    constructor(result: { fromDate: string; toDate: string; deleted: number }) {
+        this.from = result.fromDate;
+        this.to = result.toDate;
+        this.deleted = result.deleted;
+    }
+}

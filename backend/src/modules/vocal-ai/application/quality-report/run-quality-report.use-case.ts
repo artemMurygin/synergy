@@ -19,6 +19,8 @@ import {
 export interface RunQualityReportInput {
     /** Дата формирования (YYYY-MM-DD, МСК): как cron в 09:00 этого дня; без даты — текущий момент. */
     readonly reportDate?: string;
+    /** Момент формирования (ISO с часовым поясом); важнее `reportDate`. */
+    readonly at?: string;
     /** false — только посчитать и сохранить (база сравнения), true — как ежедневный запуск. */
     readonly send: boolean;
 }
@@ -54,7 +56,7 @@ export class RunQualityReportUseCase {
     }
 
     async execute(input: RunQualityReportInput): Promise<RunQualityReportResult> {
-        const formedAt = formationMoment(input.reportDate, this.clock.now());
+        const formedAt = formationMoment(input, this.clock.now());
         const period = ReportPeriod.forFormation(formedAt);
         const result = input.send
             ? await this.send(formedAt, period.reportDate)
@@ -84,7 +86,7 @@ export class RunQualityReportUseCase {
         if (existing !== null) {
             return { outcome: 'already_exists', reportDate, status: existing.status };
         }
-        const report = await calculateQualityReport(this.scores, this.settings.projectId, period);
+        const report = await calculateQualityReport(this.scores, this.settings, period);
         if (report === null) return { outcome: 'no_calls', reportDate, status: null };
 
         const stored = await this.reports.createIfAbsent(report);

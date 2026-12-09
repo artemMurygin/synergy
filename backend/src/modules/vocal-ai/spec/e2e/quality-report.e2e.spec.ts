@@ -46,11 +46,21 @@ describe.skipIf(adminUrl === undefined)('Ежедневный отчёт кач�
             `INSERT INTO vocal_ai_projects (project_id, title) VALUES ($1, $1) ON CONFLICT DO NOTHING`,
             [project],
         );
+        await client.query(
+            `INSERT INTO vocal_ai_metric_groups (group_id, project_id, name)
+             VALUES ($1, $2, 'Основные критерии') ON CONFLICT DO NOTHING`,
+            [project === '515' ? 2462 : 9999, project],
+        );
         const id = nextId++;
         await client.query(
             `INSERT INTO vocal_ai_calls (call_id, project_id, total_score, max_score, call_created_at, field3)
-             VALUES ($1, $2, $3, 10, $4, $5)`,
-            [id, project, total, createdAt, field3],
+             VALUES ($1, $2, 0, 10, $3, $4)`,
+            [id, project, createdAt, field3],
+        );
+        await client.query(
+            `INSERT INTO vocal_ai_call_group_scores (call_id, group_id, score_sum, score_sum_max)
+             VALUES ($1, $2, $3, 10)`,
+            [id, project === '515' ? 2462 : 9999, total],
         );
         return id;
     };
@@ -140,9 +150,10 @@ describe.skipIf(adminUrl === undefined)('Ежедневный отчёт кач�
         expect(day7.message_id).toBe('100');
 
         // Между днями: звонок переоценён, пришли новые.
-        await client.query('UPDATE vocal_ai_calls SET total_score = 9 WHERE call_id = $1', [
-            reratedId,
-        ]);
+        await client.query(
+            'UPDATE vocal_ai_call_group_scores SET score_sum = 9 WHERE call_id = $1',
+            [reratedId],
+        );
         await seed('2026-12-07T10:00:00+03:00', 9, '10');
 
         // 8 декабря: сравнение с сохранённым 7-м, значки есть.

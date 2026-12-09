@@ -434,21 +434,11 @@ describe('validateEnv site monitor settings', () => {
         );
     });
 
-    it('treats VOCAL_AI_QUALITY_REPORT_CHAT_ID as optional, empty string as absent', () => {
-        expect(validateEnv(REQUIRED_ENV).VOCAL_AI_QUALITY_REPORT_CHAT_ID).toBeUndefined();
-        expect(
-            validateEnv({ ...REQUIRED_ENV, VOCAL_AI_QUALITY_REPORT_CHAT_ID: '' })
-                .VOCAL_AI_QUALITY_REPORT_CHAT_ID,
-        ).toBeUndefined();
-    });
-
-    it('accepts an integer VOCAL_AI_QUALITY_REPORT_CHAT_ID and rejects anything else', () => {
-        expect(
-            validateEnv({ ...REQUIRED_ENV, VOCAL_AI_QUALITY_REPORT_CHAT_ID: '-1003289675141' })
-                .VOCAL_AI_QUALITY_REPORT_CHAT_ID,
-        ).toBe('-1003289675141');
-        expect(() =>
-            validateEnv({ ...REQUIRED_ENV, VOCAL_AI_QUALITY_REPORT_CHAT_ID: '@channel' }),
-        ).toThrow('VOCAL_AI_QUALITY_REPORT_CHAT_ID');
+    it('APP_ENV: dev или prod, необязательна, пустая строка — как отсутствие', () => {
+        expect(validateEnv(REQUIRED_ENV).APP_ENV).toBeUndefined();
+        expect(validateEnv({ ...REQUIRED_ENV, APP_ENV: '' }).APP_ENV).toBeUndefined();
+        expect(validateEnv({ ...REQUIRED_ENV, APP_ENV: 'dev' }).APP_ENV).toBe('dev');
+        expect(validateEnv({ ...REQUIRED_ENV, APP_ENV: 'prod' }).APP_ENV).toBe('prod');
+        expect(() => validateEnv({ ...REQUIRED_ENV, APP_ENV: 'stage' })).toThrow('APP_ENV');
     });
 });

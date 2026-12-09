@@ -65,7 +65,9 @@ describe('RunQualityReportUseCase: send=false', () => {
 
         expect(result).toEqual({ outcome: 'saved', reportDate: TODAY, status: 'skipped' });
         const period = ReportPeriod.forFormation(NOW);
-        expect(query.calls).toEqual([{ projectId: '515', from: period.from, to: period.to }]);
+        expect(query.calls).toEqual([
+            { projectId: '515', metricGroupId: '2462', from: period.from, to: period.to },
+        ]);
         expect(repo.rows.get(TODAY)?.status).toBe('skipped');
         expect(repo.rows.get(TODAY)?.failureReason).toBe('manual_no_send');
         expect(messenger.send).not.toHaveBeenCalled();
@@ -89,6 +91,15 @@ describe('RunQualityReportUseCase: send=false', () => {
 
         expect(result.reportDate).toBe('2026-12-05');
         expect(query.calls[0].to).toEqual(new Date('2026-12-05T06:00:00Z'));
+    });
+
+    it('at — сохранить отчёт на заданный момент', async () => {
+        const { query, useCase } = setup();
+
+        const result = await useCase.execute({ at: '2026-12-08T15:30:00+03:00', send: false });
+
+        expect(result.reportDate).toBe('2026-12-08');
+        expect(query.calls[0].to).toEqual(new Date('2026-12-08T12:30:00Z'));
     });
 
     it('отчёт за дату уже есть: already_exists, ничего не меняется', async () => {

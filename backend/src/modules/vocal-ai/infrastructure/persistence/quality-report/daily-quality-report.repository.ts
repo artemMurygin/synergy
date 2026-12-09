@@ -154,4 +154,12 @@ export class DailyQualityReportRepository extends DailyQualityReportRepositoryPo
             failureReason: row.failure_reason,
         });
     }
+
+    async deleteBetween(fromDate: string, toDate: string): Promise<number> {
+        const rows = await this.transactions.executor().any(sql.unsafe`
+            DELETE FROM vocal_ai_quality_reports
+            WHERE report_date BETWEEN ${fromDate} AND ${toDate}
+            RETURNING report_date`);
+        return rows.length;
+    }
 }

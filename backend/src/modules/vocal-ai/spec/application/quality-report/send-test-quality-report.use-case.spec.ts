@@ -60,7 +60,9 @@ describe('SendTestQualityReportUseCase', () => {
             failureReason: null,
         });
         const period = ReportPeriod.forFormation(NOW);
-        expect(query.calls).toEqual([{ projectId: '515', from: period.from, to: period.to }]);
+        expect(query.calls).toEqual([
+            { projectId: '515', metricGroupId: '2462', from: period.from, to: period.to },
+        ]);
         expect(messenger.sent).toEqual([
             { chatId: -1001234567890n, html: expect.stringContaining('76,3%') as string },
         ]);
@@ -74,6 +76,16 @@ describe('SendTestQualityReportUseCase', () => {
 
         expect(result.reportDate).toBe('2026-12-05');
         expect(query.calls[0].to).toEqual(new Date('2026-12-05T06:00:00Z'));
+    });
+
+    it('at — отчёт на заданный момент: период с 1-го числа по этот момент', async () => {
+        const { query, useCase } = setup();
+
+        const result = await useCase.execute({ at: '2026-12-10T00:00:00+03:00', isDryRun: true });
+
+        expect(result.reportDate).toBe('2026-12-10');
+        expect(query.calls[0].from).toEqual(new Date('2026-11-30T21:00:00Z'));
+        expect(query.calls[0].to).toEqual(new Date('2026-12-09T21:00:00Z'));
     });
 
     it('явный chatId важнее группы из конфига', async () => {

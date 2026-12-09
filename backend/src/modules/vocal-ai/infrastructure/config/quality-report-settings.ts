@@ -5,7 +5,10 @@ import { ArgumentInvalidError } from '../../../../shared/errors';
 import { QualityReportSettingsPort } from '../../application/quality-report/quality-report-settings.port';
 import { VOCAL_AI_CONFIG, type QualityReportConfig } from '../../vocal-ai.config';
 
-export type QualityReportSettingsValues = QualityReportConfig;
+export type QualityReportSettingsValues = QualityReportConfig & {
+    /** ID группы Telegram строкой; `null` — не настроена. */
+    readonly chatId: string | null;
+};
 
 const CHAT_ID_PATTERN = /^-?\d+$/;
 
@@ -19,12 +22,10 @@ function parseChatId(raw: string | null): bigint | null {
     return BigInt(raw);
 }
 
-/**
- * Настройки отчёта качества: значения конфига профиля; группа — `VOCAL_AI_QUALITY_REPORT_CHAT_ID` из env, иначе `qualityReport.chatId`
- * (дев-стенды и прод оба с `NODE_ENV=production`, поэтому группа задаётся окружением). Бот настроен при наличии `TELEGRAM_BOT_TOKEN`.
- */
+/** Настройки отчёта качества: значения конфига профиля (группа — `qualityReportChatId` профиля); бот настроен при наличии `TELEGRAM_BOT_TOKEN`. */
 export class QualityReportSettings extends QualityReportSettingsPort {
     readonly projectId: string;
+    readonly mainMetricGroupId: string;
     readonly chatId: bigint | null;
     readonly isBotConfigured: boolean;
     readonly targetPercent: number;
@@ -37,6 +38,7 @@ export class QualityReportSettings extends QualityReportSettingsPort {
     constructor(values: QualityReportSettingsValues, isBotConfigured: boolean) {
         super();
         this.projectId = values.projectId;
+        this.mainMetricGroupId = values.mainMetricGroupId;
         this.chatId = parseChatId(values.chatId);
         this.isBotConfigured = isBotConfigured;
         this.targetPercent = values.targetPercent;
@@ -48,14 +50,10 @@ export class QualityReportSettings extends QualityReportSettingsPort {
     }
 
     static fromConfig(config: ConfigService<Env, true>): QualityReportSettings {
-        const { qualityReport } = VOCAL_AI_CONFIG.forProfile(configProfile(config));
+        const profile = VOCAL_AI_CONFIG.forProfile(configProfile(config));
         const token = config.get('TELEGRAM_BOT_TOKEN', { infer: true });
-        // ConfigService.get читает process.env напрямую: пустая строка из Helm не отброшена валидацией.
-        const envChatId = config.get('VOCAL_AI_QUALITY_REPORT_CHAT_ID', { infer: true });
-        const chatId =
-            envChatId === undefined || envChatId === '' ? qualityReport.chatId : envChatId;
         return new QualityReportSettings(
-            { ...qualityReport, chatId },
+            { ...profile.qualityReport, chatId: profile.qualityReportChatId },
             token !== undefined && token !== '',
         );
     }
