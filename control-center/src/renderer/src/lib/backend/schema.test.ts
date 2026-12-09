@@ -1,6 +1,7 @@
 /* eslint-disable @typescript-eslint/consistent-type-assertions, @typescript-eslint/no-unused-vars -- test doubles: mocks, DOM stubs and fake transports of the test environment are typed loosely on purpose */
 import { describe, expect, it } from "vitest";
-import { ThreadHistorySchema, ThreadSchema } from "./schema";
+import { StoredFileSchema } from "./files.schema";
+import { MessageAttachmentSchema, ThreadHistorySchema, ThreadSchema } from "./schema";
 
 const thread = {
   id: "t1",
@@ -121,7 +122,7 @@ describe("ThreadHistorySchema attachments and source", () => {
   it.each([
     ["an unknown source", { source: "cron" }],
     ["an unknown file status", { attachments: [{ ...recording, status: "lost" }] }],
-    ["an unknown file kind", { attachments: [{ ...recording, kind: "image" }] }],
+    ["an unknown file kind", { attachments: [{ ...recording, kind: "archive" }] }],
     ["an attachment without id", { attachments: [{ ...recording, id: undefined }] }],
   ])("rejects %s", (_label, extra) => {
     expect(
@@ -129,5 +130,31 @@ describe("ThreadHistorySchema attachments and source", () => {
         messages: [{ id: "m1", role: "assistant", content: "x", ...extra }],
       }).success,
     ).toBe(false);
+  });
+});
+
+describe("file kind of images", () => {
+  const image = {
+    id: "f1",
+    name: "portrait.jpg",
+    mediaType: "image/jpeg",
+    kind: "image",
+    sizeBytes: 48000,
+    status: "active",
+  };
+
+  it("accepts an uploaded image", () => {
+    const parsed = StoredFileSchema.safeParse({
+      ...image,
+      awaitingProcessing: false,
+      uploadedAt: "2026-12-09T17:00:00Z",
+      expiresAt: null,
+      deletedAt: null,
+    });
+    expect(parsed.success).toBe(true);
+  });
+
+  it("accepts an image attachment of a message", () => {
+    expect(MessageAttachmentSchema.safeParse(image).success).toBe(true);
   });
 });

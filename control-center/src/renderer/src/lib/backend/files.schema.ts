@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-export const FILE_KINDS = ["document", "recording"] as const;
+export const FILE_KINDS = ["document", "recording", "image"] as const;
 export const FILE_STATUSES = ["active", "deleted"] as const;
 
 export const FileKindSchema = z.enum(FILE_KINDS);
