@@ -1,4 +1,4 @@
-import { google } from 'googleapis';
+import { auth, sheets } from 'googleapis/build/src/apis/sheets';
 import { SheetAccessDeniedError, SheetNotFoundError } from '../../domain/errors';
 import {
     type SheetDescription,
@@ -157,9 +157,9 @@ export class GoogleSheetsSpreadsheet extends SpreadsheetPort {
         }
         this.client =
             this.options.createClient?.(this.key) ??
-            google.sheets({
+            sheets({
                 version: 'v4',
-                auth: new google.auth.JWT({
+                auth: new auth.JWT({
                     email: this.key.clientEmail,
                     key: this.key.privateKey,
                     scopes: SCOPES,

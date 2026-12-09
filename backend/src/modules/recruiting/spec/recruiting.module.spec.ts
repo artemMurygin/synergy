@@ -17,6 +17,7 @@ import { HhAccessTokenPort } from '../domain/ports/hh-access-token.port';
 import { SpreadsheetPort } from '../domain/ports/spreadsheet.port';
 import { SCREENING_QUEUE_NAME } from '../infrastructure/queue/screening-queue.constants';
 import { RecruitingAgentCapability } from '../interface/agent/recruiting-agent.capability';
+import { HH_TEST_ACCESS_TOKEN } from '../infrastructure/hh/hh-test-token';
 import { GOOGLE_TEST_SERVICE_ACCOUNT_EMAIL } from '../infrastructure/test-credentials';
 import { RecruitingModule } from '../recruiting.module';
 
@@ -57,7 +58,7 @@ describe('RecruitingModule', () => {
         expect(exported).toContain(RECRUITING_AGENT_CAPABILITY);
     });
 
-    it('builds without the hh token', async () => {
+    it('builds with the hardcoded test credentials', async () => {
         const providers = Reflect.getMetadata(
             MODULE_METADATA.PROVIDERS,
             RecruitingModule,
@@ -96,7 +97,9 @@ describe('RecruitingModule', () => {
         expect(capability).toBeInstanceOf(RecruitingAgentCapability);
         expect(capability.name).toBe('recruiting');
         expect(moduleRef.get(StartScreeningUseCase)).toBeInstanceOf(StartScreeningUseCase);
-        expect(moduleRef.get(HhAccessTokenPort).getAccessToken()).toBeNull();
+        expect(moduleRef.get(HhAccessTokenPort).getAccessToken()).toBe(
+            HH_TEST_ACCESS_TOKEN === '' ? null : HH_TEST_ACCESS_TOKEN,
+        );
         expect(moduleRef.get(SpreadsheetPort).serviceAccountEmail()).toBe(
             GOOGLE_TEST_SERVICE_ACCOUNT_EMAIL,
         );
