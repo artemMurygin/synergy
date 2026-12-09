@@ -9,6 +9,7 @@ import {
     FILES_AGENT_CAPABILITY,
     MEETINGS_AGENT_CAPABILITY,
     PORTAL_AGENT_CAPABILITY,
+    RECRUITING_AGENT_CAPABILITY,
     SITE_MONITOR_AGENT_CAPABILITY,
     TASKS_AGENT_CAPABILITY,
     VOCAL_AI_AGENT_CAPABILITY,
@@ -22,6 +23,7 @@ import { AuthModule } from '../auth/auth.module';
 import { FilesModule } from '../files/files.module';
 import { PortalModule } from '../portal/portal.module';
 import { PricePolicyRagModule } from '../price-policy-rag/price-policy-rag.module';
+import { RecruitingModule } from '../recruiting/recruiting.module';
 import { SiteMonitorReadModule } from '../site-monitor/site-monitor-read.module';
 import { TasksModule } from '../tasks/tasks.module';
 import { TranscriptionModule } from '../transcription/transcription.module';
@@ -80,6 +82,7 @@ import { ThreadsController } from './interface/http/threads.controller';
         TranscriptionModule,
         VocalAiModule,
         SiteMonitorReadModule,
+        RecruitingModule,
         SystemMessageQueueModule,
     ],
     controllers: [AgentController, ThreadsController],
@@ -132,6 +135,7 @@ import { ThreadsController } from './interface/http/threads.controller';
                 FILES_AGENT_CAPABILITY,
                 PORTAL_AGENT_CAPABILITY,
                 SITE_MONITOR_AGENT_CAPABILITY,
+                RECRUITING_AGENT_CAPABILITY,
                 OrgStructurePort,
                 PinoLogger,
                 AGENT_CHECKPOINTER,
@@ -146,6 +150,7 @@ import { ThreadsController } from './interface/http/threads.controller';
                 files: AgentCapability,
                 portal: AgentCapability,
                 siteMonitor: AgentCapability,
+                recruiting: AgentCapability,
                 orgStructure: OrgStructurePort,
                 logger: PinoLogger,
                 checkpointer: PostgresSaver,
@@ -160,6 +165,7 @@ import { ThreadsController } from './interface/http/threads.controller';
                     files,
                     portal,
                     siteMonitor,
+                    recruiting,
                     orgStructure,
                     logger,
                     orchestratorModel: createChatModel(config, ASSISTANT_CONFIG.base.model),

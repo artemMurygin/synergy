@@ -79,6 +79,7 @@ function harness(saver: BaseCheckpointSaver & ThreadCheckpointer, threadId: stri
         files: specialist('files'),
         portal: specialist('portal'),
         siteMonitor: specialist('site-monitor'),
+        recruiting: specialist('recruiting'),
         logger: { error: () => undefined },
         orgStructure: {
             position: () => Promise.reject(new Error('unused')),

@@ -20,6 +20,7 @@ import { FilesModule } from './modules/files/files.module';
 import { TelegramModule } from './modules/telegram/telegram.module';
 import { MeetingChatModule } from './modules/transcription/meeting/meeting-chat.module';
 import { EssayCheckModule } from './modules/essay-check/essay-check.module';
+import { RecruitingModule } from './modules/recruiting/recruiting.module';
 import { SiteMonitorModule } from './modules/site-monitor/site-monitor.module';
 import { VocalAiQualityReportModule } from './modules/vocal-ai/vocal-ai-quality-report.module';
 
@@ -44,6 +45,7 @@ import { VocalAiQualityReportModule } from './modules/vocal-ai/vocal-ai-quality-
         MeetingChatModule,
         EssayCheckModule,
         SiteMonitorModule,
+        RecruitingModule,
         VocalAiQualityReportModule,
     ],
     providers: [{ provide: APP_FILTER, useClass: HttpExceptionFilter }],
