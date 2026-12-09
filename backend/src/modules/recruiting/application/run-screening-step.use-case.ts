@@ -103,44 +103,51 @@ export class RunScreeningStepUseCase {
         const candidates = await this.pickCandidates(screening, page.items, onSheet);
         const evaluated = await this.evaluateAll(screening, candidates);
 
-        const matches = evaluated.filter((entry) => entry.verdict.decision === 'match');
-        // Сначала лист: если запись упала, вердикты не сохранены и повтор оценит страницу заново.
-        const written = await this.writeMatches(screening, matches);
-
-        const now = this.clock.now();
-        const records = evaluated.map((entry) => {
-            const record = ResumeEvaluation.create({
+        const evaluatedAt = this.clock.now();
+        const records = evaluated.map((entry) =>
+            ResumeEvaluation.create({
                 screeningId: screening.id,
                 resumeId: entry.item.id,
                 resumeUrl: entry.item.alternateUrl,
                 verdict: entry.verdict,
-                evaluatedAt: now,
-            });
-            if (written.includes(entry.item.id)) record.markWritten(now);
-            return record;
-        });
-
-        screening.recordPage({
+                evaluatedAt,
+            }),
+        );
+        screening.recordEvaluation({
             viewed: candidates.length,
             evaluated: evaluated.length,
-            matched: matches.length,
-            written: written.length,
+            matched: evaluated.filter((entry) => entry.verdict.decision === 'match').length,
+        });
+        // Вердикты фиксируются до записи в лист: сбой записи или следующей транзакции
+        // не теряет их, а повтор дописывает незаписанные подошедшие из БД.
+        const isSaved = await this.unitOfWork.run(async () => {
+            await this.evaluations.insertMany(records);
+            return this.screenings.save(screening);
+        });
+        if (!isSaved) return 'skipped';
+
+        const pending = await this.evaluations.findUnwrittenMatches(screening.id);
+        const writtenIds = await this.writeMatches(screening, pending);
+        screening.recordPage({
+            viewed: 0,
+            evaluated: 0,
+            matched: 0,
+            written: writtenIds.length,
             pageWasEmpty: page.items.length === 0,
         });
         await this.syncCancelFlag(screening);
 
         const next = screening.nextAfterPage();
         if (next === 'continue') {
-            // Вердикты и прогресс страницы фиксируются вместе: повтор не потеряет и не задвоит их.
             await this.unitOfWork.run(async () => {
-                await this.evaluations.insertMany(records);
+                await this.evaluations.markWritten(screening.id, writtenIds, this.clock.now());
                 await this.screenings.save(screening);
             });
             await this.queue.enqueueStep(screening.id, undefined, { continuation: true });
             return 'continued';
         }
         screening.finish(next, this.clock.now());
-        return this.publishFinal(screening, records);
+        return this.publishFinal(screening, writtenIds);
     }
 
     private async readSheetKeys(screening: Screening): Promise<Set<string>> {
@@ -192,27 +199,34 @@ export class RunScreeningStepUseCase {
         return result;
     }
 
-    /** Перечитывает колонку ссылок и дописывает не больше remainingToWrite новых строк. */
-    private async writeMatches(screening: Screening, matches: Evaluated[]): Promise<string[]> {
-        if (matches.length === 0 || screening.remainingToWrite <= 0) return [];
+    /**
+     * Дописывает незаписанные подошедшие, не больше remainingToWrite. Подошедшее, чья ссылка
+     * уже на листе, - строка прошлой попытки, упавшей до отметки: засчитывается без дубля.
+     */
+    private async writeMatches(
+        screening: Screening,
+        pending: ResumeEvaluation[],
+    ): Promise<string[]> {
+        if (pending.length === 0 || screening.remainingToWrite <= 0) return [];
         const onSheet = await this.readSheetKeys(screening);
-        const toWrite = matches
-            .filter(
-                (entry) =>
-                    !onSheet.has(entry.item.id.toLowerCase()) &&
-                    !onSheet.has(linkKey(entry.item.alternateUrl)),
-            )
-            .slice(0, screening.remainingToWrite);
-        if (toWrite.length === 0) return [];
+        const isOnSheet = (entry: ResumeEvaluation): boolean =>
+            onSheet.has(entry.resumeId.toLowerCase()) || onSheet.has(linkKey(entry.resumeUrl));
+        const selected = [
+            ...pending.filter(isOnSheet),
+            ...pending.filter((entry) => !isOnSheet(entry)),
+        ].slice(0, screening.remainingToWrite);
+        const toAppend = selected.filter((entry) => !isOnSheet(entry));
 
-        await this.sheet.appendRows(
-            screening.plan.sheet,
-            toWrite.map((entry) => ({
-                link: entry.item.alternateUrl,
-                summary: entry.verdict.toSheetSummary(),
-            })),
-        );
-        return toWrite.map((entry) => entry.item.id);
+        if (toAppend.length > 0) {
+            await this.sheet.appendRows(
+                screening.plan.sheet,
+                toAppend.map((entry) => ({
+                    link: entry.resumeUrl,
+                    summary: entry.verdict.toSheetSummary(),
+                })),
+            );
+        }
+        return selected.map((entry) => entry.resumeId);
     }
 
     /** Отмена могла прийти во время шага: подхватываем флаг из хранилища. */
@@ -229,10 +243,10 @@ export class RunScreeningStepUseCase {
 
     private async publishFinal(
         screening: Screening,
-        records: ResumeEvaluation[] = [],
+        writtenIds: string[] = [],
     ): Promise<StepResult> {
         const saved = await this.unitOfWork.run(async () => {
-            await this.evaluations.insertMany(records);
+            await this.evaluations.markWritten(screening.id, writtenIds, this.clock.now());
             return this.screenings.save(screening);
         });
         if (!saved) return 'skipped';

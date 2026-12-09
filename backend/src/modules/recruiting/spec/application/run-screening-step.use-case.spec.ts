@@ -367,7 +367,7 @@ describe('RunScreeningStepUseCase: финал и ошибки', () => {
         expect(ctx.notifier.finishedCalls).toHaveLength(1);
     });
 
-    it('сбой записи в лист: вердикты не сохранены, повтор записывает подошедших и считает страницу', async () => {
+    it('сбой записи в лист: вердикты сохранены, повтор дописывает их без повторной оценки', async () => {
         const ctx = build();
         ctx.search.pages = [page(['a', 'b', 'c'])];
         const append = ctx.sheet.appendRows.bind(ctx.sheet);
@@ -378,13 +378,57 @@ describe('RunScreeningStepUseCase: финал и ошибки', () => {
         };
 
         await expect(ctx.useCase.execute({ screeningId: 's1' })).rejects.toThrow('sheets 503');
-        expect(ctx.evaluations.items).toHaveLength(0);
-        expect(ctx.screening.counters.viewed).toBe(0);
+        expect(ctx.evaluations.items).toHaveLength(3);
+        expect(ctx.evaluations.items.filter((e) => e.isWritten)).toHaveLength(0);
+        expect(ctx.screenings.items.get('s1')?.cursor.nextPage).toBe(0);
 
         expect(await ctx.useCase.execute({ screeningId: 's1' })).toBe('continued');
+        expect(ctx.evaluator.batches.flat()).toHaveLength(3);
         expect(ctx.sheet.written).toHaveLength(3);
-        expect(ctx.screening.counters).toMatchObject({ viewed: 3, matched: 3, written: 3 });
+        const saved = ctx.screenings.items.get('s1');
+        expect(saved?.counters).toMatchObject({ viewed: 3, evaluated: 3, matched: 3, written: 3 });
+        expect(saved?.cursor.nextPage).toBe(1);
         expect(ctx.evaluations.items.filter((e) => e.isWritten)).toHaveLength(3);
+    });
+
+    it('сбой сохранения после записи в лист: повтор засчитывает записанные, не дублирует и не теряет вердикты', async () => {
+        const ctx = build({ target: 5 });
+        ctx.search.pages = [page(['a', 'b', 'c', 'd']), page(['e', 'f', 'g'])];
+        const now = new Date('2026-12-09T10:00:00Z');
+        ctx.screening.start(now);
+        ctx.screening.recordEvaluation({ viewed: 4, evaluated: 4, matched: 4 });
+        await ctx.evaluations.insertMany(
+            ['a', 'b', 'c', 'd'].map((id) =>
+                ResumeEvaluation.create({
+                    screeningId: 's1',
+                    resumeId: id,
+                    resumeUrl: `https://hh.ru/resume/${id}`,
+                    verdict: verdict('match'),
+                    evaluatedAt: now,
+                }),
+            ),
+        );
+        ctx.sheet.written.push(
+            ...['a', 'b', 'c', 'd'].map((id) => ({
+                link: `https://hh.ru/resume/${id}`,
+                summary: 'Саммари match.',
+            })),
+        );
+
+        expect(await ctx.useCase.execute({ screeningId: 's1' })).toBe('continued');
+        expect(ctx.evaluator.batches.flat()).toHaveLength(0);
+        expect(ctx.screening.cursor.nextPage).toBe(1);
+        expect(ctx.sheet.written).toHaveLength(4);
+        expect(ctx.screenings.items.get('s1')?.counters).toMatchObject({
+            viewed: 4,
+            matched: 4,
+            written: 4,
+        });
+        expect(ctx.evaluations.items.filter((e) => e.isWritten)).toHaveLength(4);
+
+        expect(await ctx.useCase.execute({ screeningId: 's1' })).toBe('finished');
+        expect(ctx.sheet.written).toHaveLength(5);
+        expect(ctx.screening.outcome).toEqual({ kind: 'completed', reason: 'target_reached' });
     });
 
     it('HhInvalidParamsError не повторяется: failed/internal', async () => {
@@ -422,7 +466,7 @@ describe('RunScreeningStepUseCase: финал и ошибки', () => {
         expect(ctx.evaluator.batches.flat()).toHaveLength(0);
     });
 
-    it('перечитывает колонку перед записью и не пишет появившиеся на листе ссылки', async () => {
+    it('перечитывает колонку перед записью: появившуюся на листе ссылку не дублирует и засчитывает', async () => {
         const ctx = build();
         ctx.search.pages = [page(['a', 'b'])];
         const original = ctx.sheet.readColumn.bind(ctx.sheet);
@@ -440,6 +484,6 @@ describe('RunScreeningStepUseCase: финал и ошибки', () => {
             'https://hh.ru/resume/a',
             'https://hh.ru/resume/b',
         ]);
-        expect(ctx.screening.counters.written).toBe(1);
+        expect(ctx.screening.counters.written).toBe(2);
     });
 });

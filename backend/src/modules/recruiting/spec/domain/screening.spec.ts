@@ -151,6 +151,24 @@ describe('Screening.recordPage', () => {
     });
 });
 
+describe('Screening.recordEvaluation', () => {
+    it('adds evaluation counters without moving the cursor or written', () => {
+        const s = running();
+        s.recordEvaluation({ viewed: 10, evaluated: 10, matched: 3 });
+        expect(s.counters).toMatchObject({ viewed: 10, evaluated: 10, matched: 3, written: 0 });
+        expect(s.cursor.nextPage).toBe(0);
+    });
+
+    it('rejects viewed over maxViewed and a screening that is not running', () => {
+        expect(() => {
+            running(30, 50).recordEvaluation({ viewed: 51, evaluated: 51, matched: 0 });
+        }).toThrow();
+        expect(() => {
+            queued().recordEvaluation({ viewed: 1, evaluated: 1, matched: 0 });
+        }).toThrow();
+    });
+});
+
 describe('Screening.nextAfterPage', () => {
     it('continues when nothing is reached', () => {
         const s = running(30, 600);

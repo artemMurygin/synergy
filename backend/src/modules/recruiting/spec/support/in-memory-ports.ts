@@ -204,6 +204,16 @@ export class InMemoryResumeEvaluationRepository extends ResumeEvaluationReposito
         }
         return Promise.resolve();
     }
+    findUnwrittenMatches(screeningId: string): Promise<ResumeEvaluation[]> {
+        return Promise.resolve(
+            this.items.filter(
+                (item) =>
+                    item.screeningId === screeningId &&
+                    item.verdict.decision === 'match' &&
+                    !item.isWritten,
+            ),
+        );
+    }
     markWritten(screeningId: string, ids: string[], at: Date): Promise<void> {
         for (const item of this.items) {
             if (item.screeningId === screeningId && ids.includes(item.resumeId)) {

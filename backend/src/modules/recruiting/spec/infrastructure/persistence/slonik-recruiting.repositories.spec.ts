@@ -318,6 +318,32 @@ describe.skipIf(adminUrl === undefined)('Slonik recruiting repositories', () => 
             expect(top[0]?.writtenAt).toEqual(T1);
         });
 
+        it('отдаёт подошедшие незаписанные, без отказов и уже записанных', async () => {
+            const screening = await inserted();
+            const rejected = ResumeEvaluation.create({
+                screeningId: screening.id,
+                resumeId: 'r9',
+                resumeUrl: 'https://hh.ru/resume/r9',
+                verdict: ResumeVerdict.create({
+                    decision: 'reject',
+                    score: 2,
+                    summary: 'Не подходит.',
+                    unverifiable: [],
+                }),
+                evaluatedAt: T0,
+            });
+            await evaluations.insertMany([
+                evaluation(screening.id, 'r2', 5),
+                evaluation(screening.id, 'r1', 8),
+                evaluation(screening.id, 'r3', 6),
+                rejected,
+            ]);
+            await evaluations.markWritten(screening.id, ['r3'], T1);
+
+            const pending = await evaluations.findUnwrittenMatches(screening.id);
+            expect(pending.map((item) => item.resumeId)).toEqual(['r1', 'r2']);
+        });
+
         it('пустые списки не ломают запросы', async () => {
             const screening = await inserted();
             await evaluations.insertMany([]);

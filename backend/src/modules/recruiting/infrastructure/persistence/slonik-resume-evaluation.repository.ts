@@ -68,6 +68,14 @@ export class SlonikResumeEvaluationRepository extends ResumeEvaluationRepository
         }
     }
 
+    async findUnwrittenMatches(screeningId: string): Promise<ResumeEvaluation[]> {
+        const rows = await this.transactions.executor().any(sql.unsafe`
+            SELECT ${COLUMNS} FROM recruiting_resume_evaluations
+            WHERE screening_id = ${screeningId} AND decision = 'match' AND written_at IS NULL
+            ORDER BY evaluated_at, resume_id`);
+        return rows.map(toEvaluation);
+    }
+
     async markWritten(screeningId: string, ids: string[], at: Date): Promise<void> {
         if (ids.length === 0) return;
         await this.transactions.executor().query(sql.unsafe`

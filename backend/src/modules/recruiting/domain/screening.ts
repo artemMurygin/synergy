@@ -34,6 +34,8 @@ export interface PageResult extends ScreeningCountersInput {
     pageWasEmpty: boolean;
 }
 
+export type EvaluationResult = Omit<ScreeningCountersInput, 'written'>;
+
 /** Корень агрегата: задача отбора, её жизненный цикл и прогресс. */
 export class Screening {
     private constructor(private props: ScreeningProps) {}
@@ -110,24 +112,32 @@ export class Screening {
         this.props = { ...this.props, status: 'running', startedAt: now };
     }
 
+    recordEvaluation(evaluation: EvaluationResult): void {
+        this.props = { ...this.props, counters: this.countersAfter({ ...evaluation, written: 0 }) };
+    }
+
     recordPage(page: PageResult): void {
+        this.props = {
+            ...this.props,
+            counters: this.countersAfter(page),
+            cursor: this.props.cursor.advance(page.pageWasEmpty),
+        };
+    }
+
+    private countersAfter(delta: ScreeningCountersInput): ScreeningCounters {
         this.ensureNotFinished();
         if (this.props.status !== 'running') {
             throw new InvalidScreeningTransitionError(
                 `Задача №${String(this.number)} не запущена: страницы записывать нельзя`,
             );
         }
-        const counters = this.props.counters.add(page);
+        const counters = this.props.counters.add(delta);
         if (counters.written > this.plan.target || counters.viewed > this.plan.maxViewed) {
             throw new InvalidScreeningTransitionError(
                 'Страница выходит за target или maxViewed плана',
             );
         }
-        this.props = {
-            ...this.props,
-            counters,
-            cursor: this.props.cursor.advance(page.pageWasEmpty),
-        };
+        return counters;
     }
 
     /** Порядок: отмена, target_reached, limit_reached, exhausted. */
