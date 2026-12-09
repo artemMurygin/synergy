@@ -1,4 +1,4 @@
-const DEFAULT_BACKEND_URL = 'https://develop-6398.c14.syndev.ru'
+const DEFAULT_BACKEND_URL = 'https://api-kd-ai-agents.synergy.ru'
 
 // Backend base URL from CC_BACKEND_URL, without trailing slashes
 export function getBackendUrl(): string {

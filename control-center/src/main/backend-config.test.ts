@@ -11,7 +11,7 @@ describe('getBackendUrl', () => {
 
   it('returns the default when CC_BACKEND_URL is not set', () => {
     delete process.env['CC_BACKEND_URL']
-    expect(getBackendUrl()).toBe('https://develop-6398.c14.syndev.ru')
+    expect(getBackendUrl()).toBe('https://api-kd-ai-agents.synergy.ru')
   })
 
   it('reads CC_BACKEND_URL', () => {
