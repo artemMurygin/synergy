@@ -215,3 +215,8 @@ export { isNetworkError } from './chat/connection/is-network-error'
 export { NewMessageButton } from './chat/NewMessageButton'
 export * from './chat/attachments'
 export * from './chat/chat-list'
+
+export { UpdateAvailableDialog } from './update/UpdateAvailableDialog'
+export type { UpdateAvailableDialogProps } from './update/UpdateAvailableDialog'
+export { UpdateProgressToast } from './update/UpdateProgressToast'
+export type { UpdateProgressToastProps } from './update/UpdateProgressToast'
