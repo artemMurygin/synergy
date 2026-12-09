@@ -1,29 +1,36 @@
 {
-  "version": 1,
   "skills": {
     "clean-ddd-hexagonal": {
-      "source": "ccheney/robust-skills",
-      "sourceType": "github",
+      "computedHash": "8a985ccd4691b4d3a2f95069be2302e9927ac13592b4d1906520a599a7e31b8d",
       "skillPath": "skills/clean-ddd-hexagonal/SKILL.md",
-      "computedHash": "7f14c93b5aedb7fa2b63998aa572c1dea97e495dc3c77dae251ff33e408ceb7f"
+      "source": "ccheney/robust-skills",
+      "sourceType": "github"
     },
     "code-review": {
-      "source": "mattpocock/skills",
-      "sourceType": "github",
+      "computedHash": "01451680bee1eec827067cff76ef6c64541bbfe08646e87fcd8f08d47e643e10",
       "skillPath": "skills/engineering/code-review/SKILL.md",
-      "computedHash": "57cfd4ceb011f05e58a1a4f4cad3b2e03419d371f8990f4bcb32ff0d435a039f"
+      "source": "mattpocock/skills",
+      "sourceType": "github"
     },
     "git-commit": {
-      "source": "github/awesome-copilot",
-      "sourceType": "github",
+      "computedHash": "92a8786484fe7854e1a1b875fafd71c8795b2e3cffd08d968b31b91db17f056c",
       "skillPath": "skills/git-commit/SKILL.md",
-      "computedHash": "78b6a33700091345cd449f9e3642ddd611b479b341efc9d6c750f7e04d15216a"
+      "source": "github/awesome-copilot",
+      "sourceType": "github"
     },
     "nestjs-best-practices": {
-      "source": "kadajett/agent-nestjs-skills",
-      "sourceType": "github",
+      "computedHash": "15dfabf74412bab8e6232cbe111b56048aac496d2f151a08995f305475d82fad",
       "skillPath": "skills/nestjs-best-practices/SKILL.md",
-      "computedHash": "58f8a630637be3acce1f118c747d68160346ada8a43d76cb52a5b4c4edaa2d37"
+      "source": "kadajett/agent-nestjs-skills",
+      "sourceType": "github"
+    },
+    "openui": {
+      "commit": "6639d527e9f58f577d8595d3621ff221bc80a1d6",
+      "computedHash": "28bbc2ced11ba9a966e594377eaa10b0292379edf93d4d66a60bcb9843e4cf72",
+      "skillPath": "skills/openui/SKILL.md",
+      "source": "thesysdev/skills",
+      "sourceType": "github"
     }
-  }
+  },
+  "version": 2
 }
