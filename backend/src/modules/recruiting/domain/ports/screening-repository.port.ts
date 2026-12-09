@@ -12,5 +12,7 @@ export abstract class ScreeningRepositoryPort {
     abstract findLatestOwned(ownerId: string): Promise<Screening | null>;
     /** Задача владельца в статусе queued или running. */
     abstract findActiveOwned(ownerId: string): Promise<Screening | null>;
+    /** Все задачи в статусе queued или running (для восстановления после перезапуска). */
+    abstract findAllActive(): Promise<Screening[]>;
     abstract findById(id: string): Promise<Screening | null>;
 }

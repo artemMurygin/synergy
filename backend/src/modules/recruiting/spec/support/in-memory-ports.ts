@@ -155,6 +155,11 @@ export class InMemoryScreeningRepository extends ScreeningRepositoryPort {
         );
         return Promise.resolve(active ?? null);
     }
+    findAllActive(): Promise<Screening[]> {
+        return Promise.resolve(
+            [...this.items.values()].filter((item) => !isFinalStatus(item.status)),
+        );
+    }
     findById(id: string): Promise<Screening | null> {
         return Promise.resolve(this.items.get(id) ?? null);
     }
