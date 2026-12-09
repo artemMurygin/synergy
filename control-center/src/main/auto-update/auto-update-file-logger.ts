@@ -1,6 +1,6 @@
 import { appendFileSync, mkdirSync } from 'fs'
 import { dirname } from 'path'
-import type { AutoUpdateLoggerPort } from './auto-update'
+import type { AutoUpdateLoggerPort } from './application/logger.port'
 
 export function formatLogLine(level: 'INFO' | 'WARN', message: string, error?: unknown): string {
   const timestamp = new Date().toISOString()

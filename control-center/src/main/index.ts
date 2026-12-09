@@ -96,7 +96,7 @@ void app.whenReady().then(async () => {
   app.on('before-quit', () => { notifications.dispose(); })
   createWindow()
   auth.restore().catch(() => undefined)
-  if (app.isPackaged) installAutoUpdateForApp()
+  installAutoUpdateForApp({ ipcMain, getWindows: () => BrowserWindow.getAllWindows() })
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow()
   })
