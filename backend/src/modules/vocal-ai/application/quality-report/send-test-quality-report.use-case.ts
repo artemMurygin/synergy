@@ -19,6 +19,8 @@ import { QualityReportSettingsPort } from './quality-report-settings.port';
 export interface SendTestQualityReportInput {
     /** Дата формирования (YYYY-MM-DD, МСК): отчёт как при запуске в 09:00 этого дня; без даты — на текущий момент. */
     readonly reportDate?: string;
+    /** Момент формирования (ISO с часовым поясом), например 2026-12-10T00:00:00+03:00; важнее `reportDate`. */
+    readonly at?: string;
     readonly chatId?: bigint;
     readonly isDryRun: boolean;
 }
@@ -67,9 +69,9 @@ export class SendTestQualityReportUseCase {
     }
 
     async execute(input: SendTestQualityReportInput): Promise<SendTestQualityReportResult> {
-        const formedAt = formationMoment(input.reportDate, this.clock.now());
+        const formedAt = formationMoment(input, this.clock.now());
         const period = ReportPeriod.forFormation(formedAt);
-        const report = await calculateQualityReport(this.scores, this.settings.projectId, period);
+        const report = await calculateQualityReport(this.scores, this.settings, period);
         if (report === null) return { outcome: 'no_calls', reportDate: period.reportDate };
 
         const baseline = await this.reports.findBaseline(period.reportMonth, period.reportDate);

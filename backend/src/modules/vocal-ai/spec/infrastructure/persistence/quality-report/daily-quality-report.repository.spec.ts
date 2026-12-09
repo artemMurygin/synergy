@@ -94,6 +94,23 @@ describe.skipIf(adminUrl === undefined)('DailyQualityReportRepository', () => {
         expect(saved.departments[0].department.label).toBe('10');
     });
 
+    it('deleteBetween удаляет отчёты за даты включительно вместе с отделами и возвращает число', async () => {
+        for (const day of [7, 8, 9, 10]) await repository.createIfAbsent(makeReport(day));
+
+        const deleted = await repository.deleteBetween('2026-12-08', '2026-12-09');
+
+        expect(deleted).toBe(2);
+        expect(await repository.find('2026-12-08')).toBeNull();
+        expect(await repository.find('2026-12-09')).toBeNull();
+        expect(await repository.find('2026-12-07')).not.toBeNull();
+        expect(await repository.find('2026-12-10')).not.toBeNull();
+        const { rows } = await client.query(
+            `SELECT count(*)::int AS n FROM vocal_ai_quality_report_departments
+             WHERE report_date BETWEEN '2026-12-08' AND '2026-12-09'`,
+        );
+        expect(rows[0]).toEqual({ n: 0 });
+    });
+
     it('keeps the first report on a repeated createIfAbsent', async () => {
         await repository.createIfAbsent(makeReport(7, 76.3));
 

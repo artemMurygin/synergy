@@ -25,6 +25,7 @@ function parseChatId(raw: string | null): bigint | null {
  */
 export class QualityReportSettings extends QualityReportSettingsPort {
     readonly projectId: string;
+    readonly mainMetricGroupId: string;
     readonly chatId: bigint | null;
     readonly isBotConfigured: boolean;
     readonly targetPercent: number;
@@ -37,6 +38,7 @@ export class QualityReportSettings extends QualityReportSettingsPort {
     constructor(values: QualityReportSettingsValues, isBotConfigured: boolean) {
         super();
         this.projectId = values.projectId;
+        this.mainMetricGroupId = values.mainMetricGroupId;
         this.chatId = parseChatId(values.chatId);
         this.isBotConfigured = isBotConfigured;
         this.targetPercent = values.targetPercent;

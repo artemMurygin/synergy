@@ -206,7 +206,8 @@ Change `vocal-ai-daily-quality-report`. Раз в день (09:00 МСК) в Tel
 - Модуль `VocalAiQualityReportModule` (в `AppModule`); `VocalAiModule` не импортирует `TelegramModule` (цикл).
 - Очередь `vocal-ai-quality-report`; конфиг — блок `qualityReport` в `vocal-ai.config.ts` (`chatId` — группа отчёта, `null` — канал выключен, отчёты сохраняются как `skipped`; на проде группу задаёт env `VOCAL_AI_QUALITY_REPORT_CHAT_ID`).
 - Ручной запуск за дату: `POST /admin/vocal-ai/quality-report/run` `{ date?, send }` (admin): `send=false` сохраняет отчёт без отправки (база сравнения, `skipped`/`manual_no_send`), `send=true` — как cron. Группа на проде — env `VOCAL_AI_QUALITY_REPORT_CHAT_ID` (дев и прод оба `NODE_ENV=production`), иначе `qualityReport.chatId`.
-- Тестовая отправка: `POST /admin/vocal-ai/quality-report/send-test` `{ date?, chatId?, dryRun? }` (admin; без `chatId` — в группу `qualityReport.chatId`), таблицы отчётов не меняет, повторяется сколько угодно.
+- Оценка — как «Основной критерий» VocalAI: среднее по звонкам `score_sum / score_sum_max` группы `qualityReport.mainMetricGroupId` (2462) из `vocal_ai_call_group_scores`, штрафы дополнительных критериев не учитываются. Удаление сохранённых отчётов: `DELETE /admin/vocal-ai/quality-report/reports?from&to` (admin). `send-test` и `run` принимают `at` (момент формирования, ISO).
+- Тестовая отправка: `POST /admin/vocal-ai/quality-report/send-test` `{ date?, at?, chatId?, dryRun? }` (admin; без `chatId` — в группу `qualityReport.chatId`), таблицы отчётов не меняет, повторяется сколько угодно.
 - Таблицы `vocal_ai_quality_reports`, `vocal_ai_quality_report_departments`, миграция `061_vocal_ai_daily_quality_reports.sql` (откат — комментарий в начале файла).
 - Сквозной тест: `PROGRAMS_ETL_TEST_ADMIN_URL=... npx vitest run src/modules/vocal-ai/spec/e2e/quality-report.e2e.spec.ts`.
 

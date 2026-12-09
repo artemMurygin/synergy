@@ -8,10 +8,16 @@ import { SalesDepartment } from '../../domain/quality-report/sales-department';
 /** Расчёт отчёта за период по оценённым звонкам проекта; null — оценённых звонков нет. Ничего не сохраняет. */
 export async function calculateQualityReport(
     scores: QualityScoreQueryPort,
-    projectId: string,
+    settings: { readonly projectId: string; readonly mainMetricGroupId: string },
     period: ReportPeriod,
 ): Promise<DailyQualityReport | null> {
-    const result = await scores.scoresForPeriod(projectId, period.from, period.to);
+    const { projectId, mainMetricGroupId } = settings;
+    const result = await scores.scoresForPeriod(
+        projectId,
+        mainMetricGroupId,
+        period.from,
+        period.to,
+    );
     if (result.company === null) return null;
 
     const departments: DepartmentScore[] = [];
@@ -33,7 +39,16 @@ export async function calculateQualityReport(
 
 const FORMATION_TIME_MSK = 'T09:00:00+03:00';
 
-/** Момент формирования для ручного запуска: дата (YYYY-MM-DD, МСК) — как cron в 09:00 этого дня; без даты — `now`. */
-export function formationMoment(reportDate: string | undefined, now: Date): Date {
-    return reportDate === undefined ? now : new Date(`${reportDate}${FORMATION_TIME_MSK}`);
+/**
+ * Момент формирования для ручного запуска: `at` (ISO с часовым поясом) — ровно этот момент;
+ * `reportDate` (YYYY-MM-DD, МСК) — как cron в 09:00 этого дня; иначе `now`.
+ */
+export function formationMoment(
+    moment: { readonly reportDate?: string; readonly at?: string },
+    now: Date,
+): Date {
+    if (moment.at !== undefined) return new Date(moment.at);
+    if (moment.reportDate !== undefined)
+        return new Date(`${moment.reportDate}${FORMATION_TIME_MSK}`);
+    return now;
 }

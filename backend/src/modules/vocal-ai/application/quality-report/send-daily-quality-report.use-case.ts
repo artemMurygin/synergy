@@ -83,7 +83,7 @@ export class SendDailyQualityReportUseCase {
         if (existing !== null) return existing;
 
         const { projectId } = this.settings;
-        const report = await calculateQualityReport(this.scores, projectId, period);
+        const report = await calculateQualityReport(this.scores, this.settings, period);
         if (report === null) {
             this.logger.warn(
                 { date: period.reportDate, projectId },

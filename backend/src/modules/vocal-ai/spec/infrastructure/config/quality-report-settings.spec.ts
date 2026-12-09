@@ -28,6 +28,7 @@ describe('VOCAL_AI_CONFIG.qualityReport', () => {
         expect(VOCAL_AI_CONFIG.base.qualityReport).toEqual({
             cron: '0 9 * * *',
             projectId: '515',
+            mainMetricGroupId: '2462',
             chatId: null,
             targetPercent: 90,
             stableDeltaPercent: 0.5,
