@@ -634,3 +634,98 @@ describe('AuthService.markPasswordChangeRequired', () => {
     expect(service.getSnapshot().state).toBe('restoring')
   })
 })
+
+describe('AuthService.endSessionForServerChange', () => {
+  async function authenticated() {
+    const context = setup()
+    context.api.login.mockResolvedValue(issue({ marker: 'a1', refresh: 'r1' }))
+    await context.service.login('alice', 'secret')
+    return context
+  }
+
+  it('revokes the token, wipes the session and goes to unauthenticated without a warning', async () => {
+    const { api, vault, service } = await authenticated()
+
+    await service.endSessionForServerChange()
+
+    expect(api.logout).toHaveBeenCalledTimes(1)
+    expect(api.logout.mock.calls[0][0].value).toBe('r1')
+    expect(vault.peek()).toBeNull()
+    const snapshot = service.getSnapshot()
+    expect(snapshot.state).toBe('unauthenticated')
+    expect(snapshot.user).toBeNull()
+    expect(snapshot.warning).toBeUndefined()
+  })
+
+  it('ignores a revoke failure and still ends the session without a warning', async () => {
+    const { api, vault, service } = await authenticated()
+    api.logout.mockRejectedValue(new AuthError('NETWORK'))
+
+    await service.endSessionForServerChange()
+
+    expect(vault.peek()).toBeNull()
+    const snapshot = service.getSnapshot()
+    expect(snapshot.state).toBe('unauthenticated')
+    expect(snapshot.warning).toBeUndefined()
+  })
+
+  it('does not call the server when there is no token', async () => {
+    const { api, service } = setup()
+
+    await service.endSessionForServerChange()
+
+    expect(api.logout).not.toHaveBeenCalled()
+    expect(service.getSnapshot().state).toBe('unauthenticated')
+  })
+
+  it('does not wait for a hanging revoke longer than the timeout', async () => {
+    vi.useFakeTimers()
+    try {
+      const { api, vault, service } = await authenticated()
+      api.logout.mockReturnValue(new Promise<undefined>(() => undefined))
+
+      const ending = service.endSessionForServerChange()
+      await vi.advanceTimersByTimeAsync(10_000)
+      await ending
+
+      expect(vault.peek()).toBeNull()
+      expect(service.getSnapshot().state).toBe('unauthenticated')
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('does not commit a login that was started before the session ended for a server change', async () => {
+    const { api, vault, service } = setup()
+    const gate = deferred<IssuedTokens>()
+    api.login.mockReturnValue(gate.promise)
+
+    const logging = service.login('alice', 'secret')
+    await vi.waitFor(() => { expect(api.login).toHaveBeenCalled() })
+    await service.endSessionForServerChange()
+    gate.resolve(issue({ marker: 'a1', refresh: 'r1' }))
+
+    await catchAuthError(logging)
+    expect(vault.peek()).toBeNull()
+    expect(api.getCurrentUser).not.toHaveBeenCalled()
+    expect(service.getSnapshot().state).toBe('unauthenticated')
+  })
+
+  it('keeps unauthenticated when a restore started before the call finishes afterwards', async () => {
+    const { api, vault, service } = setup({ storedRefresh: 'old' })
+    const gate = deferred<IssuedTokens>()
+    api.refresh.mockReturnValue(gate.promise)
+
+    const restoring = service.restore()
+    await vi.waitFor(() => { expect(api.refresh).toHaveBeenCalled(); })
+    await service.endSessionForServerChange()
+    gate.resolve(issue({ marker: 'a2', refresh: 'new' }))
+    await restoring
+
+    const snapshot = service.getSnapshot()
+    expect(snapshot.state).toBe('unauthenticated')
+    expect(snapshot.user).toBeNull()
+    expect(vault.peek()).toBeNull()
+    expect(await service.getAccessToken()).toBeNull()
+  })
+})

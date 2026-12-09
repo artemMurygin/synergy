@@ -5,6 +5,7 @@ import type { SessionSnapshotView } from '../../../../preload/auth-bridge'
 import { AuthGate } from './AuthGate'
 import { authenticatedSnapshot, createWrapper, installBridgeMock, unauthenticatedSnapshot } from './auth-test-utils'
 import { useSessionStore } from './session.store'
+import { installServerBridgeMock } from '../server/server-test-utils'
 
 afterEach(() => {
   cleanup()
@@ -13,6 +14,7 @@ afterEach(() => {
 
 function mount(initial: SessionSnapshotView) {
   const mock = installBridgeMock(initial)
+  installServerBridgeMock('http://localhost:3000', false)
   const Wrapper = createWrapper()
   render(
     <Wrapper>
@@ -28,6 +30,7 @@ describe('AuthGate', () => {
   it('shows the restoring screen while the session is being restored', () => {
     const mock = installBridgeMock(unauthenticatedSnapshot)
     mock.getState.mockReturnValue(new Promise(() => undefined))
+    installServerBridgeMock('http://localhost:3000', false)
     const Wrapper = createWrapper()
     render(
       <Wrapper>
@@ -120,5 +123,47 @@ describe('AuthGate', () => {
       expect(screen.queryByText('protected chats')).toBeNull()
     })
     expect(screen.getByRole('button', { name: /войти/i })).toBeTruthy()
+  })
+
+  describe('server switcher', () => {
+    it('is shown on the restoring screen', async () => {
+      const mock = installBridgeMock(unauthenticatedSnapshot)
+      mock.getState.mockReturnValue(new Promise(() => undefined))
+      installServerBridgeMock('http://localhost:3000', false)
+      const Wrapper = createWrapper()
+      render(<Wrapper><AuthGate><p>protected chats</p></AuthGate></Wrapper>)
+      expect(await screen.findByText('Сервер: localhost:3000')).toBeTruthy()
+      expect(screen.getByRole('button', { name: 'Изменить' })).toBeTruthy()
+    })
+
+    it('is shown on the login form', async () => {
+      mount(unauthenticatedSnapshot)
+      expect(await screen.findByText('Сервер: localhost:3000')).toBeTruthy()
+    })
+
+    it('is shown on the connection error screen', async () => {
+      mount({ state: 'connectionError', user: null })
+      expect(await screen.findByText('Сервер: localhost:3000')).toBeTruthy()
+    })
+
+    it('is shown on the login form together with the rate-limit block', async () => {
+      mount({ state: 'unauthenticated', user: null, retryAfterSec: 30 })
+      expect(await screen.findByText('Слишком много попыток входа')).toBeTruthy()
+      expect(await screen.findByText('Сервер: localhost:3000')).toBeTruthy()
+    })
+
+    it('is absent on the forced password change dialog', async () => {
+      const mock = mount({ state: 'mustChangePassword', user: { id: 'u1', login: 'admin' } })
+      await screen.findByLabelText('Временный пароль')
+      expect(screen.queryByText(/Сервер:/)).toBeNull()
+      expect(mock.getState).toHaveBeenCalled()
+    })
+
+    it('is absent in the working interface', async () => {
+      mount(authenticatedSnapshot)
+      await screen.findByText('protected chats')
+      expect(screen.queryByText(/Сервер:/)).toBeNull()
+      expect(screen.queryByRole('button', { name: 'Изменить' })).toBeNull()
+    })
   })
 })

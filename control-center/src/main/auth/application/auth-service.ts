@@ -27,6 +27,19 @@ function isServerUnavailable(error: unknown): boolean {
   return isAuthError(error) && (error.code === 'NETWORK' || error.code === 'SERVER_ERROR')
 }
 
+const REVOKE_TIMEOUT_MS = 3000
+
+/** Resolves with the promise, rejects when it does not settle in time (the promise itself is left running). */
+function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => { reject(new Error('timeout')) }, ms)
+    promise.then(
+      (value) => { clearTimeout(timer); resolve(value) },
+      (error: unknown) => { clearTimeout(timer); reject(error instanceof Error ? error : new Error('failed')) }
+    )
+  })
+}
+
 export class AuthService {
   private readonly api: AuthApiPort
   private readonly vault: TokenVaultPort
@@ -70,8 +83,8 @@ export class AuthService {
   }
 
   async login(login: string, password: string): Promise<SessionSnapshot> {
-    const issued = await this.api.login(login, password)
     const epoch = this.sessionEpoch
+    const issued = await this.api.login(login, password)
     this.warning = undefined
     await this.commit(issued, epoch)
     this.user = await this.fetchUser(issued.access)
@@ -105,6 +118,19 @@ export class AuthService {
 
     await this.wipe(isServerRevoked ? undefined : SERVER_NOT_REVOKED_WARNING)
     return { serverRevoked: isServerRevoked }
+  }
+
+  /** Ends the session before the backend address changes: best-effort revoke on the current address, no warning. */
+  async endSessionForServerChange(): Promise<void> {
+    const token = this.refreshToken ?? (await this.vault.load())
+    if (token !== null) {
+      try {
+        await withTimeout(this.api.logout(token), REVOKE_TIMEOUT_MS)
+      } catch {
+        // the old server may be unreachable; the local session is dropped anyway
+      }
+    }
+    await this.wipe()
   }
 
   async refresh(): Promise<AccessToken> {

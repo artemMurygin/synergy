@@ -1,18 +1,25 @@
+import { BackendUrl } from './backend-endpoint/domain/backend-url'
+
 const DEFAULT_BACKEND_URL = 'https://api-kd-ai-agents.synergy.ru'
 
-// Backend base URL from CC_BACKEND_URL, without trailing slashes
-export function getBackendUrl(): string {
-  const raw = process.env['CC_BACKEND_URL']?.trim() || DEFAULT_BACKEND_URL
-  let url: URL
-  try {
-    url = new URL(raw)
-  } catch {
-    throw new Error(`CC_BACKEND_URL is not a valid URL: ${raw}`)
+export type BackendUrlSource = 'stored' | 'env' | 'default'
+
+// Priority: stored -> env (CC_BACKEND_URL) -> default; invalid sources are skipped. Never throws.
+export function resolveBackendUrl(input: {
+  stored: string | null
+  env: string | undefined
+}): { url: BackendUrl; source: BackendUrlSource } {
+  if (input.stored !== null) {
+    const url = BackendUrl.parse(input.stored)
+    if (url) return { url, source: 'stored' }
+    console.warn('Stored backend URL is invalid, ignoring it')
   }
-  if (url.protocol !== 'http:' && url.protocol !== 'https:') {
-    throw new Error(`CC_BACKEND_URL must use http or https: ${raw}`)
+  if (input.env !== undefined && input.env.trim() !== '') {
+    const url = BackendUrl.parse(input.env)
+    if (url) return { url, source: 'env' }
+    console.warn('CC_BACKEND_URL is invalid, ignoring it')
   }
-  return raw.replace(/\/+$/, '')
+  return { url: BackendUrl.parse(DEFAULT_BACKEND_URL) as BackendUrl, source: 'default' }
 }
 
 // Featurer portal base URL from CC_PORTAL_URL, without trailing slashes; null when unset or unusable

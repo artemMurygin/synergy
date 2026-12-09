@@ -35,7 +35,7 @@ const HTTP_TOO_MANY_REQUESTS = 429
 
 export class AuthApiClient implements AuthApiPort {
   constructor(
-    private readonly backendUrl: string,
+    private readonly getBaseUrl: () => string,
     private readonly fetchFn: FetchPort
   ) {}
 
@@ -79,7 +79,7 @@ export class AuthApiClient implements AuthApiPort {
 
     let response: Response
     try {
-      response = await this.fetchFn(`${this.backendUrl}/auth/${endpoint}`, {
+      response = await this.fetchFn(`${this.getBaseUrl()}/auth/${endpoint}`, {
         method: options.method,
         headers,
         body: options.body ? JSON.stringify(options.body) : undefined

@@ -17,6 +17,7 @@ import { EventType } from '@ag-ui/client'
 import { FakeAgent } from '@/features/chat/fake-agent'
 import { createAgent } from '@/lib/backend/agent'
 import { act } from '@testing-library/react'
+import { installUpdateBridgeMock } from '@/features/app-update/update-test-utils'
 
 vi.mock('@/lib/backend/agent')
 vi.mock('@/lib/backend/threads.api')
@@ -49,6 +50,7 @@ beforeEach(() => {
   bridge = installBridgeMock(authenticatedSnapshot)
   installNotificationsBridgeMock()
   installAppInfoBridgeMock()
+  installUpdateBridgeMock()
   vi.mocked(getUnreadCount).mockResolvedValue({ unreadCount: 0 })
   useSessionStore.setState({ snapshot: authenticatedSnapshot })
   useChatStore.setState({ activeThreadId: null })
@@ -68,12 +70,23 @@ beforeEach(() => {
 describe('App', () => {
   it('shows the login form and no chats when unauthenticated', async () => {
     bridge = installBridgeMock(unauthenticatedSnapshot)
+    installUpdateBridgeMock()
     useSessionStore.setState({ snapshot: unauthenticatedSnapshot })
     mount()
     expect(await screen.findByRole('button', { name: /войти/i })).toBeTruthy()
     expect(screen.queryByText('Чаты')).toBeNull()
     expect(screen.queryByRole('navigation')).toBeNull()
     expect(screen.queryByRole('button', { name: 'Задачи' })).toBeNull()
+  })
+
+  it('shows the update dialog even on the login screen', async () => {
+    bridge = installBridgeMock(unauthenticatedSnapshot)
+    installUpdateBridgeMock({ status: 'available', version: '0.1.7', currentVersion: '0.1.6' })
+    useSessionStore.setState({ snapshot: unauthenticatedSnapshot })
+    mount()
+    expect(await screen.findByRole('button', { name: /войти/i })).toBeTruthy()
+    const dialog = await screen.findByRole('dialog')
+    expect(dialog.textContent).toContain('Вышла версия 0.1.7. У вас 0.1.6.')
   })
 
   it('has no dark theme: no class on the root and no theme switch', async () => {

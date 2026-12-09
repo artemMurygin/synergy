@@ -1,5 +1,6 @@
 import { ChangePasswordDialog, ConnectionError, LoginForm, RateLimitBlock, RestoringScreen } from '@synergy/ui-kit'
 import { useState, type ReactNode } from 'react'
+import { ServerSwitcher } from '../server'
 import { retryRestore } from './auth.api'
 import { changePasswordErrorText, loginErrorText } from './auth-messages'
 import { useChangePassword } from './use-change-password'
@@ -29,7 +30,7 @@ export function AuthGate({ children }: AuthGateProps) {
 
   switch (snapshot.state) {
     case 'restoring':
-      return <RestoringScreen />
+      return <RestoringScreen footer={<ServerSwitcher />} />
     case 'unauthenticated':
       return <LoginScreen login={login} retryAfterSec={snapshot.retryAfterSec} warning={snapshot.warning} />
     case 'mustChangePassword':
@@ -44,7 +45,7 @@ export function AuthGate({ children }: AuthGateProps) {
         />
       )
     case 'connectionError':
-      return <ConnectionError retrying={retrying} onRetry={retry} />
+      return <ConnectionError retrying={retrying} onRetry={retry} footer={<ServerSwitcher />} />
     case 'authenticated':
       return <>{children}</>
   }
@@ -71,15 +72,18 @@ function LoginScreen({ login, retryAfterSec, warning }: {
       disabled={limited}
       error={text}
       footer={
-        limited ? (
-          <RateLimitBlock
-            key={String(limitSec)}
-            retryAfterSec={limitSec}
-            onExpire={() => {
-              setExpiredKey(limitKey)
-            }}
-          />
-        ) : undefined
+        <>
+          {limited ? (
+            <RateLimitBlock
+              key={String(limitSec)}
+              retryAfterSec={limitSec}
+              onExpire={() => {
+                setExpiredKey(limitKey)
+              }}
+            />
+          ) : null}
+          <ServerSwitcher />
+        </>
       }
       onSubmit={(credentials) => { login.mutate(credentials); }}
     />
