@@ -18,6 +18,7 @@ function toError(reason: unknown): Error {
 /** Адаптер electron-updater к UpdaterPort: события autoUpdater -> on*, ошибки вызовов -> onError. */
 export class ElectronUpdaterAdapter implements UpdaterPort {
   private readonly errorListeners = new Set<(error: Error) => void>()
+  private readonly notAvailableListeners = new Set<() => void>()
   /** electron-updater эмитит 'error' и одновременно отклоняет промис — не сообщаем одну ошибку дважды. */
   private readonly reported = new WeakSet<Error>()
 
@@ -29,7 +30,10 @@ export class ElectronUpdaterAdapter implements UpdaterPort {
 
   async checkForUpdates(): Promise<void> {
     try {
-      await this.updater.checkForUpdates()
+      const result = await this.updater.checkForUpdates()
+      // null: updater inactive, no update-available/not-available event follows — report "no update"
+      // so the controller does not stay in `checking` and periodic checks keep running
+      if (result === null) for (const listener of this.notAvailableListeners) listener()
     } catch (error) {
       this.reportError(error)
     }
@@ -52,7 +56,12 @@ export class ElectronUpdaterAdapter implements UpdaterPort {
   }
 
   onNotAvailable(listener: () => void): () => void {
-    return this.subscribe('update-not-available', () => { listener(); })
+    this.notAvailableListeners.add(listener)
+    const off = this.subscribe('update-not-available', () => { listener(); })
+    return () => {
+      this.notAvailableListeners.delete(listener)
+      off()
+    }
   }
 
   onProgress(listener: (progress: UpdaterProgress) => void): () => void {

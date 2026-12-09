@@ -40,6 +40,16 @@ describe('ElectronUpdaterAdapter', () => {
     expect(listener).toHaveBeenCalledTimes(1)
   })
 
+  it('checkForUpdates, вернувший null (updater неактивен), сообщает onNotAvailable', async () => {
+    const updater = createFakeAutoUpdater()
+    updater.checkForUpdates.mockResolvedValue(null)
+    const adapter = new ElectronUpdaterAdapter(updater)
+    const listener = vi.fn()
+    adapter.onNotAvailable(listener)
+    await adapter.checkForUpdates()
+    expect(listener).toHaveBeenCalledTimes(1)
+  })
+
   it('переводит download-progress в onProgress', () => {
     const updater = createFakeAutoUpdater()
     const adapter = new ElectronUpdaterAdapter(updater)
