@@ -363368,6 +363368,2428 @@
           ]
         }
       ]
+    },
+    {
+      "type": "frame",
+      "id": "AXZzp",
+      "x": -8256,
+      "y": 76411,
+      "name": "Единый дизайн · 11 · Обновление приложения (control-center)",
+      "fill": "$canvas",
+      "layout": "vertical",
+      "gap": 32,
+      "padding": 64,
+      "children": [
+        {
+          "type": "frame",
+          "id": "g84vj",
+          "name": "Header",
+          "layout": "vertical",
+          "gap": 8,
+          "children": [
+            {
+              "type": "text",
+              "id": "WUHSC",
+              "name": "Title",
+              "fill": "$t:ink",
+              "content": "11 · Обновление приложения — окно «Доступно обновление» и тост загрузки",
+              "fontFamily": "$t:font-display",
+              "fontSize": 32,
+              "fontWeight": "700"
+            },
+            {
+              "type": "text",
+              "id": "NCHAv",
+              "name": "Caption",
+              "fill": "$t:ink-60",
+              "content": "Только control-center (Desktop). Окно — на любом экране, включая вход. Тост не блокирует работу и не перекрывает поле ввода. Change control-center-explicit-update.",
+              "fontFamily": "$t:font-ui",
+              "fontSize": 16,
+              "fontWeight": "normal"
+            }
+          ]
+        },
+        {
+          "type": "frame",
+          "id": "G1RQr",
+          "name": "Секция · 1 · Доступно обновление — окно поверх рабочего экрана",
+          "layout": "vertical",
+          "gap": 16,
+          "children": [
+            {
+              "type": "text",
+              "id": "I1JrT",
+              "name": "Section Label",
+              "fill": "$t:ink-60",
+              "content": "1 · Доступно обновление — окно поверх рабочего экрана",
+              "fontFamily": "$t:font-ui",
+              "fontSize": 14,
+              "fontWeight": "600"
+            },
+            {
+              "type": "frame",
+              "id": "AebUY",
+              "name": "Formats",
+              "gap": 64,
+              "children": [
+                {
+                  "type": "frame",
+                  "id": "u7WC0",
+                  "name": "Slot · Desktop · 1440 × 900 · control-center",
+                  "layout": "vertical",
+                  "gap": 12,
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "X8UHf",
+                      "name": "Format Label",
+                      "fill": "$t:ink-60",
+                      "content": "Desktop · 1440 × 900 · control-center",
+                      "fontFamily": "$t:font-ui",
+                      "fontSize": 14,
+                      "fontWeight": "600"
+                    },
+                    {
+                      "type": "frame",
+                      "id": "B5RFv",
+                      "name": "Update Available · Desktop",
+                      "clip": true,
+                      "width": 1440,
+                      "height": 900,
+                      "fill": "$t:surface-sunken",
+                      "stroke": "$t:border",
+                      "strokeWidth": 1,
+                      "gap": 10,
+                      "padding": 10,
+                      "children": [
+                        {
+                          "id": "E654H",
+                          "type": "ref",
+                          "ref": "t:tAY5B",
+                          "name": "Nav Rail",
+                          "height": "fill_container"
+                        },
+                        {
+                          "type": "frame",
+                          "id": "N72p7I",
+                          "name": "Chat List",
+                          "clip": true,
+                          "width": 300,
+                          "height": "fill_container",
+                          "fill": "$t:surface",
+                          "cornerRadius": 20,
+                          "stroke": "#FFFFFF00",
+                          "strokeWidth": {
+                            "right": 1
+                          },
+                          "effect": {
+                            "type": "shadow",
+                            "shadowType": "outer",
+                            "color": "#0000000F",
+                            "offset": {
+                              "x": 0,
+                              "y": 2
+                            },
+                            "blur": 12
+                          },
+                          "layout": "vertical",
+                          "children": [
+                            {
+                              "type": "frame",
+                              "id": "W8mJIs",
+                              "name": "List Header",
+                              "width": "fill_container",
+                              "height": 60,
+                              "gap": 6,
+                              "padding": [
+                                0,
+                                12,
+                                0,
+                                20
+                              ],
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "id": "cWEnh",
+                                  "name": "Title",
+                                  "fill": "$t:ink",
+                                  "textGrowth": "fixed-width",
+                                  "width": "fill_container",
+                                  "content": "Чаты",
+                                  "fontFamily": "$t:font-display",
+                                  "fontSize": 18,
+                                  "fontWeight": "600"
+                                },
+                                {
+                                  "id": "w5UszZ",
+                                  "type": "ref",
+                                  "ref": "t:CnrxI",
+                                  "name": "New Chat",
+                                  "width": 36,
+                                  "height": 36,
+                                  "fill": "$t:brand-red",
+                                  "cornerRadius": 18,
+                                  "effect": {
+                                    "type": "shadow",
+                                    "shadowType": "outer",
+                                    "enabled": false,
+                                    "color": "#00000000"
+                                  },
+                                  "padding": 0,
+                                  "descendants": {
+                                    "t:DvK5Y": {
+                                      "enabled": true,
+                                      "width": 18,
+                                      "height": 18,
+                                      "fill": "$t:surface",
+                                      "icon": "square-pen"
+                                    },
+                                    "t:XcLlW": {
+                                      "enabled": false
+                                    }
+                                  }
+                                },
+                                {
+                                  "id": "w06Mbz",
+                                  "type": "ref",
+                                  "ref": "t:CnrxI",
+                                  "name": "Collapse List",
+                                  "width": 36,
+                                  "height": 36,
+                                  "fill": "$t:surface-alt",
+                                  "cornerRadius": 18,
+                                  "effect": {
+                                    "type": "shadow",
+                                    "shadowType": "outer",
+                                    "enabled": false,
+                                    "color": "#00000000"
+                                  },
+                                  "padding": 0,
+                                  "descendants": {
+                                    "t:DvK5Y": {
+                                      "enabled": true,
+                                      "width": 18,
+                                      "height": 18,
+                                      "fill": "$t:ink-80",
+                                      "icon": "panel-left-close"
+                                    },
+                                    "t:XcLlW": {
+                                      "enabled": false
+                                    }
+                                  }
+                                }
+                              ]
+                            },
+                            {
+                              "type": "frame",
+                              "id": "ePEMw",
+                              "name": "Search Wrap",
+                              "width": "fill_container",
+                              "padding": [
+                                0,
+                                12,
+                                8,
+                                12
+                              ],
+                              "children": [
+                                {
+                                  "type": "frame",
+                                  "id": "t5Pt5C",
+                                  "name": "Search Field",
+                                  "width": "fill_container",
+                                  "height": 36,
+                                  "fill": "$t:surface-alt",
+                                  "cornerRadius": 18,
+                                  "gap": 8,
+                                  "padding": [
+                                    0,
+                                    14
+                                  ],
+                                  "justifyContent": "center",
+                                  "alignItems": "center",
+                                  "children": [
+                                    {
+                                      "type": "icon",
+                                      "id": "Z5MVYI",
+                                      "name": "Icon",
+                                      "width": 16,
+                                      "height": 16,
+                                      "icon": "search",
+                                      "library": "lucide",
+                                      "fill": "$t:ink-40"
+                                    },
+                                    {
+                                      "type": "text",
+                                      "id": "V9fCW3",
+                                      "name": "Placeholder",
+                                      "fill": "$t:ink-40",
+                                      "content": "Поиск (⌘K)",
+                                      "fontFamily": "$t:font-ui",
+                                      "fontSize": 14,
+                                      "fontWeight": "normal"
+                                    }
+                                  ]
+                                }
+                              ]
+                            },
+                            {
+                              "type": "frame",
+                              "id": "psKrU",
+                              "name": "Chat Groups",
+                              "width": "fill_container",
+                              "height": "fill_container",
+                              "layout": "vertical",
+                              "gap": 12,
+                              "padding": [
+                                0,
+                                8,
+                                8,
+                                8
+                              ],
+                              "children": [
+                                {
+                                  "type": "frame",
+                                  "id": "d7Oks",
+                                  "name": "Group · Сегодня",
+                                  "width": "fill_container",
+                                  "layout": "vertical",
+                                  "gap": 1,
+                                  "children": [
+                                    {
+                                      "type": "frame",
+                                      "id": "n8aM2",
+                                      "name": "Group Caption",
+                                      "padding": [
+                                        8,
+                                        12,
+                                        4,
+                                        12
+                                      ],
+                                      "children": [
+                                        {
+                                          "type": "text",
+                                          "id": "Du7Y9",
+                                          "name": "Label",
+                                          "fill": "$t:ink-40",
+                                          "content": "Сегодня",
+                                          "fontFamily": "$t:font-ui",
+                                          "fontSize": 11,
+                                          "fontWeight": "600"
+                                        }
+                                      ]
+                                    },
+                                    {
+                                      "id": "VNPEQ",
+                                      "type": "ref",
+                                      "ref": "t:DkqIz",
+                                      "name": "Chat · Цены на МВА",
+                                      "width": "fill_container",
+                                      "fill": "$t:brand-red-soft",
+                                      "descendants": {
+                                        "t:pB8gz": {
+                                          "fill": "$t:ink",
+                                          "content": "Цены на МВА",
+                                          "fontWeight": "600"
+                                        },
+                                        "t:IhXJ4": {
+                                          "content": "14:20"
+                                        }
+                                      }
+                                    },
+                                    {
+                                      "id": "dLieD",
+                                      "type": "ref",
+                                      "ref": "t:DkqIz",
+                                      "name": "Chat · Сравнение программ по маркетингу",
+                                      "width": "fill_container",
+                                      "fill": "$t:surface-alt",
+                                      "descendants": {
+                                        "t:pB8gz": {
+                                          "content": "Сравнение программ по марке…"
+                                        },
+                                        "t:IhXJ4": {
+                                          "enabled": false
+                                        },
+                                        "t:btYhu": {
+                                          "enabled": true
+                                        }
+                                      }
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "frame",
+                                  "id": "Nu5Bh",
+                                  "name": "Group · Вчера",
+                                  "width": "fill_container",
+                                  "layout": "vertical",
+                                  "gap": 1,
+                                  "children": [
+                                    {
+                                      "type": "frame",
+                                      "id": "DanYS",
+                                      "name": "Group Caption",
+                                      "padding": [
+                                        8,
+                                        12,
+                                        4,
+                                        12
+                                      ],
+                                      "children": [
+                                        {
+                                          "type": "text",
+                                          "id": "C24xI9",
+                                          "name": "Label",
+                                          "fill": "$t:ink-40",
+                                          "content": "Вчера",
+                                          "fontFamily": "$t:font-ui",
+                                          "fontSize": 11,
+                                          "fontWeight": "600"
+                                        }
+                                      ]
+                                    },
+                                    {
+                                      "id": "cdAKG",
+                                      "type": "ref",
+                                      "ref": "t:DkqIz",
+                                      "name": "Chat · Скидки для корпоративных клиентов",
+                                      "width": "fill_container",
+                                      "descendants": {
+                                        "t:pB8gz": {
+                                          "content": "Скидки для корпоративных кл…"
+                                        },
+                                        "t:IhXJ4": {
+                                          "content": "18:40"
+                                        }
+                                      }
+                                    },
+                                    {
+                                      "id": "drZKH",
+                                      "type": "ref",
+                                      "ref": "t:DkqIz",
+                                      "name": "Chat · Бухгалтерия: курсы и ДПО",
+                                      "width": "fill_container",
+                                      "descendants": {
+                                        "t:pB8gz": {
+                                          "content": "Бухгалтерия: курсы и ДПО"
+                                        },
+                                        "t:IhXJ4": {
+                                          "content": "12:10"
+                                        }
+                                      }
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "frame",
+                                  "id": "jMGRC",
+                                  "name": "Group · Ранее",
+                                  "width": "fill_container",
+                                  "layout": "vertical",
+                                  "gap": 1,
+                                  "children": [
+                                    {
+                                      "type": "frame",
+                                      "id": "r9wyU",
+                                      "name": "Group Caption",
+                                      "padding": [
+                                        8,
+                                        12,
+                                        4,
+                                        12
+                                      ],
+                                      "children": [
+                                        {
+                                          "type": "text",
+                                          "id": "eFMQR",
+                                          "name": "Label",
+                                          "fill": "$t:ink-40",
+                                          "content": "Ранее",
+                                          "fontFamily": "$t:font-ui",
+                                          "fontSize": 11,
+                                          "fontWeight": "600"
+                                        }
+                                      ]
+                                    },
+                                    {
+                                      "id": "Yt8zD",
+                                      "type": "ref",
+                                      "ref": "t:DkqIz",
+                                      "name": "Chat · Рассрочка и условия оплаты",
+                                      "width": "fill_container",
+                                      "descendants": {
+                                        "t:pB8gz": {
+                                          "content": "Рассрочка и условия оплаты"
+                                        },
+                                        "t:IhXJ4": {
+                                          "content": "3 нояб."
+                                        }
+                                      }
+                                    },
+                                    {
+                                      "id": "k5Hsr",
+                                      "type": "ref",
+                                      "ref": "t:DkqIz",
+                                      "name": "Chat · Программы для HR-директоров",
+                                      "width": "fill_container",
+                                      "descendants": {
+                                        "t:pB8gz": {
+                                          "content": "Программы для HR-директоров"
+                                        },
+                                        "t:IhXJ4": {
+                                          "content": "28 окт."
+                                        }
+                                      }
+                                    },
+                                    {
+                                      "id": "UZVFy",
+                                      "type": "ref",
+                                      "ref": "t:DkqIz",
+                                      "name": "Chat · Новый чат",
+                                      "width": "fill_container",
+                                      "descendants": {
+                                        "t:pB8gz": {
+                                          "content": "Новый чат"
+                                        },
+                                        "t:IhXJ4": {
+                                          "content": "26 окт."
+                                        }
+                                      }
+                                    }
+                                  ]
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "l5wmbs",
+                          "name": "Chat Main",
+                          "clip": true,
+                          "width": "fill_container",
+                          "height": "fill_container",
+                          "fill": "$t:surface",
+                          "cornerRadius": 20,
+                          "stroke": "#FFFFFF00",
+                          "effect": {
+                            "type": "shadow",
+                            "shadowType": "outer",
+                            "color": "#0000000F",
+                            "offset": {
+                              "x": 0,
+                              "y": 2
+                            },
+                            "blur": 12
+                          },
+                          "layout": "vertical",
+                          "children": [
+                            {
+                              "id": "cr7St",
+                              "type": "ref",
+                              "ref": "t:dYQp4",
+                              "name": "Chat Header",
+                              "width": "fill_container",
+                              "descendants": {
+                                "t:UJejT": {
+                                  "enabled": true
+                                }
+                              }
+                            },
+                            {
+                              "type": "frame",
+                              "id": "Wxjqt",
+                              "name": "Thread Scroll",
+                              "width": "fill_container",
+                              "height": "fill_container",
+                              "layout": "vertical",
+                              "padding": 24,
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "frame",
+                                  "id": "ZoaXW",
+                                  "name": "Thread Column",
+                                  "width": 720,
+                                  "layout": "vertical",
+                                  "gap": 16,
+                                  "children": [
+                                    {
+                                      "type": "frame",
+                                      "id": "Y11v1S",
+                                      "name": "Messages",
+                                      "width": "fill_container",
+                                      "layout": "vertical",
+                                      "gap": 12,
+                                      "children": [
+                                        {
+                                          "type": "frame",
+                                          "id": "WKZzL",
+                                          "width": "fill_container",
+                                          "layout": "vertical",
+                                          "gap": 6,
+                                          "justifyContent": "end",
+                                          "alignItems": "end",
+                                          "children": [
+                                            {
+                                              "type": "frame",
+                                              "id": "LrkJ0",
+                                              "name": "Message Attachments",
+                                              "gap": 8,
+                                              "children": [
+                                                {
+                                                  "id": "weGPf",
+                                                  "type": "ref",
+                                                  "ref": "t:TICBZ",
+                                                  "name": "Tile · XLSX",
+                                                  "descendants": {
+                                                    "t:H6uvZ": {
+                                                      "icon": "file-spreadsheet"
+                                                    },
+                                                    "t:UShqi": {
+                                                      "content": "XLSX"
+                                                    },
+                                                    "t:VcSwG": {
+                                                      "enabled": false
+                                                    }
+                                                  }
+                                                },
+                                                {
+                                                  "id": "GNWf7",
+                                                  "type": "ref",
+                                                  "ref": "t:TICBZ",
+                                                  "name": "Tile · PDF",
+                                                  "descendants": {
+                                                    "t:VcSwG": {
+                                                      "enabled": false
+                                                    }
+                                                  }
+                                                }
+                                              ]
+                                            },
+                                            {
+                                              "type": "frame",
+                                              "id": "jUq7D",
+                                              "name": "User Message",
+                                              "fill": "$t:brand-red",
+                                              "cornerRadius": "$t:r-lg",
+                                              "padding": [
+                                                10,
+                                                14
+                                              ],
+                                              "children": [
+                                                {
+                                                  "type": "text",
+                                                  "id": "S56XI",
+                                                  "fill": "$t:surface",
+                                                  "textGrowth": "fixed-width",
+                                                  "width": 300,
+                                                  "content": "Сколько стоит МВА по маркетингу, очно, в Москве?",
+                                                  "lineHeight": 1.4,
+                                                  "fontFamily": "Inter",
+                                                  "fontSize": 14,
+                                                  "fontWeight": "normal"
+                                                }
+                                              ]
+                                            },
+                                            {
+                                              "type": "frame",
+                                              "id": "zimhc",
+                                              "name": "Message Actions",
+                                              "gap": 4,
+                                              "alignItems": "center",
+                                              "children": [
+                                                {
+                                                  "type": "frame",
+                                                  "id": "r4rgKN",
+                                                  "name": "Action · Копировать",
+                                                  "cornerRadius": "$t:r-sm",
+                                                  "gap": 4,
+                                                  "padding": [
+                                                    4,
+                                                    8
+                                                  ],
+                                                  "alignItems": "center",
+                                                  "children": [
+                                                    {
+                                                      "type": "icon",
+                                                      "id": "qWyHJ",
+                                                      "name": "Icon",
+                                                      "width": 14,
+                                                      "height": 14,
+                                                      "icon": "copy",
+                                                      "library": "lucide",
+                                                      "fill": "$t:ink-60"
+                                                    },
+                                                    {
+                                                      "type": "text",
+                                                      "id": "ptKid",
+                                                      "name": "Label",
+                                                      "fill": "$t:ink-60",
+                                                      "content": "Копировать",
+                                                      "fontFamily": "Inter",
+                                                      "fontSize": 12,
+                                                      "fontWeight": "500"
+                                                    }
+                                                  ]
+                                                },
+                                                {
+                                                  "type": "frame",
+                                                  "id": "zxAOX",
+                                                  "name": "Action · Изменить",
+                                                  "cornerRadius": "$t:r-sm",
+                                                  "gap": 4,
+                                                  "padding": [
+                                                    4,
+                                                    8
+                                                  ],
+                                                  "alignItems": "center",
+                                                  "children": [
+                                                    {
+                                                      "type": "icon",
+                                                      "id": "fqmIS",
+                                                      "name": "Icon",
+                                                      "width": 14,
+                                                      "height": 14,
+                                                      "icon": "pencil",
+                                                      "library": "lucide",
+                                                      "fill": "$t:ink-60"
+                                                    },
+                                                    {
+                                                      "type": "text",
+                                                      "id": "n3ToSd",
+                                                      "name": "Label",
+                                                      "fill": "$t:ink-60",
+                                                      "content": "Изменить",
+                                                      "fontFamily": "Inter",
+                                                      "fontSize": 12,
+                                                      "fontWeight": "500"
+                                                    }
+                                                  ]
+                                                }
+                                              ]
+                                            }
+                                          ]
+                                        },
+                                        {
+                                          "type": "frame",
+                                          "id": "u0nVM4",
+                                          "name": "Agent Block",
+                                          "width": "fill_container",
+                                          "layout": "vertical",
+                                          "gap": 6,
+                                          "children": [
+                                            {
+                                              "id": "j7nltu",
+                                              "type": "ref",
+                                              "ref": "t:XGryy",
+                                              "name": "Tool Group",
+                                              "width": "fill_container"
+                                            },
+                                            {
+                                              "type": "frame",
+                                              "id": "kBpwL",
+                                              "name": "Agent Message",
+                                              "fill": "$t:surface-alt",
+                                              "cornerRadius": "$t:r-lg",
+                                              "padding": [
+                                                10,
+                                                14
+                                              ],
+                                              "children": [
+                                                {
+                                                  "type": "text",
+                                                  "id": "bydrX",
+                                                  "fill": "$t:ink",
+                                                  "textGrowth": "fixed-width",
+                                                  "width": 440,
+                                                  "content": "МВА «Маркетинг» (очно, 2 года): 420 000 ₽ в семестр. Есть рассрочка на 12 месяцев.",
+                                                  "lineHeight": 1.4,
+                                                  "fontFamily": "Inter",
+                                                  "fontSize": 14,
+                                                  "fontWeight": "normal"
+                                                }
+                                              ]
+                                            }
+                                          ]
+                                        }
+                                      ]
+                                    }
+                                  ]
+                                }
+                              ]
+                            },
+                            {
+                              "type": "frame",
+                              "id": "l7Gz3",
+                              "name": "Composer",
+                              "width": "fill_container",
+                              "layout": "vertical",
+                              "gap": 10,
+                              "padding": [
+                                16,
+                                24,
+                                24,
+                                24
+                              ],
+                              "justifyContent": "center",
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "frame",
+                                  "id": "vISWt",
+                                  "name": "Next Steps",
+                                  "width": 720,
+                                  "layout": "vertical",
+                                  "gap": 8,
+                                  "children": [
+                                    {
+                                      "type": "frame",
+                                      "id": "i7R7B",
+                                      "width": "fill_container",
+                                      "gap": 8,
+                                      "children": [
+                                        {
+                                          "id": "Kwa9B",
+                                          "type": "ref",
+                                          "ref": "t:GmFvj",
+                                          "name": "Suggestion · О первой программе",
+                                          "height": 32,
+                                          "fill": "$t:surface-alt",
+                                          "stroke": "#FFFFFF00",
+                                          "cornerRadius": "$t:r-md",
+                                          "gap": 6,
+                                          "padding": [
+                                            0,
+                                            10,
+                                            0,
+                                            12
+                                          ],
+                                          "descendants": {
+                                            "t:tUks2": {
+                                              "fill": "$t:ink-80",
+                                              "content": "О первой программе",
+                                              "fontSize": 13,
+                                              "fontFamily": "Inter",
+                                              "fontWeight": "500"
+                                            },
+                                            "t:ABfIe": {
+                                              "enabled": true,
+                                              "width": 14,
+                                              "height": 14,
+                                              "fill": "$t:ink-40",
+                                              "icon": "arrow-up-right"
+                                            }
+                                          }
+                                        },
+                                        {
+                                          "id": "vHaDL",
+                                          "type": "ref",
+                                          "ref": "t:GmFvj",
+                                          "name": "Suggestion · Вступительные испытания",
+                                          "height": 32,
+                                          "fill": "$t:surface-alt",
+                                          "stroke": "#FFFFFF00",
+                                          "cornerRadius": "$t:r-md",
+                                          "gap": 6,
+                                          "padding": [
+                                            0,
+                                            10,
+                                            0,
+                                            12
+                                          ],
+                                          "descendants": {
+                                            "t:tUks2": {
+                                              "fill": "$t:ink-80",
+                                              "content": "Вступительные испытания",
+                                              "fontSize": 13,
+                                              "fontFamily": "Inter",
+                                              "fontWeight": "500"
+                                            },
+                                            "t:ABfIe": {
+                                              "enabled": true,
+                                              "width": 14,
+                                              "height": 14,
+                                              "fill": "$t:ink-40",
+                                              "icon": "arrow-up-right"
+                                            }
+                                          }
+                                        },
+                                        {
+                                          "id": "DjX4d",
+                                          "type": "ref",
+                                          "ref": "t:GmFvj",
+                                          "name": "Suggestion · Показать ещё",
+                                          "height": 32,
+                                          "fill": "$t:surface-alt",
+                                          "stroke": "#FFFFFF00",
+                                          "cornerRadius": "$t:r-md",
+                                          "gap": 6,
+                                          "padding": [
+                                            0,
+                                            10,
+                                            0,
+                                            12
+                                          ],
+                                          "descendants": {
+                                            "t:tUks2": {
+                                              "fill": "$t:ink-80",
+                                              "content": "Показать ещё",
+                                              "fontSize": 13,
+                                              "fontFamily": "Inter",
+                                              "fontWeight": "500"
+                                            },
+                                            "t:ABfIe": {
+                                              "enabled": true,
+                                              "width": 14,
+                                              "height": 14,
+                                              "fill": "$t:ink-40",
+                                              "icon": "arrow-up-right"
+                                            }
+                                          }
+                                        },
+                                        {
+                                          "id": "p5S5AY",
+                                          "type": "ref",
+                                          "ref": "t:GmFvj",
+                                          "name": "Suggestion · Новый подбор",
+                                          "height": 32,
+                                          "fill": "$t:surface-alt",
+                                          "stroke": "#FFFFFF00",
+                                          "cornerRadius": "$t:r-md",
+                                          "gap": 6,
+                                          "padding": [
+                                            0,
+                                            10,
+                                            0,
+                                            12
+                                          ],
+                                          "descendants": {
+                                            "t:tUks2": {
+                                              "fill": "$t:ink-80",
+                                              "content": "Новый подбор",
+                                              "fontSize": 13,
+                                              "fontFamily": "Inter",
+                                              "fontWeight": "500"
+                                            },
+                                            "t:ABfIe": {
+                                              "enabled": true,
+                                              "width": 14,
+                                              "height": 14,
+                                              "fill": "$t:ink-40",
+                                              "icon": "arrow-up-right"
+                                            }
+                                          }
+                                        }
+                                      ]
+                                    }
+                                  ]
+                                },
+                                {
+                                  "id": "cupA6",
+                                  "type": "ref",
+                                  "ref": "t:pIv9n",
+                                  "name": "Composer Box",
+                                  "width": 720
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "x2cls",
+                          "layoutPosition": "absolute",
+                          "x": 0,
+                          "y": 0,
+                          "name": "Scrim",
+                          "width": 1440,
+                          "height": 900,
+                          "fill": "#1A1A1A59"
+                        },
+                        {
+                          "id": "U8I6G",
+                          "type": "ref",
+                          "ref": "x8qStm",
+                          "name": "Update Available Dialog",
+                          "layoutPosition": "absolute",
+                          "x": 500,
+                          "y": 300,
+                          "width": 440,
+                          "cornerRadius": 24,
+                          "descendants": {
+                            "LKosT": {
+                              "content": "Доступно обновление"
+                            },
+                            "dZKvi": {
+                              "width": 36,
+                              "height": 36,
+                              "fill": "$t:surface-alt",
+                              "cornerRadius": 18
+                            },
+                            "dZKvi/t:DvK5Y": {
+                              "fill": "$t:ink-80"
+                            },
+                            "v173WH": {
+                              "content": "Вышла версия 0.1.7. У вас 0.1.6.\nПосле загрузки приложение перезапустится. Если нажать «Позже», обновление установится при следующем закрытии.",
+                              "lineHeight": 1.45
+                            },
+                            "F24bzg/t:XcLlW": {
+                              "content": "Позже"
+                            },
+                            "wvqYi/t:XcLlW": {
+                              "content": "Обновить"
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "frame",
+          "id": "PMxG1",
+          "name": "Секция · 2 · Загрузка после «Обновить» — тост внизу справа, работа не заблокирована",
+          "layout": "vertical",
+          "gap": 16,
+          "children": [
+            {
+              "type": "text",
+              "id": "rjbW5",
+              "name": "Section Label",
+              "fill": "$t:ink-60",
+              "content": "2 · Загрузка после «Обновить» — тост внизу справа, работа не заблокирована",
+              "fontFamily": "$t:font-ui",
+              "fontSize": 14,
+              "fontWeight": "600"
+            },
+            {
+              "type": "frame",
+              "id": "CO8tW",
+              "name": "Formats",
+              "gap": 64,
+              "children": [
+                {
+                  "type": "frame",
+                  "id": "L0cQX",
+                  "name": "Slot · Desktop · 1440 × 900 · control-center",
+                  "layout": "vertical",
+                  "gap": 12,
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "I4thm",
+                      "name": "Format Label",
+                      "fill": "$t:ink-60",
+                      "content": "Desktop · 1440 × 900 · control-center",
+                      "fontFamily": "$t:font-ui",
+                      "fontSize": 14,
+                      "fontWeight": "600"
+                    },
+                    {
+                      "type": "frame",
+                      "id": "D1FD4x",
+                      "name": "Update Downloading · Desktop",
+                      "clip": true,
+                      "width": 1440,
+                      "height": 900,
+                      "fill": "$t:surface-sunken",
+                      "stroke": "$t:border",
+                      "strokeWidth": 1,
+                      "gap": 10,
+                      "padding": 10,
+                      "children": [
+                        {
+                          "id": "Re1aL",
+                          "type": "ref",
+                          "ref": "t:tAY5B",
+                          "name": "Nav Rail",
+                          "height": "fill_container"
+                        },
+                        {
+                          "type": "frame",
+                          "id": "wN0UW",
+                          "name": "Chat List",
+                          "clip": true,
+                          "width": 300,
+                          "height": "fill_container",
+                          "fill": "$t:surface",
+                          "cornerRadius": 20,
+                          "stroke": "#FFFFFF00",
+                          "strokeWidth": {
+                            "right": 1
+                          },
+                          "effect": {
+                            "type": "shadow",
+                            "shadowType": "outer",
+                            "color": "#0000000F",
+                            "offset": {
+                              "x": 0,
+                              "y": 2
+                            },
+                            "blur": 12
+                          },
+                          "layout": "vertical",
+                          "children": [
+                            {
+                              "type": "frame",
+                              "id": "wisnG",
+                              "name": "List Header",
+                              "width": "fill_container",
+                              "height": 60,
+                              "gap": 6,
+                              "padding": [
+                                0,
+                                12,
+                                0,
+                                20
+                              ],
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "id": "tf1z3",
+                                  "name": "Title",
+                                  "fill": "$t:ink",
+                                  "textGrowth": "fixed-width",
+                                  "width": "fill_container",
+                                  "content": "Чаты",
+                                  "fontFamily": "$t:font-display",
+                                  "fontSize": 18,
+                                  "fontWeight": "600"
+                                },
+                                {
+                                  "id": "Pxizm",
+                                  "type": "ref",
+                                  "ref": "t:CnrxI",
+                                  "name": "New Chat",
+                                  "width": 36,
+                                  "height": 36,
+                                  "fill": "$t:brand-red",
+                                  "cornerRadius": 18,
+                                  "effect": {
+                                    "type": "shadow",
+                                    "shadowType": "outer",
+                                    "enabled": false,
+                                    "color": "#00000000"
+                                  },
+                                  "padding": 0,
+                                  "descendants": {
+                                    "t:DvK5Y": {
+                                      "enabled": true,
+                                      "width": 18,
+                                      "height": 18,
+                                      "fill": "$t:surface",
+                                      "icon": "square-pen"
+                                    },
+                                    "t:XcLlW": {
+                                      "enabled": false
+                                    }
+                                  }
+                                },
+                                {
+                                  "id": "Z4hxS",
+                                  "type": "ref",
+                                  "ref": "t:CnrxI",
+                                  "name": "Collapse List",
+                                  "width": 36,
+                                  "height": 36,
+                                  "fill": "$t:surface-alt",
+                                  "cornerRadius": 18,
+                                  "effect": {
+                                    "type": "shadow",
+                                    "shadowType": "outer",
+                                    "enabled": false,
+                                    "color": "#00000000"
+                                  },
+                                  "padding": 0,
+                                  "descendants": {
+                                    "t:DvK5Y": {
+                                      "enabled": true,
+                                      "width": 18,
+                                      "height": 18,
+                                      "fill": "$t:ink-80",
+                                      "icon": "panel-left-close"
+                                    },
+                                    "t:XcLlW": {
+                                      "enabled": false
+                                    }
+                                  }
+                                }
+                              ]
+                            },
+                            {
+                              "type": "frame",
+                              "id": "RRtTx",
+                              "name": "Search Wrap",
+                              "width": "fill_container",
+                              "padding": [
+                                0,
+                                12,
+                                8,
+                                12
+                              ],
+                              "children": [
+                                {
+                                  "type": "frame",
+                                  "id": "ZSvqB",
+                                  "name": "Search Field",
+                                  "width": "fill_container",
+                                  "height": 36,
+                                  "fill": "$t:surface-alt",
+                                  "cornerRadius": 18,
+                                  "gap": 8,
+                                  "padding": [
+                                    0,
+                                    14
+                                  ],
+                                  "justifyContent": "center",
+                                  "alignItems": "center",
+                                  "children": [
+                                    {
+                                      "type": "icon",
+                                      "id": "p57qw",
+                                      "name": "Icon",
+                                      "width": 16,
+                                      "height": 16,
+                                      "icon": "search",
+                                      "library": "lucide",
+                                      "fill": "$t:ink-40"
+                                    },
+                                    {
+                                      "type": "text",
+                                      "id": "gSeF6",
+                                      "name": "Placeholder",
+                                      "fill": "$t:ink-40",
+                                      "content": "Поиск (⌘K)",
+                                      "fontFamily": "$t:font-ui",
+                                      "fontSize": 14,
+                                      "fontWeight": "normal"
+                                    }
+                                  ]
+                                }
+                              ]
+                            },
+                            {
+                              "type": "frame",
+                              "id": "r11zi",
+                              "name": "Chat Groups",
+                              "width": "fill_container",
+                              "height": "fill_container",
+                              "layout": "vertical",
+                              "gap": 12,
+                              "padding": [
+                                0,
+                                8,
+                                8,
+                                8
+                              ],
+                              "children": [
+                                {
+                                  "type": "frame",
+                                  "id": "vkrtD",
+                                  "name": "Group · Сегодня",
+                                  "width": "fill_container",
+                                  "layout": "vertical",
+                                  "gap": 1,
+                                  "children": [
+                                    {
+                                      "type": "frame",
+                                      "id": "SwDmb",
+                                      "name": "Group Caption",
+                                      "padding": [
+                                        8,
+                                        12,
+                                        4,
+                                        12
+                                      ],
+                                      "children": [
+                                        {
+                                          "type": "text",
+                                          "id": "kBqN0",
+                                          "name": "Label",
+                                          "fill": "$t:ink-40",
+                                          "content": "Сегодня",
+                                          "fontFamily": "$t:font-ui",
+                                          "fontSize": 11,
+                                          "fontWeight": "600"
+                                        }
+                                      ]
+                                    },
+                                    {
+                                      "id": "AiMBx",
+                                      "type": "ref",
+                                      "ref": "t:DkqIz",
+                                      "name": "Chat · Цены на МВА",
+                                      "width": "fill_container",
+                                      "fill": "$t:brand-red-soft",
+                                      "descendants": {
+                                        "t:pB8gz": {
+                                          "fill": "$t:ink",
+                                          "content": "Цены на МВА",
+                                          "fontWeight": "600"
+                                        },
+                                        "t:IhXJ4": {
+                                          "content": "14:20"
+                                        }
+                                      }
+                                    },
+                                    {
+                                      "id": "miNOv",
+                                      "type": "ref",
+                                      "ref": "t:DkqIz",
+                                      "name": "Chat · Сравнение программ по маркетингу",
+                                      "width": "fill_container",
+                                      "fill": "$t:surface-alt",
+                                      "descendants": {
+                                        "t:pB8gz": {
+                                          "content": "Сравнение программ по марке…"
+                                        },
+                                        "t:IhXJ4": {
+                                          "enabled": false
+                                        },
+                                        "t:btYhu": {
+                                          "enabled": true
+                                        }
+                                      }
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "frame",
+                                  "id": "GalHH",
+                                  "name": "Group · Вчера",
+                                  "width": "fill_container",
+                                  "layout": "vertical",
+                                  "gap": 1,
+                                  "children": [
+                                    {
+                                      "type": "frame",
+                                      "id": "GfaYU",
+                                      "name": "Group Caption",
+                                      "padding": [
+                                        8,
+                                        12,
+                                        4,
+                                        12
+                                      ],
+                                      "children": [
+                                        {
+                                          "type": "text",
+                                          "id": "Wleu1",
+                                          "name": "Label",
+                                          "fill": "$t:ink-40",
+                                          "content": "Вчера",
+                                          "fontFamily": "$t:font-ui",
+                                          "fontSize": 11,
+                                          "fontWeight": "600"
+                                        }
+                                      ]
+                                    },
+                                    {
+                                      "id": "R22Skq",
+                                      "type": "ref",
+                                      "ref": "t:DkqIz",
+                                      "name": "Chat · Скидки для корпоративных клиентов",
+                                      "width": "fill_container",
+                                      "descendants": {
+                                        "t:pB8gz": {
+                                          "content": "Скидки для корпоративных кл…"
+                                        },
+                                        "t:IhXJ4": {
+                                          "content": "18:40"
+                                        }
+                                      }
+                                    },
+                                    {
+                                      "id": "YxYwj",
+                                      "type": "ref",
+                                      "ref": "t:DkqIz",
+                                      "name": "Chat · Бухгалтерия: курсы и ДПО",
+                                      "width": "fill_container",
+                                      "descendants": {
+                                        "t:pB8gz": {
+                                          "content": "Бухгалтерия: курсы и ДПО"
+                                        },
+                                        "t:IhXJ4": {
+                                          "content": "12:10"
+                                        }
+                                      }
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "frame",
+                                  "id": "VZ8ED",
+                                  "name": "Group · Ранее",
+                                  "width": "fill_container",
+                                  "layout": "vertical",
+                                  "gap": 1,
+                                  "children": [
+                                    {
+                                      "type": "frame",
+                                      "id": "kVIMW",
+                                      "name": "Group Caption",
+                                      "padding": [
+                                        8,
+                                        12,
+                                        4,
+                                        12
+                                      ],
+                                      "children": [
+                                        {
+                                          "type": "text",
+                                          "id": "E9NiS",
+                                          "name": "Label",
+                                          "fill": "$t:ink-40",
+                                          "content": "Ранее",
+                                          "fontFamily": "$t:font-ui",
+                                          "fontSize": 11,
+                                          "fontWeight": "600"
+                                        }
+                                      ]
+                                    },
+                                    {
+                                      "id": "jCjLp",
+                                      "type": "ref",
+                                      "ref": "t:DkqIz",
+                                      "name": "Chat · Рассрочка и условия оплаты",
+                                      "width": "fill_container",
+                                      "descendants": {
+                                        "t:pB8gz": {
+                                          "content": "Рассрочка и условия оплаты"
+                                        },
+                                        "t:IhXJ4": {
+                                          "content": "3 нояб."
+                                        }
+                                      }
+                                    },
+                                    {
+                                      "id": "aoJHn",
+                                      "type": "ref",
+                                      "ref": "t:DkqIz",
+                                      "name": "Chat · Программы для HR-директоров",
+                                      "width": "fill_container",
+                                      "descendants": {
+                                        "t:pB8gz": {
+                                          "content": "Программы для HR-директоров"
+                                        },
+                                        "t:IhXJ4": {
+                                          "content": "28 окт."
+                                        }
+                                      }
+                                    },
+                                    {
+                                      "id": "px4vy",
+                                      "type": "ref",
+                                      "ref": "t:DkqIz",
+                                      "name": "Chat · Новый чат",
+                                      "width": "fill_container",
+                                      "descendants": {
+                                        "t:pB8gz": {
+                                          "content": "Новый чат"
+                                        },
+                                        "t:IhXJ4": {
+                                          "content": "26 окт."
+                                        }
+                                      }
+                                    }
+                                  ]
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "KUNmb",
+                          "name": "Chat Main",
+                          "clip": true,
+                          "width": "fill_container",
+                          "height": "fill_container",
+                          "fill": "$t:surface",
+                          "cornerRadius": 20,
+                          "stroke": "#FFFFFF00",
+                          "effect": {
+                            "type": "shadow",
+                            "shadowType": "outer",
+                            "color": "#0000000F",
+                            "offset": {
+                              "x": 0,
+                              "y": 2
+                            },
+                            "blur": 12
+                          },
+                          "layout": "vertical",
+                          "children": [
+                            {
+                              "id": "pTNhK",
+                              "type": "ref",
+                              "ref": "t:dYQp4",
+                              "name": "Chat Header",
+                              "width": "fill_container",
+                              "descendants": {
+                                "t:UJejT": {
+                                  "enabled": true
+                                }
+                              }
+                            },
+                            {
+                              "type": "frame",
+                              "id": "dZLQB",
+                              "name": "Thread Scroll",
+                              "width": "fill_container",
+                              "height": "fill_container",
+                              "layout": "vertical",
+                              "padding": 24,
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "frame",
+                                  "id": "i7uz0A",
+                                  "name": "Thread Column",
+                                  "width": 720,
+                                  "layout": "vertical",
+                                  "gap": 16,
+                                  "children": [
+                                    {
+                                      "type": "frame",
+                                      "id": "vlU1O",
+                                      "name": "Messages",
+                                      "width": "fill_container",
+                                      "layout": "vertical",
+                                      "gap": 12,
+                                      "children": [
+                                        {
+                                          "type": "frame",
+                                          "id": "yKB4H",
+                                          "width": "fill_container",
+                                          "layout": "vertical",
+                                          "gap": 6,
+                                          "justifyContent": "end",
+                                          "alignItems": "end",
+                                          "children": [
+                                            {
+                                              "type": "frame",
+                                              "id": "a3G7JI",
+                                              "name": "Message Attachments",
+                                              "gap": 8,
+                                              "children": [
+                                                {
+                                                  "id": "vhy8t",
+                                                  "type": "ref",
+                                                  "ref": "t:TICBZ",
+                                                  "name": "Tile · XLSX",
+                                                  "descendants": {
+                                                    "t:H6uvZ": {
+                                                      "icon": "file-spreadsheet"
+                                                    },
+                                                    "t:UShqi": {
+                                                      "content": "XLSX"
+                                                    },
+                                                    "t:VcSwG": {
+                                                      "enabled": false
+                                                    }
+                                                  }
+                                                },
+                                                {
+                                                  "id": "o3VYS",
+                                                  "type": "ref",
+                                                  "ref": "t:TICBZ",
+                                                  "name": "Tile · PDF",
+                                                  "descendants": {
+                                                    "t:VcSwG": {
+                                                      "enabled": false
+                                                    }
+                                                  }
+                                                }
+                                              ]
+                                            },
+                                            {
+                                              "type": "frame",
+                                              "id": "uLxOH",
+                                              "name": "User Message",
+                                              "fill": "$t:brand-red",
+                                              "cornerRadius": "$t:r-lg",
+                                              "padding": [
+                                                10,
+                                                14
+                                              ],
+                                              "children": [
+                                                {
+                                                  "type": "text",
+                                                  "id": "KkrQa",
+                                                  "fill": "$t:surface",
+                                                  "textGrowth": "fixed-width",
+                                                  "width": 300,
+                                                  "content": "Сколько стоит МВА по маркетингу, очно, в Москве?",
+                                                  "lineHeight": 1.4,
+                                                  "fontFamily": "Inter",
+                                                  "fontSize": 14,
+                                                  "fontWeight": "normal"
+                                                }
+                                              ]
+                                            },
+                                            {
+                                              "type": "frame",
+                                              "id": "mFWGq",
+                                              "name": "Message Actions",
+                                              "gap": 4,
+                                              "alignItems": "center",
+                                              "children": [
+                                                {
+                                                  "type": "frame",
+                                                  "id": "wFBdr",
+                                                  "name": "Action · Копировать",
+                                                  "cornerRadius": "$t:r-sm",
+                                                  "gap": 4,
+                                                  "padding": [
+                                                    4,
+                                                    8
+                                                  ],
+                                                  "alignItems": "center",
+                                                  "children": [
+                                                    {
+                                                      "type": "icon",
+                                                      "id": "b1CTd",
+                                                      "name": "Icon",
+                                                      "width": 14,
+                                                      "height": 14,
+                                                      "icon": "copy",
+                                                      "library": "lucide",
+                                                      "fill": "$t:ink-60"
+                                                    },
+                                                    {
+                                                      "type": "text",
+                                                      "id": "NImUN",
+                                                      "name": "Label",
+                                                      "fill": "$t:ink-60",
+                                                      "content": "Копировать",
+                                                      "fontFamily": "Inter",
+                                                      "fontSize": 12,
+                                                      "fontWeight": "500"
+                                                    }
+                                                  ]
+                                                },
+                                                {
+                                                  "type": "frame",
+                                                  "id": "h6kwa",
+                                                  "name": "Action · Изменить",
+                                                  "cornerRadius": "$t:r-sm",
+                                                  "gap": 4,
+                                                  "padding": [
+                                                    4,
+                                                    8
+                                                  ],
+                                                  "alignItems": "center",
+                                                  "children": [
+                                                    {
+                                                      "type": "icon",
+                                                      "id": "ZZv2B",
+                                                      "name": "Icon",
+                                                      "width": 14,
+                                                      "height": 14,
+                                                      "icon": "pencil",
+                                                      "library": "lucide",
+                                                      "fill": "$t:ink-60"
+                                                    },
+                                                    {
+                                                      "type": "text",
+                                                      "id": "NVGKB",
+                                                      "name": "Label",
+                                                      "fill": "$t:ink-60",
+                                                      "content": "Изменить",
+                                                      "fontFamily": "Inter",
+                                                      "fontSize": 12,
+                                                      "fontWeight": "500"
+                                                    }
+                                                  ]
+                                                }
+                                              ]
+                                            }
+                                          ]
+                                        },
+                                        {
+                                          "type": "frame",
+                                          "id": "aYIth",
+                                          "name": "Agent Block",
+                                          "width": "fill_container",
+                                          "layout": "vertical",
+                                          "gap": 6,
+                                          "children": [
+                                            {
+                                              "id": "fV2Ph",
+                                              "type": "ref",
+                                              "ref": "t:XGryy",
+                                              "name": "Tool Group",
+                                              "width": "fill_container"
+                                            },
+                                            {
+                                              "type": "frame",
+                                              "id": "BjEhn",
+                                              "name": "Agent Message",
+                                              "fill": "$t:surface-alt",
+                                              "cornerRadius": "$t:r-lg",
+                                              "padding": [
+                                                10,
+                                                14
+                                              ],
+                                              "children": [
+                                                {
+                                                  "type": "text",
+                                                  "id": "wiC56",
+                                                  "fill": "$t:ink",
+                                                  "textGrowth": "fixed-width",
+                                                  "width": 440,
+                                                  "content": "МВА «Маркетинг» (очно, 2 года): 420 000 ₽ в семестр. Есть рассрочка на 12 месяцев.",
+                                                  "lineHeight": 1.4,
+                                                  "fontFamily": "Inter",
+                                                  "fontSize": 14,
+                                                  "fontWeight": "normal"
+                                                }
+                                              ]
+                                            }
+                                          ]
+                                        }
+                                      ]
+                                    }
+                                  ]
+                                }
+                              ]
+                            },
+                            {
+                              "type": "frame",
+                              "id": "n8oacF",
+                              "name": "Composer",
+                              "width": "fill_container",
+                              "layout": "vertical",
+                              "gap": 10,
+                              "padding": [
+                                16,
+                                24,
+                                24,
+                                24
+                              ],
+                              "justifyContent": "center",
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "frame",
+                                  "id": "nVgLe",
+                                  "name": "Next Steps",
+                                  "width": 720,
+                                  "layout": "vertical",
+                                  "gap": 8,
+                                  "children": [
+                                    {
+                                      "type": "frame",
+                                      "id": "R37xdl",
+                                      "width": "fill_container",
+                                      "gap": 8,
+                                      "children": [
+                                        {
+                                          "id": "cc3F9",
+                                          "type": "ref",
+                                          "ref": "t:GmFvj",
+                                          "name": "Suggestion · О первой программе",
+                                          "height": 32,
+                                          "fill": "$t:surface-alt",
+                                          "stroke": "#FFFFFF00",
+                                          "cornerRadius": "$t:r-md",
+                                          "gap": 6,
+                                          "padding": [
+                                            0,
+                                            10,
+                                            0,
+                                            12
+                                          ],
+                                          "descendants": {
+                                            "t:tUks2": {
+                                              "fill": "$t:ink-80",
+                                              "content": "О первой программе",
+                                              "fontSize": 13,
+                                              "fontFamily": "Inter",
+                                              "fontWeight": "500"
+                                            },
+                                            "t:ABfIe": {
+                                              "enabled": true,
+                                              "width": 14,
+                                              "height": 14,
+                                              "fill": "$t:ink-40",
+                                              "icon": "arrow-up-right"
+                                            }
+                                          }
+                                        },
+                                        {
+                                          "id": "Y9fP3",
+                                          "type": "ref",
+                                          "ref": "t:GmFvj",
+                                          "name": "Suggestion · Вступительные испытания",
+                                          "height": 32,
+                                          "fill": "$t:surface-alt",
+                                          "stroke": "#FFFFFF00",
+                                          "cornerRadius": "$t:r-md",
+                                          "gap": 6,
+                                          "padding": [
+                                            0,
+                                            10,
+                                            0,
+                                            12
+                                          ],
+                                          "descendants": {
+                                            "t:tUks2": {
+                                              "fill": "$t:ink-80",
+                                              "content": "Вступительные испытания",
+                                              "fontSize": 13,
+                                              "fontFamily": "Inter",
+                                              "fontWeight": "500"
+                                            },
+                                            "t:ABfIe": {
+                                              "enabled": true,
+                                              "width": 14,
+                                              "height": 14,
+                                              "fill": "$t:ink-40",
+                                              "icon": "arrow-up-right"
+                                            }
+                                          }
+                                        },
+                                        {
+                                          "id": "qJUBz",
+                                          "type": "ref",
+                                          "ref": "t:GmFvj",
+                                          "name": "Suggestion · Показать ещё",
+                                          "height": 32,
+                                          "fill": "$t:surface-alt",
+                                          "stroke": "#FFFFFF00",
+                                          "cornerRadius": "$t:r-md",
+                                          "gap": 6,
+                                          "padding": [
+                                            0,
+                                            10,
+                                            0,
+                                            12
+                                          ],
+                                          "descendants": {
+                                            "t:tUks2": {
+                                              "fill": "$t:ink-80",
+                                              "content": "Показать ещё",
+                                              "fontSize": 13,
+                                              "fontFamily": "Inter",
+                                              "fontWeight": "500"
+                                            },
+                                            "t:ABfIe": {
+                                              "enabled": true,
+                                              "width": 14,
+                                              "height": 14,
+                                              "fill": "$t:ink-40",
+                                              "icon": "arrow-up-right"
+                                            }
+                                          }
+                                        },
+                                        {
+                                          "id": "nhLiT",
+                                          "type": "ref",
+                                          "ref": "t:GmFvj",
+                                          "name": "Suggestion · Новый подбор",
+                                          "height": 32,
+                                          "fill": "$t:surface-alt",
+                                          "stroke": "#FFFFFF00",
+                                          "cornerRadius": "$t:r-md",
+                                          "gap": 6,
+                                          "padding": [
+                                            0,
+                                            10,
+                                            0,
+                                            12
+                                          ],
+                                          "descendants": {
+                                            "t:tUks2": {
+                                              "fill": "$t:ink-80",
+                                              "content": "Новый подбор",
+                                              "fontSize": 13,
+                                              "fontFamily": "Inter",
+                                              "fontWeight": "500"
+                                            },
+                                            "t:ABfIe": {
+                                              "enabled": true,
+                                              "width": 14,
+                                              "height": 14,
+                                              "fill": "$t:ink-40",
+                                              "icon": "arrow-up-right"
+                                            }
+                                          }
+                                        }
+                                      ]
+                                    }
+                                  ]
+                                },
+                                {
+                                  "id": "QY4FV",
+                                  "type": "ref",
+                                  "ref": "t:pIv9n",
+                                  "name": "Composer Box",
+                                  "width": 720
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "h9S3h",
+                          "layoutPosition": "absolute",
+                          "x": 1036,
+                          "y": 540,
+                          "name": "Update Progress Toast · downloading",
+                          "width": 380,
+                          "fill": "$t:surface",
+                          "cornerRadius": 20,
+                          "effect": {
+                            "type": "shadow",
+                            "shadowType": "outer",
+                            "color": "#00000024",
+                            "offset": {
+                              "x": 0,
+                              "y": 10
+                            },
+                            "blur": 30
+                          },
+                          "gap": 12,
+                          "padding": 14,
+                          "children": [
+                            {
+                              "type": "frame",
+                              "id": "VrDBo",
+                              "name": "Type Icon",
+                              "width": 36,
+                              "height": 36,
+                              "fill": "$t:brand-red-soft",
+                              "cornerRadius": 18,
+                              "justifyContent": "center",
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "icon",
+                                  "id": "a8t6o",
+                                  "name": "Icon",
+                                  "width": 18,
+                                  "height": 18,
+                                  "icon": "download",
+                                  "library": "lucide",
+                                  "fill": "$t:brand-red"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "frame",
+                              "id": "o6acp5",
+                              "name": "Body",
+                              "width": "fill_container",
+                              "layout": "vertical",
+                              "gap": 4,
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "id": "QtY6r",
+                                  "name": "Title",
+                                  "fill": "$t:ink",
+                                  "textGrowth": "fixed-width",
+                                  "width": "fill_container",
+                                  "content": "Загрузка обновления 0.1.7",
+                                  "fontFamily": "$t:font-ui",
+                                  "fontSize": 14,
+                                  "fontWeight": "700"
+                                },
+                                {
+                                  "type": "frame",
+                                  "id": "rPq8J",
+                                  "name": "Progress Wrap",
+                                  "width": "fill_container",
+                                  "layout": "vertical",
+                                  "gap": 6,
+                                  "padding": [
+                                    6,
+                                    0,
+                                    0,
+                                    0
+                                  ],
+                                  "children": [
+                                    {
+                                      "type": "frame",
+                                      "id": "y23p7M",
+                                      "name": "Progress Track",
+                                      "width": "fill_container",
+                                      "height": 6,
+                                      "fill": "$t:surface-alt",
+                                      "cornerRadius": 3,
+                                      "children": [
+                                        {
+                                          "type": "frame",
+                                          "id": "xwOgA",
+                                          "name": "Progress Fill",
+                                          "width": 103,
+                                          "height": 6,
+                                          "fill": "$t:brand-red",
+                                          "cornerRadius": 3
+                                        }
+                                      ]
+                                    },
+                                    {
+                                      "type": "text",
+                                      "id": "fMLUK",
+                                      "name": "Meta",
+                                      "fill": "$t:ink-60",
+                                      "content": "34% · 29 из 85 МБ",
+                                      "fontFamily": "$t:font-ui",
+                                      "fontSize": 12,
+                                      "fontWeight": "normal"
+                                    }
+                                  ]
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "frame",
+          "id": "o4ZIU",
+          "name": "Секция · 3 · Состояния тоста: загрузка, загружено (отсчёт перезапуска), ошибка загрузки",
+          "layout": "vertical",
+          "gap": 16,
+          "children": [
+            {
+              "type": "text",
+              "id": "FMrZ4",
+              "name": "Section Label",
+              "fill": "$t:ink-60",
+              "content": "3 · Состояния тоста: загрузка, загружено (отсчёт перезапуска), ошибка загрузки",
+              "fontFamily": "$t:font-ui",
+              "fontSize": 14,
+              "fontWeight": "600"
+            },
+            {
+              "type": "frame",
+              "id": "EBIuj",
+              "name": "Formats",
+              "gap": 64,
+              "children": [
+                {
+                  "type": "frame",
+                  "id": "U7B59M",
+                  "name": "Slot · Загрузка",
+                  "layout": "vertical",
+                  "gap": 12,
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "QBBlj",
+                      "name": "Format Label",
+                      "fill": "$t:ink-60",
+                      "content": "Загрузка",
+                      "fontFamily": "$t:font-ui",
+                      "fontSize": 14,
+                      "fontWeight": "600"
+                    },
+                    {
+                      "type": "frame",
+                      "id": "k4cQh",
+                      "name": "Update Progress Toast · downloading",
+                      "width": 380,
+                      "fill": "$t:surface",
+                      "cornerRadius": 20,
+                      "effect": {
+                        "type": "shadow",
+                        "shadowType": "outer",
+                        "color": "#00000024",
+                        "offset": {
+                          "x": 0,
+                          "y": 10
+                        },
+                        "blur": 30
+                      },
+                      "gap": 12,
+                      "padding": 14,
+                      "children": [
+                        {
+                          "type": "frame",
+                          "id": "EjeUz",
+                          "name": "Type Icon",
+                          "width": 36,
+                          "height": 36,
+                          "fill": "$t:brand-red-soft",
+                          "cornerRadius": 18,
+                          "justifyContent": "center",
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "icon",
+                              "id": "qJtgP",
+                              "name": "Icon",
+                              "width": 18,
+                              "height": 18,
+                              "icon": "download",
+                              "library": "lucide",
+                              "fill": "$t:brand-red"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "qyvXi",
+                          "name": "Body",
+                          "width": "fill_container",
+                          "layout": "vertical",
+                          "gap": 4,
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "nCOjs",
+                              "name": "Title",
+                              "fill": "$t:ink",
+                              "textGrowth": "fixed-width",
+                              "width": "fill_container",
+                              "content": "Загрузка обновления 0.1.7",
+                              "fontFamily": "$t:font-ui",
+                              "fontSize": 14,
+                              "fontWeight": "700"
+                            },
+                            {
+                              "type": "frame",
+                              "id": "U4tKc",
+                              "name": "Progress Wrap",
+                              "width": "fill_container",
+                              "layout": "vertical",
+                              "gap": 6,
+                              "padding": [
+                                6,
+                                0,
+                                0,
+                                0
+                              ],
+                              "children": [
+                                {
+                                  "type": "frame",
+                                  "id": "MYZRE",
+                                  "name": "Progress Track",
+                                  "width": "fill_container",
+                                  "height": 6,
+                                  "fill": "$t:surface-alt",
+                                  "cornerRadius": 3,
+                                  "children": [
+                                    {
+                                      "type": "frame",
+                                      "id": "nFppf",
+                                      "name": "Progress Fill",
+                                      "width": 103,
+                                      "height": 6,
+                                      "fill": "$t:brand-red",
+                                      "cornerRadius": 3
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "text",
+                                  "id": "sFG8f",
+                                  "name": "Meta",
+                                  "fill": "$t:ink-60",
+                                  "content": "34% · 29 из 85 МБ",
+                                  "fontFamily": "$t:font-ui",
+                                  "fontSize": 12,
+                                  "fontWeight": "normal"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "tRTWy",
+                  "name": "Slot · Загружено · перезапуск через 5 с",
+                  "layout": "vertical",
+                  "gap": 12,
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "zJ3ht",
+                      "name": "Format Label",
+                      "fill": "$t:ink-60",
+                      "content": "Загружено · перезапуск через 5 с",
+                      "fontFamily": "$t:font-ui",
+                      "fontSize": 14,
+                      "fontWeight": "600"
+                    },
+                    {
+                      "type": "frame",
+                      "id": "m8dgPR",
+                      "name": "Update Progress Toast · ready",
+                      "width": 380,
+                      "fill": "$t:surface",
+                      "cornerRadius": 20,
+                      "effect": {
+                        "type": "shadow",
+                        "shadowType": "outer",
+                        "color": "#00000024",
+                        "offset": {
+                          "x": 0,
+                          "y": 10
+                        },
+                        "blur": 30
+                      },
+                      "gap": 12,
+                      "padding": 14,
+                      "children": [
+                        {
+                          "type": "frame",
+                          "id": "AHW5Z",
+                          "name": "Type Icon",
+                          "width": 36,
+                          "height": 36,
+                          "fill": "$t:brand-red-soft",
+                          "cornerRadius": 18,
+                          "justifyContent": "center",
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "icon",
+                              "id": "VGCyf",
+                              "name": "Icon",
+                              "width": 18,
+                              "height": 18,
+                              "icon": "refresh-cw",
+                              "library": "lucide",
+                              "fill": "$t:brand-red"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "wa46f",
+                          "name": "Body",
+                          "width": "fill_container",
+                          "layout": "vertical",
+                          "gap": 4,
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "RFaV3",
+                              "name": "Title",
+                              "fill": "$t:ink",
+                              "textGrowth": "fixed-width",
+                              "width": "fill_container",
+                              "content": "Обновление загружено",
+                              "fontFamily": "$t:font-ui",
+                              "fontSize": 14,
+                              "fontWeight": "700"
+                            },
+                            {
+                              "type": "text",
+                              "id": "tGdep",
+                              "name": "Text",
+                              "fill": "$t:ink-80",
+                              "textGrowth": "fixed-width",
+                              "width": "fill_container",
+                              "content": "Перезапуск через 5 с",
+                              "lineHeight": 1.4,
+                              "fontFamily": "$t:font-ui",
+                              "fontSize": 13,
+                              "fontWeight": "normal"
+                            },
+                            {
+                              "type": "frame",
+                              "id": "Udop8",
+                              "name": "Action",
+                              "padding": [
+                                4,
+                                0,
+                                0,
+                                0
+                              ],
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "id": "iwayd",
+                                  "name": "Action Label",
+                                  "fill": "$t:brand-red",
+                                  "content": "Перезапустить сейчас",
+                                  "fontFamily": "$t:font-ui",
+                                  "fontSize": 13,
+                                  "fontWeight": "700"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "zjR5r",
+                  "name": "Slot · Ошибка · «Повторить» и закрыть",
+                  "layout": "vertical",
+                  "gap": 12,
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "pZmTj",
+                      "name": "Format Label",
+                      "fill": "$t:ink-60",
+                      "content": "Ошибка · «Повторить» и закрыть",
+                      "fontFamily": "$t:font-ui",
+                      "fontSize": 14,
+                      "fontWeight": "600"
+                    },
+                    {
+                      "type": "frame",
+                      "id": "RnE84",
+                      "name": "Update Progress Toast · error",
+                      "width": 380,
+                      "fill": "$t:surface",
+                      "cornerRadius": 20,
+                      "effect": {
+                        "type": "shadow",
+                        "shadowType": "outer",
+                        "color": "#00000024",
+                        "offset": {
+                          "x": 0,
+                          "y": 10
+                        },
+                        "blur": 30
+                      },
+                      "gap": 12,
+                      "padding": 14,
+                      "children": [
+                        {
+                          "type": "frame",
+                          "id": "XXYhB",
+                          "name": "Type Icon",
+                          "width": 36,
+                          "height": 36,
+                          "fill": "$t:brand-red-soft",
+                          "cornerRadius": 18,
+                          "justifyContent": "center",
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "icon",
+                              "id": "EuQl3",
+                              "name": "Icon",
+                              "width": 18,
+                              "height": 18,
+                              "icon": "wifi-off",
+                              "library": "lucide",
+                              "fill": "$t:brand-red"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "nEffY",
+                          "name": "Body",
+                          "width": "fill_container",
+                          "layout": "vertical",
+                          "gap": 4,
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "aehHK",
+                              "name": "Title",
+                              "fill": "$t:ink",
+                              "textGrowth": "fixed-width",
+                              "width": "fill_container",
+                              "content": "Не удалось загрузить обновление",
+                              "fontFamily": "$t:font-ui",
+                              "fontSize": 14,
+                              "fontWeight": "700"
+                            },
+                            {
+                              "type": "text",
+                              "id": "rWv4Q",
+                              "name": "Text",
+                              "fill": "$t:ink-80",
+                              "textGrowth": "fixed-width",
+                              "width": "fill_container",
+                              "content": "Проверьте подключение к интернету.",
+                              "lineHeight": 1.4,
+                              "fontFamily": "$t:font-ui",
+                              "fontSize": 13,
+                              "fontWeight": "normal"
+                            },
+                            {
+                              "type": "frame",
+                              "id": "JmYDX",
+                              "name": "Action",
+                              "padding": [
+                                4,
+                                0,
+                                0,
+                                0
+                              ],
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "id": "N44utN",
+                                  "name": "Action Label",
+                                  "fill": "$t:brand-red",
+                                  "content": "Повторить",
+                                  "fontFamily": "$t:font-ui",
+                                  "fontSize": 13,
+                                  "fontWeight": "700"
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "ZVZuK",
+                          "name": "Close",
+                          "width": 28,
+                          "height": 28,
+                          "fill": "$t:surface-alt",
+                          "cornerRadius": 14,
+                          "justifyContent": "center",
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "icon",
+                              "id": "QZNCn",
+                              "name": "Close Icon",
+                              "width": 14,
+                              "height": 14,
+                              "icon": "x",
+                              "library": "lucide",
+                              "fill": "$t:ink-60"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
     }
   ],
   "variables": {
