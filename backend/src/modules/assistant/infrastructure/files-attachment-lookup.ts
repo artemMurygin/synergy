@@ -20,7 +20,6 @@ export class FilesAttachmentLookup extends AttachmentFilesPort {
         try {
             const views = await this.findOwnedFiles.execute({ ownerId, fileIds });
             return views.map((view) => {
-                if (view.kind === 'image') throw new ChatAttachmentNotFoundError(view.id);
                 return AttachmentRef.of({
                     fileId: view.id,
                     name: view.name,
