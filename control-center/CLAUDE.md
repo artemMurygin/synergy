@@ -4,7 +4,7 @@
 
 ## Структура `src/`
 
-- `main/` — main-процесс: `auth/`, `notifications/`, `portal/`, протокол `cc-api://` (`cc-api-protocol.ts`) — проксирует запросы рендерера к бэкенду, `backend-config.ts`.
+- `main/` — main-процесс: `auth/`, `notifications/`, `portal/`, протокол `cc-api://` (`cc-api-protocol.ts`) — проксирует запросы рендерера к бэкенду, `backend-config.ts`, `backend-endpoint/` — адрес бэкенда: изменяемый `BackendEndpoint`, смена сервера (`ChangeBackendServer`, IPC `server:*`), хранение в `userData/backend-settings.json`.
 - `preload/` — мост между main и renderer.
 - `renderer/src/` — UI: `App.tsx`, `features/`, `components/`, `layouts/`, `lib/`, `stores/`, `index.css` (токены).
 
