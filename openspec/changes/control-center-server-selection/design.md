@@ -45,10 +45,12 @@
 1. `normalizeBackendUrl` и проверка схемы. При ошибке — `{ ok: false, code: 'INVALID_URL' }`.
 2. Если адрес совпадает с текущим — `{ ok: true, changed: false }` без побочных эффектов.
 3. Проверка `GET <url>/health` через `net.fetch` с `AbortSignal.timeout(5000)`. Ответ не 2xx — `SERVER_ERROR` со статусом, сетевая ошибка или таймаут — `UNREACHABLE`.
-4. `auth.endSessionForServerChange()`: вызывает существующий `logout()` на старом адресе (best-effort, ошибка отзыва игнорируется) и переводит сессию в `unauthenticated` без предупреждения `warning`. Переход идёт через уже существующие события смены сессии, так что renderer очищает данные пользователя штатно (`useSessionReset`).
+4. `session.endSessionForServerChange()`: вызывает существующий `logout()` на старом адресе (best-effort, ошибка отзыва игнорируется) и переводит сессию в `unauthenticated` без предупреждения `warning`. Переход идёт через уже существующие события смены сессии, так что renderer очищает данные пользователя штатно (`useSessionReset`).
 5. `store.save(url)` и `endpoint.set(url)`. Подписчики (уведомления) переключаются.
 
-«По умолчанию» — это тот же use case с `reset: true`. Он удаляет сохранённый адрес и применяет `resolveBackendUrl({ stored: null, env })`. Проверка `/health` для него не выполняется: адрес по умолчанию считается заведомо корректным, и пользователь должен иметь возможность вернуться к нему даже без сети.
+Если шаг 4 или 5 упал (не удалось удалить токен или записать файл), возвращается `{ ok: false, code: 'STORAGE_ERROR' }`. Причина пишется в лог main, адрес в `endpoint` не меняется. Если упал шаг 5, сессия уже завершена: это осознанная цена. Обратный порядок (сначала записать адрес) опаснее: при падении процесса между шагами следующий запуск отправил бы refresh-токен старого сервера на новый.
+
+«По умолчанию» — метод `reset()`. Он вычисляет `resolveBackendUrl({ stored: null, env })`, при изменении адреса сначала завершает сессию, затем удаляет сохранённый адрес и применяет новый. Порядок и обработка `STORAGE_ERROR` такие же, как у `change`. Проверка `/health` для него не выполняется: адрес по умолчанию считается заведомо корректным, и пользователь должен иметь возможность вернуться к нему даже без сети.
 
 Отзыв токена делается до переключения адреса (шаг 4 раньше шага 5), иначе refresh-токен ушёл бы на чужой сервер. Сам `/health` токены не получает.
 
@@ -57,7 +59,7 @@
 - `getServer(): Promise<{ url: string; isDefault: boolean }>`
 - `changeServer(url: string): Promise<ChangeServerResult>`
 - `resetServer(): Promise<ChangeServerResult>`
-- `ChangeServerResult = { ok: true; url: string; changed: boolean } | { ok: false; code: 'INVALID_URL' | 'UNREACHABLE' | 'SERVER_ERROR'; status?: number }`
+- `ChangeServerResult = { ok: true; url: string; changed: boolean } | { ok: false; code: 'INVALID_URL' | 'UNREACHABLE' | 'SERVER_ERROR' | 'STORAGE_ERROR'; status?: number }`
 
 Main проверяет аргумент: строка не длиннее 2048 символов. Тексты ошибок формирует renderer по `code` (`server-messages.ts`), как в `auth-messages.ts`. Отдельного события «адрес сменился» нет: renderer перечитывает `getServer()` после успешного `changeServer` или `resetServer`, а смену сессии получает существующим событием auth.
 

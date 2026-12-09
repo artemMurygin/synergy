@@ -47,8 +47,8 @@ Main-процесс `control-center`: новый модуль `main/backend-endp
 | `BackendEndpoint.get` | — | `string` | Текущий адрес |
 | `BackendEndpoint.set` | `url: BackendUrl` | `boolean` | `true`, если адрес изменился; подписчики оповещаются только тогда |
 | `BackendEndpoint.onChange` | `listener: (url: string) => void` | `() => void` | Подписка, возвращает отписку |
-| `ChangeBackendServer.change` | `raw: string` | `Promise<ChangeServerResult>` | parse → same? → health → endSession → save → set |
-| `ChangeBackendServer.reset` | — | `Promise<ChangeServerResult>` | clear store → resolve(null, env) → при изменении endSession → set; без health |
+| `ChangeBackendServer.change` | `raw: string` | `Promise<ChangeServerResult>` | parse → same? → health → endSession → save → set; сбой хранилища → `STORAGE_ERROR` |
+| `ChangeBackendServer.reset` | — | `Promise<ChangeServerResult>` | resolve(null, env) → при изменении endSession → clear store → set; без health; сбой хранилища → `STORAGE_ERROR` |
 | `ChangeBackendServer.getCurrent` | — | `{ url: string; isDefault: boolean }` | `isDefault` = источник не `stored` |
 | `BackendUrlStorePort.load` | — | `Promise<string \| null>` | `null` при отсутствии или повреждении файла |
 | `BackendUrlStorePort.save` | `url: string` | `Promise<void>` | Атомарная запись (tmp + rename) |

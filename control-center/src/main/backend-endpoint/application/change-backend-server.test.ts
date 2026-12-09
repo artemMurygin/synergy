@@ -1,4 +1,4 @@
-/* eslint-disable @typescript-eslint/no-non-null-assertion, @typescript-eslint/consistent-type-assertions, @typescript-eslint/no-unnecessary-type-assertion, @typescript-eslint/require-await -- test doubles: mocks and fake transports are typed loosely on purpose */
+/* eslint-disable @typescript-eslint/no-non-null-assertion, @typescript-eslint/require-await -- test doubles: mocks and fake transports are typed loosely on purpose */
 import { describe, expect, it, vi } from 'vitest'
 import { BackendEndpoint } from '../domain/backend-endpoint'
 import { BackendUrl } from '../domain/backend-url'
@@ -53,11 +53,20 @@ describe('ChangeBackendServer.change', () => {
     expect(endpoint.get()).toBe('https://a.example')
   })
 
-  it('keeps the session and the address when saving fails', async () => {
-    const { useCase, endpoint, store, session } = setup({ initial: 'https://a.example' })
+  it('keeps the old address when saving fails after the session has ended', async () => {
+    const { useCase, endpoint, store, calls } = setup({ initial: 'https://a.example' })
     store.save.mockRejectedValue(new Error('EACCES'))
     await expect(useCase.change('https://b.example')).resolves.toEqual({ ok: false, code: 'STORAGE_ERROR' })
-    expect(session.endSessionForServerChange).not.toHaveBeenCalled()
+    expect(calls).toEqual(['health', 'endSession'])
+    expect(endpoint.get()).toBe('https://a.example')
+    expect(useCase.getCurrent().isDefault).toBe(true)
+  })
+
+  it('does not persist the new address when ending the session fails', async () => {
+    const { useCase, endpoint, store, session } = setup({ initial: 'https://a.example' })
+    session.endSessionForServerChange.mockRejectedValue(new Error('vault EBUSY'))
+    await expect(useCase.change('https://b.example')).resolves.toEqual({ ok: false, code: 'STORAGE_ERROR' })
+    expect(store.save).not.toHaveBeenCalled()
     expect(endpoint.get()).toBe('https://a.example')
   })
 
@@ -66,10 +75,10 @@ describe('ChangeBackendServer.change', () => {
     await expect(useCase.change('https://b.example')).resolves.toEqual({ ok: false, code: 'UNREACHABLE' })
   })
 
-  it('on success checks, ends the session, saves, then switches', async () => {
+  it('on success checks, ends the session, then saves and switches', async () => {
     const { useCase, endpoint, health, store, calls } = setup({ initial: 'https://a.example' })
     await expect(useCase.change('https://b.example/')).resolves.toEqual({ ok: true, url: 'https://b.example', changed: true })
-    expect(calls).toEqual(['health', 'save', 'endSession', 'set'])
+    expect(calls).toEqual(['health', 'endSession', 'save', 'set'])
     expect(health.check).toHaveBeenCalledWith('https://b.example')
     expect(store.save).toHaveBeenCalledWith('https://b.example')
     expect(endpoint.get()).toBe('https://b.example')
@@ -82,7 +91,7 @@ describe('ChangeBackendServer.reset', () => {
     const { useCase, endpoint, health, calls } = setup({ initial: 'https://b.example', source: 'stored' })
     await expect(useCase.reset()).resolves.toEqual({ ok: true, url: DEFAULT, changed: true })
     expect(health.check).not.toHaveBeenCalled()
-    expect(calls).toEqual(['clear', 'endSession', 'set'])
+    expect(calls).toEqual(['endSession', 'clear', 'set'])
     expect(endpoint.get()).toBe(DEFAULT)
     expect(useCase.getCurrent()).toEqual({ url: DEFAULT, isDefault: true })
   })
@@ -92,6 +101,23 @@ describe('ChangeBackendServer.reset', () => {
     await expect(useCase.reset()).resolves.toEqual({ ok: true, url: 'https://env.example', changed: true })
     expect(endpoint.get()).toBe('https://env.example')
     expect(useCase.getCurrent().isDefault).toBe(true)
+  })
+
+  it('keeps the current address when clearing fails after the session has ended', async () => {
+    const { useCase, endpoint, store, calls } = setup({ initial: 'https://b.example', source: 'stored' })
+    store.clear.mockRejectedValue(new Error('EACCES'))
+    await expect(useCase.reset()).resolves.toEqual({ ok: false, code: 'STORAGE_ERROR' })
+    expect(calls).toEqual(['endSession'])
+    expect(endpoint.get()).toBe('https://b.example')
+    expect(useCase.getCurrent().isDefault).toBe(false)
+  })
+
+  it('does not clear the stored address when ending the session fails', async () => {
+    const { useCase, endpoint, store, session } = setup({ initial: 'https://b.example', source: 'stored' })
+    session.endSessionForServerChange.mockRejectedValue(new Error('vault EBUSY'))
+    await expect(useCase.reset()).resolves.toEqual({ ok: false, code: 'STORAGE_ERROR' })
+    expect(store.clear).not.toHaveBeenCalled()
+    expect(endpoint.get()).toBe('https://b.example')
   })
 
   it('keeps the session when the address does not change', async () => {

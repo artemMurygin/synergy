@@ -2,7 +2,11 @@ import { describe, expect, it, vi } from 'vitest'
 import { BackendEndpoint } from './backend-endpoint'
 import { BackendUrl } from './backend-url'
 
-const url = (raw: string): BackendUrl => BackendUrl.parse(raw) as BackendUrl
+const url = (raw: string): BackendUrl => {
+  const parsed = BackendUrl.parse(raw)
+  if (!parsed) throw new Error(`invalid test url: ${raw}`)
+  return parsed
+}
 
 describe('BackendEndpoint', () => {
   it('returns the initial address', () => {

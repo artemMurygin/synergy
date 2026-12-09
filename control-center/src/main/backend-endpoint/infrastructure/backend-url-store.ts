@@ -9,7 +9,7 @@ export class BackendUrlStore implements BackendUrlStorePort {
     try {
       const data: unknown = JSON.parse(await readFile(this.filePath, 'utf8'))
       if (typeof data === 'object' && data !== null && 'backendUrl' in data) {
-        const value = (data as { backendUrl: unknown }).backendUrl
+        const value = data.backendUrl
         if (typeof value === 'string' && value) return value
       }
       return null

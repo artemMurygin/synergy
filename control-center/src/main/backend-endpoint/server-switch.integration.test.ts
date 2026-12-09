@@ -63,7 +63,7 @@ async function startServer(name: string): Promise<FakeServer> {
   const address = server.address()
   if (address === null || typeof address === 'string') throw new Error('Server has no TCP address')
   return {
-    baseUrl: `http://127.0.0.1:${address.port}`,
+    baseUrl: `http://127.0.0.1:${String(address.port)}`,
     requests,
     close: () => new Promise<void>((resolve) => { server.closeAllConnections(); server.close(() => { resolve() }) })
   }

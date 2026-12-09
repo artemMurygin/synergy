@@ -1,4 +1,4 @@
-/* eslint-disable @typescript-eslint/no-non-null-assertion, @typescript-eslint/consistent-type-assertions, @typescript-eslint/no-unnecessary-type-assertion, @typescript-eslint/require-await -- test doubles: mocks and fake transports are typed loosely on purpose */
+/* eslint-disable @typescript-eslint/no-non-null-assertion, @typescript-eslint/consistent-type-assertions, @typescript-eslint/no-unnecessary-type-assertion -- test doubles: mocks and fake transports are typed loosely on purpose */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ServerHealthClient } from './server-health-client'
 
