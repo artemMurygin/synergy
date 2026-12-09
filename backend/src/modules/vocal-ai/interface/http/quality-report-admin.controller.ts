@@ -4,9 +4,15 @@ import { ApiErrorResponse } from '../../../../shared/http/api-error.response';
 import { zodToOpenApi } from '../../../../shared/http/zod-openapi';
 import { ZodValidationPipe } from '../../../../shared/http/zod-validation.pipe';
 import { Roles } from '../../../auth/interface/http/decorators';
+import { RunQualityReportUseCase } from '../../application/quality-report/run-quality-report.use-case';
 import { SendTestQualityReportUseCase } from '../../application/quality-report/send-test-quality-report.use-case';
-import { TestQualityReportResponse } from './quality-report-admin.responses';
 import {
+    RunQualityReportResponse,
+    TestQualityReportResponse,
+} from './quality-report-admin.responses';
+import {
+    runQualityReportSchema,
+    type RunQualityReportBody,
     sendTestQualityReportBodySchema,
     sendTestQualityReportSchema,
     type SendTestQualityReportBody,
@@ -20,7 +26,10 @@ const errorResponse = (status: HttpStatus, description: string): MethodDecorator
 @Roles('admin')
 @Controller('admin/vocal-ai/quality-report')
 export class QualityReportAdminController {
-    constructor(private readonly sendTestReport: SendTestQualityReportUseCase) {}
+    constructor(
+        private readonly sendTestReport: SendTestQualityReportUseCase,
+        private readonly runReport: RunQualityReportUseCase,
+    ) {}
 
     @Post('send-test')
     @HttpCode(HttpStatus.OK)
@@ -42,5 +51,23 @@ export class QualityReportAdminController {
             isDryRun: body.dryRun,
         });
         return new TestQualityReportResponse(result);
+    }
+
+    @Post('run')
+    @HttpCode(HttpStatus.OK)
+    @ApiOperation({
+        summary:
+            'Run the daily quality report for a date manually: send=false stores the result without sending (baseline for the next day), send=true behaves like the 09:00 run (one message per date) (admin)',
+    })
+    @ApiBody({ schema: zodToOpenApi(runQualityReportSchema) })
+    @ApiResponse({ status: HttpStatus.OK, type: RunQualityReportResponse })
+    @errorResponse(HttpStatus.BAD_REQUEST, 'Invalid date or missing send')
+    @errorResponse(HttpStatus.UNAUTHORIZED, 'Missing or invalid access token')
+    @errorResponse(HttpStatus.FORBIDDEN, 'Requires the admin role')
+    async run(
+        @Body(new ZodValidationPipe(runQualityReportSchema)) body: RunQualityReportBody,
+    ): Promise<RunQualityReportResponse> {
+        const result = await this.runReport.execute({ reportDate: body.date, send: body.send });
+        return new RunQualityReportResponse(result);
     }
 }

@@ -86,7 +86,7 @@
 - `cron: '0 9 * * *'`;
 - `projectId: '515'`;
 - `chatId: null` (строка с id канала, например `'-100…'`, задаётся позже);
-- `belowThresholdPercent: 70`;
+- `targetPercent: 90` (целевой показатель в шапке сообщения);
 - `stableDeltaPercent: 0.5`;
 - `reservationMs: 120_000`;
 - `attempts: 5`;

@@ -413,4 +413,42 @@ describe('validateEnv site monitor settings', () => {
 
         expect(env.SITE_MONITOR_INGEST_TOKEN).toBe(SECRET);
     });
+
+    it('treats CATALOG_MCP_TOKEN as optional, empty string as absent', () => {
+        expect(validateEnv(REQUIRED_ENV).CATALOG_MCP_TOKEN).toBeUndefined();
+        expect(
+            validateEnv({ ...REQUIRED_ENV, CATALOG_MCP_TOKEN: '' }).CATALOG_MCP_TOKEN,
+        ).toBeUndefined();
+    });
+
+    it('rejects a CATALOG_MCP_TOKEN shorter than 32 characters', () => {
+        expect(() => validateEnv({ ...REQUIRED_ENV, CATALOG_MCP_TOKEN: 'short' })).toThrow(
+            'CATALOG_MCP_TOKEN',
+        );
+    });
+
+    it('accepts a CATALOG_MCP_TOKEN of 32 characters', () => {
+        const token = 'c'.repeat(32);
+        expect(validateEnv({ ...REQUIRED_ENV, CATALOG_MCP_TOKEN: token }).CATALOG_MCP_TOKEN).toBe(
+            token,
+        );
+    });
+
+    it('treats VOCAL_AI_QUALITY_REPORT_CHAT_ID as optional, empty string as absent', () => {
+        expect(validateEnv(REQUIRED_ENV).VOCAL_AI_QUALITY_REPORT_CHAT_ID).toBeUndefined();
+        expect(
+            validateEnv({ ...REQUIRED_ENV, VOCAL_AI_QUALITY_REPORT_CHAT_ID: '' })
+                .VOCAL_AI_QUALITY_REPORT_CHAT_ID,
+        ).toBeUndefined();
+    });
+
+    it('accepts an integer VOCAL_AI_QUALITY_REPORT_CHAT_ID and rejects anything else', () => {
+        expect(
+            validateEnv({ ...REQUIRED_ENV, VOCAL_AI_QUALITY_REPORT_CHAT_ID: '-1003289675141' })
+                .VOCAL_AI_QUALITY_REPORT_CHAT_ID,
+        ).toBe('-1003289675141');
+        expect(() =>
+            validateEnv({ ...REQUIRED_ENV, VOCAL_AI_QUALITY_REPORT_CHAT_ID: '@channel' }),
+        ).toThrow('VOCAL_AI_QUALITY_REPORT_CHAT_ID');
+    });
 });

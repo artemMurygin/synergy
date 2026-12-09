@@ -80,6 +80,14 @@
 - [x] 6a.2 TDD: расчёт отчёта вынесен в `calculateQualityReport`; `SendTestQualityReportUseCase` считает отчёт заново за дату (09:00 МСК) или текущий момент, сравнивает с сохранённой базой и шлёт в `chatId` из запроса, по умолчанию в `qualityReport.chatId`; таблицы отчётов не меняет; `dryRun` возвращает HTML; ошибки Telegram — `failed` с причиной. Тесты: spec/application/quality-report/send-test-quality-report.use-case.spec.ts
 - [x] 6a.3 `POST /admin/vocal-ai/quality-report/send-test` (admin), Zod-схема тела. Тесты: spec/interface/http/quality-report-admin.schemas.spec.ts. Документация — README модуля, backend/CLAUDE.md
 
+## 6b. Формат шапки, ручной запуск и группа на проде
+> track: backend
+> depends: 6a
+
+- [x] 6b.1 TDD: шапка сообщения — жирный «Целевой показатель: 90%» (`targetPercent` вместо `belowThresholdPercent`), пустая строка, «Период: D1–D2 <месяц> <год>», общая оценка, лучший рост и падение; блок «Ниже порога» убран. Тесты: spec/domain/quality-report/format-quality-report.spec.ts
+- [x] 6b.2 TDD: env `VOCAL_AI_QUALITY_REPORT_CHAT_ID` важнее `qualityReport.chatId`. Тесты: src/shared/config/env.schema.spec.ts, spec/infrastructure/config/quality-report-settings.spec.ts
+- [x] 6b.3 TDD: `RunQualityReportUseCase` и `POST /admin/vocal-ai/quality-report/run` `{ date?, send }`: без отправки — сохранить `skipped`/`manual_no_send` как базу; с отправкой — как cron. Тесты: spec/application/quality-report/run-quality-report.use-case.spec.ts, spec/interface/http/quality-report-admin.schemas.spec.ts
+
 ## 7. Code review
 > track: review
 > depends: 1, 2, 3, 4, 5, 6

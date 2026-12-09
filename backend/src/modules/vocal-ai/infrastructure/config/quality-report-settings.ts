@@ -19,12 +19,15 @@ function parseChatId(raw: string | null): bigint | null {
     return BigInt(raw);
 }
 
-/** Настройки отчёта качества: значения конфига профиля; бот считается настроенным при наличии `TELEGRAM_BOT_TOKEN`. */
+/**
+ * Настройки отчёта качества: значения конфига профиля; группа — `VOCAL_AI_QUALITY_REPORT_CHAT_ID` из env, иначе `qualityReport.chatId`
+ * (дев-стенды и прод оба с `NODE_ENV=production`, поэтому группа задаётся окружением). Бот настроен при наличии `TELEGRAM_BOT_TOKEN`.
+ */
 export class QualityReportSettings extends QualityReportSettingsPort {
     readonly projectId: string;
     readonly chatId: bigint | null;
     readonly isBotConfigured: boolean;
-    readonly belowThresholdPercent: number;
+    readonly targetPercent: number;
     readonly stableDeltaPercent: number;
     readonly reservationMs: number;
     readonly cron: string;
@@ -36,7 +39,7 @@ export class QualityReportSettings extends QualityReportSettingsPort {
         this.projectId = values.projectId;
         this.chatId = parseChatId(values.chatId);
         this.isBotConfigured = isBotConfigured;
-        this.belowThresholdPercent = values.belowThresholdPercent;
+        this.targetPercent = values.targetPercent;
         this.stableDeltaPercent = values.stableDeltaPercent;
         this.reservationMs = values.reservationMs;
         this.cron = values.cron;
@@ -47,6 +50,13 @@ export class QualityReportSettings extends QualityReportSettingsPort {
     static fromConfig(config: ConfigService<Env, true>): QualityReportSettings {
         const { qualityReport } = VOCAL_AI_CONFIG.forProfile(configProfile(config));
         const token = config.get('TELEGRAM_BOT_TOKEN', { infer: true });
-        return new QualityReportSettings(qualityReport, token !== undefined && token !== '');
+        // ConfigService.get читает process.env напрямую: пустая строка из Helm не отброшена валидацией.
+        const envChatId = config.get('VOCAL_AI_QUALITY_REPORT_CHAT_ID', { infer: true });
+        const chatId =
+            envChatId === undefined || envChatId === '' ? qualityReport.chatId : envChatId;
+        return new QualityReportSettings(
+            { ...qualityReport, chatId },
+            token !== undefined && token !== '',
+        );
     }
 }

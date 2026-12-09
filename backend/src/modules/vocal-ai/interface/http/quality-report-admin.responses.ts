@@ -1,4 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
+import type { RunQualityReportResult } from '../../application/quality-report/run-quality-report.use-case';
 import type { SendTestQualityReportResult } from '../../application/quality-report/send-test-quality-report.use-case';
 
 export class TestQualityReportResponse {
@@ -38,5 +39,38 @@ export class TestQualityReportResponse {
         this.html = result.html;
         this.messageId = result.messageId?.toString() ?? null;
         this.failureReason = result.failureReason;
+    }
+}
+
+export class RunQualityReportResponse {
+    @ApiProperty({
+        enum: [
+            'saved',
+            'already_exists',
+            'no_calls',
+            'sent',
+            'already_handled',
+            'skipped',
+            'failed',
+            'retry_later',
+        ],
+    })
+    readonly outcome: RunQualityReportResult['outcome'];
+
+    @ApiProperty({ example: '2026-12-08' })
+    readonly reportDate: string;
+
+    @ApiProperty({
+        type: String,
+        nullable: true,
+        enum: ['pending', 'sending', 'sent', 'failed', 'skipped'],
+        description: 'Статус записи отчёта за дату после запуска; null — записи нет',
+    })
+    readonly status: RunQualityReportResult['status'];
+
+    constructor(result: RunQualityReportResult) {
+        this.outcome = result.outcome;
+        this.reportDate = result.reportDate;
+        this.status = result.status;
     }
 }

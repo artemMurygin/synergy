@@ -7,7 +7,8 @@ export interface QualityReportConfig {
     readonly projectId: string;
     /** ID группового чата Telegram строкой (`-100…`); `null`: чат не настроен, отчёт пропускается. */
     readonly chatId: string | null;
-    readonly belowThresholdPercent: number;
+    /** Целевой показатель качества, % (строка «Целевой показатель» в шапке сообщения). */
+    readonly targetPercent: number;
     /** Изменение оценки (в процентных пунктах) не больше этого модуля считается «без изменений». */
     readonly stableDeltaPercent: number;
     readonly reservationMs: number;
@@ -53,7 +54,7 @@ const base: VocalAiBaseConfig = {
         cron: '0 9 * * *',
         projectId: '515',
         chatId: null,
-        belowThresholdPercent: 70,
+        targetPercent: 90,
         stableDeltaPercent: 0.5,
         reservationMs: 120_000,
         attempts: 5,

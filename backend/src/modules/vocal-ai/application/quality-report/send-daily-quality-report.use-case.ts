@@ -71,7 +71,7 @@ export class SendDailyQualityReportUseCase {
         const html = formatQualityReport({
             report,
             comparison: compareWithBaseline(report, baseline),
-            belowThresholdPercent: this.settings.belowThresholdPercent,
+            targetPercent: this.settings.targetPercent,
             stableDeltaPercent: this.settings.stableDeltaPercent,
         });
         return this.deliver(report, this.settings.chatId, html);

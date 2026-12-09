@@ -29,7 +29,7 @@ describe('VOCAL_AI_CONFIG.qualityReport', () => {
             cron: '0 9 * * *',
             projectId: '515',
             chatId: null,
-            belowThresholdPercent: 70,
+            targetPercent: 90,
             stableDeltaPercent: 0.5,
             reservationMs: 120_000,
             attempts: 5,
@@ -44,7 +44,7 @@ describe('QualityReportSettings', () => {
 
         expect(settings).toBeInstanceOf(QualityReportSettingsPort);
         expect(settings.projectId).toBe('515');
-        expect(settings.belowThresholdPercent).toBe(70);
+        expect(settings.targetPercent).toBe(90);
         expect(settings.stableDeltaPercent).toBe(0.5);
         expect(settings.reservationMs).toBe(120_000);
         expect(settings.cron).toBe('0 9 * * *');
@@ -75,6 +75,27 @@ describe('QualityReportSettings', () => {
 
         expect(settings.isBotConfigured).toBe(true);
         expect(settings.chatId).toBeNull();
+    });
+
+    it('VOCAL_AI_QUALITY_REPORT_CHAT_ID из env важнее qualityReport.chatId конфига', () => {
+        const settings = QualityReportSettings.fromConfig(
+            configFrom({ VOCAL_AI_QUALITY_REPORT_CHAT_ID: '-1003289675141' }),
+        );
+
+        expect(settings.chatId).toBe(-1003289675141n);
+    });
+
+    it('пустой VOCAL_AI_QUALITY_REPORT_CHAT_ID (так его отдаёт Helm деву) — как отсутствие, старт не падает', () => {
+        const raw = new ConfigService<Env, true>({
+            ...validateEnv(REQUIRED_ENV),
+            VOCAL_AI_QUALITY_REPORT_CHAT_ID: '',
+        });
+
+        expect(QualityReportSettings.fromConfig(raw).chatId).toBeNull();
+    });
+
+    it('без VOCAL_AI_QUALITY_REPORT_CHAT_ID берётся qualityReport.chatId (по умолчанию null)', () => {
+        expect(QualityReportSettings.fromConfig(configFrom({})).chatId).toBeNull();
     });
 
     it('isBotConfigured: токена нет', () => {

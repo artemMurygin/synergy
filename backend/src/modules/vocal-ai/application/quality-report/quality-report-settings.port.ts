@@ -4,7 +4,7 @@ export abstract class QualityReportSettingsPort {
     /** null — чат не настроен. */
     abstract readonly chatId: bigint | null;
     abstract readonly isBotConfigured: boolean;
-    abstract readonly belowThresholdPercent: number;
+    abstract readonly targetPercent: number;
     abstract readonly stableDeltaPercent: number;
     abstract readonly reservationMs: number;
 }

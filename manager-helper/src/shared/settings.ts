@@ -1,6 +1,6 @@
 import { endSession } from './auth/session-channel'
 
-export const DEFAULT_BACKEND_URL = 'https://develop-6398.c14.syndev.ru'
+export const DEFAULT_BACKEND_URL = 'https://api-kd-ai-agents.synergy.ru'
 
 const BACKEND_URL_KEY = 'backendUrl'
 

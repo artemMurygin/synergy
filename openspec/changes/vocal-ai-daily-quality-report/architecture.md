@@ -36,7 +36,7 @@
 | `formatQualityReport` (`domain/quality-report/format-quality-report.ts`) | domain | HTML-текст сообщения по спеке «Формат сообщения»: числа ru-RU, «−», экранирование, итоговые строки |
 | `DailyQualityReportRepositoryPort` (`domain/ports/daily-quality-report-repository.port.ts`) | domain (порт) | Создать результат, если его нет; найти по дате; найти базу; зарезервировать отправку; сохранить статус |
 | `QualityScoreQueryPort` (`domain/ports/quality-score-query.port.ts`) | domain (порт) | Сырые средние проценты за период: по компании и по значениям поля «ОП», с числом звонков |
-| `QualityReportSettingsPort` (`application/quality-report/quality-report-settings.port.ts`) | application (порт) | `projectId`, `chatId`, `isBotConfigured`, `belowThresholdPercent`, `stableDeltaPercent`, `reservationMs` |
+| `QualityReportSettingsPort` (`application/quality-report/quality-report-settings.port.ts`) | application (порт) | `projectId`, `chatId`, `isBotConfigured`, `targetPercent`, `stableDeltaPercent`, `reservationMs` |
 | `SendDailyQualityReportUseCase` (`application/quality-report/send-daily-quality-report.use-case.ts`) | application | Сценарий целиком: период → результат (создать или взять сохранённый) → база → резерв → текст → отправка → статус |
 | `DailyQualityReportRepository` (`infrastructure/persistence/quality-report/daily-quality-report.repository.ts`) | infrastructure | Slonik: таблицы `vocal_ai_quality_reports`, `vocal_ai_quality_report_departments`, транзакция вставки, условный UPDATE резерва |
 | `QualityScoreQuery` (`infrastructure/persistence/quality-report/quality-score.query.ts`) | infrastructure | Slonik: один SQL с `GROUPING SETS` по `vocal_ai_calls` |
@@ -58,7 +58,7 @@
 | `DailyQualityReport.create` | `{ period, projectId, company, companyCalls, departments }` | `DailyQualityReport` | Новый результат в `pending`, отделы отсортированы по рейтингу |
 | `DailyQualityReport.markSent` / `fail` / `skip` / `releaseForRetry` | `sentAt, messageId` / `reason` / `reason` / — | `void` | Переходы статуса доставки |
 | `compareWithBaseline` | `current: DailyQualityReport, baseline: DailyQualityReport \| null` | `ReportComparison` (`companyDelta`, `deltaByKey`) | Изменения в десятых или `null` |
-| `formatQualityReport` | `{ report, comparison, belowThresholdPercent, stableDeltaPercent }` | `string` (HTML) | Текст сообщения |
+| `formatQualityReport` | `{ report, comparison, targetPercent, stableDeltaPercent }` | `string` (HTML) | Текст сообщения |
 | `QualityScoreQueryPort.scoresForPeriod` | `projectId: string, from: Date, to: Date` | `{ company: { percent, calls } \| null, departments: { fieldValue, percent, calls }[] }` | Сырые средние; `company: null`, если оценённых звонков нет |
 | `DailyQualityReportRepositoryPort.createIfAbsent` | `report: DailyQualityReport` | `DailyQualityReport` (сохранённый) | `ON CONFLICT (report_date) DO NOTHING`, затем чтение |
 | `DailyQualityReportRepositoryPort.find` | `reportDate: string` | `DailyQualityReport \| null` | Результат за дату |

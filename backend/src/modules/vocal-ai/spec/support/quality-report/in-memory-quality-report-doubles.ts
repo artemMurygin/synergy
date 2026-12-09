@@ -127,7 +127,7 @@ export const makeQualityReportSettings = (
     projectId: '515',
     chatId: -1001234567890n,
     isBotConfigured: true,
-    belowThresholdPercent: 70,
+    targetPercent: 90,
     stableDeltaPercent: 0.5,
     reservationMs: 120_000,
     ...overrides,

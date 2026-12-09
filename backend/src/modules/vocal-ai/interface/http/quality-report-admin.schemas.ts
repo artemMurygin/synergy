@@ -8,11 +8,13 @@ const isCalendarDate = (value: string): boolean => {
     return !Number.isNaN(parsed.getTime()) && parsed.toISOString().startsWith(value);
 };
 
+const reportDateSchema = z
+    .string()
+    .regex(ISO_DATE_PATTERN, 'Expected YYYY-MM-DD')
+    .refine(isCalendarDate, 'Invalid calendar date');
+
 export const sendTestQualityReportBodySchema = z.strictObject({
-    date: z
-        .string()
-        .regex(ISO_DATE_PATTERN, 'Expected YYYY-MM-DD')
-        .refine(isCalendarDate, 'Invalid calendar date')
+    date: reportDateSchema
         .optional()
         .describe('Дата формирования (МСК): отчёт как при запуске в 09:00 этого дня'),
     chatId: z
@@ -33,3 +35,18 @@ export const sendTestQualityReportSchema = sendTestQualityReportBodySchema
     }));
 
 export type SendTestQualityReportBody = z.infer<typeof sendTestQualityReportSchema>;
+
+export const runQualityReportSchema = z.strictObject({
+    date: reportDateSchema
+        .optional()
+        .describe(
+            'Дата формирования (МСК): как запуск в 09:00 этого дня; без поля — текущий момент',
+        ),
+    send: z
+        .boolean()
+        .describe(
+            'false — посчитать и сохранить без отправки (база сравнения); true — как ежедневный запуск',
+        ),
+});
+
+export type RunQualityReportBody = z.infer<typeof runQualityReportSchema>;

@@ -20,7 +20,7 @@ describe('VOCAL_AI_CONFIG', () => {
                 cron: '0 9 * * *',
                 projectId: '515',
                 chatId: null,
-                belowThresholdPercent: 70,
+                targetPercent: 90,
                 stableDeltaPercent: 0.5,
                 reservationMs: 120_000,
                 attempts: 5,

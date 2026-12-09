@@ -2,7 +2,7 @@
 
 ## Ежедневный отчёт качества
 
-Change `vocal-ai-daily-quality-report`. Каждый день в 09:00 МСК в Telegram-канал уходит одно сообщение: общая оценка качества звонков по проекту, рейтинг отделов продаж, изменения к предыдущему отчёту того же месяца, лучший рост, сильнейшее падение и отделы ниже порога. Модуль — `VocalAiQualityReportModule` (отдельный от `VocalAiModule`, чтобы не создавать цикл `telegram -> assistant -> vocal-ai`), подключён в `AppModule`.
+Change `vocal-ai-daily-quality-report`. Каждый день в 09:00 МСК в Telegram-канал уходит одно сообщение: общая оценка качества звонков по проекту, рейтинг отделов продаж, изменения к предыдущему отчёту того же месяца, лучший рост и сильнейшее падение. Сверху — целевой показатель (90%) и итоговые показатели, ниже — рейтинг. Модуль — `VocalAiQualityReportModule` (отдельный от `VocalAiModule`, чтобы не создавать цикл `telegram -> assistant -> vocal-ai`), подключён в `AppModule`.
 
 ### Что считается
 
@@ -35,7 +35,7 @@ Change `vocal-ai-daily-quality-report`. Каждый день в 09:00 МСК в
 | `cron` | `0 9 * * *` | расписание (МСК) |
 | `projectId` | `515` | проект Vocal AI |
 | `chatId` | `null` | id группы ежедневного отчёта (строка вида `-100...`); `null` — канал не настроен. Основная группа — `-1003289675141`, включить после добавления бота |
-| `belowThresholdPercent` | `70` | порог для строки «Ниже порога» |
+| `targetPercent` | `90` | целевой показатель в шапке сообщения |
 | `stableDeltaPercent` | `0.5` | граница значков 🟢/🔴 |
 | `reservationMs` | `120000` | срок резерва отправки |
 | `attempts` / `backoffMs` | `5` / `60000` | повторы job |
@@ -67,6 +67,19 @@ curl -X POST "$API/admin/vocal-ai/quality-report/send-test" \
   -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
   -d '{"date":"2026-12-08","chatId":"-5435298211"}'
 ```
+
+### Ручной запуск за дату
+
+`POST /admin/vocal-ai/quality-report/run` `{ date?, send }` (JWT, роль `admin`) — тот же путь, что у запуска в 09:00, одна запись на дату:
+
+- `send: false` — посчитать и сохранить отчёт без отправки (статус `skipped`, причина `manual_no_send`). Нужен, чтобы появилась база сравнения: например, в день первой выкатки, когда запуск в 09:00 уже прошёл, — тогда завтрашнее сообщение придёт с динамикой. Отправить этот же день потом нельзя;
+- `send: true` — отправить за дату в группу отчёта, как cron (повторно за дату — `already_handled`).
+
+Без `date` — на текущий момент, с `date` (`YYYY-MM-DD`) — как запуск в 09:00 МСК этого дня. Ответ: `outcome` (`saved`, `already_exists`, `no_calls`, `sent`, `already_handled`, `skipped`, `failed`, `retry_later`), `reportDate`, `status` записи.
+
+### Группа на проде
+
+Дев-стенды и прод оба работают с `NODE_ENV=production`, поэтому группа задаётся окружением: `VOCAL_AI_QUALITY_REPORT_CHAT_ID` (только на проде, в Helm `global.prod`). Без переменной берётся `qualityReport.chatId` (`null` — отправка выключена, отчёты сохраняются как `skipped`).
 
 ### Миграция 061 и откат
 

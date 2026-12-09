@@ -114,6 +114,12 @@ export const envSchema = z
         // Монитор сайта: токен приёма (без него приём отвечает 503), секрет ссылок на снимки
         SITE_MONITOR_INGEST_TOKEN: z.string().min(32).optional(),
         SITE_MONITOR_SHOT_URL_SECRET: z.string().min(32).optional(),
+        // MCP-доступ к каталогу на чтение: статичный Bearer-токен; без него POST /mcp отвечает 404
+        CATALOG_MCP_TOKEN: z.string().min(32).optional(),
+        VOCAL_AI_QUALITY_REPORT_CHAT_ID: z
+            .string()
+            .regex(/^-?\d+$/, 'Expected an integer Telegram chat id')
+            .optional(),
         AGENT_WORKSPACE_ROOT: z.string().min(1).optional(),
         LOKI_URL: z.string().optional(),
     })

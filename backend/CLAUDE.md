@@ -156,6 +156,7 @@ Change `programs-catalog-search-agent`. Агент `catalog` (`mode='isolated'`)
 - Карточка поиска: `formats_short` (подписи групп форм) рядом с полными `formats`; ответ `search_catalog`: `related_courses` (курсы к любому запросу о программах, отбрасываются последними; `total` агенту не передаётся, есть `has_more`).
 - Порядок после деплоя (до работы с чатом, пока у записей нет `source_id`, поиск их не показывает): 1) миграция `052` применяется при старте; 2) `npm run catalog:load -- --dry-run` и проверить счётчик `program_exams` (около 400 строк); 3) `npm run catalog:load -- --replace` (перенос эмбеддингов по `content_hash`, досчёт изменённых ~300 документов); при сбое эмбеддингов — `--embeddings-only`; 4) вручную: замер `catalog:search-eval`, выбор `CATALOG_RERANK_MODEL`.
 - Откат: при необходимости `DROP TABLE program_exams; ALTER TABLE programs DROP COLUMN source_id; ALTER TABLE courses DROP COLUMN source_id; DELETE FROM schema_migrations WHERE name LIKE '052%';`; перезалить каталог прежней версией загрузчика.
+- MCP-доступ к каталогу на чтение (change `catalog-mcp-readonly`): `POST /mcp` (Streamable HTTP без сессий, `@Public()` + `CatalogMcpTokenGuard`, заголовок `Authorization: Bearer <CATALOG_MCP_TOKEN>`), инструменты `search_catalog` и `get_details` как у агента; `CATALOG_MCP_TOKEN` не задан -> 404, чужой токен/JWT -> 401, `GET`/`DELETE` -> 405. Код `price-policy-rag/interface/mcp/`, подробности - README модуля.
 
 ## Редактор каталога (`src/modules/catalog-editor`)
 
@@ -203,7 +204,8 @@ Change `site-monitor-reports`. Монитор synergy.ru присылает еж
 Change `vocal-ai-daily-quality-report`. Раз в день (09:00 МСК) в Telegram-канал уходит оценка качества звонков проекта и рейтинг отделов с изменениями к прошлому отчёту месяца; 1-го числа — «Итог за <месяц>». Подробности, статусы и включение канала — `src/modules/vocal-ai/README.md`.
 
 - Модуль `VocalAiQualityReportModule` (в `AppModule`); `VocalAiModule` не импортирует `TelegramModule` (цикл).
-- Очередь `vocal-ai-quality-report`; конфиг — блок `qualityReport` в `vocal-ai.config.ts` (`chatId` — группа отчёта, `null` — канал выключен, отчёты сохраняются как `skipped`). Новых env нет.
+- Очередь `vocal-ai-quality-report`; конфиг — блок `qualityReport` в `vocal-ai.config.ts` (`chatId` — группа отчёта, `null` — канал выключен, отчёты сохраняются как `skipped`; на проде группу задаёт env `VOCAL_AI_QUALITY_REPORT_CHAT_ID`).
+- Ручной запуск за дату: `POST /admin/vocal-ai/quality-report/run` `{ date?, send }` (admin): `send=false` сохраняет отчёт без отправки (база сравнения, `skipped`/`manual_no_send`), `send=true` — как cron. Группа на проде — env `VOCAL_AI_QUALITY_REPORT_CHAT_ID` (дев и прод оба `NODE_ENV=production`), иначе `qualityReport.chatId`.
 - Тестовая отправка: `POST /admin/vocal-ai/quality-report/send-test` `{ date?, chatId?, dryRun? }` (admin; без `chatId` — в группу `qualityReport.chatId`), таблицы отчётов не меняет, повторяется сколько угодно.
 - Таблицы `vocal_ai_quality_reports`, `vocal_ai_quality_report_departments`, миграция `061_vocal_ai_daily_quality_reports.sql` (откат — комментарий в начале файла).
 - Сквозной тест: `PROGRAMS_ETL_TEST_ADMIN_URL=... npx vitest run src/modules/vocal-ai/spec/e2e/quality-report.e2e.spec.ts`.
