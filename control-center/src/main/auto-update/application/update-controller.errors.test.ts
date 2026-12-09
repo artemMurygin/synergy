@@ -44,6 +44,29 @@ describe('UpdateController: ошибки загрузки', () => {
     expect(ctx.logger.warn).toHaveBeenCalled()
   })
 
+  it('ошибка updater в installing -> failed (тост ошибки), проверки не блокируются навсегда', async () => {
+    const ctx = setup()
+    await toAvailable(ctx)
+    ctx.controller.accept()
+    ctx.updater.downloaded('2.0.0')
+    ctx.fc.advance(5000)
+    expect(ctx.controller.getState().status).toBe('installing')
+    ctx.updater.error(new Error('signature'))
+    expect(ctx.controller.getState()).toEqual({ status: 'failed', version: '2.0.0' })
+    ctx.controller.dismissError()
+    expect(ctx.controller.getState().status).toBe('idle')
+  })
+
+  it('quitAndInstall бросает синхронно -> failed без uncaught', async () => {
+    const ctx = setup()
+    await toAvailable(ctx)
+    ctx.controller.accept()
+    ctx.updater.downloaded('2.0.0')
+    ctx.updater.port.quitAndInstall.mockImplementationOnce(() => { throw new Error('boom') })
+    expect(() => { ctx.fc.advance(5000) }).not.toThrow()
+    expect(ctx.controller.getState()).toEqual({ status: 'failed', version: '2.0.0' })
+  })
+
   it('dispose() снимает интервал и таймер', async () => {
     const ctx = setup()
     await toAvailable(ctx)

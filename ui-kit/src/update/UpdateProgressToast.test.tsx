@@ -10,7 +10,8 @@ describe('UpdateProgressToast', () => {
     expect(status.getAttribute('aria-live')).toBe('polite')
     expect(status.className).toContain('fixed')
     expect(status.className).toContain('right-6')
-    expect(status.className).toContain('bottom-6')
+    expect(status.className).toContain('bottom-40')
+    expect(status.className).not.toContain('bottom-6')
   })
 
   it('downloading: progressbar with value, description, no close and no action', () => {

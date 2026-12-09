@@ -154,6 +154,12 @@ export class UpdateController {
         this.setState(mode === 'foreground' ? { status: 'failed', version } : { status: 'idle' })
         break
       }
+      case 'installing': {
+        const { version } = this.state
+        this.deps.logger.warn(`[auto-update] ошибка установки (${version})`, error)
+        this.setState({ status: 'failed', version })
+        break
+      }
       default:
         this.deps.logger.warn('[auto-update] ошибка updater вне загрузки', error)
     }
@@ -177,7 +183,11 @@ export class UpdateController {
     this.clearRestartTimer()
     this.setState({ status: 'installing', version })
     this.deps.logger.info(`[auto-update] установка (${version})`)
-    this.deps.updater.quitAndInstall()
+    try {
+      this.deps.updater.quitAndInstall()
+    } catch (error) {
+      this.handleError(error instanceof Error ? error : new Error(String(error)))
+    }
   }
 
   private clearRestartTimer(): void {

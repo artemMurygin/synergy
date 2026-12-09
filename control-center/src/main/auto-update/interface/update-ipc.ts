@@ -2,7 +2,31 @@ import { UPDATE_CHANNELS, type UpdateStateView } from '../../../preload/update-b
 import type { IpcMainPort, WindowPort } from '../../auth/interface/auth-ipc'
 import type { ClockPort, TimerHandle } from '../application/clock.port'
 import type { UpdateController } from '../application/update-controller'
-import { toView, type UpdateState } from '../domain/update-state'
+import type { UpdateState } from '../domain/update-state'
+
+
+export function toView(state: UpdateState, currentVersion: string): UpdateStateView {
+  switch (state.status) {
+    case 'available':
+      return { status: 'available', version: state.version, currentVersion }
+    case 'downloading':
+      if (state.mode !== 'foreground') return { status: 'idle' }
+      return {
+        status: 'downloading',
+        version: state.version,
+        percent: state.progress.percent,
+        transferred: state.progress.transferred,
+        total: state.progress.total
+      }
+    case 'downloaded':
+      if (state.mode !== 'foreground' || state.restartAt === undefined) return { status: 'idle' }
+      return { status: 'ready', version: state.version, restartAt: state.restartAt }
+    case 'failed':
+      return { status: 'failed', version: state.version }
+    default:
+      return { status: 'idle' }
+  }
+}
 
 export const PROGRESS_THROTTLE_MS = 250
 

@@ -31,7 +31,7 @@ export function UpdateProgressToast({
     <div
       role="status"
       aria-live="polite"
-      className="fixed right-6 bottom-6 z-[60] flex w-[380px] max-w-[calc(100vw-48px)] gap-3 rounded-[20px] bg-surface p-3.5 shadow-[0_10px_30px_#00000024]"
+      className="fixed right-6 bottom-40 z-[60] flex w-[380px] max-w-[calc(100vw-48px)] gap-3 rounded-[20px] bg-surface p-3.5 shadow-[0_10px_30px_#00000024]"
     >
       <div className="flex size-9 shrink-0 items-center justify-center rounded-full bg-brand-red-soft text-brand-red">
         <Icon className="size-[18px]" aria-hidden />
