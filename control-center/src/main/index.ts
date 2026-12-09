@@ -1,4 +1,4 @@
-import { app, BrowserWindow, dialog, ipcMain, nativeImage, net, safeStorage, shell } from 'electron'
+import { app, BrowserWindow, ipcMain, nativeImage, net, safeStorage, shell } from 'electron'
 import { join } from 'path'
 import type { AuthService } from './auth/application/auth-service'
 import { createAuthService } from './auth/auth-composition'
@@ -6,10 +6,13 @@ import { TokenVault } from './auth/infrastructure/token-vault'
 import { registerAuthIpc } from './auth/interface/auth-ipc'
 import { registerAppInfoIpc } from './app-info/app-info-ipc'
 import { installAutoUpdateForApp } from './auto-update/auto-update-composition'
-import { getPortalUrl, resolveBackendUrl } from './backend-config'
+import { getPortalUrl } from './backend-config'
+import { createBackendEndpointModule } from './backend-endpoint/backend-endpoint-composition'
+import { registerServerIpc } from './backend-endpoint/interface/server-ipc'
 import { installMediaPermissions } from './media-permissions'
 import { install as installCcApi, registerScheme as registerCcApiScheme } from './cc-api-protocol'
 import { createNotificationsConnection } from './notifications/notifications-composition'
+import { createSwitchableNotifications } from './notifications/switchable-notifications'
 import { registerNotificationsIpc } from './notifications/notifications-ipc'
 import { registerPortalIpc } from './portal/portal-ipc'
 
@@ -67,30 +70,30 @@ function createWindow(): void {
   }
 }
 
-void app.whenReady().then(() => {
+void app.whenReady().then(async () => {
   // On macOS BrowserWindow's `icon` option is ignored — the Dock icon must be set directly.
   if (devIconPath && process.platform === 'darwin') app.dock?.setIcon(nativeImage.createFromPath(devIconPath))
   registerAppInfoIpc({ ipcMain, getVersion: () => app.getVersion() })
-  let auth: AuthService
-  try {
-    const backendUrl = resolveBackendUrl({ stored: null, env: process.env['CC_BACKEND_URL'] }).url.value
-    auth = createAuthService({
-      getBaseUrl: () => backendUrl,
-      fetchFn: (url, init) => net.fetch(url, init),
-      vault: new TokenVault(safeStorage, join(app.getPath('userData'), 'refresh-token.bin'))
-    })
-    registerAuthIpc({ ipcMain, auth, getWindows: () => BrowserWindow.getAllWindows() })
-    installCcApi(() => backendUrl, auth)
-    const notifications = createNotificationsConnection(backendUrl, auth)
-    registerNotificationsIpc({ ipcMain, socket: notifications, getWindows: () => BrowserWindow.getAllWindows() })
-    registerPortalIpc({ ipcMain, portalUrl: getPortalUrl(), openExternal: (url) => shell.openExternal(url) })
-    app.on('before-quit', () => { notifications.dispose(); })
-  } catch (error) {
-    // A bad CC_BACKEND_URL must not leave a windowless process behind
-    dialog.showErrorBox('Центр Управления', error instanceof Error ? error.message : String(error))
-    app.quit()
-    return
-  }
+  const { endpoint, createServer } = await createBackendEndpointModule({
+    userDataPath: app.getPath('userData'),
+    env: process.env['CC_BACKEND_URL'],
+    fetchFn: (url, init) => net.fetch(url, init)
+  })
+  const auth: AuthService = createAuthService({
+    getBaseUrl: () => endpoint.get(),
+    fetchFn: (url, init) => net.fetch(url, init),
+    vault: new TokenVault(safeStorage, join(app.getPath('userData'), 'refresh-token.bin'))
+  })
+  registerAuthIpc({ ipcMain, auth, getWindows: () => BrowserWindow.getAllWindows() })
+  registerServerIpc({ ipcMain, server: createServer(auth) })
+  installCcApi(() => endpoint.get(), auth)
+  const notifications = createSwitchableNotifications({
+    endpoint,
+    create: (url) => createNotificationsConnection(url, auth)
+  })
+  registerNotificationsIpc({ ipcMain, socket: notifications, getWindows: () => BrowserWindow.getAllWindows() })
+  registerPortalIpc({ ipcMain, portalUrl: getPortalUrl(), openExternal: (url) => shell.openExternal(url) })
+  app.on('before-quit', () => { notifications.dispose(); })
   createWindow()
   auth.restore().catch(() => undefined)
   if (app.isPackaged) installAutoUpdateForApp()
