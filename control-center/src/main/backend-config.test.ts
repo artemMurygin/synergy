@@ -1,37 +1,50 @@
-import { afterEach, describe, expect, it } from 'vitest'
-import { getBackendUrl, getPortalUrl } from './backend-config'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { getPortalUrl, resolveBackendUrl } from './backend-config'
 
-describe('getBackendUrl', () => {
-  const original = process.env['CC_BACKEND_URL']
+const DEFAULT = 'https://api-kd-ai-agents.synergy.ru'
 
-  afterEach(() => {
-    if (original === undefined) delete process.env['CC_BACKEND_URL']
-    else process.env['CC_BACKEND_URL'] = original
+describe('resolveBackendUrl', () => {
+  afterEach(() => vi.restoreAllMocks())
+
+  it('uses stored first', () => {
+    const r = resolveBackendUrl({ stored: 'https://s.ru/', env: 'https://e.ru' })
+    expect(r.url.value).toBe('https://s.ru')
+    expect(r.source).toBe('stored')
   })
 
-  it('returns the default when CC_BACKEND_URL is not set', () => {
-    delete process.env['CC_BACKEND_URL']
-    expect(getBackendUrl()).toBe('https://api-kd-ai-agents.synergy.ru')
+  it('falls back to env when nothing is stored', () => {
+    const r = resolveBackendUrl({ stored: null, env: 'http://localhost:4000//' })
+    expect(r.url.value).toBe('http://localhost:4000')
+    expect(r.source).toBe('env')
   })
 
-  it('reads CC_BACKEND_URL', () => {
-    process.env['CC_BACKEND_URL'] = 'https://api.example.com:8443'
-    expect(getBackendUrl()).toBe('https://api.example.com:8443')
+  it('falls back to default when neither is set', () => {
+    for (const env of [undefined, '', '   ']) {
+      const r = resolveBackendUrl({ stored: null, env })
+      expect(r.url.value).toBe(DEFAULT)
+      expect(r.source).toBe('default')
+    }
   })
 
-  it('strips trailing slashes', () => {
-    process.env['CC_BACKEND_URL'] = 'http://localhost:4000//'
-    expect(getBackendUrl()).toBe('http://localhost:4000')
+  it('skips an invalid stored value and uses env', () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const r = resolveBackendUrl({ stored: 'garbage', env: 'https://e.ru' })
+    expect(r.url.value).toBe('https://e.ru')
+    expect(r.source).toBe('env')
   })
 
-  it('throws on an invalid URL', () => {
-    process.env['CC_BACKEND_URL'] = 'not a url'
-    expect(() => getBackendUrl()).toThrow(/CC_BACKEND_URL/)
+  it('skips an invalid env without throwing and without logging its value', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const r = resolveBackendUrl({ stored: null, env: 'ftp://secret-host' })
+    expect(r.url.value).toBe(DEFAULT)
+    expect(r.source).toBe('default')
+    expect(JSON.stringify(warn.mock.calls)).not.toContain('secret-host')
   })
 
-  it('throws on a scheme other than http/https', () => {
-    process.env['CC_BACKEND_URL'] = 'ftp://localhost:3000'
-    expect(() => getBackendUrl()).toThrow(/CC_BACKEND_URL/)
+  it('falls back to default when both are invalid', () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const r = resolveBackendUrl({ stored: 'x', env: 'y' })
+    expect(r.source).toBe('default')
   })
 })
 

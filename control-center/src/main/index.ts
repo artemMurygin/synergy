@@ -6,7 +6,7 @@ import { TokenVault } from './auth/infrastructure/token-vault'
 import { registerAuthIpc } from './auth/interface/auth-ipc'
 import { registerAppInfoIpc } from './app-info/app-info-ipc'
 import { installAutoUpdateForApp } from './auto-update/auto-update-composition'
-import { getBackendUrl, getPortalUrl } from './backend-config'
+import { getPortalUrl, resolveBackendUrl } from './backend-config'
 import { installMediaPermissions } from './media-permissions'
 import { install as installCcApi, registerScheme as registerCcApiScheme } from './cc-api-protocol'
 import { createNotificationsConnection } from './notifications/notifications-composition'
@@ -73,7 +73,7 @@ void app.whenReady().then(() => {
   registerAppInfoIpc({ ipcMain, getVersion: () => app.getVersion() })
   let auth: AuthService
   try {
-    const backendUrl = getBackendUrl()
+    const backendUrl = resolveBackendUrl({ stored: null, env: process.env['CC_BACKEND_URL'] }).url.value
     auth = createAuthService({
       backendUrl,
       fetchFn: (url, init) => net.fetch(url, init),
