@@ -35,7 +35,7 @@ Change `vocal-ai-daily-quality-report`. Каждый день в 09:00 МСК в
 | `cron` | `0 9 * * *` | расписание (МСК) |
 | `projectId` | `515` | проект Vocal AI |
 | `mainMetricGroupId` | `2462` | группа критериев «Основные критерии», по которой считается оценка |
-| `chatId` | `null` | id группы ежедневного отчёта (строка вида `-100...`); `null` — канал не настроен. Основная группа — `-1003289675141`, включить после добавления бота |
+| `qualityReportChatId` (профиль) | `production`: `-1003289675141`, `development`: `null` | группа ежедневного отчёта; `null` — канал не настроен |
 | `targetPercent` | `90` | целевой показатель в шапке сообщения |
 | `stableDeltaPercent` | `0.5` | граница значков 🟢/🔴 |
 | `reservationMs` | `120000` | срок резерва отправки |
@@ -88,7 +88,7 @@ curl -X POST "$API/admin/vocal-ai/quality-report/send-test" \
 
 ### Группа на проде
 
-Дев-стенды и прод оба работают с `NODE_ENV=production`, поэтому группа задаётся окружением: `VOCAL_AI_QUALITY_REPORT_CHAT_ID` (только на проде, в Helm `global.prod`). Без переменной берётся `qualityReport.chatId` (`null` — отправка выключена, отчёты сохраняются как `skipped`).
+Группа — `qualityReportChatId` профиля `vocal-ai.config.ts`: `production` — `-1003289675141`, `development` — `null` (отправка выключена, отчёты сохраняются как `skipped`). Профиль выбирается по `APP_ENV` (Helm: `prod` только на проде, иначе `dev`), поэтому дев-стенды и стенды веток в основную группу не шлют, хотя у них тоже `NODE_ENV=production`.
 
 ### Миграция 061 и откат
 

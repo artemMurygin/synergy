@@ -11,7 +11,7 @@
   - `infrastructure/` — адаптеры портов (`slonik-*.repository.ts`, клиенты внешних API).
   - `interface/` — HTTP (`interface/http/*.controller.ts`, `*.schemas.ts` на Zod), маппинг ошибок в статусы (`*-error-status.ts`).
   - `<module>.module.ts`, токены DI — `<module>.tokens.ts`.
-- `src/shared/` — общее: `ddd`, `errors`, `http`, `config` (`env.schema.ts` — только секреты, URL и `NODE_ENV`; `defineModuleConfig`, `configProfile`; остальные настройки — в `<module>.config.ts` модулей), `logger`, `queue`, `realtime`, `outbox`, `testing`, `people`, `client` (`ClientId` — клиент запроса, общий для `assistant` и `transcription`).
+- `src/shared/` — общее: `ddd`, `errors`, `http`, `config` (`env.schema.ts` — только секреты, URL, `NODE_ENV` и `APP_ENV`; `defineModuleConfig`, `configProfile` — профиль по `APP_ENV` (`dev`/`prod`, задаёт Helm), без него по `NODE_ENV`; остальные настройки — в `<module>.config.ts` модулей), `logger`, `queue`, `realtime`, `outbox`, `testing`, `people`, `client` (`ClientId` — клиент запроса, общий для `assistant` и `transcription`).
 - `src/database/postgres` — Slonik-пул и мигратор; тесты миграций `*-migration.spec.ts`.
 - `db/migrations/NNN_<name>.sql` — SQL-миграции, применяются при старте по порядку. Новый номер = последний + 1 (`ls db/migrations | tail -1`).
 
@@ -204,8 +204,8 @@ Change `site-monitor-reports`. Монитор synergy.ru присылает еж
 Change `vocal-ai-daily-quality-report`. Раз в день (09:00 МСК) в Telegram-канал уходит оценка качества звонков проекта и рейтинг отделов с изменениями к прошлому отчёту месяца; 1-го числа — «Итог за <месяц>». Подробности, статусы и включение канала — `src/modules/vocal-ai/README.md`.
 
 - Модуль `VocalAiQualityReportModule` (в `AppModule`); `VocalAiModule` не импортирует `TelegramModule` (цикл).
-- Очередь `vocal-ai-quality-report`; конфиг — блок `qualityReport` в `vocal-ai.config.ts` (`chatId` — группа отчёта, `null` — канал выключен, отчёты сохраняются как `skipped`; на проде группу задаёт env `VOCAL_AI_QUALITY_REPORT_CHAT_ID`).
-- Ручной запуск за дату: `POST /admin/vocal-ai/quality-report/run` `{ date?, send }` (admin): `send=false` сохраняет отчёт без отправки (база сравнения, `skipped`/`manual_no_send`), `send=true` — как cron. Группа на проде — env `VOCAL_AI_QUALITY_REPORT_CHAT_ID` (дев и прод оба `NODE_ENV=production`), иначе `qualityReport.chatId`.
+- Очередь `vocal-ai-quality-report`; конфиг — блок `qualityReport` в `vocal-ai.config.ts` ; группа отчёта — `qualityReportChatId` профиля: `production` — `-1003289675141`, `development` — `null` (отправка выключена, отчёты сохраняются как `skipped`); профиль выбирается по `APP_ENV`, поэтому дев-стенды в основную группу не шлют.
+- Ручной запуск за дату: `POST /admin/vocal-ai/quality-report/run` `{ date?, send }` (admin): `send=false` сохраняет отчёт без отправки (база сравнения, `skipped`/`manual_no_send`), `send=true` — как cron.
 - Оценка — как «Основной критерий» VocalAI: среднее по звонкам `score_sum / score_sum_max` группы `qualityReport.mainMetricGroupId` (2462) из `vocal_ai_call_group_scores`, штрафы дополнительных критериев не учитываются. Удаление сохранённых отчётов: `DELETE /admin/vocal-ai/quality-report/reports?from&to` (admin). `send-test` и `run` принимают `at` (момент формирования, ISO).
 - Тестовая отправка: `POST /admin/vocal-ai/quality-report/send-test` `{ date?, at?, chatId?, dryRun? }` (admin; без `chatId` — в группу `qualityReport.chatId`), таблицы отчётов не меняет, повторяется сколько угодно.
 - Таблицы `vocal_ai_quality_reports`, `vocal_ai_quality_report_departments`, миграция `061_vocal_ai_daily_quality_reports.sql` (откат — комментарий в начале файла).
@@ -213,5 +213,6 @@ Change `vocal-ai-daily-quality-report`. Раз в день (09:00 МСК) в Tel
 
 ## Прочее
 
-- Переменные окружения (секреты, URL, `NODE_ENV`) — только через `src/shared/config/env.schema.ts` и `.env.example`; остальные настройки — `<module>.config.ts` с профилями `development`/`production`.
+- Окружение развёртывания — `APP_ENV` (`dev`/`prod`, Helm: `prod` только при `global.env_name=prod`): выбирает профиль `<module>.config.ts`; `NODE_ENV` на всех серверах `production` (логгер, сиды, обязательные секреты). Telegram: на деве `updatesMode: off` (бот не опрашивает `getUpdates`), на проде `polling`.
+- Переменные окружения (секреты, URL, `NODE_ENV`, `APP_ENV`) — только через `src/shared/config/env.schema.ts` и `.env.example`; остальные настройки — `<module>.config.ts` с профилями `development`/`production`.
 - Сиды: `npm run seed:users`, `npm run seed:portal` (после первого старта, когда миграции применены).

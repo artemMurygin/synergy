@@ -11,6 +11,7 @@ describe('VocalAiQualityReportScheduler', () => {
         const settings = new QualityReportSettings(
             {
                 ...VOCAL_AI_CONFIG.base.qualityReport,
+                chatId: null,
                 cron: '5 9 * * *',
                 attempts: 4,
                 backoffMs: 1000,

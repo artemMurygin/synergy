@@ -85,6 +85,36 @@ describe('TelegramSettings', () => {
         expect(settings.isConfigured()).toBe(false);
     });
 
+    describe('APP_ENV: обновления бота получает только прод', () => {
+        const productionEnv = {
+            NODE_ENV: 'production',
+            SITE_MONITOR_SHOT_URL_SECRET: 'x'.repeat(32),
+            S3_ACCESS_KEY: 'key',
+            S3_SECRET_KEY: 'secret',
+            TELEGRAM_BOT_TOKEN: BOT_TOKEN,
+        };
+
+        it('APP_ENV=dev при NODE_ENV=production — off: дев-стенд не опрашивает getUpdates', () => {
+            const settings = TelegramSettings.fromConfig(
+                configFrom({ ...productionEnv, APP_ENV: 'dev' }),
+                outboxSettings,
+            );
+
+            expect(settings.updatesMode).toBe('off');
+            expect(settings.isConfigured()).toBe(false);
+        });
+
+        it('APP_ENV=prod — polling', () => {
+            const settings = TelegramSettings.fromConfig(
+                configFrom({ ...productionEnv, APP_ENV: 'prod' }),
+                outboxSettings,
+            );
+
+            expect(settings.updatesMode).toBe('polling');
+            expect(settings.isConfigured()).toBe(true);
+        });
+    });
+
     it('reads secrets and urls from env and the rest from the production profile', () => {
         const settings = TelegramSettings.fromConfig(
             configFrom({

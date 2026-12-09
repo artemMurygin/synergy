@@ -99,8 +99,8 @@ paths:
 ## Конфигурация и секреты
 - Конфиг только через `@nestjs/config` с валидацией Zod при старте. `process.env` напрямую не использовать.
 - Секреты не попадают в код и логи. Все переменные окружения описаны в `.env.example`.
-- Env — только секреты, URL/параметры развёртывания и `NODE_ENV`. Лимиты, ретраи, интервалы, TTL, cron, модели и переключатели — в `<moduleName>.config.ts` модуля (`defineModuleConfig`: `base` + профили `development`/`production`); перенесённая в конфиг переменная в env игнорируется.
-- Профиль выбирается в DI-фабрике через `configProfile(ConfigService)` по `NODE_ENV` (`production` → `production`, `development` и `test` → `development`), не при импорте файла. Модуль объявляет нужные ему секреты типом `Pick<Env, …>`; условно обязательные секреты проверяет адаптер настроек модуля.
+- Env — только секреты, URL/параметры развёртывания, `NODE_ENV` и `APP_ENV`. Лимиты, ретраи, интервалы, TTL, cron, модели и переключатели — в `<moduleName>.config.ts` модуля (`defineModuleConfig`: `base` + профили `development`/`production`); перенесённая в конфиг переменная в env игнорируется.
+- Профиль выбирается в DI-фабрике через `configProfile(ConfigService)`, не при импорте файла: по `APP_ENV` — окружению развёртывания из Helm (`prod` → `production`, `dev` → `development`; на всех серверах `NODE_ENV=production`, поэтому разница дев/прод задаётся только так), без `APP_ENV` (локально, тесты) — по `NODE_ENV` (`production` → `production`, иначе `development`). Разницу между дев-стендом и продом описывать профилем модуля, а не отдельной env-переменной. Модуль объявляет нужные ему секреты типом `Pick<Env, …>`; условно обязательные секреты проверяет адаптер настроек модуля.
 
 ## Логирование
 - Использовать `Logger` из Nest с контекстом (`new Logger(OrdersService.name)`), не `console.log`.
