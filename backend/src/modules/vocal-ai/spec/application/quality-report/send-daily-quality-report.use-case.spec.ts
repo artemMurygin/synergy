@@ -90,7 +90,9 @@ describe('SendDailyQualityReportUseCase: основной путь', () => {
 
         expect(result).toEqual({ outcome: 'sent' });
         const period = ReportPeriod.forFormation(FORMED_AT);
-        expect(query.calls).toEqual([{ projectId: '515', from: period.from, to: period.to }]);
+        expect(query.calls).toEqual([
+            { projectId: '515', metricGroupId: '2462', from: period.from, to: period.to },
+        ]);
         expect(messenger.sent).toHaveLength(1);
         expect(messenger.sent[0].chatId).toBe(-1001234567890n);
         expect(messenger.sent[0].html).toContain('Оценка качества звонков');

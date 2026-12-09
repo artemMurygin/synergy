@@ -88,6 +88,14 @@
 - [x] 6b.2 TDD: env `VOCAL_AI_QUALITY_REPORT_CHAT_ID` важнее `qualityReport.chatId`. Тесты: src/shared/config/env.schema.spec.ts, spec/infrastructure/config/quality-report-settings.spec.ts
 - [x] 6b.3 TDD: `RunQualityReportUseCase` и `POST /admin/vocal-ai/quality-report/run` `{ date?, send }`: без отправки — сохранить `skipped`/`manual_no_send` как базу; с отправкой — как cron. Тесты: spec/application/quality-report/run-quality-report.use-case.spec.ts, spec/interface/http/quality-report-admin.schemas.spec.ts
 
+## 6c. Расчёт как в VocalAI, момент формирования, удаление отчётов
+> track: backend
+> depends: 6b
+
+- [x] 6c.1 TDD: показатель — среднее по звонкам `score_sum / score_sum_max` группы «Основные критерии» (`vocal_ai_call_group_scores`, `qualityReport.mainMetricGroupId` = 2462), как «Основной критерий» VocalAI (`analytics/project/speech_stat`: Σ completionSum / Σ callsCount по группе); штрафы «Дополнительных критериев» не учитываются. Тесты: spec/infrastructure/persistence/quality-report/quality-score.query.spec.ts, spec/e2e/quality-report.e2e.spec.ts
+- [x] 6c.2 TDD: `at` (ISO с часовым поясом) в `send-test` и `run` — отчёт на заданный момент; вместе с `date` нельзя. Тесты: spec/application/quality-report/*.spec.ts, spec/interface/http/quality-report-admin.schemas.spec.ts
+- [x] 6c.3 TDD: `DELETE /admin/vocal-ai/quality-report/reports?from&to` (admin) — удаление сохранённых отчётов за даты включительно (`DeleteQualityReportsUseCase`, `deleteBetween`). Тесты: spec/application/quality-report/delete-quality-reports.use-case.spec.ts, spec/infrastructure/persistence/quality-report/daily-quality-report.repository.spec.ts
+
 ## 7. Code review
 > track: review
 > depends: 1, 2, 3, 4, 5, 6

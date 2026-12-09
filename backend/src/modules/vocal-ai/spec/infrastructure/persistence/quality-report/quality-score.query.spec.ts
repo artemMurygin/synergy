@@ -18,11 +18,17 @@ function withDatabase(url: string, database: string): string {
 
 interface CallSeed {
     project?: string;
+    /** Балл группы «Основные критерии» (2462); null — у звонка нет итога основной группы. */
     total?: number | null;
-    max?: number | null;
+    max?: number;
+    /** Балл группы «Дополнительные критерии» (2463, штрафы); в расчёт не входит. */
+    extra?: number;
     createdAt?: string | null;
     field3?: string | null;
 }
+
+const MAIN_GROUP = '2462';
+const EXTRA_GROUP = '2463';
 
 describe.skipIf(adminUrl === undefined)('QualityScoreQuery', () => {
     const dbName = `quality_score_q_${randomUUID().replace(/-/g, '').slice(0, 12)}`;
@@ -39,17 +45,29 @@ describe.skipIf(adminUrl === undefined)('QualityScoreQuery', () => {
             `INSERT INTO vocal_ai_projects (project_id, title) VALUES ($1, $1) ON CONFLICT DO NOTHING`,
             [project],
         );
+        const callId = nextId++;
         await client.query(
             `INSERT INTO vocal_ai_calls (call_id, project_id, total_score, max_score, call_created_at, field3)
-             VALUES ($1, $2, $3, $4, $5, $6)`,
+             VALUES ($1, $2, 0, 100, $3, $4)`,
             [
-                nextId++,
+                callId,
                 project,
-                c.total === undefined ? 8 : c.total,
-                c.max === undefined ? 10 : c.max,
                 c.createdAt === undefined ? '2026-12-03T12:00:00+03:00' : c.createdAt,
                 c.field3 === undefined ? '10' : c.field3,
             ],
+        );
+        const total = c.total === undefined ? 8 : c.total;
+        if (total !== null) {
+            await client.query(
+                `INSERT INTO vocal_ai_call_group_scores (call_id, group_id, score_sum, score_sum_max)
+                 VALUES ($1, $2, $3, $4)`,
+                [callId, MAIN_GROUP, total, c.max ?? 10],
+            );
+        }
+        await client.query(
+            `INSERT INTO vocal_ai_call_group_scores (call_id, group_id, score_sum, score_sum_max)
+             VALUES ($1, $2, $3, 0)`,
+            [callId, EXTRA_GROUP, c.extra ?? -5],
         );
     };
 
@@ -63,6 +81,13 @@ describe.skipIf(adminUrl === undefined)('QualityScoreQuery', () => {
         client = new Client({ connectionString: dbUrl });
         await client.connect();
         pool = await createPool(dbUrl);
+        await client.query(
+            `INSERT INTO vocal_ai_projects (project_id, title) VALUES ('515', '515'), ('999', '999')`,
+        );
+        await client.query(
+            `INSERT INTO vocal_ai_metric_groups (group_id, project_id, name)
+             VALUES (2462, '515', 'Основные критерии'), (2463, '515', 'Дополнительные критерии')`,
+        );
         query = new QualityScoreQuery(
             new TransactionRunner(pool, new PinoLogger({ pinoHttp: { level: 'silent' } })),
         );
@@ -83,10 +108,20 @@ describe.skipIf(adminUrl === undefined)('QualityScoreQuery', () => {
     });
 
     it('returns company null and no departments when there are no scored calls', async () => {
-        expect(await query.scoresForPeriod('515', from, to)).toEqual({
+        expect(await query.scoresForPeriod('515', MAIN_GROUP, from, to)).toEqual({
             company: null,
             departments: [],
         });
+    });
+
+    it('считает только группу «Основные критерии»: штрафы дополнительной группы не учитываются', async () => {
+        await seed({ total: 73, max: 100, extra: -16 });
+        await seed({ total: 62, max: 100, extra: -6 });
+
+        const result = await query.scoresForPeriod('515', MAIN_GROUP, from, to);
+
+        expect(result.company?.calls).toBe(2);
+        expect(result.company?.percent).toBeCloseTo(67.5, 9);
     });
 
     it('averages call percentages unrounded, overall and per department', async () => {
@@ -94,7 +129,7 @@ describe.skipIf(adminUrl === undefined)('QualityScoreQuery', () => {
         await seed({ total: 1, max: 3, field3: '10' }); // 33.333...
         await seed({ total: 9, max: 10, field3: '12' }); // 90
 
-        const result = await query.scoresForPeriod('515', from, to);
+        const result = await query.scoresForPeriod('515', MAIN_GROUP, from, to);
 
         expect(result.company?.calls).toBe(3);
         expect(result.company?.percent).toBeCloseTo((80 + 100 / 3 + 90) / 3, 9);
@@ -109,18 +144,17 @@ describe.skipIf(adminUrl === undefined)('QualityScoreQuery', () => {
         await seed({ project: '999', total: 1, max: 10 });
         await seed({ total: 8, max: 10 });
 
-        const result = await query.scoresForPeriod('515', from, to);
+        const result = await query.scoresForPeriod('515', MAIN_GROUP, from, to);
 
         expect(result.company).toEqual({ percent: 80, calls: 1 });
     });
 
-    it('ignores unscored calls (null total, null or zero max)', async () => {
+    it('ignores calls without a main-group score or with zero main-group max', async () => {
         await seed({ total: null });
-        await seed({ max: null });
         await seed({ max: 0 });
         await seed({ total: 5, max: 10 });
 
-        const result = await query.scoresForPeriod('515', from, to);
+        const result = await query.scoresForPeriod('515', MAIN_GROUP, from, to);
 
         expect(result.company).toEqual({ percent: 50, calls: 1 });
     });
@@ -131,7 +165,7 @@ describe.skipIf(adminUrl === undefined)('QualityScoreQuery', () => {
         await seed({ total: 0, max: 10, createdAt: '2026-11-30T23:59:59+03:00' });
         await seed({ total: 0, max: 10, createdAt: null });
 
-        const result = await query.scoresForPeriod('515', from, to);
+        const result = await query.scoresForPeriod('515', MAIN_GROUP, from, to);
 
         expect(result.company).toEqual({ percent: 100, calls: 1 });
     });
@@ -141,7 +175,7 @@ describe.skipIf(adminUrl === undefined)('QualityScoreQuery', () => {
         await seed({ total: 8, max: 10, field3: '3 ЯР\u00a0' });
         await seed({ total: 8, max: 10, field3: '\t3 ЯР\n' });
 
-        const result = await query.scoresForPeriod('515', from, to);
+        const result = await query.scoresForPeriod('515', MAIN_GROUP, from, to);
 
         expect(result.departments).toEqual([{ fieldValue: '3 ЯР', percent: 80, calls: 3 }]);
     });
@@ -150,7 +184,7 @@ describe.skipIf(adminUrl === undefined)('QualityScoreQuery', () => {
         await seed({ total: 8, max: 10, field3: ' 10 ' });
         await seed({ total: 6, max: 10, field3: '10' });
 
-        const result = await query.scoresForPeriod('515', from, to);
+        const result = await query.scoresForPeriod('515', MAIN_GROUP, from, to);
 
         expect(result.departments).toHaveLength(1);
         expect(result.departments[0]).toMatchObject({ fieldValue: '10', calls: 2 });
@@ -163,7 +197,7 @@ describe.skipIf(adminUrl === undefined)('QualityScoreQuery', () => {
         await seed({ total: 0, max: 10, field3: '   ' });
         await seed({ total: 0, max: 10, field3: null });
 
-        const result = await query.scoresForPeriod('515', from, to);
+        const result = await query.scoresForPeriod('515', MAIN_GROUP, from, to);
 
         expect(result.company).toEqual({ percent: 25, calls: 4 });
         expect(result.departments).toEqual([{ fieldValue: '10', percent: 100, calls: 1 }]);

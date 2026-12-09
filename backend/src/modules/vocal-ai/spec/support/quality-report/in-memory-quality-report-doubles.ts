@@ -46,6 +46,17 @@ export class InMemoryDailyQualityReportRepository implements DailyQualityReportR
         return copy(report);
     }
 
+    async deleteBetween(fromDate: string, toDate: string): Promise<number> {
+        let deleted = 0;
+        for (const key of [...this.rows.keys()]) {
+            if (key >= fromDate && key <= toDate) {
+                this.rows.delete(key);
+                deleted += 1;
+            }
+        }
+        return deleted;
+    }
+
     async find(reportDate: string): Promise<DailyQualityReport | null> {
         const r = this.rows.get(reportDate);
         return r ? copy(r) : null;
@@ -89,14 +100,15 @@ export class InMemoryDailyQualityReportRepository implements DailyQualityReportR
 
 export class FakeQualityScoreQuery implements QualityScoreQueryPort {
     result: QualityScoresForPeriod = { company: null, departments: [] };
-    readonly calls: { projectId: string; from: Date; to: Date }[] = [];
+    readonly calls: { projectId: string; metricGroupId: string; from: Date; to: Date }[] = [];
 
     async scoresForPeriod(
         projectId: string,
+        metricGroupId: string,
         from: Date,
         to: Date,
     ): Promise<QualityScoresForPeriod> {
-        this.calls.push({ projectId, from, to });
+        this.calls.push({ projectId, metricGroupId, from, to });
         return this.result;
     }
 }
@@ -125,6 +137,7 @@ export const makeQualityReportSettings = (
     overrides: Partial<QualityReportSettingsPort> = {},
 ): QualityReportSettingsPort => ({
     projectId: '515',
+    mainMetricGroupId: '2462',
     chatId: -1001234567890n,
     isBotConfigured: true,
     targetPercent: 90,

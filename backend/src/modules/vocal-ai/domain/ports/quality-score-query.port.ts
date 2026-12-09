@@ -15,9 +15,10 @@ export interface QualityScoresForPeriod {
 }
 
 export abstract class QualityScoreQueryPort {
-    /** Сырые средние проценты звонков проекта за [from, to). */
+    /** Средние проценты выполнения группы критериев `metricGroupId` по звонкам проекта за [from, to). */
     abstract scoresForPeriod(
         projectId: string,
+        metricGroupId: string,
         from: Date,
         to: Date,
     ): Promise<QualityScoresForPeriod>;

@@ -5,6 +5,8 @@ export interface QualityReportConfig {
     /** Cron (Europe/Moscow) формирования отчёта. */
     readonly cron: string;
     readonly projectId: string;
+    /** Группа критериев VocalAI, по которой считается оценка («Основные критерии» проекта): процент звонка = scoreSum / scoreSumMax группы. */
+    readonly mainMetricGroupId: string;
     /** ID группового чата Telegram строкой (`-100…`); `null`: чат не настроен, отчёт пропускается. */
     readonly chatId: string | null;
     /** Целевой показатель качества, % (строка «Целевой показатель» в шапке сообщения). */
@@ -53,6 +55,7 @@ const base: VocalAiBaseConfig = {
     qualityReport: {
         cron: '0 9 * * *',
         projectId: '515',
+        mainMetricGroupId: '2462',
         chatId: null,
         targetPercent: 90,
         stableDeltaPercent: 0.5,
