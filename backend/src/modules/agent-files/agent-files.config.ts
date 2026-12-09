@@ -23,8 +23,11 @@ export const FILES_AGENT_CONFIG: { readonly model: ChatModelSetting } = {
  */
 export const AGENT_FILES_CONFIG = defineModuleConfig({
     base: {
-        /** null — модель ещё не выбрана, `view_image` не регистрируется. */
-        visionModel: null as ChatModelSetting | null,
+        /** null — модель не выбрана, `view_image` не регистрируется. */
+        visionModel: {
+            name: 'anthropic/claude-haiku-5.5',
+            provider: 'openrouter',
+        },
         /** Максимальная сторона изображения для vision, px. */
         visionMaxSidePx: 2000,
         /** Лимит размера рабочей папки запуска, МБ. */
