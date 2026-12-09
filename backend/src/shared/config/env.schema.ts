@@ -52,11 +52,6 @@ export const envSchema = z
         GOOGLE_SERVICE_ACCOUNT_EMAIL: z.string().min(1).optional(),
         GOOGLE_SERVICE_ACCOUNT_PRIVATE_KEY: z.string().min(1).optional(),
 
-        // Подбор резюме hh.ru (необязательно: без них модуль стартует, инструменты отвечают «не настроено»)
-        HH_USER_AGENT: z.string().min(1).optional(),
-        // Содержимое JSON-ключа сервисного аккаунта Google для записи в таблицы
-        GOOGLE_SERVICE_ACCOUNT_JSON: z.string().min(1).optional(),
-
         LANGSMITH_TRACING: z
             .enum(['true', 'false'])
             .default('false')

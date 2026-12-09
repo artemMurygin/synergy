@@ -45,14 +45,15 @@ export interface SheetsClient {
 }
 
 export interface GoogleSheetsSpreadsheetOptions {
-    /** Содержимое JSON-ключа сервисного аккаунта (`GOOGLE_SERVICE_ACCOUNT_JSON`). */
-    serviceAccountJson: string | undefined;
+    clientEmail: string;
+    /** Переносы строк допускаются как в ключе, так и экранированными `\\n`. */
+    privateKey: string;
     createClient?: (credentials: ServiceAccountKey) => SheetsClient;
 }
 
 interface ServiceAccountKey {
-    client_email: string;
-    private_key: string;
+    clientEmail: string;
+    privateKey: string;
 }
 
 export class GoogleSheetsSpreadsheet extends SpreadsheetPort {
@@ -61,11 +62,11 @@ export class GoogleSheetsSpreadsheet extends SpreadsheetPort {
 
     constructor(private readonly options: GoogleSheetsSpreadsheetOptions) {
         super();
-        this.key = parseKey(options.serviceAccountJson);
+        this.key = toKey(options.clientEmail, options.privateKey);
     }
 
     serviceAccountEmail(): string | null {
-        return this.key?.client_email ?? null;
+        return this.key?.clientEmail ?? null;
     }
 
     async describeSheet(link: SheetLink): Promise<SheetDescription> {
@@ -159,8 +160,8 @@ export class GoogleSheetsSpreadsheet extends SpreadsheetPort {
             google.sheets({
                 version: 'v4',
                 auth: new google.auth.JWT({
-                    email: this.key.client_email,
-                    key: this.key.private_key,
+                    email: this.key.clientEmail,
+                    key: this.key.privateKey,
                     scopes: SCOPES,
                 }),
             });
@@ -179,17 +180,9 @@ export class GoogleSheetsSpreadsheet extends SpreadsheetPort {
     }
 }
 
-function parseKey(json: string | undefined): ServiceAccountKey | null {
-    if (json === undefined || json.trim() === '') return null;
-    try {
-        const parsed = JSON.parse(json) as Partial<ServiceAccountKey>;
-        if (typeof parsed.client_email !== 'string' || typeof parsed.private_key !== 'string') {
-            return null;
-        }
-        return { client_email: parsed.client_email, private_key: parsed.private_key };
-    } catch {
-        return null;
-    }
+function toKey(clientEmail: string, privateKey: string): ServiceAccountKey | null {
+    if (clientEmail.trim() === '' || privateKey.trim() === '') return null;
+    return { clientEmail: clientEmail.trim(), privateKey: privateKey.replaceAll('\\n', '\n') };
 }
 
 function httpStatus(error: unknown): number | null {

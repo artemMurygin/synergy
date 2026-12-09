@@ -117,7 +117,7 @@ export class HhTemporaryError extends InternalError {
     override readonly code: string = RecruitingErrorCode.HhTemporary;
 }
 
-/** Подбор резюме не настроен (нет токена, HH_USER_AGENT или ключа Google). */
+/** Подбор резюме не настроен (нет токена hh или ключа Google). */
 export class RecruitingNotConfiguredError extends InternalError {
     override readonly code: string = RecruitingErrorCode.NotConfigured;
 

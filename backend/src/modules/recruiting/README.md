@@ -25,9 +25,8 @@ Change `hr-resume-screening-agent`. Специалист `recruiting` ассис
 
 | Что | Где |
 |---|---|
-| `HH_USER_AGENT` | env, значение заголовка `HH-User-Agent` |
-| `GOOGLE_SERVICE_ACCOUNT_JSON` | env, содержимое JSON-ключа сервисного аккаунта |
 | Токен hh | константа `HH_TEST_ACCESS_TOKEN` в `infrastructure/hh/hh-test-token.ts` |
+| `HH-User-Agent`, email и private key сервисного аккаунта Google | константы в `infrastructure/test-credentials.ts` (временно, до change авторизации; ключ лежит в git) |
 | Параметры | `recruiting.config.ts` (модели, `batchSize`, `targetMax`, `maxViewedCap`, повторы) |
 
 Без любого из трёх модуль стартует, а инструменты отвечают «подбор резюме не настроен».

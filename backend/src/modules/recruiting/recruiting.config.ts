@@ -18,8 +18,8 @@ const EVALUATOR_MODEL: ChatModelSetting = {
 };
 
 /**
- * Настройки модуля recruiting. Секреты и параметры развёртывания остаются в env
- * (`HH_USER_AGENT`, `GOOGLE_SERVICE_ACCOUNT_JSON`). Профильных различий нет.
+ * Настройки модуля recruiting. Доступы тестового этапа — константы в
+ * `infrastructure/test-credentials.ts` и `infrastructure/hh/hh-test-token.ts`. Профильных различий нет.
  */
 export const recruitingConfig = defineModuleConfig({
     base: {

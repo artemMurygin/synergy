@@ -56,6 +56,11 @@ import { SCREENING_QUEUE_NAME } from './infrastructure/queue/screening-queue.con
 import { ScreeningRecoveryOnBoot } from './infrastructure/queue/screening-recovery.on-boot';
 import { ScreeningStepProcessor } from './infrastructure/queue/screening-step.processor';
 import { SystemClock } from './infrastructure/system-clock';
+import {
+    GOOGLE_TEST_SERVICE_ACCOUNT_EMAIL,
+    GOOGLE_TEST_SERVICE_ACCOUNT_PRIVATE_KEY,
+    HH_TEST_USER_AGENT,
+} from './infrastructure/test-credentials';
 import { RecruitingAgentCapability } from './interface/agent/recruiting-agent.capability';
 import { recruitingConfig } from './recruiting.config';
 import { RECRUITING_SETTINGS } from './recruiting.tokens';
@@ -64,7 +69,7 @@ type Settings = ReturnType<typeof recruitingConfig.forProfile>;
 
 /**
  * Подбор резюме hh.ru: специалист ассистента, use case'ы, адаптеры hh, Google, LLM и очередь.
- * Стартует без `HH_USER_AGENT`, ключа Google и токена hh: инструменты отвечают «не настроено».
+ * Стартует без ключа Google и токена hh: инструменты отвечают «не настроено».
  *
  * Итоговое сообщение в чат уходит в очередь системных сообщений: порт собран здесь из
  * `SystemMessageQueueModule`, а не из `AssistantModule` (он импортирует этот модуль, иначе цикл).
@@ -127,8 +132,7 @@ type Settings = ReturnType<typeof recruitingConfig.forProfile>;
                 new HttpHhResumeSearch(
                     new HttpHhClient({
                         baseUrl: settings.hhBaseUrl,
-                        // Необязательная переменная: без неё поиск отвечает «не настроено».
-                        userAgent: config.get<string | undefined>('HH_USER_AGENT') ?? '',
+                        userAgent: HH_TEST_USER_AGENT,
                         getAccessToken: () => token.getAccessToken(),
                         maxRetries: settings.hhRetries,
                         retryDelayMs: settings.hhRetryDelayMs,
@@ -142,10 +146,10 @@ type Settings = ReturnType<typeof recruitingConfig.forProfile>;
         },
         {
             provide: SpreadsheetPort,
-            inject: [ConfigService],
-            useFactory: (config: ConfigService<Env, true>): SpreadsheetPort =>
+            useFactory: (): SpreadsheetPort =>
                 new GoogleSheetsSpreadsheet({
-                    serviceAccountJson: config.get('GOOGLE_SERVICE_ACCOUNT_JSON', { infer: true }),
+                    clientEmail: GOOGLE_TEST_SERVICE_ACCOUNT_EMAIL,
+                    privateKey: GOOGLE_TEST_SERVICE_ACCOUNT_PRIVATE_KEY,
                 }),
         },
         {

@@ -7,10 +7,10 @@ import {
     type SheetsClient,
 } from '../../../infrastructure/google/google-sheets-spreadsheet';
 
-const KEY = JSON.stringify({
-    client_email: 'bot@project.iam.gserviceaccount.com',
-    private_key: 'KEY',
-});
+const CREDENTIALS = {
+    clientEmail: 'bot@project.iam.gserviceaccount.com',
+    privateKey: '-----BEGIN PRIVATE KEY-----\\nKEY\\n-----END PRIVATE KEY-----\\n',
+};
 
 function target(overrides: Partial<Parameters<typeof SheetTarget.create>[0]> = {}): SheetTarget {
     return SheetTarget.create({
@@ -54,7 +54,7 @@ function fakeClient(): SheetsClient & {
 }
 
 function make(client: SheetsClient): GoogleSheetsSpreadsheet {
-    return new GoogleSheetsSpreadsheet({ serviceAccountJson: KEY, createClient: () => client });
+    return new GoogleSheetsSpreadsheet({ ...CREDENTIALS, createClient: () => client });
 }
 
 const LINK = 'https://docs.google.com/spreadsheets/d/sid/edit';
@@ -65,8 +65,21 @@ describe('GoogleSheetsSpreadsheet', () => {
             'bot@project.iam.gserviceaccount.com',
         );
         expect(
-            new GoogleSheetsSpreadsheet({ serviceAccountJson: undefined }).serviceAccountEmail(),
+            new GoogleSheetsSpreadsheet({ clientEmail: '', privateKey: '' }).serviceAccountEmail(),
         ).toBeNull();
+    });
+
+    it('turns escaped line breaks of the private key into real ones', () => {
+        const createClient = vi.fn((_key: { clientEmail: string; privateKey: string }) =>
+            fakeClient(),
+        );
+        void new GoogleSheetsSpreadsheet({ ...CREDENTIALS, createClient })
+            .readColumn(target(), 'A')
+            .catch(() => undefined);
+        expect(createClient).toHaveBeenCalledWith({
+            clientEmail: 'bot@project.iam.gserviceaccount.com',
+            privateKey: '-----BEGIN PRIVATE KEY-----\nKEY\n-----END PRIVATE KEY-----\n',
+        });
     });
 
     it('describeSheet requests only sheets.properties and reads row 1 of the gid sheet', async () => {

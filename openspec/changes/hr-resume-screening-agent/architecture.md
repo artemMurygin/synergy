@@ -95,7 +95,7 @@
 | `assistant` | existing | Специалист `recruiting` в профиле «приложение»; правило маршрутизации в промпте оркестратора | `assistant/infrastructure/agent-profile-factory.ts`, `assistant.module.ts` |
 | `notifications` | existing | Тип `resume-screening.completed\|failed`, правило по теме системного сообщения; `cancelled` пропускается | `notifications/domain/notification-type.ts`, `resume-screening-notification.rule.ts`, `application/chat-system-message-posted.subscriber.ts` |
 | `agent-files` | existing | Экспорт контракта чтения изображения поверх `ViewImageUseCase` | `agent-files/contracts/read-attached-image.port.ts`, `agent-files.module.ts` |
-| `shared/config` | existing | `HH_USER_AGENT`, `GOOGLE_SERVICE_ACCOUNT_JSON` (необязательные) | `shared/config/env.schema.ts` |
+| `recruiting` | new | Доступы тестового этапа константами: `HH-User-Agent`, email и private key сервисного аккаунта Google | `recruiting/infrastructure/test-credentials.ts` |
 | БД | new | `recruiting_screenings`, `recruiting_resume_evaluations` | `db/migrations/NNN_recruiting_screenings.sql` |
 
 ### Method Signatures

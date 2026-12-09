@@ -17,6 +17,7 @@ import { HhAccessTokenPort } from '../domain/ports/hh-access-token.port';
 import { SpreadsheetPort } from '../domain/ports/spreadsheet.port';
 import { SCREENING_QUEUE_NAME } from '../infrastructure/queue/screening-queue.constants';
 import { RecruitingAgentCapability } from '../interface/agent/recruiting-agent.capability';
+import { GOOGLE_TEST_SERVICE_ACCOUNT_EMAIL } from '../infrastructure/test-credentials';
 import { RecruitingModule } from '../recruiting.module';
 
 type ModuleClass = new (...args: never[]) => unknown;
@@ -56,7 +57,7 @@ describe('RecruitingModule', () => {
         expect(exported).toContain(RECRUITING_AGENT_CAPABILITY);
     });
 
-    it('builds without HH_USER_AGENT, Google key and hh token', async () => {
+    it('builds without the hh token', async () => {
         const providers = Reflect.getMetadata(
             MODULE_METADATA.PROVIDERS,
             RecruitingModule,
@@ -96,7 +97,9 @@ describe('RecruitingModule', () => {
         expect(capability.name).toBe('recruiting');
         expect(moduleRef.get(StartScreeningUseCase)).toBeInstanceOf(StartScreeningUseCase);
         expect(moduleRef.get(HhAccessTokenPort).getAccessToken()).toBeNull();
-        expect(moduleRef.get(SpreadsheetPort).serviceAccountEmail()).toBeNull();
+        expect(moduleRef.get(SpreadsheetPort).serviceAccountEmail()).toBe(
+            GOOGLE_TEST_SERVICE_ACCOUNT_EMAIL,
+        );
         expect(moduleRef.get(RecruitingPermissionGuard)).toBeInstanceOf(RecruitingPermissionGuard);
     });
 });

@@ -452,30 +452,3 @@ describe('validateEnv site monitor settings', () => {
         ).toThrow('VOCAL_AI_QUALITY_REPORT_CHAT_ID');
     });
 });
-
-describe('validateEnv recruiting settings', () => {
-    it('leaves HH_USER_AGENT and GOOGLE_SERVICE_ACCOUNT_JSON optional', () => {
-        const env = validateEnv(REQUIRED_ENV);
-
-        expect(env.HH_USER_AGENT).toBeUndefined();
-        expect(env.GOOGLE_SERVICE_ACCOUNT_JSON).toBeUndefined();
-    });
-
-    it('accepts both values and treats empty ones as missing', () => {
-        const set = validateEnv({
-            ...REQUIRED_ENV,
-            HH_USER_AGENT: 'Synergy/1.0 (hr@example.com)',
-            GOOGLE_SERVICE_ACCOUNT_JSON: '{"client_email":"a@b"}',
-        });
-        expect(set.HH_USER_AGENT).toBe('Synergy/1.0 (hr@example.com)');
-        expect(set.GOOGLE_SERVICE_ACCOUNT_JSON).toBe('{"client_email":"a@b"}');
-
-        const empty = validateEnv({
-            ...REQUIRED_ENV,
-            HH_USER_AGENT: '',
-            GOOGLE_SERVICE_ACCOUNT_JSON: '',
-        });
-        expect(empty.HH_USER_AGENT).toBeUndefined();
-        expect(empty.GOOGLE_SERVICE_ACCOUNT_JSON).toBeUndefined();
-    });
-});
