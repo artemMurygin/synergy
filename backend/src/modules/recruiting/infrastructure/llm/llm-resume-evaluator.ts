@@ -55,7 +55,8 @@ export class LlmResumeEvaluator extends ResumeEvaluatorPort {
             this.model ??= this.options.createModel();
             const structured = this.model.withStructuredOutput(ResumeEvaluationSchema, {
                 name: 'resume_evaluation',
-                method: 'functionCalling',
+                // Claude 5.5 не принимает принудительный tool_choice: структура через JSON-схему.
+                method: 'jsonSchema',
             });
             const raw: unknown = await structured.invoke([
                 new SystemMessage(RESUME_EVALUATOR_SYSTEM_PROMPT),

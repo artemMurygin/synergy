@@ -24,14 +24,15 @@ function projection(key: string): ResumeProjection {
 
 interface Call {
     schema: unknown;
+    options: unknown;
     messages: BaseMessage[];
 }
 
 function fakeModel(behaviour: () => Promise<unknown>, calls: Call[] = []): BaseChatModel {
     return {
-        withStructuredOutput: (schema: unknown) => ({
+        withStructuredOutput: (schema: unknown, options: unknown) => ({
             invoke: (messages: BaseMessage[]) => {
-                calls.push({ schema, messages });
+                calls.push({ schema, options, messages });
                 return behaviour();
             },
         }),
@@ -73,6 +74,7 @@ describe('LlmResumeEvaluator', () => {
         );
         const result = await evaluator.evaluate(CRITERIA, [projection('r1'), projection('r2')]);
         expect(calls).toHaveLength(1);
+        expect(calls[0].options).toMatchObject({ method: 'jsonSchema' });
         const human = JSON.stringify(calls[0].messages.at(-1)?.content);
         expect(human).toContain('\\"key\\":\\"r1\\"');
         expect(human).toContain('Java');
