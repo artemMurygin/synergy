@@ -52,12 +52,12 @@ export class ViewImageUseCase {
                 { fileId, sizeBytes: original.length, result: 'failed', err: error },
                 'Image view failed',
             );
-            return ImageDescription.of(UNREADABLE);
+            return ImageDescription.unreadable(UNREADABLE);
         }
     }
 
     private refuse(fileId: string, result: string, message: string): ImageDescription {
         this.logger.info({ fileId, result }, 'Image view refused');
-        return ImageDescription.of(message);
+        return ImageDescription.unreadable(message);
     }
 }

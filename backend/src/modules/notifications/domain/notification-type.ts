@@ -5,6 +5,8 @@ export const NOTIFICATION_TYPES = [
     'task.created-on-behalf',
     'meeting-transcript.ready',
     'meeting-transcript.failed',
+    'resume-screening.completed',
+    'resume-screening.failed',
     'request.accepted',
     'request.rejected',
     'request.under-review',

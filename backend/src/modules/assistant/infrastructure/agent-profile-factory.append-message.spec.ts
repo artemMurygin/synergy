@@ -63,6 +63,7 @@ describe.skipIf(adminUrl === undefined)('AgentProfileFactory.appendAssistantMess
             files: capability('files'),
             portal: capability('portal'),
             siteMonitor: capability('site-monitor'),
+            recruiting: capability('recruiting'),
             logger: { error: () => undefined },
             orgStructure: {
                 position: () => Promise.reject(new Error('unused')),

@@ -1,0 +1,42 @@
+{
+  "id": "a1b2c3d4e5f6",
+  "alternate_url": "https://hh.ru/resume/a1b2c3d4e5f6",
+  "first_name": null,
+  "last_name": null,
+  "middle_name": null,
+  "photo": { "small": "https://img.hh.ru/small.jpg", "medium": "https://img.hh.ru/medium.jpg" },
+  "owner": { "id": "999000111" },
+  "contact": [{ "type": { "id": "cell" }, "value": "+79990000000" }],
+  "url": "https://api.hh.ru/resumes/a1b2c3d4e5f6",
+  "title": "Менеджер по ВЭД",
+  "age": 34,
+  "area": { "id": "1", "name": "Москва", "url": "https://api.hh.ru/areas/1" },
+  "salary": { "amount": 200000, "currency": "RUR" },
+  "total_experience": { "months": 96 },
+  "experience": [
+    {
+      "company": "ООО Ромашка",
+      "position": "Менеджер ВЭД",
+      "start": "2018-03-01",
+      "end": null,
+      "area": { "id": "1", "name": "Москва" },
+      "company_id": "123",
+      "company_url": "https://hh.ru/employer/123"
+    },
+    {
+      "company": "АО Вектор",
+      "position": "Логист",
+      "start": "2015-01-01",
+      "end": "2018-02-01",
+      "area": null
+    }
+  ],
+  "education": {
+    "level": { "id": "higher", "name": "Высшее" },
+    "primary": [
+      { "name": "МГУ", "organization": "Экономический факультет", "result": "Экономист", "year": 2012, "id": "55" }
+    ]
+  },
+  "citizenship": [{ "id": "113", "name": "Россия", "url": "https://api.hh.ru/areas/113" }],
+  "download": { "pdf": { "url": "https://hh.ru/pdf" } }
+}

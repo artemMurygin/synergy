@@ -71,5 +71,11 @@
     "description": "Просмотр и правка каталога программ и курсов",
     "scoped": false,
     "scopes": []
+  },
+  {
+    "permission": "recruiting.screen",
+    "description": "Подбор резюме hh.ru через агента",
+    "scoped": false,
+    "scopes": []
   }
 ]

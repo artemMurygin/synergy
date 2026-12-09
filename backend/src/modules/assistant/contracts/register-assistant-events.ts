@@ -14,8 +14,7 @@ export function registerAssistantEvents(registry: DomainEventRegistry): void {
         toPayload: (event): ChatSystemMessagePostedPayload => ({
             ownerId: event.ownerId,
             messageId: event.messageId,
-            topic: event.topic,
-            subject: event.subject,
+            ...event.topicSubject,
         }),
         fromRecord: ({ id, aggregateId, metadata, payload }) =>
             new ChatSystemMessagePostedEvent({ id, aggregateId, metadata, ...payload }),

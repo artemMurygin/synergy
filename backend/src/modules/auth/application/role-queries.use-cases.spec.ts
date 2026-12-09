@@ -87,6 +87,7 @@ describe('ListPermissionsUseCase', () => {
             'transcripts.update',
             'site_monitor.read',
             'catalog.edit',
+            'recruiting.screen',
         ]);
         const read = entries.find((e) => e.permission === 'tasks.read');
         expect(read?.scoped).toBe(true);

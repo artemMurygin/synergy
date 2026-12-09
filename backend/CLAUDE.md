@@ -211,6 +211,15 @@ Change `vocal-ai-daily-quality-report`. Раз в день (09:00 МСК) в Tel
 - Таблицы `vocal_ai_quality_reports`, `vocal_ai_quality_report_departments`, миграция `061_vocal_ai_daily_quality_reports.sql` (откат — комментарий в начале файла).
 - Сквозной тест: `PROGRAMS_ETL_TEST_ADMIN_URL=... npx vitest run src/modules/vocal-ai/spec/e2e/quality-report.e2e.spec.ts`.
 
+## Подбор резюме hh.ru (`src/modules/recruiting`)
+
+Change `hr-resume-screening-agent`. Специалист `recruiting` в профиле «приложение» ассистента: 7 инструментов (`inspect_sheet`, `preview_search`, `read_portrait_image`, `start_screening`, `screening_status`, `cancel_screening`, `explain_resume`) собирают план, `start_screening` ставит задачу в BullMQ `recruiting-screening` (concurrency 1, шаг = страница выдачи hh), подходящие резюме дописываются в Google-таблицу, итог шаблоном уходит в чат системным сообщением (`resume-screening.completed|failed|cancelled`), владельцу приходит уведомление. Поток, статусы, токен hh, доступ сервисного аккаунта и откат — `src/modules/recruiting/README.md`.
+
+- Право `recruiting.screen` (admin), проверяется в каждом инструменте. Доступы тестового этапа захардкожены: токен hh — `infrastructure/hh/hh-test-token.ts`, `HH-User-Agent` и ключ сервисного аккаунта Google — `infrastructure/test-credentials.ts` (временно, до change авторизации); пустой токен — инструменты отвечают «не настроено».
+- Таблицы `recruiting_screenings`, `recruiting_resume_evaluations`, миграция `062_recruiting_screenings.sql`.
+- Сквозной тест: `npx vitest run src/modules/recruiting/recruiting.e2e.spec.ts`.
+- Откат: убрать `RecruitingModule` из `AppModule`; `DROP TABLE recruiting_resume_evaluations, recruiting_screenings`; удалить право `recruiting.screen` из ролей.
+
 ## Прочее
 
 - Окружение развёртывания — `APP_ENV` (`dev`/`prod`, Helm: `prod` только при `global.env_name=prod`): выбирает профиль `<module>.config.ts`; `NODE_ENV` на всех серверах `production` (логгер, сиды, обязательные секреты). Telegram: на деве `updatesMode: off` (бот не опрашивает `getUpdates`), на проде `polling`.

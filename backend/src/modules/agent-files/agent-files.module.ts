@@ -32,6 +32,8 @@ import { ExcelJsSpreadsheet } from './infrastructure/exceljs-spreadsheet';
 import { OpenAiVision, type VisionChatModel } from './infrastructure/openai-vision';
 import { SharpImageResizer } from './infrastructure/sharp-image-resizer';
 import { UserFilesAdapter } from './infrastructure/user-files.adapter';
+import { ReadAttachedImagePort } from './contracts/read-attached-image.port';
+import { ViewImageAttachedImageReader } from './infrastructure/view-image-attached-image-reader';
 import { FilesAgentCapability } from './interface/agent/files-agent.capability';
 
 /** Vision-модель с ограничением токенов ответа на уровне самой модели. */
@@ -120,6 +122,12 @@ const VISION_USE_CASE = Symbol('AGENT_FILES_VISION_USE_CASE');
                       ),
         },
         {
+            provide: ReadAttachedImagePort,
+            inject: [VISION_USE_CASE],
+            useFactory: (viewImage: ViewImageUseCase | null): ReadAttachedImagePort =>
+                new ViewImageAttachedImageReader(viewImage),
+        },
+        {
             provide: FILES_AGENT_CAPABILITY,
             inject: [
                 ConfigService,
@@ -148,6 +156,6 @@ const VISION_USE_CASE = Symbol('AGENT_FILES_VISION_USE_CASE');
                 ),
         },
     ],
-    exports: [FILES_AGENT_CAPABILITY],
+    exports: [FILES_AGENT_CAPABILITY, ReadAttachedImagePort],
 })
 export class AgentFilesModule {}

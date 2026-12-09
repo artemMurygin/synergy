@@ -13,6 +13,7 @@ describe('PermissionCatalog', () => {
             'transcripts.update',
             'site_monitor.read',
             'catalog.edit',
+            'recruiting.screen',
         ]);
     });
 
@@ -37,6 +38,22 @@ describe('PermissionCatalog', () => {
         );
     });
 
+    it('recruiting.screen has no scope and the agreed description', () => {
+        expect(PermissionCatalog.isScoped('recruiting.screen')).toBe(false);
+        const entry = PermissionCatalog.entries().find((e) => e.permission === 'recruiting.screen');
+        expect(entry).toMatchObject({
+            scoped: false,
+            scopes: [],
+            description: 'Подбор резюме hh.ru через агента',
+        });
+        expect(PermissionCatalog.parseGrant('recruiting.screen')).toEqual({
+            permission: 'recruiting.screen',
+        });
+        expect(() => PermissionCatalog.parseGrant('recruiting.screen', 'all')).toThrow(
+            PermissionScopeInvalidError,
+        );
+    });
+
     it('catalog.edit has no scope and a description', () => {
         expect(PermissionCatalog.isScoped('catalog.edit')).toBe(false);
         const entry = PermissionCatalog.entries().find((e) => e.permission === 'catalog.edit');
@@ -55,7 +72,7 @@ describe('PermissionCatalog', () => {
 
     it('describes each permission with a description and allowed scopes', () => {
         const entries = PermissionCatalog.entries();
-        expect(entries).toHaveLength(8);
+        expect(entries).toHaveLength(9);
         const read = entries.find((e) => e.permission === 'tasks.read');
         expect(read?.scoped).toBe(true);
         expect(read?.scopes).toEqual(['own', 'department', 'subordinates', 'all']);

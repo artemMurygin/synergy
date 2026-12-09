@@ -33,6 +33,19 @@ function posted(
     });
 }
 
+function screeningPosted(
+    topic: 'resume-screening.completed' | 'resume-screening.failed' | 'resume-screening.cancelled',
+): ChatSystemMessagePostedEvent {
+    return new ChatSystemMessagePostedEvent({
+        id: EVENT_ID,
+        aggregateId: CHAT_ID,
+        ownerId: 'owner-id',
+        messageId: 8,
+        topic,
+        subject: { screeningId: 'scr-1', title: '№42 Менеджеры ВЭД' },
+    });
+}
+
 describe('ChatSystemMessagePostedSubscriber', () => {
     let notifications: InMemoryNotificationRepository;
     let events: RecordingEventPublisher;
@@ -99,6 +112,40 @@ describe('ChatSystemMessagePostedSubscriber', () => {
 
         expect(notifications.byId.size).toBe(1);
         expect(events.published).toHaveLength(1);
+    });
+
+    it('creates one resume-screening.completed notification linked to the chat', async () => {
+        await subscriber.handle(screeningPosted('resume-screening.completed'));
+
+        const [notification, ...rest] = [...notifications.byId.values()];
+        expect(rest).toEqual([]);
+        expect(notification.recipientId).toBe('owner-id');
+        expect(notification.type).toBe('resume-screening.completed');
+        expect(notification.target.type).toBe('chat');
+        expect(notification.target.id).toBe(CHAT_ID);
+        expect(notification.content.title).toContain('№42 Менеджеры ВЭД');
+        expect(notification.sourceEventId).toBe(EVENT_ID);
+    });
+
+    it('creates resume-screening.failed for a failed task', async () => {
+        await subscriber.handle(screeningPosted('resume-screening.failed'));
+
+        const [notification] = [...notifications.byId.values()];
+        expect(notification.type).toBe('resume-screening.failed');
+    });
+
+    it('creates nothing for a cancelled task', async () => {
+        await subscriber.handle(screeningPosted('resume-screening.cancelled'));
+
+        expect(notifications.byId.size).toBe(0);
+        expect(events.published).toHaveLength(0);
+    });
+
+    it('does not duplicate a screening notification when the event is handled again', async () => {
+        await subscriber.handle(screeningPosted('resume-screening.completed'));
+        await subscriber.handle(screeningPosted('resume-screening.completed'));
+
+        expect(notifications.byId.size).toBe(1);
     });
 
     it('rejects an event of another type', async () => {
