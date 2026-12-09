@@ -7,8 +7,6 @@ export interface QualityReportConfig {
     readonly projectId: string;
     /** Группа критериев VocalAI, по которой считается оценка («Основные критерии» проекта): процент звонка = scoreSum / scoreSumMax группы. */
     readonly mainMetricGroupId: string;
-    /** ID группового чата Telegram строкой (`-100…`); `null`: чат не настроен, отчёт пропускается. */
-    readonly chatId: string | null;
     /** Целевой показатель качества, % (строка «Целевой показатель» в шапке сообщения). */
     readonly targetPercent: number;
     /** Изменение оценки (в процентных пунктах) не больше этого модуля считается «без изменений». */
@@ -56,7 +54,6 @@ const base: VocalAiBaseConfig = {
         cron: '0 9 * * *',
         projectId: '515',
         mainMetricGroupId: '2462',
-        chatId: null,
         targetPercent: 90,
         stableDeltaPercent: 0.5,
         reservationMs: 120_000,
@@ -65,9 +62,14 @@ const base: VocalAiBaseConfig = {
     },
 };
 
-/** URL, логин и пароль VocalAI (`VOCAL_AI_BASE_URL`, `VOCAL_AI_SYNERGY_*`) остаются в env. Профильных различий нет. */
-export const VOCAL_AI_CONFIG = defineModuleConfig({
-    base,
-    development: {},
-    production: {},
-});
+/** Профиль выбирается по `APP_ENV` (`configProfile`): дев-стенды — `development`, прод — `production`. */
+interface VocalAiProfileConfig {
+    /** Группа Telegram ежедневного отчёта качества (ID строкой, `-100…`); `null`: не настроена, отчёт сохраняется как `skipped`. */
+    readonly qualityReportChatId: string | null;
+}
+
+const development: VocalAiProfileConfig = { qualityReportChatId: null };
+const production: VocalAiProfileConfig = { qualityReportChatId: '-1003289675141' };
+
+/** URL, логин и пароль VocalAI (`VOCAL_AI_BASE_URL`, `VOCAL_AI_SYNERGY_*`) остаются в env. */
+export const VOCAL_AI_CONFIG = defineModuleConfig({ base, development, production });

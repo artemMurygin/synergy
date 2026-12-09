@@ -17,6 +17,7 @@ const bool = (fallback: 'true' | 'false'): z.ZodType<boolean, 'true' | 'false' |
 export const envSchema = z
     .object({
         NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+        APP_ENV: z.enum(['dev', 'prod']).optional(),
         PORT: z.coerce.number().int().default(3000),
         POSTGRES_URL: z.string().min(1),
 
@@ -116,10 +117,6 @@ export const envSchema = z
         SITE_MONITOR_SHOT_URL_SECRET: z.string().min(32).optional(),
         // MCP-доступ к каталогу на чтение: статичный Bearer-токен; без него POST /mcp отвечает 404
         CATALOG_MCP_TOKEN: z.string().min(32).optional(),
-        VOCAL_AI_QUALITY_REPORT_CHAT_ID: z
-            .string()
-            .regex(/^-?\d+$/, 'Expected an integer Telegram chat id')
-            .optional(),
         AGENT_WORKSPACE_ROOT: z.string().min(1).optional(),
         LOKI_URL: z.string().optional(),
     })

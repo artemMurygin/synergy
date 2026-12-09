@@ -20,7 +20,6 @@ describe('VOCAL_AI_CONFIG', () => {
                 cron: '0 9 * * *',
                 projectId: '515',
                 mainMetricGroupId: '2462',
-                chatId: null,
                 targetPercent: 90,
                 stableDeltaPercent: 0.5,
                 reservationMs: 120_000,
@@ -30,9 +29,15 @@ describe('VOCAL_AI_CONFIG', () => {
         });
     });
 
-    it('оба профиля совпадают с base: различий нет', () => {
-        expect(VOCAL_AI_CONFIG.forProfile('development')).toEqual(VOCAL_AI_CONFIG.base);
-        expect(VOCAL_AI_CONFIG.forProfile('production')).toEqual(VOCAL_AI_CONFIG.base);
+    it('профили отличаются только группой отчёта качества', () => {
+        expect(VOCAL_AI_CONFIG.forProfile('development')).toEqual({
+            ...VOCAL_AI_CONFIG.base,
+            qualityReportChatId: null,
+        });
+        expect(VOCAL_AI_CONFIG.forProfile('production')).toEqual({
+            ...VOCAL_AI_CONFIG.base,
+            qualityReportChatId: '-1003289675141',
+        });
     });
 
     it('projectIds заданы в обоих профилях: синк запускается', () => {
