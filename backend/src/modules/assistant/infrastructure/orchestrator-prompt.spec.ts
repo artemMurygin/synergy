@@ -49,6 +49,32 @@ describe('buildOrchestratorPrompt', () => {
         });
     });
 
+    describe('recruiting', () => {
+        const prompt = buildOrchestratorPrompt([
+            capability('catalog', 'isolated'),
+            capability('files', 'fork'),
+            capability('recruiting', 'fork'),
+        ]);
+
+        it('routes resume screening requests to the recruiting specialist', () => {
+            expect(prompt).toMatch(/подбор[а-я]* резюме[^.\n]*специалисту по подбору резюме/i);
+            expect(prompt).toContain('recruiting');
+        });
+
+        it('sends a screenshot of the candidate portrait in such a request to recruiting, not to files', () => {
+            expect(prompt).toMatch(/скриншот[^.\n]*портрет[^.\n]*специалисту по подбору резюме/i);
+            expect(prompt).toMatch(/не к специалисту по файлам/i);
+        });
+
+        it('mentions resume screening in the fallback answer', () => {
+            expect(prompt).toMatch(/ни к подбору резюме/i);
+        });
+
+        it('keeps the status, cancel and explain follow-ups with the recruiting specialist', () => {
+            expect(prompt).toMatch(/статус[^.\n]*отмен[^.\n]*специалисту по подбору резюме/i);
+        });
+    });
+
     describe('site monitor', () => {
         const prompt = buildOrchestratorPrompt([
             capability('catalog', 'isolated'),

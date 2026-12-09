@@ -68,6 +68,7 @@ describe('AgentProfileFactory', () => {
     const files = capability('files', 'fork');
     const portal = capability('portal', 'fork');
     const siteMonitor = capability('site-monitor', 'fork');
+    const recruiting = capability('recruiting', 'fork');
     const topLevelAgent = { name: 'orchestrator-agent' };
 
     function create(
@@ -84,6 +85,7 @@ describe('AgentProfileFactory', () => {
             files,
             portal,
             siteMonitor,
+            recruiting,
             logger: { error: vi.fn() },
             orgStructure,
             orchestratorModel,
@@ -101,6 +103,7 @@ describe('AgentProfileFactory', () => {
         files.buildAgent.mockClear();
         portal.buildAgent.mockClear();
         siteMonitor.buildAgent.mockClear();
+        recruiting.buildAgent.mockClear();
     });
 
     describe.each<ClientId>(['manager-app', 'employee-app'])(
@@ -123,6 +126,7 @@ describe('AgentProfileFactory', () => {
                         files,
                         portal,
                         siteMonitor,
+                        recruiting,
                     ]),
                 );
                 expect(toolNames(options)).toEqual(['get_my_org_structure', 'list_org_employees']);
@@ -175,6 +179,12 @@ describe('AgentProfileFactory', () => {
                         runnable: siteMonitor.built,
                         mode: 'fork',
                     },
+                    {
+                        name: 'recruiting',
+                        description: recruiting.description,
+                        runnable: recruiting.built,
+                        mode: 'fork',
+                    },
                 ]);
             });
 
@@ -190,6 +200,7 @@ describe('AgentProfileFactory', () => {
                     'files',
                     'portal',
                     'site-monitor',
+                    'recruiting',
                 ]);
                 expect(subagents.map((s) => s.name)).not.toContain('sheets_qa');
             });
@@ -204,6 +215,7 @@ describe('AgentProfileFactory', () => {
                 expect(files.buildAgent).toHaveBeenCalledWith(ctx);
                 expect(portal.buildAgent).toHaveBeenCalledWith(ctx);
                 expect(siteMonitor.buildAgent).toHaveBeenCalledWith(ctx);
+                expect(recruiting.buildAgent).toHaveBeenCalledWith(ctx);
             });
         },
     );
@@ -233,6 +245,7 @@ describe('AgentProfileFactory', () => {
                     files,
                     portal,
                     siteMonitor,
+                    recruiting,
                 ]),
             );
         });
@@ -243,6 +256,7 @@ describe('AgentProfileFactory', () => {
             expect(createDeepAgent).not.toHaveBeenCalled();
             expect(tasks.buildAgent).toHaveBeenCalledWith(ctx, { checkpointer });
             expect(siteMonitor.buildAgent).not.toHaveBeenCalled();
+            expect(recruiting.buildAgent).not.toHaveBeenCalled();
         });
     });
 
