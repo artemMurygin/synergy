@@ -299147,6 +299147,687 @@
               ]
             }
           ]
+        },
+        {
+          "type": "frame",
+          "id": "RApj2",
+          "name": "Секция · 5 · Выбор сервера — строка «Сервер: … Изменить» на экранах входа и ошибки связи (control-center)",
+          "layout": "vertical",
+          "gap": 16,
+          "children": [
+            {
+              "type": "text",
+              "id": "M04ZEN",
+              "name": "Section Label",
+              "fill": "$t:ink-60",
+              "content": "5 · Выбор сервера — строка «Сервер: … Изменить» на экранах входа и ошибки связи (control-center, change control-center-server-selection)",
+              "fontFamily": "$t:font-ui",
+              "fontSize": 14,
+              "fontWeight": "600"
+            },
+            {
+              "type": "frame",
+              "id": "vIUP1",
+              "name": "Formats",
+              "gap": 64,
+              "children": [
+                {
+                  "type": "frame",
+                  "id": "En8BY",
+                  "name": "Slot · Login · Desktop",
+                  "layout": "vertical",
+                  "gap": 12,
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "CNx9D",
+                      "name": "Format Label",
+                      "fill": "$t:ink-60",
+                      "content": "Desktop · 1440 × 900 · control-center",
+                      "fontFamily": "$t:font-ui",
+                      "fontSize": 14,
+                      "fontWeight": "600"
+                    },
+                    {
+                      "type": "frame",
+                      "id": "t9kvO",
+                      "name": "Login · Desktop",
+                      "clip": true,
+                      "width": 1440,
+                      "height": 900,
+                      "fill": "$t:surface-sunken",
+                      "stroke": "$t:border",
+                      "strokeWidth": 1,
+                      "padding": 10,
+                      "justifyContent": "center",
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "frame",
+                          "id": "S5tMB",
+                          "name": "Auth Card",
+                          "fill": "$t:surface",
+                          "cornerRadius": 20,
+                          "effect": {
+                            "type": "shadow",
+                            "shadowType": "outer",
+                            "color": "#0000000F",
+                            "offset": {
+                              "x": 0,
+                              "y": 2
+                            },
+                            "blur": 12
+                          },
+                          "layout": "vertical",
+                          "padding": 48,
+                          "children": [
+                            {
+                              "id": "xzd1M",
+                              "type": "ref",
+                              "ref": "t:UbQCL",
+                              "name": "Login Form",
+                              "descendants": {
+                                "t:WjfV7": {
+                                  "enabled": true
+                                },
+                                "t:E2xBai": {
+                                  "content": "Сервер: api-kd-ai-agents.synergy.ru"
+                                }
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "wZSex",
+                  "name": "Slot · Connection Error · Desktop",
+                  "layout": "vertical",
+                  "gap": 12,
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "yyMc4",
+                      "name": "Format Label",
+                      "fill": "$t:ink-60",
+                      "content": "Desktop · 1440 × 900 · control-center",
+                      "fontFamily": "$t:font-ui",
+                      "fontSize": 14,
+                      "fontWeight": "600"
+                    },
+                    {
+                      "type": "frame",
+                      "id": "hbscS",
+                      "name": "Connection Error · Desktop",
+                      "clip": true,
+                      "width": 1440,
+                      "height": 900,
+                      "fill": "$t:surface-sunken",
+                      "stroke": "$t:border",
+                      "strokeWidth": 1,
+                      "padding": 10,
+                      "justifyContent": "center",
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "frame",
+                          "id": "y90lqH",
+                          "name": "Auth Card",
+                          "fill": "$t:surface",
+                          "cornerRadius": 20,
+                          "effect": {
+                            "type": "shadow",
+                            "shadowType": "outer",
+                            "color": "#0000000F",
+                            "offset": {
+                              "x": 0,
+                              "y": 2
+                            },
+                            "blur": 12
+                          },
+                          "layout": "vertical",
+                          "padding": 48,
+                          "children": [
+                            {
+                              "id": "ebrzq",
+                              "type": "ref",
+                              "ref": "t:dWuHu",
+                              "name": "Connection Error",
+                              "descendants": {
+                                "t:kVGq0": {
+                                  "enabled": true
+                                },
+                                "t:z9N5Rs": {
+                                  "content": "Сервер: api-kd-ai-agents.synergy.ru"
+                                }
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "frame",
+          "id": "TwLBK",
+          "name": "Секция · 6 · Выбор сервера — диалог смены адреса: ввод и ошибка проверки (control-center)",
+          "layout": "vertical",
+          "gap": 16,
+          "children": [
+            {
+              "type": "text",
+              "id": "qgeOH",
+              "name": "Section Label",
+              "fill": "$t:ink-60",
+              "content": "6 · Выбор сервера — диалог «Сервер» по кнопке «Изменить»: ввод адреса и ошибка проверки (control-center)",
+              "fontFamily": "$t:font-ui",
+              "fontSize": 14,
+              "fontWeight": "600"
+            },
+            {
+              "type": "frame",
+              "id": "HsWGh",
+              "name": "Formats",
+              "gap": 64,
+              "children": [
+                {
+                  "type": "frame",
+                  "id": "nND9v",
+                  "name": "Slot · Login · Desktop",
+                  "layout": "vertical",
+                  "gap": 12,
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "jFpCz",
+                      "name": "Format Label",
+                      "fill": "$t:ink-60",
+                      "content": "Desktop · 1440 × 900 · control-center · ввод адреса",
+                      "fontFamily": "$t:font-ui",
+                      "fontSize": 14,
+                      "fontWeight": "600"
+                    },
+                    {
+                      "type": "frame",
+                      "id": "NrJRG",
+                      "name": "Server Dialog · Desktop",
+                      "clip": true,
+                      "width": 1440,
+                      "height": 900,
+                      "fill": "$t:surface-sunken",
+                      "stroke": "$t:border",
+                      "strokeWidth": 1,
+                      "padding": 10,
+                      "justifyContent": "center",
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "frame",
+                          "id": "m58b7",
+                          "name": "Auth Card",
+                          "fill": "$t:surface",
+                          "cornerRadius": 20,
+                          "effect": {
+                            "type": "shadow",
+                            "shadowType": "outer",
+                            "color": "#0000000F",
+                            "offset": {
+                              "x": 0,
+                              "y": 2
+                            },
+                            "blur": 12
+                          },
+                          "layout": "vertical",
+                          "padding": 48,
+                          "children": [
+                            {
+                              "id": "gJKis",
+                              "type": "ref",
+                              "ref": "t:UbQCL",
+                              "name": "Login Form",
+                              "descendants": {
+                                "t:WjfV7": {
+                                  "enabled": true
+                                },
+                                "t:E2xBai": {
+                                  "content": "Сервер: api-kd-ai-agents.synergy.ru"
+                                }
+                              }
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "P3thpo",
+                          "layoutPosition": "absolute",
+                          "x": 0,
+                          "y": 0,
+                          "name": "Scrim",
+                          "width": 1440,
+                          "height": 900,
+                          "fill": "#1A1A1A59"
+                        },
+                        {
+                          "id": "Q7wn7A",
+                          "type": "ref",
+                          "ref": "x8qStm",
+                          "name": "Server Address Dialog",
+                          "layoutPosition": "absolute",
+                          "x": 480,
+                          "y": 260,
+                          "width": 480,
+                          "cornerRadius": 24,
+                          "descendants": {
+                            "LKosT": {
+                              "content": "Сервер"
+                            },
+                            "dZKvi": {
+                              "width": 36,
+                              "height": 36,
+                              "fill": "$t:surface-alt",
+                              "cornerRadius": 18
+                            },
+                            "dZKvi/t:DvK5Y": {
+                              "fill": "$t:ink-80"
+                            },
+                            "TC3ol": {
+                              "type": "frame",
+                              "id": "xCusP",
+                              "name": "Dialog Body",
+                              "width": "fill_container",
+                              "layout": "vertical",
+                              "gap": 16,
+                              "padding": [
+                                0,
+                                24,
+                                8,
+                                24
+                              ],
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "id": "t5PNot",
+                                  "name": "Body Text",
+                                  "fill": "$t:ink-60",
+                                  "textGrowth": "fixed-width",
+                                  "width": "fill_container",
+                                  "content": "Адрес бэкенда, с которым работает Центр Управления. Перед сохранением проверим, что сервер отвечает.",
+                                  "lineHeight": 1.45,
+                                  "fontFamily": "$t:font-ui",
+                                  "fontSize": 14,
+                                  "fontWeight": "normal"
+                                },
+                                {
+                                  "id": "qm5pk",
+                                  "type": "ref",
+                                  "ref": "t:FKQoS",
+                                  "name": "Server Field",
+                                  "width": "fill_container",
+                                  "descendants": {
+                                    "t:qrNhR": {
+                                      "content": "Адрес сервера"
+                                    },
+                                    "t:N8dx4/t:Ay5hx": {
+                                      "content": "https://test-kd-ai-agents.synergy.ru",
+                                      "fill": "$t:ink"
+                                    },
+                                    "t:ZTTJR": {
+                                      "enabled": true,
+                                      "content": "При смене сервера нужно войти заново. По умолчанию — api-kd-ai-agents.synergy.ru"
+                                    }
+                                  }
+                                }
+                              ]
+                            },
+                            "I96QAU": {
+                              "type": "frame",
+                              "id": "K6Fme",
+                              "name": "Dialog Footer",
+                              "width": "fill_container",
+                              "gap": 12,
+                              "padding": [
+                                16,
+                                24,
+                                24,
+                                24
+                              ],
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "id": "W7JfRB",
+                                  "type": "ref",
+                                  "ref": "t:CnrxI",
+                                  "height": 44,
+                                  "fill": "$t:surface",
+                                  "stroke": "$t:border-strong",
+                                  "strokeWidth": 1,
+                                  "effect": {
+                                    "type": "shadow",
+                                    "shadowType": "outer",
+                                    "enabled": false,
+                                    "color": "#00000000"
+                                  },
+                                  "name": "Reset",
+                                  "descendants": {
+                                    "t:XcLlW": {
+                                      "content": "По умолчанию",
+                                      "fill": "$t:ink"
+                                    }
+                                  }
+                                },
+                                {
+                                  "type": "frame",
+                                  "id": "J8uyga",
+                                  "name": "Spacer",
+                                  "width": "fill_container",
+                                  "height": 1
+                                },
+                                {
+                                  "id": "u2uUx",
+                                  "type": "ref",
+                                  "ref": "t:CnrxI",
+                                  "height": 44,
+                                  "fill": "$t:surface",
+                                  "stroke": "$t:border-strong",
+                                  "strokeWidth": 1,
+                                  "effect": {
+                                    "type": "shadow",
+                                    "shadowType": "outer",
+                                    "enabled": false,
+                                    "color": "#00000000"
+                                  },
+                                  "name": "Cancel",
+                                  "descendants": {
+                                    "t:XcLlW": {
+                                      "content": "Отмена",
+                                      "fill": "$t:ink"
+                                    }
+                                  }
+                                },
+                                {
+                                  "id": "D0EDKd",
+                                  "type": "ref",
+                                  "ref": "t:CnrxI",
+                                  "height": 44,
+                                  "name": "Save",
+                                  "descendants": {
+                                    "t:XcLlW": {
+                                      "content": "Сохранить"
+                                    }
+                                  }
+                                }
+                              ]
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "S50Smj",
+                  "name": "Slot · Login · Desktop",
+                  "layout": "vertical",
+                  "gap": 12,
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "MZoFL",
+                      "name": "Format Label",
+                      "fill": "$t:ink-60",
+                      "content": "Desktop · 1440 × 900 · control-center · ошибка проверки",
+                      "fontFamily": "$t:font-ui",
+                      "fontSize": 14,
+                      "fontWeight": "600"
+                    },
+                    {
+                      "type": "frame",
+                      "id": "Ve1Q7",
+                      "name": "Server Dialog · Error · Desktop",
+                      "clip": true,
+                      "width": 1440,
+                      "height": 900,
+                      "fill": "$t:surface-sunken",
+                      "stroke": "$t:border",
+                      "strokeWidth": 1,
+                      "padding": 10,
+                      "justifyContent": "center",
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "frame",
+                          "id": "N7VU84",
+                          "name": "Auth Card",
+                          "fill": "$t:surface",
+                          "cornerRadius": 20,
+                          "effect": {
+                            "type": "shadow",
+                            "shadowType": "outer",
+                            "color": "#0000000F",
+                            "offset": {
+                              "x": 0,
+                              "y": 2
+                            },
+                            "blur": 12
+                          },
+                          "layout": "vertical",
+                          "padding": 48,
+                          "children": [
+                            {
+                              "id": "aSZKI",
+                              "type": "ref",
+                              "ref": "t:UbQCL",
+                              "name": "Login Form",
+                              "descendants": {
+                                "t:WjfV7": {
+                                  "enabled": true
+                                },
+                                "t:E2xBai": {
+                                  "content": "Сервер: api-kd-ai-agents.synergy.ru"
+                                }
+                              }
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "u7EBle",
+                          "layoutPosition": "absolute",
+                          "x": 0,
+                          "y": 0,
+                          "name": "Scrim",
+                          "width": 1440,
+                          "height": 900,
+                          "fill": "#1A1A1A59"
+                        },
+                        {
+                          "id": "hlXSJ",
+                          "type": "ref",
+                          "ref": "x8qStm",
+                          "name": "Server Address Dialog",
+                          "layoutPosition": "absolute",
+                          "x": 480,
+                          "y": 230,
+                          "width": 480,
+                          "cornerRadius": 24,
+                          "descendants": {
+                            "LKosT": {
+                              "content": "Сервер"
+                            },
+                            "dZKvi": {
+                              "width": 36,
+                              "height": 36,
+                              "fill": "$t:surface-alt",
+                              "cornerRadius": 18
+                            },
+                            "dZKvi/t:DvK5Y": {
+                              "fill": "$t:ink-80"
+                            },
+                            "TC3ol": {
+                              "type": "frame",
+                              "id": "ctuGh",
+                              "name": "Dialog Body",
+                              "width": "fill_container",
+                              "layout": "vertical",
+                              "gap": 16,
+                              "padding": [
+                                0,
+                                24,
+                                8,
+                                24
+                              ],
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "id": "F8qvG",
+                                  "name": "Body Text",
+                                  "fill": "$t:ink-60",
+                                  "textGrowth": "fixed-width",
+                                  "width": "fill_container",
+                                  "content": "Адрес бэкенда, с которым работает Центр Управления. Перед сохранением проверим, что сервер отвечает.",
+                                  "lineHeight": 1.45,
+                                  "fontFamily": "$t:font-ui",
+                                  "fontSize": 14,
+                                  "fontWeight": "normal"
+                                },
+                                {
+                                  "id": "Z2PQX",
+                                  "type": "ref",
+                                  "ref": "t:BiHwX",
+                                  "name": "Alert",
+                                  "width": "fill_container",
+                                  "descendants": {
+                                    "t:wDw4S": {
+                                      "content": "Не удалось подключиться к серверу"
+                                    },
+                                    "t:q4Dp8k": {
+                                      "content": "Проверьте адрес и что сервер запущен."
+                                    }
+                                  }
+                                },
+                                {
+                                  "id": "DK6v9",
+                                  "type": "ref",
+                                  "ref": "t:FKQoS",
+                                  "name": "Server Field",
+                                  "width": "fill_container",
+                                  "descendants": {
+                                    "t:qrNhR": {
+                                      "content": "Адрес сервера"
+                                    },
+                                    "t:N8dx4": {
+                                      "stroke": "$t:brand-red",
+                                      "strokeWidth": 1
+                                    },
+                                    "t:N8dx4/t:Ay5hx": {
+                                      "content": "http://localhost:3001",
+                                      "fill": "$t:ink"
+                                    },
+                                    "t:ZTTJR": {
+                                      "enabled": true,
+                                      "content": "При смене сервера нужно войти заново. По умолчанию — api-kd-ai-agents.synergy.ru"
+                                    }
+                                  }
+                                }
+                              ]
+                            },
+                            "I96QAU": {
+                              "type": "frame",
+                              "id": "PMjon",
+                              "name": "Dialog Footer",
+                              "width": "fill_container",
+                              "gap": 12,
+                              "padding": [
+                                16,
+                                24,
+                                24,
+                                24
+                              ],
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "id": "uzC2n",
+                                  "type": "ref",
+                                  "ref": "t:CnrxI",
+                                  "height": 44,
+                                  "fill": "$t:surface",
+                                  "stroke": "$t:border-strong",
+                                  "strokeWidth": 1,
+                                  "effect": {
+                                    "type": "shadow",
+                                    "shadowType": "outer",
+                                    "enabled": false,
+                                    "color": "#00000000"
+                                  },
+                                  "name": "Reset",
+                                  "descendants": {
+                                    "t:XcLlW": {
+                                      "content": "По умолчанию",
+                                      "fill": "$t:ink"
+                                    }
+                                  }
+                                },
+                                {
+                                  "type": "frame",
+                                  "id": "dxBT6",
+                                  "name": "Spacer",
+                                  "width": "fill_container",
+                                  "height": 1
+                                },
+                                {
+                                  "id": "y0Ul1W",
+                                  "type": "ref",
+                                  "ref": "t:CnrxI",
+                                  "height": 44,
+                                  "fill": "$t:surface",
+                                  "stroke": "$t:border-strong",
+                                  "strokeWidth": 1,
+                                  "effect": {
+                                    "type": "shadow",
+                                    "shadowType": "outer",
+                                    "enabled": false,
+                                    "color": "#00000000"
+                                  },
+                                  "name": "Cancel",
+                                  "descendants": {
+                                    "t:XcLlW": {
+                                      "content": "Отмена",
+                                      "fill": "$t:ink"
+                                    }
+                                  }
+                                },
+                                {
+                                  "id": "zqP4a",
+                                  "type": "ref",
+                                  "ref": "t:CnrxI",
+                                  "height": 44,
+                                  "name": "Save",
+                                  "descendants": {
+                                    "t:XcLlW": {
+                                      "content": "Сохранить"
+                                    }
+                                  }
+                                }
+                              ]
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
         }
       ]
     },
