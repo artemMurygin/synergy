@@ -138,6 +138,12 @@ export class InMemoryScreeningRepository extends ScreeningRepositoryPort {
         const item = this.items.get(id);
         return Promise.resolve(item?.ownerId === ownerId ? item : null);
     }
+    findOwnedByNumber(number: number, ownerId: string): Promise<Screening | null> {
+        const item = [...this.items.values()].find(
+            (entry) => entry.number === number && entry.ownerId === ownerId,
+        );
+        return Promise.resolve(item ?? null);
+    }
     findLatestOwned(ownerId: string): Promise<Screening | null> {
         const own = [...this.items.values()].filter((item) => item.ownerId === ownerId);
         own.sort((a, b) => b.number - a.number);
