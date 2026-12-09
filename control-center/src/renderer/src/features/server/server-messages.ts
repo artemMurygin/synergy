@@ -8,6 +8,8 @@ export function serverErrorText(code: ServerErrorCode, status?: number): string 
       return 'Адрес должен начинаться с http:// или https://'
     case 'SERVER_ERROR':
       return status === undefined ? 'Сервер ответил ошибкой' : `Сервер ответил ошибкой ${String(status)}`
+    case 'STORAGE_ERROR':
+      return 'Не удалось сохранить адрес сервера'
     case 'UNREACHABLE':
       return 'Не удалось подключиться к серверу'
   }

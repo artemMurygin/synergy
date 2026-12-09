@@ -38,8 +38,13 @@ export class ChangeBackendServer {
         ? { ok: false, code: 'SERVER_ERROR', status: check.status }
         : { ok: false, code: 'UNREACHABLE' }
     }
+    // persist first: a failed save must not cost the user the current session
+    try {
+      await store.save(url.value)
+    } catch {
+      return { ok: false, code: 'STORAGE_ERROR' }
+    }
     await session.endSessionForServerChange()
-    await store.save(url.value)
     endpoint.set(url)
     this.source = 'stored'
     return { ok: true, url: url.value, changed: true }
@@ -48,7 +53,11 @@ export class ChangeBackendServer {
   // Back to CC_BACKEND_URL / default; no health check
   async reset(): Promise<ChangeServerResult> {
     const { endpoint, store, session, env } = this.deps
-    await store.clear()
+    try {
+      await store.clear()
+    } catch {
+      return { ok: false, code: 'STORAGE_ERROR' }
+    }
     const resolved = resolveBackendUrl({ stored: null, env })
     this.source = resolved.source
     if (resolved.url.value === endpoint.get()) return { ok: true, url: resolved.url.value, changed: false }

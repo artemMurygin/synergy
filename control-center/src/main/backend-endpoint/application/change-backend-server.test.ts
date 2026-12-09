@@ -53,6 +53,14 @@ describe('ChangeBackendServer.change', () => {
     expect(endpoint.get()).toBe('https://a.example')
   })
 
+  it('keeps the session and the address when saving fails', async () => {
+    const { useCase, endpoint, store, session } = setup({ initial: 'https://a.example' })
+    store.save.mockRejectedValue(new Error('EACCES'))
+    await expect(useCase.change('https://b.example')).resolves.toEqual({ ok: false, code: 'STORAGE_ERROR' })
+    expect(session.endSessionForServerChange).not.toHaveBeenCalled()
+    expect(endpoint.get()).toBe('https://a.example')
+  })
+
   it('returns UNREACHABLE from the health check', async () => {
     const { useCase } = setup({ health: { ok: false, code: 'UNREACHABLE' } })
     await expect(useCase.change('https://b.example')).resolves.toEqual({ ok: false, code: 'UNREACHABLE' })
@@ -61,7 +69,7 @@ describe('ChangeBackendServer.change', () => {
   it('on success checks, ends the session, saves, then switches', async () => {
     const { useCase, endpoint, health, store, calls } = setup({ initial: 'https://a.example' })
     await expect(useCase.change('https://b.example/')).resolves.toEqual({ ok: true, url: 'https://b.example', changed: true })
-    expect(calls).toEqual(['health', 'endSession', 'save', 'set'])
+    expect(calls).toEqual(['health', 'save', 'endSession', 'set'])
     expect(health.check).toHaveBeenCalledWith('https://b.example')
     expect(store.save).toHaveBeenCalledWith('https://b.example')
     expect(endpoint.get()).toBe('https://b.example')

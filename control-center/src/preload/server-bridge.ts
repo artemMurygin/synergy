@@ -5,7 +5,7 @@ export interface ServerInfo {
 
 export type ChangeServerResult =
   | { ok: true; url: string; changed: boolean }
-  | { ok: false; code: 'INVALID_URL' | 'UNREACHABLE' | 'SERVER_ERROR'; status?: number }
+  | { ok: false; code: 'INVALID_URL' | 'UNREACHABLE' | 'SERVER_ERROR' | 'STORAGE_ERROR'; status?: number }
 
 export interface ServerBridge {
   getServer(): Promise<ServerInfo>

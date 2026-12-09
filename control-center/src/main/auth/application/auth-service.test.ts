@@ -678,6 +678,39 @@ describe('AuthService.endSessionForServerChange', () => {
     expect(service.getSnapshot().state).toBe('unauthenticated')
   })
 
+  it('does not wait for a hanging revoke longer than the timeout', async () => {
+    vi.useFakeTimers()
+    try {
+      const { api, vault, service } = await authenticated()
+      api.logout.mockReturnValue(new Promise<undefined>(() => undefined))
+
+      const ending = service.endSessionForServerChange()
+      await vi.advanceTimersByTimeAsync(10_000)
+      await ending
+
+      expect(vault.peek()).toBeNull()
+      expect(service.getSnapshot().state).toBe('unauthenticated')
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('does not commit a login that was started before the session ended for a server change', async () => {
+    const { api, vault, service } = setup()
+    const gate = deferred<IssuedTokens>()
+    api.login.mockReturnValue(gate.promise)
+
+    const logging = service.login('alice', 'secret')
+    await vi.waitFor(() => { expect(api.login).toHaveBeenCalled() })
+    await service.endSessionForServerChange()
+    gate.resolve(issue({ marker: 'a1', refresh: 'r1' }))
+
+    await catchAuthError(logging)
+    expect(vault.peek()).toBeNull()
+    expect(api.getCurrentUser).not.toHaveBeenCalled()
+    expect(service.getSnapshot().state).toBe('unauthenticated')
+  })
+
   it('keeps unauthenticated when a restore started before the call finishes afterwards', async () => {
     const { api, vault, service } = setup({ storedRefresh: 'old' })
     const gate = deferred<IssuedTokens>()
