@@ -1,0 +1,136 @@
+global:
+  appName: 'kd-ai-agents'
+
+  dev:
+    instanceCount: "1"
+    resources:
+      requests:
+        memory: 0
+        cpu: 0
+      limits:
+        memory: "1024Mi"
+        cpu: "1000m"
+    livenessProbe:
+      host: perf-test.synergy.ru
+
+    baseUrl: "https://develop-2918.c4.syndev.ru/api/"
+    s3UrlBacket: "https://dev.sys3.ru/synergy-api/"
+
+    redis:
+      host: "redis"
+      port: "6379"
+      prefix: "redis_cache_"
+      user: "redis"
+
+    postgres:
+      version: "17"
+      host: "postgres"
+      port: "5432"
+      database: "kd_ai_agents"
+
+    s3:
+      endpoint: https://dev.sys3.ru
+      bucket: kd-ai-agents
+      region: eu-east-1
+
+    log:
+      host: "syslog2.synergy.ru"
+      port: "12201"
+
+    frontendUrl: ""
+
+    auth:
+      allowedOrigins: "chrome-extension://*,https://*.syndev.ru,https://*.synergy.ru,http://localhost:5173"
+
+    openrouter:
+      endpoint: "https://openrouter.ai/api/v1"
+
+    telegram:
+      endpoint: "https://api.telegram.org"
+
+    vocalai:
+      endpoint: "https://app.vocal-ai.ru"
+      login: "AMurygin@synergy.ru"
+
+    google:
+      serviceAccountEmail: "synergy@astral-gateway-452519-t0.iam.gserviceaccount.com"
+
+    langsmith:
+      endpoint: "https://api.smith.langchain.com"
+      tracing: true
+      project: "audit-agent-production"
+
+    siteMonitor:
+      shotUrlSecret: "08d5a947ed45fe4a2877cffbebf19afdc79aa92b131dc1b4e677e42743e3d252"
+      ingestToken: "aa3e00a7e0e59af94ff7bae48313c139587f06e1c6aefb94c0f39c89bfd31c81"
+
+
+  prod:
+    instanceCount: "1"
+    resources:
+      requests:
+        memory: "2Gi"
+        cpu: 0
+      limits:
+        memory: "2Gi"
+        cpu: "1"
+    livenessProbe:
+      host: perf-test.synergy.ru
+
+    postgres:
+      host: "msk1-kdb18.synergy.local"
+      port: "5432"
+      database: "kd_ai_agents"
+
+    s3:
+      endpoint: https://sys3.ru
+      bucket: kd-ai-agents
+      region: eu-east-1
+
+    baseUrl: "https://develop-2918.c4.syndev.ru/api/"
+    s3UrlBacket: "https://sys3.ru/synergy-api/"
+
+    redis:
+      host: "redis"
+      port: "6379"
+      prefix: "redis_cache_"
+      user: "redis"
+
+    log:
+      host: "syslog.synergy.ru"
+      port: "12201"
+
+    frontendUrl: "https://kd-ai-agents.synergy.ru"
+
+    auth:
+      allowedOrigins: "chrome-extension://*,https://kd-ai-agents.synergy.ru"
+
+    openrouter:
+      endpoint: "https://openrouter.ai/api/v1"
+
+    telegram:
+      endpoint: "https://api.telegram.org"
+
+    vocalai:
+      endpoint: "https://app.vocal-ai.ru"
+      login: "AMurygin@synergy.ru"
+
+    google:
+      serviceAccountEmail: "synergy@astral-gateway-452519-t0.iam.gserviceaccount.com"
+
+    langsmith:
+      endpoint: "https://api.smith.langchain.com"
+      tracing: true
+      project: "audit-agent-production"
+
+    siteMonitor:
+      shotUrlSecret: "08d5a947ed45fe4a2877cffbebf19afdc79aa92b131dc1b4e677e42743e3d252"
+      ingestToken: "aa3e00a7e0e59af94ff7bae48313c139587f06e1c6aefb94c0f39c89bfd31c81"
+
+
+redirects: []
+
+
+
+
+mirrors: []

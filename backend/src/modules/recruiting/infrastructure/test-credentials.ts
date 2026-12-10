@@ -1,5 +1,5 @@
 // Временно до change авторизации: доступы тестового этапа вписаны в код осознанно.
-export const HH_TEST_USER_AGENT = 'SynergyHRHelper/1.0 (Synergy HR Helper; dev@example.com)';
+export const HH_TEST_USER_AGENT = 'Synergy-HR-Helper/1.0 (AMurygin@synergy.ru)';
 
 export const GOOGLE_TEST_SERVICE_ACCOUNT_EMAIL =
     'synergy@astral-gateway-452519-t0.iam.gserviceaccount.com';

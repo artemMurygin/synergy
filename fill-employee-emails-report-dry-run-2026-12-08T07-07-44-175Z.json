@@ -1,0 +1,1449 @@
+{
+  "apiUrl": "https://api-kd-ai-agents.synergy.ru",
+  "apply": false,
+  "at": "2026-12-08T07:07:44.177Z",
+  "updated": [],
+  "wouldUpdate": [
+    {
+      "label": "tiureva (Юрьева Татьяна Сергеевна)",
+      "email": "tiureva@synergy.ru"
+    },
+    {
+      "label": "kmiashkina (Яшкина Ксения Максимовна)",
+      "email": "kmiashkina@synergy.ru"
+    },
+    {
+      "label": "kaasokolova (Соколова Ксения Александровна)",
+      "email": "kaasokolova@synergy.ru"
+    },
+    {
+      "label": "aantukh (Антух Ангелина Павловна)",
+      "email": "aantukh@synergy.ru"
+    },
+    {
+      "label": "pshishina (Шишина Полина Николаевна)",
+      "email": "pshishina@synergy.ru"
+    },
+    {
+      "label": "vmaksaeva (Максаева Валерия Петровна)",
+      "email": "vmaksaeva@synergy.ru"
+    },
+    {
+      "label": "iribragimova (Ибрагимова Илина Руслановна)",
+      "email": "iribragimova@synergy.ru"
+    },
+    {
+      "label": "igolodova (Голодова Ирина Александровна)",
+      "email": "igolodova@synergy.ru"
+    },
+    {
+      "label": "dmorozov (Морозов Дмитрий Александрович)",
+      "email": "dmorozov@synergy.ru"
+    },
+    {
+      "label": "eahkuznetsova (Кузнецова Елена Александровна)",
+      "email": "eahkuznetsova@synergy.ru"
+    },
+    {
+      "label": "adburova (Бурова Анастасия Дмитриевна)",
+      "email": "adburova@synergy.ru"
+    },
+    {
+      "label": "avprokofeva (Прокофьева Анастасия Валерьевна)",
+      "email": "avprokofeva@synergy.ru"
+    },
+    {
+      "label": "nakkerman (Аккерман Наталия Олеговна)",
+      "email": "nakkerman@synergy.ru"
+    },
+    {
+      "label": "addmitrieva (Дмитриева Ангелина Денисовна)",
+      "email": "addmitrieva@synergy.ru"
+    },
+    {
+      "label": "vvgavrilova (Гаврилова Варвара Вадимовна)",
+      "email": "vvgavrilova@synergy.ru"
+    },
+    {
+      "label": "aiudronova (Дронова Алиса Юрьевна)",
+      "email": "aiudronova@synergy.ru"
+    },
+    {
+      "label": "udrozdova (Дроздова Ульяна Богдановна)",
+      "email": "udrozdova@synergy.ru"
+    },
+    {
+      "label": "eadnikitina (Никитина Екатерина Александровна)",
+      "email": "eadnikitina@synergy.ru"
+    },
+    {
+      "label": "sburtseva (Бурцева Снежана Владимировна)",
+      "email": "sburtseva@synergy.ru"
+    },
+    {
+      "label": "euchakina (Учакина Екатерина Валерьевна)",
+      "email": "euchakina@synergy.ru"
+    },
+    {
+      "label": "anfomicheva (Фомичева Александра Николаевна)",
+      "email": "anfomicheva@synergy.ru"
+    },
+    {
+      "label": "vvkorol (Король Влада Владимировна)",
+      "email": "vvkorol@synergy.ru"
+    },
+    {
+      "label": "smatveeva (Матвеева Снежана Алексеевна)",
+      "email": "smatveeva@synergy.ru"
+    },
+    {
+      "label": "evasilioglo (Василиогло Эвелина Ивановна)",
+      "email": "evasilioglo@synergy.ru"
+    },
+    {
+      "label": "eiuilina (Ильина Катерина Юрьевна)",
+      "email": "eiuilina@synergy.ru"
+    },
+    {
+      "label": "uriabukhina (Рябухина Ульяна Владимировна)",
+      "email": "uriabukhina@synergy.ru"
+    },
+    {
+      "label": "siignatov (Игнатов Сергей Игоревич)",
+      "email": "siignatov@synergy.ru"
+    },
+    {
+      "label": "iaabelova (Белова Ирина Андреевна)",
+      "email": "iaabelova@synergy.ru"
+    },
+    {
+      "label": "osolomatina (Соломатина Ольга Витальевна)",
+      "email": "osolomatina@synergy.ru"
+    },
+    {
+      "label": "dprokofev (Прокофьев Даниил Юрьевич)",
+      "email": "dprokofev@synergy.ru"
+    },
+    {
+      "label": "iuzhirko (Жирко Юлия Максимовна)",
+      "email": "iuzhirko@synergy.ru"
+    },
+    {
+      "label": "pites (Итэсь Полина Алексеевна)",
+      "email": "pites@synergy.ru"
+    },
+    {
+      "label": "aakusova (Кусова Алина Алексеевна)",
+      "email": "aakusova@synergy.ru"
+    },
+    {
+      "label": "urudneva (Руднева Ульяна Владимировна)",
+      "email": "urudneva@synergy.ru"
+    },
+    {
+      "label": "salsufeva (Алсуфьева София Николаевна)",
+      "email": "salsufeva@synergy.ru"
+    },
+    {
+      "label": "mzhilninskaia (Жилнинская Мария Романовна)",
+      "email": "mzhilninskaia@synergy.ru"
+    },
+    {
+      "label": "spanteleev (Пантелеев Семен Сергеевич)",
+      "email": "spanteleev@synergy.ru"
+    },
+    {
+      "label": "akukushkin (Кукушкин Александр Александрович)",
+      "email": "akukushkin@synergy.ru"
+    },
+    {
+      "label": "datkacheva (Ткачёва Дарина Александровна)",
+      "email": "datkacheva@synergy.ru"
+    },
+    {
+      "label": "kaantonova (Антонова Кристина Алексеевна)",
+      "email": "kaantonova@synergy.ru"
+    },
+    {
+      "label": "adlipatova (Липатова Ангелина Дмитриевна)",
+      "email": "adlipatova@synergy.ru"
+    },
+    {
+      "label": "amvoronina (Воронина Анастасия Михайловна)",
+      "email": "amvoronina@synergy.ru"
+    },
+    {
+      "label": "mlashina (Лашина Милена Евгеньевна)",
+      "email": "mlashina@synergy.ru"
+    },
+    {
+      "label": "lshevnina (Шевнина Лилия Алексеевна)",
+      "email": "lshevnina@synergy.ru"
+    },
+    {
+      "label": "vskrypnik (Скрыпник Валерия Алексеевна)",
+      "email": "vskrypnik@synergy.ru"
+    },
+    {
+      "label": "emiftiakhdinova (Мифтяхдинова Евгения Романовна)",
+      "email": "emiftiakhdinova@synergy.ru"
+    },
+    {
+      "label": "pkiseleva (Киселева Полина Евгеньевна)",
+      "email": "pkiseleva@synergy.ru"
+    },
+    {
+      "label": "smezhueva (Межуева София Юрьевна)",
+      "email": "smezhueva@synergy.ru"
+    },
+    {
+      "label": "mserova (Серова Мария Михайловна)",
+      "email": "mserova@synergy.ru"
+    },
+    {
+      "label": "obugatova (Бугатова Олеся Павловна)",
+      "email": "obugatova@synergy.ru"
+    },
+    {
+      "label": "imargorina (Маргорина Ирина Юрьевна)",
+      "email": "imargorina@synergy.ru"
+    },
+    {
+      "label": "arkholodova (Холодова Анастасия Романовна)",
+      "email": "arkholodova@synergy.ru"
+    },
+    {
+      "label": "sskuzmina (Кузьмина София Сергеевна)",
+      "email": "sskuzmina@synergy.ru"
+    },
+    {
+      "label": "akrasulina (Красулина Ангелина Сергеевна)",
+      "email": "akrasulina@synergy.ru"
+    },
+    {
+      "label": "dsivova (Сивова Дарья Дмитриевна)",
+      "email": "dsivova@synergy.ru"
+    },
+    {
+      "label": "rgatikoeva (Гатикоева Рухсана Владимировна)",
+      "email": "rgatikoeva@synergy.ru"
+    },
+    {
+      "label": "istepina (Степина Ирина Евгеньевна)",
+      "email": "istepina@synergy.ru"
+    },
+    {
+      "label": "iartsvetkova (Цветкова Яна Романовна)",
+      "email": "iartsvetkova@synergy.ru"
+    },
+    {
+      "label": "mzonov (Зонов Макар Александрович)",
+      "email": "mzonov@synergy.ru"
+    },
+    {
+      "label": "pkhamkhoeva (Хамхоева Пятимат Ахметовна)",
+      "email": "pkhamkhoeva@synergy.ru"
+    },
+    {
+      "label": "progova (Рогова Полина Андреевна)",
+      "email": "progova@synergy.ru"
+    },
+    {
+      "label": "eaalekseev (Алексеев Эдуард Айдарович)",
+      "email": "eaalekseev@synergy.ru"
+    },
+    {
+      "label": "dkaiuk (Каюк Даниил Витальевич)",
+      "email": "dkaiuk@synergy.ru"
+    },
+    {
+      "label": "narakhmanova (Рахманова Надежда Алексеевна)",
+      "email": "narakhmanova@synergy.ru"
+    },
+    {
+      "label": "rkhaybullova (Хайбуллова Регина Камиловна)",
+      "email": "rkhaybullova@synergy.ru"
+    },
+    {
+      "label": "ekonovalova (Коновалова Елена Юрьевна)",
+      "email": "ekonovalova@synergy.ru"
+    },
+    {
+      "label": "eafomina (Фомина Евгения Александровна)",
+      "email": "eafomina@synergy.ru"
+    },
+    {
+      "label": "murvantsev (Урванцев Максим Вадимович)",
+      "email": "murvantsev@synergy.ru"
+    },
+    {
+      "label": "amanukhina (Манухина Алина Дмитриевна)",
+      "email": "amanukhina@synergy.ru"
+    }
+  ],
+  "alreadySet": [
+    {
+      "label": "vastashkin (Асташкин Владимир Дмитриевич)"
+    },
+    {
+      "label": "vmotovskikh (Мотовских Всеволод Витальевич)"
+    },
+    {
+      "label": "ashirokova (Зорина Александра Всеволодовна)"
+    },
+    {
+      "label": "randreeva (Чуваева Рината Наильевна)"
+    },
+    {
+      "label": "tashamaeva (Баркова Татьяна Александровна)"
+    },
+    {
+      "label": "lbesedina (Беседина Лидия Андреевна)"
+    },
+    {
+      "label": "dvckuznetsov (Кузнецов Дмитрий Владимирович)"
+    },
+    {
+      "label": "dpizhek (Пижек Данил Владимирович)"
+    },
+    {
+      "label": "dvdmitriev (Дмитриев Даниил Владимирович)"
+    },
+    {
+      "label": "enormanskaia (Норманская Елизавета Владимировна)"
+    },
+    {
+      "label": "emustiats (Мустяц Елизавета Александровна)"
+    },
+    {
+      "label": "ialekseeva (Алексеева Ирина Петровна)"
+    },
+    {
+      "label": "nsalavatova (Салаватова Нарият Ахмедовна)"
+    },
+    {
+      "label": "sglukhikh (Глухих Станислав Юрьевич)"
+    },
+    {
+      "label": "eshkliar (Яценко Екатерина Андреевна)"
+    },
+    {
+      "label": "vkulichkov (Куличков Владислав Анатольевич)"
+    },
+    {
+      "label": "vkomarov (Комаров Владислав Сергеевич)"
+    },
+    {
+      "label": "akozhemiakina (Кожемякина Анастасия Александровна)"
+    },
+    {
+      "label": "aluts (Луц Ангелина Вадимовна)"
+    },
+    {
+      "label": "mfediakina (Федякина Мария Владимировна)"
+    },
+    {
+      "label": "asabramova (Абрамова Алена Сергеевна)"
+    },
+    {
+      "label": "esaprykina (Сапрыкина Екатерина Олеговна)"
+    },
+    {
+      "label": "kpiskunova (Пискунова Кристина Алексеевна)"
+    },
+    {
+      "label": "vzaripov (Зарипов Виталий Ильдарович)"
+    },
+    {
+      "label": "kasessorova (Асессорова Ксения Андреевна)"
+    },
+    {
+      "label": "avbbelov (Белов Алексей Викторович)"
+    },
+    {
+      "label": "obiktashev (Бикташев Олег Шамилевич)"
+    },
+    {
+      "label": "elvova (Львова Елена Сергеевна)"
+    },
+    {
+      "label": "karumiantsev (Румянцев Кирилл Алексеевич)"
+    },
+    {
+      "label": "aiasakhova (Ясахова Аиша Бабаевна)"
+    },
+    {
+      "label": "aavdina (Леднева-Авдина Анастасия Олеговна)"
+    },
+    {
+      "label": "dshedko (Шедько Дарья Константиновна)"
+    },
+    {
+      "label": "ipedorina (Педорина Ирина Алексеевна)"
+    },
+    {
+      "label": "makhamkhoeva (Хамхоева Мадина Ахметовна)"
+    },
+    {
+      "label": "nssmirnov (Смирнов Никита Сергеевич)"
+    },
+    {
+      "label": "epaustova (Паустова Евгения Сергеевна)"
+    },
+    {
+      "label": "dkeselman (Кесельман Давид Юрьевич)"
+    },
+    {
+      "label": "vragimova (Рагимова Виктория Рустамовна)"
+    },
+    {
+      "label": "asamtsov (Самцов Александр Анатольевич)"
+    },
+    {
+      "label": "sshagushina (Мельникова Софья Романовна)"
+    },
+    {
+      "label": "dsargsian (Саргсян Давид Меликсетович)"
+    },
+    {
+      "label": "malmuradova (Алмурадова Минара Сеймуровна)"
+    },
+    {
+      "label": "guzriutova (Узрютова Галина Александровна)"
+    },
+    {
+      "label": "imiroshnikov (Мирошников Илья Андреевич)"
+    },
+    {
+      "label": "sbabaev (Бабаев Саиднаби Фаррухжонович)"
+    },
+    {
+      "label": "rkudashev (Кудашев Расиль Рафаэлович)"
+    },
+    {
+      "label": "aaafedotov (Федотов Андрей Андреевич)"
+    },
+    {
+      "label": "ngabrielian (Габриелян Нелли Ашотовна)"
+    },
+    {
+      "label": "avakuznetsov (Кузнецов Артур Владимирович)"
+    },
+    {
+      "label": "srazhin (Ражин Степан)"
+    },
+    {
+      "label": "agolik (Павлова Анастасия Витальевна)"
+    },
+    {
+      "label": "ialsofeva (Алсофьева Ирина Андреевна)"
+    },
+    {
+      "label": "asboyko (Бойко Анастасия Сергеевна)"
+    },
+    {
+      "label": "sagorshkova (Горшкова Светлана Андреевна)"
+    },
+    {
+      "label": "avblebedeva (Лебедева Аурика Вячеславовна)"
+    },
+    {
+      "label": "inekrutov (Некрутов Илья Андреевич)"
+    },
+    {
+      "label": "ppogibelnaia (Погибельная Полина Павловна)"
+    },
+    {
+      "label": "kkrupina (Крупина Ксения Александровна)"
+    },
+    {
+      "label": "nchuvaev (Чуваев Никита Сергеевич)"
+    },
+    {
+      "label": "vpechenova (Белянкина Валентина Александровна)"
+    },
+    {
+      "label": "psokolnikova (Сокольникова Полина Андреевна)"
+    },
+    {
+      "label": "aidemchuk (Демчук Александра Игоревна)"
+    },
+    {
+      "label": "dzheleznova (Железнова Дарья Евгеньевна)"
+    },
+    {
+      "label": "egalochkina (Галочкина Екатерина Олеговна)"
+    },
+    {
+      "label": "idudko (Дудко Ирина Николаевна)"
+    },
+    {
+      "label": "epbeliaeva (Беляева Елизавета Павловна)"
+    },
+    {
+      "label": "okilina (Килина Ольга Игоревна)"
+    },
+    {
+      "label": "lpvorobeva (Воробьева Лилия Павловна)"
+    },
+    {
+      "label": "dsavenko (Савенко Демид Петрович)"
+    },
+    {
+      "label": "vvrozhkova (Рожкова Влада Витальевна)"
+    },
+    {
+      "label": "ekolotukhin (Колотухин Евгений Юрьевич)"
+    },
+    {
+      "label": "daagoncharov (Гончаров Дмитрий Андреевич)"
+    },
+    {
+      "label": "svgrigoreva (Григорьева Софья Владимировна)"
+    },
+    {
+      "label": "adgrishin (Гришин Артём Денисович)"
+    },
+    {
+      "label": "avzharkov (Жарков Андрей Владимирович)"
+    },
+    {
+      "label": "aaakuzmina (Кузьмина Анна Андреевна)"
+    },
+    {
+      "label": "mtaev (Майшев Мирас Иванович)"
+    },
+    {
+      "label": "aogaltsova (Огальцова Анастасия Романовна)"
+    },
+    {
+      "label": "nabduloeva (Абдулоева Насиба Рахматуллоевна)"
+    },
+    {
+      "label": "akazakov (Казаков Андрей Владимирович)"
+    },
+    {
+      "label": "azorina (Олейникова Анастасия Юрьевна)"
+    },
+    {
+      "label": "siakunina (Якунина Светлана Сергеевна)"
+    },
+    {
+      "label": "amaterukhina (Матерухина Анна Александровна)"
+    },
+    {
+      "label": "nkrivozubova (Кривозубова Наталья Владимировна)"
+    },
+    {
+      "label": "ppakholka (Пахолка Петр Сергеевич)"
+    },
+    {
+      "label": "astepina (Степина Анастасия Юрьевна)"
+    },
+    {
+      "label": "rgatsukov (Гацуков Роман Викторович)"
+    },
+    {
+      "label": "vsotnikova (Шарафутдинова Валерия Андреевна)"
+    },
+    {
+      "label": "igrechishnikova (Гречишникова Ирина Владимировна)"
+    },
+    {
+      "label": "akhamadinurova (Хамадинурова Алёна Руслановна)"
+    },
+    {
+      "label": "akuzmenetskaia (Кузьменецкая Анастасия Сергеевна)"
+    },
+    {
+      "label": "vdiubko (Дюбко Валерия Александровна)"
+    },
+    {
+      "label": "alazarenko (Лазаренко Анастасия Георгиевна)"
+    },
+    {
+      "label": "iakliukin (Клюкин Ярослав Глебович)"
+    },
+    {
+      "label": "amarinskiy (Марьинский Алексей Сергеевич)"
+    },
+    {
+      "label": "osurikova (Сурикова Ольга Николаевна)"
+    },
+    {
+      "label": "gzinchenko (Зинченко Галина Алексеевна)"
+    },
+    {
+      "label": "pnekkadamov (Неккадамов Парвиз Далерович)"
+    },
+    {
+      "label": "asbolshakov (Большаков Александр Сергеевич)"
+    },
+    {
+      "label": "dakravchenko (Кравченко Денис Александрович)"
+    },
+    {
+      "label": "dmliubimov (Любимов Даниил Михайлович)"
+    },
+    {
+      "label": "dvzotova (Зотова Дарья Витальевна)"
+    },
+    {
+      "label": "odnovikova (Попова Олеся Дмитриевна)"
+    },
+    {
+      "label": "etyrtychnaia (Тыртычная Екатерина Романовна)"
+    },
+    {
+      "label": "vpimenova (Пименова Виктория Романовна)"
+    },
+    {
+      "label": "eburdukovskaia (Бурдуковская Елена Евгеньевна)"
+    },
+    {
+      "label": "iuikravtsova (Кравцова Юлия Игоревна)"
+    },
+    {
+      "label": "oshulzhenko (Шульженко Олег Владимирович)"
+    },
+    {
+      "label": "lkhamkhoeva (Хамхоева Лалита Бадрудиновна)"
+    },
+    {
+      "label": "akaplunovskaia (Каплуновская Анна Дмитриевна)"
+    },
+    {
+      "label": "svedeshkina (Ведешкина Светлана Сергеевна)"
+    },
+    {
+      "label": "anivashkina (Ивашкина Анна Николаевна)"
+    },
+    {
+      "label": "akazakova (Казакова Алина Сергеевна)"
+    },
+    {
+      "label": "avmaksimova (Максимова Алена Владимировна)"
+    },
+    {
+      "label": "eostrovskaia (Островская Ева Александровна)"
+    },
+    {
+      "label": "osabramova (Дудакова Оксана Сергеевна)"
+    },
+    {
+      "label": "okhvost (Хвост Ольга Федоровна)"
+    },
+    {
+      "label": "ikhabunasova (Хабунасова Ирина Мунировна)"
+    },
+    {
+      "label": "dyushchenko (Ющенко Дарья Михайловна)"
+    },
+    {
+      "label": "nromanova (Романова Наталья Андреевна)"
+    },
+    {
+      "label": "ashchegolevatykh (Щеголеватых Анна Александровна)"
+    },
+    {
+      "label": "vlytnev (Лытнев Владислав Евгеньевич)"
+    },
+    {
+      "label": "apochkin (Почкин Андрей Николаевич)"
+    },
+    {
+      "label": "shkholmatov (Холматов Шохзод Шарифович)"
+    },
+    {
+      "label": "okamyshova (Камышова Ольга Сергеевна)"
+    },
+    {
+      "label": "vilekhmenev (Илехменев Вячеслав Александрович)"
+    },
+    {
+      "label": "skoblov (Коблов Сергей Николаевич)"
+    },
+    {
+      "label": "kshafranova (Шафранова Карина)"
+    },
+    {
+      "label": "eaakovaleva (Ковалева Екатерина Александровна)"
+    },
+    {
+      "label": "amurygin (Мурыгин Артем Александрович)"
+    },
+    {
+      "label": "adidenko (Диденко Александра Александровна)"
+    },
+    {
+      "label": "ekuprina (Куприна Елена Алексеевна)"
+    },
+    {
+      "label": "mkudryavtsev (Кудрявцев Максим Владимирович)"
+    },
+    {
+      "label": "ebalala (Балала Евгений Васильевич)"
+    },
+    {
+      "label": "asgagarin (Гагарин Александр Сергеевич)"
+    },
+    {
+      "label": "iruzmanov (Рузманов Иван Викторович)"
+    },
+    {
+      "label": "kakhachatrian (Хачатрян Карен Арович)"
+    },
+    {
+      "label": "msokirka (Сокирка Мария Закировна)"
+    },
+    {
+      "label": "vbrazhnik (Бражник Владимир Ильич)"
+    },
+    {
+      "label": "dpogudin (Погудин Дмитрий Андреевич)"
+    },
+    {
+      "label": "ichizhkova (Чижкова Ирина Николаевна)"
+    },
+    {
+      "label": "vsindiukov (Синдюков Владимир Александрович)"
+    },
+    {
+      "label": "ksaakian (Саакян Карен Самвелович)"
+    },
+    {
+      "label": "avmamedov (Мамедов Амрах Вилядин Оглы)"
+    },
+    {
+      "label": "aamorozova (Морозова Анастасия Александровна)"
+    },
+    {
+      "label": "kmutovina (Мутовина Ксения Юрьевна)"
+    },
+    {
+      "label": "nzabelina (Забелина Наталья Николаевна)"
+    },
+    {
+      "label": "usmetanina (Сметанина Ульяна Максимовна)"
+    },
+    {
+      "label": "pkolesnikova (Колесникова Полина Владимировна)"
+    },
+    {
+      "label": "eambartsumian (Амбарцумян Элен Людвиговна)"
+    },
+    {
+      "label": "erdudina (Дудина Елена Романовна)"
+    },
+    {
+      "label": "sepetrova (Петрова София Евгеньевна)"
+    },
+    {
+      "label": "ksergienko (Сергиенко Камилла Ивановна)"
+    },
+    {
+      "label": "addenisova (Денисова Алёна Денисовна)"
+    },
+    {
+      "label": "asolaiman (Солаиман Александр Махерович)"
+    },
+    {
+      "label": "oviaznikova (Вязникова Оксана Владимировна)"
+    },
+    {
+      "label": "aderiaeva (Деряева Анна Антоновна)"
+    },
+    {
+      "label": "akaruna (Каруна Алексей Владимирович)"
+    },
+    {
+      "label": "vmorkovskaia (Морковская Виктория Игоревна)"
+    },
+    {
+      "label": "vpismennyy (Письменный Владислав Игоревич)"
+    },
+    {
+      "label": "avaprokhorova (Прохорова Анастасия Владимировна)"
+    },
+    {
+      "label": "atsapu (Цапу Андрей Сергеевич)"
+    },
+    {
+      "label": "vsheremet (Шеремет Владислав Фёдорович)"
+    },
+    {
+      "label": "aabashkina (Абашкина Анастасия Александровна)"
+    },
+    {
+      "label": "atiniakova (Тинякова Анна Александровна)"
+    },
+    {
+      "label": "aliamkina (Лямкина Алина Владимировна)"
+    },
+    {
+      "label": "dbutakov (Бутаков Давид Рафаэлевич)"
+    },
+    {
+      "label": "ashestakova (Шестакова Александра Игоревна)"
+    },
+    {
+      "label": "ichibisov (Чибисов Илья Алексеевич)"
+    },
+    {
+      "label": "kketenchieva (Кетенчиева Каролина Алексеевна)"
+    },
+    {
+      "label": "msoboleva (Соболева Марина Александровна)"
+    },
+    {
+      "label": "nshestirko (Шестирко Наталья Витальевна)"
+    },
+    {
+      "label": "evozniuk (Вознюк Елизавета Васильевна)"
+    },
+    {
+      "label": "egrigorev (Григорьев Евгений Георгиевич)"
+    },
+    {
+      "label": "esysoeva (Сысоева Екатерина Александровна)"
+    },
+    {
+      "label": "adatdeev (Датдеев Артем Анатольевич)"
+    },
+    {
+      "label": "afibragimov (Ибрагимов Аяз Фаиг Оглы)"
+    },
+    {
+      "label": "asardovskaia (Стрелецкая Алиса Андреевна)"
+    },
+    {
+      "label": "iaageev (Агеев Ярослав Сергеевич)"
+    },
+    {
+      "label": "iabespalova (Беспалова Яна Владимировна)"
+    },
+    {
+      "label": "asbtarasova (Тарасова Анна Сергеевна)"
+    },
+    {
+      "label": "mramazonov (Рамазонов Миршодбек Субхон угли)"
+    },
+    {
+      "label": "enovitskaia (Новицкая Елизавета Александровна)"
+    },
+    {
+      "label": "kkormakov (Кормаков Кирилл Алексеевич)"
+    },
+    {
+      "label": "sklimenko (Клименко Софья Олеговна)"
+    },
+    {
+      "label": "vaazizova (Азизова Валерия Анваровна)"
+    },
+    {
+      "label": "nbidzikoeva (Бидзикоева Нина Казбековна)"
+    },
+    {
+      "label": "ukostina (Костина Ульяна Дмитриевна)"
+    },
+    {
+      "label": "aakurmysheva (Курмышева Анастасия Александровна)"
+    },
+    {
+      "label": "dipopova (Попова Диана Игоревна)"
+    },
+    {
+      "label": "kasmirnova (Смирнова Ксения)"
+    },
+    {
+      "label": "msulaymonova (Сулаймонова Мехрафруз Хошимовна)"
+    },
+    {
+      "label": "atufalonova (Туфалонова Амира Фирузовна)"
+    },
+    {
+      "label": "dfesenko (Фесенко Дарья Дмитриевна)"
+    },
+    {
+      "label": "retokarev (Токарев Роман Евгеньевич)"
+    },
+    {
+      "label": "kshamova (Шамова Ксения Сергеевна)"
+    },
+    {
+      "label": "ekaufman (Кауфман Эдуард)"
+    },
+    {
+      "label": "akhnueva (Хнуева Анастасия Сергеевна)"
+    },
+    {
+      "label": "avbutova (Бутова Алёна Владимировна)"
+    },
+    {
+      "label": "kkorol (Король Кирилл Юрьевич)"
+    },
+    {
+      "label": "tgmikhaylova (Михайлова Татьяна Геннадьевна)"
+    },
+    {
+      "label": "szheliborshch (Желиборщ Софья Андреевна)"
+    },
+    {
+      "label": "vkoniakhina (Коняхина Варвара Владимировна)"
+    },
+    {
+      "label": "vnpavlova (Павлова Валерия Николаевна)"
+    },
+    {
+      "label": "aifrolov (Фролов Арсений Игоревич)"
+    },
+    {
+      "label": "nvoronov (Воронов Никита Сергеевич)"
+    },
+    {
+      "label": "agfedosova (Федосова Алёна Георгиевна)"
+    },
+    {
+      "label": "mkhodyrev (Ходырев Матвей Андреевич)"
+    },
+    {
+      "label": "schaykin (Чайкин Сергей Андреевич)"
+    },
+    {
+      "label": "sgsmirnova (Смирнова Светлана Геннадьевна)"
+    },
+    {
+      "label": "vspirtdonova (Спиридонова Виктория Владимировна)"
+    },
+    {
+      "label": "enovichkov (Новичков Егор Алексеевич)"
+    },
+    {
+      "label": "aashikhmina (Ашихмина Алина Александровна)"
+    },
+    {
+      "label": "aburmistrova (Бурмистрова Ангелина Анатольевна)"
+    },
+    {
+      "label": "aakolunova (Колунова Анастасия Алексеевна)"
+    },
+    {
+      "label": "kiukuznetsova (Кузнецова Кристина Юрьевна)"
+    },
+    {
+      "label": "asparfenova (Парфенова Антонина Сергеевна)"
+    },
+    {
+      "label": "aabspiridonova (Спиридонова Анастасия Александровна)"
+    },
+    {
+      "label": "eskornienko (Корниенко Екатерина Сергеевна)"
+    },
+    {
+      "label": "avalobanova (Лобанова Александра Викторовна)"
+    },
+    {
+      "label": "usergeeva (Сергеева Ульяна Андреевна)"
+    },
+    {
+      "label": "aralykova (Лыкова Ангелина Руслановна)"
+    },
+    {
+      "label": "ishurina (Шурина Ирина Юрьевна)"
+    },
+    {
+      "label": "skokorin (Кокорин Святослав Владиславович)"
+    },
+    {
+      "label": "vbasova (Басова Вероника Александровна)"
+    },
+    {
+      "label": "tmamedova (Мамедова Татьяна Игоревна)"
+    },
+    {
+      "label": "esemeniak (Семеняк Елизавета Александровна)"
+    },
+    {
+      "label": "mshchelkunova (Щелкунова Маргарита Александровна)"
+    },
+    {
+      "label": "aavramova (Аврамова Ангелина Юрьевна)"
+    },
+    {
+      "label": "astudenova (Студенова Анна Романовна)"
+    },
+    {
+      "label": "airubtsova (Рубцова Алина Игоревна)"
+    },
+    {
+      "label": "rkazymov (Казымов Руслан Александрович)"
+    },
+    {
+      "label": "kantipenko (Антипенко Константин Александрович)"
+    },
+    {
+      "label": "nvbivanov (Иванов Николай Валерьевич)"
+    },
+    {
+      "label": "tkhabel (Хабел Таисия Вячеславовна)"
+    },
+    {
+      "label": "dvpetrova (Петрова Диана Владимировна)"
+    },
+    {
+      "label": "vshevchuk (Шевчук Владислав Витальевич)"
+    },
+    {
+      "label": "aiukuzmina (Коряжкина Анна Юрьевна)"
+    },
+    {
+      "label": "achechulina (Заболотняя Анастасия Сергеевна)"
+    },
+    {
+      "label": "dgorshkov (Горшков Дмитрий Вадимович)"
+    },
+    {
+      "label": "mkorobeynikov (Коробейникова Марина Вадимовна)"
+    },
+    {
+      "label": "tkharitonova (Харитонова Татьяна Сергеевна)"
+    },
+    {
+      "label": "ispetrov (Петров Игорь Серафимович)"
+    },
+    {
+      "label": "avavreniuk (Бубнова Анастасия Николаевна)"
+    },
+    {
+      "label": "aproshko (Прошко Анна Александровна)"
+    },
+    {
+      "label": "vkobets (Кобец Виктория Андреевна)"
+    },
+    {
+      "label": "sstovpovenko (Стовповенко Сергей Владимирович)"
+    },
+    {
+      "label": "inekaev (Некаев Игорь Юрьевич)"
+    },
+    {
+      "label": "aobukhov (Обухов Алексей Кириллович)"
+    },
+    {
+      "label": "nlaptev (Лаптев Никита Александрович)"
+    },
+    {
+      "label": "ibogachenko (Богаченко Ирина Александровна)"
+    },
+    {
+      "label": "oeliseeva (Елисеева Ольга Александровна)"
+    },
+    {
+      "label": "ktsvetkov (Цветков Кирилл Игоревич)"
+    },
+    {
+      "label": "skarimova (Каримова Сурия Сагитовна)"
+    },
+    {
+      "label": "aabpopov (Попов Алексей Андреевич)"
+    },
+    {
+      "label": "ikhifulin (Хифулин Ильнар Ильфарович)"
+    },
+    {
+      "label": "adanilov (Данилов Антон Николаевич)"
+    },
+    {
+      "label": "acherednikov (Чередников Андрей Сергеевич)"
+    },
+    {
+      "label": "drodionov (Родионов Дмитрий Владимирович)"
+    },
+    {
+      "label": "dzolotukhina (Анисимова Дарья Анатольевна)"
+    },
+    {
+      "label": "dgdanilov (Данилов Денис Геннадьевич)"
+    },
+    {
+      "label": "valekperova (Алекперова Вилена Алексеевна)"
+    },
+    {
+      "label": "epaxe (Паксе Екатерина Игоревна)"
+    },
+    {
+      "label": "atikhomirova (Тихомирова Алена Евгеньевна)"
+    },
+    {
+      "label": "ashkurmetova (Шкурметова Алина Юрьевна)"
+    },
+    {
+      "label": "dkuznetsova (Кузнецова Дарья Андреевна)"
+    },
+    {
+      "label": "iulinnik (Линник Юлия Александровна)"
+    },
+    {
+      "label": "evoronkova (Воронкова Екатерина Игоревна)"
+    },
+    {
+      "label": "igolovneva (Головнева Ирина Андреевна)"
+    },
+    {
+      "label": "vvdivanov (Иванов Виктор Валентинович)"
+    },
+    {
+      "label": "kkirilina (Кирилина Кристина Андреевна)"
+    },
+    {
+      "label": "alukashova (Лукашова Анна Глебовна)"
+    },
+    {
+      "label": "abelkina (Белкина Ангелина Евгеньевна)"
+    },
+    {
+      "label": "alartseva (Ларцева Алина Алексеевна)"
+    },
+    {
+      "label": "askulkina (Скулкина Александра Леонидовна)"
+    },
+    {
+      "label": "aiuponomareva (Пономарева Алена Юрьевна)"
+    },
+    {
+      "label": "mderevianko (Деревянко Мария Олеговна)"
+    },
+    {
+      "label": "dredina (Редина Дарья Алексеевна)"
+    },
+    {
+      "label": "mredina (Редина Мария Алексеевна)"
+    },
+    {
+      "label": "ktolpygin (Толпыгин Константин Игоревич)"
+    },
+    {
+      "label": "azhogoleva (Жоголева Анна Александровна)"
+    },
+    {
+      "label": "asavostikova (Савостикова Ангелина Александровна)"
+    },
+    {
+      "label": "mleznov (Лезнов Максим Игоревич)"
+    },
+    {
+      "label": "magribkova (Грибкова Мария Александровна)"
+    },
+    {
+      "label": "vrazvodov (Разводов Владислав Александрович)"
+    },
+    {
+      "label": "auvarov (Уваров Андрей Евгеньевич)"
+    },
+    {
+      "label": "nakiseleva (Киселева Наталья Анатольевна)"
+    },
+    {
+      "label": "kviaznikova (Вязникова Кристина Владимировна)"
+    },
+    {
+      "label": "snagorianskaia (Нагорянская София Эдуардовна)"
+    },
+    {
+      "label": "avtikhonova (Тихонова Александра Владимировна)"
+    },
+    {
+      "label": "aaabeliakova (Белякова Александра Александровна)"
+    },
+    {
+      "label": "ignechaev (Нечаев Иван Геннадьевич)"
+    },
+    {
+      "label": "vpigul (Пигуль Владислав Максимович)"
+    },
+    {
+      "label": "ssazanov (Сазанов Семен Сергеевич)"
+    },
+    {
+      "label": "asentsov (Сенцов Артём Алексеевич)"
+    },
+    {
+      "label": "aominakov (Минаков Артем Олегович)"
+    },
+    {
+      "label": "pgmikhaleva (Михалева Полина Германовна)"
+    },
+    {
+      "label": "dshumilov (Шумилов Денис Владимирович)"
+    },
+    {
+      "label": "iusimonchuk (Саркасьянц Юлия Алексеевна)"
+    },
+    {
+      "label": "akornet (Корнет Андрей Сергеевич)"
+    },
+    {
+      "label": "masemenova (Семенова Мария Александровна)"
+    },
+    {
+      "label": "ensimonova (Симонова Елизавета Николаевна)"
+    },
+    {
+      "label": "echernyshev (Чернышёв Егор Олегович)"
+    },
+    {
+      "label": "avalevchenko (Левченко Анастасия Вадимовна)"
+    },
+    {
+      "label": "avakulikova (Куликова Ангелина Васильевна)"
+    },
+    {
+      "label": "ilukashin (Лукашин Иван Константинович)"
+    },
+    {
+      "label": "kmayer (Майер Ксения Александровна)"
+    },
+    {
+      "label": "kbabich (Бабич Ксения Юрьевна)"
+    },
+    {
+      "label": "mshirshov (Ширшов Максим Борисович)"
+    },
+    {
+      "label": "isarosek (Саросек Илья Владимирович)"
+    },
+    {
+      "label": "vkokorev (Кокорев Владислав Дмитриевич)"
+    },
+    {
+      "label": "mvbaranov (Баранов Максим Владимирович)"
+    },
+    {
+      "label": "ibelous (Белоус Игорь Игоревич)"
+    },
+    {
+      "label": "ndsoloveva (Соловьева Надежда Дмитриевна)"
+    },
+    {
+      "label": "aviakovleva (Яковлева Анна Владимировна)"
+    },
+    {
+      "label": "ovorontsova (Воронцова Оксана Юрьевна)"
+    },
+    {
+      "label": "vbakunin (Бакунин Владислав Александрович)"
+    },
+    {
+      "label": "ekulakov (Кулаков Егор Викторович)"
+    },
+    {
+      "label": "tlozovenko (Лозовенко Тимофей Олегович)"
+    },
+    {
+      "label": "rovsepian (Овсепян Ренат Робертович)"
+    },
+    {
+      "label": "ksnovikova (Новикова Ксения Сергеевна)"
+    },
+    {
+      "label": "nsuroviatkin (Суровяткин Никита Викторович)"
+    },
+    {
+      "label": "mchernikov (Черников Максим Владимирович)"
+    },
+    {
+      "label": "sbeloglazov (Белоглазов Станислав Александрович)"
+    },
+    {
+      "label": "dzaytsev (Зайцев Дмитрий Сергеевич)"
+    },
+    {
+      "label": "lpur (Пур-Рза Ляман Тарлан кызы)"
+    },
+    {
+      "label": "itomilov (Томилов Игорь Николаевич)"
+    },
+    {
+      "label": "asitnichenko (Ситниченко Александр Евгеньевич)"
+    },
+    {
+      "label": "efuntiaeva (Фунтяева Екатерина Романовна)"
+    },
+    {
+      "label": "mvanesian (Ванесян Мхитар Амасиаевич)"
+    },
+    {
+      "label": "dgulneva (Гульнева Дарья Александровна)"
+    },
+    {
+      "label": "kikozlova (Козлова Ксения Ильинична)"
+    },
+    {
+      "label": "ovorlova (Орлова Олеся Владимировна)"
+    },
+    {
+      "label": "vprozorova (Прозорова Виктория Олеговна)"
+    },
+    {
+      "label": "echilikov (Чиликов Евгений Сергеевич)"
+    },
+    {
+      "label": "nborovitskaia (Боровицкая Нина Александровна)"
+    },
+    {
+      "label": "mvamakarova (Макарова Марта Владимировна)"
+    },
+    {
+      "label": "saliukov (Алюков Сергей Александрович)"
+    },
+    {
+      "label": "avagavrilova (Гаврилова Ангелина Владимировна)"
+    },
+    {
+      "label": "izerniukova (Зернюкова Ирина Сергеевна)"
+    },
+    {
+      "label": "dchernenko (Черненко Дарья Алексеевна)"
+    },
+    {
+      "label": "ddshashkina (Шашкина Дарья Дмитриевна)"
+    },
+    {
+      "label": "rbalanovskiy (Балановский Роман Сергеевич)"
+    },
+    {
+      "label": "abamshina (Бамшина Алия Газимжановна)"
+    },
+    {
+      "label": "abodriashkina (Бодряшкина Анастасия Сергеевна)"
+    },
+    {
+      "label": "amkozlova (Козлова Анастасия Михайловна)"
+    },
+    {
+      "label": "alomovtseva (Ломовцева Арина Сергеевна)"
+    },
+    {
+      "label": "eamakeeva (Макеева Екатерина Андреевна)"
+    },
+    {
+      "label": "iumanzhola (Манжола Юлия Александровна)"
+    },
+    {
+      "label": "rpodosinnikova (Подосинникова Регина Раисовна)"
+    },
+    {
+      "label": "anpriadko (Прядко Ангелина Николаевна)"
+    },
+    {
+      "label": "asukhanina (Суханина Анастасия Олеговна)"
+    },
+    {
+      "label": "ekrasichkova (Красичкова Екатерина Олеговна)"
+    },
+    {
+      "label": "iashiporenko (Шипоренко Яна Васильевна)"
+    },
+    {
+      "label": "adergachev (Дергачев Антон Андреевич)"
+    },
+    {
+      "label": "aisaev (Исаев Адам Ахмедович)"
+    },
+    {
+      "label": "amattsakova (Матцакова Альбина)"
+    },
+    {
+      "label": "aborodikhina (Бородихина Арина Леонидовна)"
+    },
+    {
+      "label": "larakelian (Аракелян Лидия Артуровна)"
+    },
+    {
+      "label": "akariakina (Карякина Арина Олеговна)"
+    },
+    {
+      "label": "akoloniuk (Колонюк Анна Алексеевна)"
+    },
+    {
+      "label": "ekorogodina (Корогодина Елизавета Михайловна)"
+    },
+    {
+      "label": "vrkovalev (Ковалёв Вячеслав Романович)"
+    },
+    {
+      "label": "oavasilevskaia (Василевская Оксана Александровна)"
+    },
+    {
+      "label": "ltikhoobrazova (Тихообразова Лариса Валерьевна)"
+    },
+    {
+      "label": "ofetisov (Фетисов Олег Анатольевич)"
+    },
+    {
+      "label": "ekabalero (Кабальеро Энрике Филипп Эрнестович)"
+    },
+    {
+      "label": "ibatunov (Батунов Иван Алексеевич)"
+    },
+    {
+      "label": "lkulieva (Кулиева Лала Расул кызы)"
+    },
+    {
+      "label": "vantonova (Антонова Валерия Григорьевна)"
+    },
+    {
+      "label": "ddosova (Досова Диана Валерьевна)"
+    },
+    {
+      "label": "szhidkikh (Жидких Сергей Андреевич)"
+    },
+    {
+      "label": "uotinova (Отинова Ульяна Андреевна)"
+    },
+    {
+      "label": "eedikliu (Каспарян Екатерина Витальевна)"
+    },
+    {
+      "label": "asinitsyn (Синицын Андрей Николаевич)"
+    },
+    {
+      "label": "akasinian (Касинян Артур Корюнович)"
+    },
+    {
+      "label": "kpeskov (Песков Кирилл Кириллович)"
+    },
+    {
+      "label": "aemutbaev (Емутбаев Ахмеджан Сагынбаевич)"
+    },
+    {
+      "label": "ztimurkaeva (Тимуркаева Зейнап Вахитовна)"
+    },
+    {
+      "label": "nbronnikova (Бронникова Наталья Викторовна)"
+    },
+    {
+      "label": "skorotchenkova (Карпикова Софья Алексеевна)"
+    },
+    {
+      "label": "aiakubovich (Якубович Анастасия Николаевна)"
+    },
+    {
+      "label": "etseluyko (Целуйко Елизавета Алексеевна)"
+    },
+    {
+      "label": "dakberov (Акберов Дмитрий Эльшад оглы)"
+    },
+    {
+      "label": "akhripunova (Хрипунова Анастасия Игоревна)"
+    },
+    {
+      "label": "aunazhokova (Унажокова Адэлина Альбертовна)"
+    }
+  ],
+  "differs": [],
+  "loginMismatch": [],
+  "notFound": [],
+  "dismissed": [],
+  "failed": []
+}
