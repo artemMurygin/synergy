@@ -56,3 +56,6 @@ src/modules/price-policy-rag/data/search-eval/
 
 scripts/*
 !scripts/catalog-search-eval/
+
+# Local maniac-cards state
+data/maniac-cards/

@@ -23,6 +23,7 @@ import { EssayCheckModule } from './modules/essay-check/essay-check.module';
 import { RecruitingModule } from './modules/recruiting/recruiting.module';
 import { SiteMonitorModule } from './modules/site-monitor/site-monitor.module';
 import { VocalAiQualityReportModule } from './modules/vocal-ai/vocal-ai-quality-report.module';
+import { ManiacCardsModule } from './modules/maniac-cards/maniac-cards.module';
 
 @Module({
     imports: [
@@ -47,6 +48,7 @@ import { VocalAiQualityReportModule } from './modules/vocal-ai/vocal-ai-quality-
         SiteMonitorModule,
         RecruitingModule,
         VocalAiQualityReportModule,
+        ManiacCardsModule,
     ],
     providers: [{ provide: APP_FILTER, useClass: HttpExceptionFilter }],
 })
