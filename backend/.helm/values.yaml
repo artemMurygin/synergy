@@ -37,7 +37,7 @@ global:
       host: "syslog2.synergy.ru"
       port: "12201"
 
-    frontendUrl: ""
+    frontendUrl: "https://kd-ai-agents.synergy.ru"
 
     auth:
       allowedOrigins: "chrome-extension://*,https://*.syndev.ru,https://*.synergy.ru,http://localhost:5173"
@@ -63,6 +63,9 @@ global:
     siteMonitor:
       shotUrlSecret: "08d5a947ed45fe4a2877cffbebf19afdc79aa92b131dc1b4e677e42743e3d252"
       ingestToken: "aa3e00a7e0e59af94ff7bae48313c139587f06e1c6aefb94c0f39c89bfd31c81"
+
+    catalogMcp:
+      token: "c74e2d7c7b8b869371f8584cb92dd82fa75a03ca15a50bd74229cc8b0c9fd726"
 
 
   prod:

@@ -192,5 +192,12 @@ Create chart name and version as used by the chart label.
     secretKeyRef:
       name: secrets
       key: siteMonitorIngestToken
+- name: CATALOG_MCP_TOKEN
+  valueFrom:
+    secretKeyRef:
+      name: secrets
+      key: catalogMcpToken
+- name: APP_ENV
+  value: {{ ternary "prod" "dev" (eq .Values.global.env_name "prod") | quote }}
 
 {{- end -}}
