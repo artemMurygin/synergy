@@ -343,6 +343,16 @@ describe('buildOrchestratorPrompt', () => {
         expect(prompt).toMatch(/только из картинки/i);
     });
 
+    it('routes presentations, PDF and Google files to the files specialist and keeps links as is', () => {
+        const prompt = buildOrchestratorPrompt([capability('files', 'fork')]);
+
+        expect(prompt).toMatch(/презентаци[^.]*PDF[^.]*к специалисту по файлам/i);
+        expect(prompt).toMatch(/Google-документ/i);
+        expect(prompt).toMatch(/таблиц[^.]*презентаци/i);
+        expect(prompt).toMatch(/не говори, что не умеешь[^.]*презентаци/i);
+        expect(prompt).toMatch(/ссылк[^.]*Google[^.]*без изменений/i);
+    });
+
     it('does not claim that image content is not analysed', () => {
         const prompt = buildOrchestratorPrompt([capability('files', 'fork')]);
 

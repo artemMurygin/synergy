@@ -166,13 +166,13 @@ function loosen(node: unknown): unknown {
     return out;
 }
 
-function toJsonSchema(schema: z.ZodType): Json {
+export function toJsonSchema(schema: z.ZodType): Json {
     const loosened = loosen(z.toJSONSchema(schema, { io: 'input', unrepresentable: 'any' }));
     if (!isJson(loosened)) throw new Error('JSON schema of a file tool must be an object');
     return loosened;
 }
 
-function validationText(error: z.ZodError): string {
+export function validationText(error: z.ZodError): string {
     const parts = error.issues.map((issue) => {
         const where = issue.path.length > 0 ? issue.path.join('.') : 'вход';
         if (issue.code === 'unrecognized_keys') {
