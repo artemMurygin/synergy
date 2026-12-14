@@ -42,3 +42,66 @@ export class WorkspaceLimitError extends WorkspaceError {
         super(code, message);
     }
 }
+
+export const RemoteDocumentErrorCode = {
+    InvalidFileId: 'AGENT_FILES.GOOGLE.INVALID_FILE_ID',
+    UnsupportedExportFormat: 'AGENT_FILES.GOOGLE.UNSUPPORTED_EXPORT_FORMAT',
+    ForeignDocument: 'AGENT_FILES.GOOGLE.FOREIGN_DOCUMENT',
+    UnknownTemplate: 'AGENT_FILES.GOOGLE.UNKNOWN_TEMPLATE',
+    InvalidSpec: 'AGENT_FILES.GOOGLE.INVALID_SPEC',
+    QuotaExceeded: 'AGENT_FILES.GOOGLE.QUOTA_EXCEEDED',
+    ServiceUnavailable: 'AGENT_FILES.GOOGLE.SERVICE_UNAVAILABLE',
+    AccessDenied: 'AGENT_FILES.GOOGLE.ACCESS_DENIED',
+    VerificationRequired: 'AGENT_FILES.GOOGLE.VERIFICATION_REQUIRED',
+    VerificationRoundsExhausted: 'AGENT_FILES.GOOGLE.VERIFICATION_ROUNDS_EXHAUSTED',
+} as const;
+
+export type RemoteDocumentErrorCode =
+    (typeof RemoteDocumentErrorCode)[keyof typeof RemoteDocumentErrorCode];
+
+/** Ошибка работы с Google-файлами; текст сообщения возвращается агенту. */
+export abstract class RemoteDocumentError extends BaseError {
+    abstract override readonly code: RemoteDocumentErrorCode;
+}
+
+export class InvalidRemoteFileIdError extends RemoteDocumentError {
+    readonly code = RemoteDocumentErrorCode.InvalidFileId;
+}
+
+export class UnsupportedExportFormatError extends RemoteDocumentError {
+    readonly code = RemoteDocumentErrorCode.UnsupportedExportFormat;
+}
+
+/** Файл создан не в этом чате или не привязан ни к одному. */
+export class ForeignRemoteDocumentError extends RemoteDocumentError {
+    readonly code = RemoteDocumentErrorCode.ForeignDocument;
+}
+
+export class UnknownTemplateError extends RemoteDocumentError {
+    readonly code = RemoteDocumentErrorCode.UnknownTemplate;
+}
+
+export class InvalidRemoteSpecError extends RemoteDocumentError {
+    readonly code = RemoteDocumentErrorCode.InvalidSpec;
+}
+
+export class RemoteQuotaExceededError extends RemoteDocumentError {
+    readonly code = RemoteDocumentErrorCode.QuotaExceeded;
+}
+
+export class RemoteServiceUnavailableError extends RemoteDocumentError {
+    readonly code = RemoteDocumentErrorCode.ServiceUnavailable;
+}
+
+export class RemoteAccessDeniedError extends RemoteDocumentError {
+    readonly code = RemoteDocumentErrorCode.AccessDenied;
+}
+
+/** Файл изменён после последней проверки. */
+export class DocumentVerificationRequiredError extends RemoteDocumentError {
+    readonly code = RemoteDocumentErrorCode.VerificationRequired;
+}
+
+export class VerificationRoundsExhaustedError extends RemoteDocumentError {
+    readonly code = RemoteDocumentErrorCode.VerificationRoundsExhausted;
+}

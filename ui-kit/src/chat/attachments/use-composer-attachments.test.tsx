@@ -2,6 +2,7 @@ import { act, renderHook, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { FileUploadError, type FileUploadPort, type UploadOptions } from './file-upload-port'
 import {
+  ACCEPTED_FILE_TYPES,
   GONE_NOTICE,
   LIMIT_NOTICE,
   OFFLINE_TEXT,
@@ -67,6 +68,25 @@ describe('useComposerAttachments', () => {
       pending[0]?.options.onProgress?.(0.62)
     })
     expect(result.current.items[0]?.progress).toBeCloseTo(0.62)
+  })
+
+  it('accepts a .pptx file in the composer', async () => {
+    expect(ACCEPTED_FILE_TYPES.split(',')).toContain('.pptx')
+    const { result } = setup()
+    act(() => {
+      result.current.add([
+        file(
+          'Отчёт.pptx',
+          'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+        ),
+      ])
+    })
+    await waitFor(() => {
+      expect(pending).toHaveLength(1)
+    })
+    expect(result.current.items).toHaveLength(1)
+    expect(result.current.items[0]?.name).toBe('Отчёт.pptx')
+    expect(result.current.items[0]?.status).toBe('uploading')
   })
 
   it('collects the ids of uploaded files in the order they were added', async () => {

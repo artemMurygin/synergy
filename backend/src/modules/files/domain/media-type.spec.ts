@@ -9,6 +9,7 @@ describe('MediaType', () => {
         ['text/csv'],
         ['application/vnd.openxmlformats-officedocument.wordprocessingml.document'],
         ['application/msword'],
+        ['application/vnd.openxmlformats-officedocument.presentationml.presentation'],
         ['application/pdf'],
         ['text/plain'],
     ])('treats %s as a document', (mime) => {

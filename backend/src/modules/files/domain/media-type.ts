@@ -8,6 +8,7 @@ export const ALLOWED_MEDIA_TYPES: Readonly<Record<string, FileKind>> = Object.fr
     'text/csv': 'document',
     'application/vnd.openxmlformats-officedocument.wordprocessingml.document': 'document',
     'application/msword': 'document',
+    'application/vnd.openxmlformats-officedocument.presentationml.presentation': 'document',
     'application/pdf': 'document',
     'text/plain': 'document',
     'image/png': 'image',

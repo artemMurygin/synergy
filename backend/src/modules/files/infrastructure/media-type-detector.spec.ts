@@ -28,6 +28,21 @@ async function docxSample(): Promise<Buffer> {
     return zip.generateAsync({ type: 'nodebuffer', compression: 'DEFLATE' });
 }
 
+const PPTX_MIME = 'application/vnd.openxmlformats-officedocument.presentationml.presentation';
+
+async function pptxSample(): Promise<Buffer> {
+    const zip = new JSZip();
+    zip.file(
+        '[Content_Types].xml',
+        '<?xml version="1.0" encoding="UTF-8"?>' +
+            '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">' +
+            '<Override PartName="/ppt/presentation.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.presentation.main+xml"/>' +
+            '</Types>',
+    );
+    zip.file('ppt/presentation.xml', '<p:presentation/>');
+    return zip.generateAsync({ type: 'nodebuffer', compression: 'DEFLATE' });
+}
+
 function withPadding(head: Buffer | number[], size = 64): Buffer {
     const bytes = Buffer.isBuffer(head) ? head : Buffer.from(head);
     return Buffer.concat([bytes, Buffer.alloc(Math.max(0, size - bytes.length))]);
@@ -107,6 +122,7 @@ describe('MediaTypeDetector', () => {
             [
                 ['xlsx', xlsxSample, 'Отчёт.xlsx', XLSX_MIME, 'document'],
                 ['docx', docxSample, 'Письмо.docx', DOCX_MIME, 'document'],
+                ['pptx', pptxSample, 'Доклад.pptx', PPTX_MIME, 'document'],
                 ['pdf', pdfSample, 'scan.pdf', 'application/pdf', 'document'],
                 ['mp3', mp3Sample, 'meeting.mp3', 'audio/mpeg', 'recording'],
                 ['ogg/opus', oggOpusSample, 'voice.ogg', 'audio/ogg', 'recording'],
@@ -133,6 +149,10 @@ describe('MediaTypeDetector', () => {
 
         it('исполняемый файл с расширением .xlsx — 415', async () => {
             await expectUnsupported(detector.detect(head(exeSample()), 'data.xlsx'));
+        });
+
+        it('исполняемый файл с расширением .pptx — 415', async () => {
+            await expectUnsupported(detector.detect(head(exeSample()), 'deck.pptx'));
         });
 
         it('zip без признаков Office — 415', async () => {

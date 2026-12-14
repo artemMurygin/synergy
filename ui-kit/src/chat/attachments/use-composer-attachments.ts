@@ -17,7 +17,7 @@ const NOTICE_MS = 4000
 
 /** Extensions of the types the file storage accepts; the server check stays the source of truth. */
 export const ACCEPTED_FILE_TYPES = [
-  '.xlsx', '.xls', '.csv', '.docx', '.doc', '.pdf', '.txt',
+  '.xlsx', '.xls', '.csv', '.docx', '.doc', '.pptx', '.pdf', '.txt',
   '.mp3', '.m4a', '.mp4', '.ogg', '.opus', '.wav', '.webm', '.flac',
 ].join(',')
 
