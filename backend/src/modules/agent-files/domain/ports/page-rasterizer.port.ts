@@ -3,6 +3,8 @@ export interface RenderedPage {
     page: number;
     png: Buffer;
     text: string;
+    /** Страница почти однотонная (пустая). */
+    blank: boolean;
 }
 
 /** Растеризация страниц PDF. */

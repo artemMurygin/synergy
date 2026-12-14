@@ -323,6 +323,7 @@ export class FakePageRasterizer extends PageRasterizerPort {
             page,
             png: Buffer.from(`png-${String(page)}`),
             text: this.pageTexts[page - 1] ?? 'text',
+            blank: false,
         }));
     }
 

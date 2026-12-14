@@ -54,6 +54,7 @@ export const RemoteDocumentErrorCode = {
     AccessDenied: 'AGENT_FILES.GOOGLE.ACCESS_DENIED',
     VerificationRequired: 'AGENT_FILES.GOOGLE.VERIFICATION_REQUIRED',
     VerificationRoundsExhausted: 'AGENT_FILES.GOOGLE.VERIFICATION_ROUNDS_EXHAUSTED',
+    ReviewUnavailable: 'AGENT_FILES.GOOGLE.REVIEW_UNAVAILABLE',
 } as const;
 
 export type RemoteDocumentErrorCode =
@@ -104,4 +105,9 @@ export class DocumentVerificationRequiredError extends RemoteDocumentError {
 
 export class VerificationRoundsExhaustedError extends RemoteDocumentError {
     readonly code = RemoteDocumentErrorCode.VerificationRoundsExhausted;
+}
+
+/** Визуальная оценка недоступна: модель не ответила или вернула невалидный ответ. */
+export class DocumentReviewUnavailableError extends RemoteDocumentError {
+    readonly code = RemoteDocumentErrorCode.ReviewUnavailable;
 }
