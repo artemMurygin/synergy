@@ -72,6 +72,17 @@ const codeOf = async (promise: Promise<unknown>): Promise<unknown> => {
 };
 
 describe('PublishFileUseCase', () => {
+    it('публикует .pptx с MIME презентации', async () => {
+        const { useCase, userFiles, ctx, put } = setup();
+        await put('deck.pptx', 'pptx-bytes');
+
+        await useCase.execute({ ctx, name: 'deck.pptx' });
+
+        expect(userFiles.saved[0]?.mediaType).toBe(
+            'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+        );
+    });
+
     it('сохраняет файл как документ пользователя и добавляет вложение в ctx', async () => {
         const { useCase, userFiles, ctx, put } = setup();
         await put('result.xlsx', 'xlsx-bytes');

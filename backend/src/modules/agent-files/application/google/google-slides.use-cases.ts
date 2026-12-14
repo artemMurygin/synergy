@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Optional } from '@nestjs/common';
 import type { AgentRunContext } from '../../../../shared/agent-capability';
 import { InvalidRemoteSpecError } from '../../domain/errors';
 import { ChatBinding } from '../../domain/google/chat-binding';
@@ -10,6 +10,7 @@ import { GoogleSlidesPort } from '../../domain/ports/google-slides.port';
 import { WorkspaceFileName } from '../../domain/workspace-file-name';
 import { WorkspaceStoragePort } from '../../domain/ports/workspace-storage.port';
 import { GoogleFilesUseCases } from './google-files.use-cases';
+import { SlideChangeJournal } from './slide-change-journal';
 import { WorkspaceFactory } from '../workspace-factory';
 
 export interface CreateSlidesInput {
@@ -41,6 +42,7 @@ export class GoogleSlidesUseCases {
         private readonly catalog: TemplateCatalog,
         private readonly factory: WorkspaceFactory,
         private readonly storage: WorkspaceStoragePort,
+        @Optional() private readonly journal?: SlideChangeJournal,
     ) {}
 
     async create(ctx: AgentRunContext, input: CreateSlidesInput): Promise<GoogleFile> {
@@ -92,6 +94,7 @@ export class GoogleSlidesUseCases {
         const images = await this.loadImages(ctx, specs);
         const { changedSlideIds } = await this.applyWithImages(file.id, operations, images);
         const summaries = await this.slides.read(file.id);
+        this.journal?.record(ctx, file.id, changedSlideIds);
         const changed = new Set(changedSlideIds);
         return {
             changedSlideNumbers: summaries

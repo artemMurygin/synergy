@@ -19,6 +19,7 @@ const PUBLISHABLE_TYPES: Readonly<Record<string, string>> = Object.freeze({
     xls: 'application/vnd.ms-excel',
     csv: 'text/csv',
     docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+    pptx: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
     doc: 'application/msword',
     pdf: 'application/pdf',
     txt: 'text/plain',
