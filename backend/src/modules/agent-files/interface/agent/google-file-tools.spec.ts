@@ -73,6 +73,7 @@ function build(extra: Record<string, unknown> = {}): {
                 visualSkipped: false,
                 visualNote: null,
                 linkUnavailableReason: null,
+                exportNote: null,
             }),
         },
         ...extra,

@@ -1,12 +1,14 @@
 import { Injectable } from '@nestjs/common';
+import type { PinoLogger } from 'nestjs-pino';
 import type { AgentRunContext } from '../../../../shared/agent-capability';
 import type { GoogleFile } from '../../domain/google/google-file';
 import { DocumentReviewPort } from '../../domain/ports/document-review.port';
+import { GoogleDocsPort } from '../../domain/ports/google-docs.port';
 import { GoogleDrivePort } from '../../domain/ports/google-drive.port';
 import { GoogleSheetsPort } from '../../domain/ports/google-sheets.port';
 import { GoogleSlidesPort } from '../../domain/ports/google-slides.port';
 import { ImageResizerPort } from '../../domain/ports/image-resizer.port';
-import { PageRasterizerPort, type RenderedPage } from '../../domain/ports/page-rasterizer.port';
+import { PageRasterizerPort, type PageAnalysis } from '../../domain/ports/page-rasterizer.port';
 import {
     DeterministicChecks,
     type DeterministicInput,
@@ -26,13 +28,16 @@ export interface VerifyGoogleFileSettings {
 export const VERIFY_GOOGLE_FILE_SETTINGS = Symbol('VERIFY_GOOGLE_FILE_SETTINGS');
 
 const THUMBNAIL_PARALLELISM = 4;
+/** Страница чтения текста документа и потолок числа страниц чтения (защита от бесконечного цикла). */
+const DOC_TEXT_PAGE = 500_000;
+const DOC_TEXT_MAX_PAGES = 4;
 
 interface Evidence {
     deterministic: DocumentIssue[];
     totalPages: number;
     selected: number[];
-    /** Загружает изображения выбранных страниц (PNG/JPEG); бросает при ошибке рендера. */
-    images: () => Promise<{ page: number; png: Buffer }[]>;
+    /** Загружает изображения выбранных страниц (JPEG); бросает при ошибке рендера. */
+    images: () => Promise<{ page: number; jpeg: Buffer }[]>;
 }
 
 /**
@@ -46,12 +51,14 @@ export class VerifyGoogleFileUseCase {
         private readonly drive: GoogleDrivePort,
         private readonly slides: GoogleSlidesPort,
         private readonly sheets: GoogleSheetsPort,
+        private readonly docs: GoogleDocsPort,
         private readonly rasterizer: PageRasterizerPort,
         private readonly review: DocumentReviewPort,
         private readonly resizer: ImageResizerPort,
         private readonly ledgers: VerificationLedgers,
         private readonly journal: SlideChangeJournal,
         private readonly settings: VerifyGoogleFileSettings,
+        private readonly logger?: PinoLogger,
     ) {}
 
     async execute(ctx: AgentRunContext, fileId: string): Promise<string> {
@@ -63,22 +70,19 @@ export class VerifyGoogleFileUseCase {
     }
 
     private async buildReport(ctx: AgentRunContext, file: GoogleFile): Promise<VerificationReport> {
-        let evidence: Evidence;
-        try {
-            evidence = await this.collect(ctx, file);
-        } catch (error) {
-            return VerificationReport.visualSkipped({
-                reason: `не удалось подготовить файл к проверке: ${messageOf(error)}`,
-                issues: [],
-                totalPages: 0,
-            });
-        }
+        // Сбой чтения содержимого (slides.read, sheets.readAllValues, docs.readText) не маскируется
+        // под «визуальная оценка пропущена»: ошибка уходит вызывающему слою, файл остаётся непроверенным.
+        const evidence = await this.collect(ctx, file);
 
         let reviewed: { status: 'accepted' | 'issues'; issues: DocumentIssue[] };
         try {
             const images = await evidence.images();
             reviewed = await this.review.review({ kind: file.kind, images });
         } catch (error) {
+            this.logger?.warn(
+                { err: error, fileId: file.id, kind: file.kind },
+                'Visual review of Google file skipped',
+            );
             return VerificationReport.visualSkipped({
                 reason: messageOf(error),
                 issues: evidence.deterministic,
@@ -123,7 +127,7 @@ export class VerifyGoogleFileUseCase {
             totalPages: summaries.length,
             selected,
             images: async () => {
-                const out: { page: number; png: Buffer }[] = [];
+                const out: { page: number; jpeg: Buffer }[] = [];
                 for (let i = 0; i < selected.length; i += THUMBNAIL_PARALLELISM) {
                     const batch = selected.slice(i, i + THUMBNAIL_PARALLELISM);
                     out.push(
@@ -135,7 +139,7 @@ export class VerifyGoogleFileUseCase {
                                 });
                                 return {
                                     page,
-                                    png: await this.resizer.toJpeg(
+                                    jpeg: await this.resizer.toJpeg(
                                         raw,
                                         this.settings.reviewImageMaxSidePx,
                                     ),
@@ -157,49 +161,68 @@ export class VerifyGoogleFileUseCase {
             sheets: sheets.map((s) => ({ name: s.sheet, rows: s.rows })),
             text: '',
         };
-        const sheetIssues = sheetChecks ? DeterministicChecks.run(sheetChecks) : [];
+        const dataIssues = sheetChecks ? DeterministicChecks.run(sheetChecks) : [];
+        // Текст документа берётся без PDF: проверка маркеров не зависит от рендера.
+        const text = file.kind === 'document' ? await this.readDocumentText(file.id) : '';
+        const textIssues =
+            file.kind === 'document' ? DeterministicChecks.run({ kind: 'document', text }) : [];
 
-        let rendered: RenderedPage[];
-        let totalPages: number;
+        let pdf: Buffer;
+        let analysis: PageAnalysis[];
         try {
-            const pdf = await this.drive.export({ id: file.id, format: 'pdf' });
-            totalPages = await this.rasterizer.pageCount(pdf);
-            const all = Array.from({ length: totalPages }, (_, i) => i + 1);
-            rendered = await this.rasterizer.render({
+            pdf = await this.drive.export({ id: file.id, format: 'pdf' });
+            analysis = await this.rasterizer.analyze({
                 pdf,
-                pages: all,
                 maxSidePx: this.settings.reviewImageMaxSidePx,
             });
         } catch (error) {
             // Ошибка рендера не отменяет проверок по данным: визуальная часть будет пропущена.
             return {
-                deterministic: sheetIssues,
+                deterministic: [...dataIssues, ...textIssues],
                 totalPages: 0,
                 selected: [],
-                images: () => Promise.reject(error instanceof Error ? error : new Error('ошибка рендера')),
+                images: () =>
+                    Promise.reject(error instanceof Error ? error : new Error('ошибка рендера')),
             };
         }
+        const totalPages = analysis.length;
         const pageIssues = DeterministicChecks.run({
             kind: file.kind,
-            pages: rendered.map((p) => ({ number: p.page, text: p.text, nearlyBlank: p.blank })),
-            text: file.kind === 'document' ? rendered.map((p) => p.text).join('\n') : '',
+            pages: analysis.map((p) => ({ number: p.page, text: p.text, nearlyBlank: p.blank })),
+            text: '',
         });
         const selected = PageSelection.pick(totalPages, [], this.settings.reviewMaxPages);
-        const chosen = new Set(selected);
         return {
-            deterministic: [...sheetIssues, ...pageIssues],
+            deterministic: [...dataIssues, ...textIssues, ...pageIssues],
             totalPages,
             selected,
-            images: async () =>
-                Promise.all(
-                    rendered
-                        .filter((p) => chosen.has(p.page))
-                        .map(async (p) => ({
-                            page: p.page,
-                            png: await this.resizer.toJpeg(p.png, this.settings.reviewImageMaxSidePx),
-                        })),
-                ),
+            // Полноразмерно растеризуются только выбранные страницы.
+            images: async () => {
+                const rendered = await this.rasterizer.render({
+                    pdf,
+                    pages: selected,
+                    maxSidePx: this.settings.reviewImageMaxSidePx,
+                });
+                return Promise.all(
+                    rendered.map(async (p) => ({
+                        page: p.page,
+                        jpeg: await this.resizer.toJpeg(p.png, this.settings.reviewImageMaxSidePx),
+                    })),
+                );
+            },
         };
+    }
+
+    private async readDocumentText(id: GoogleFile['id']): Promise<string> {
+        let text = '';
+        let offset = 0;
+        for (let i = 0; i < DOC_TEXT_MAX_PAGES; i += 1) {
+            const chunk = await this.docs.readText({ id, offset, limit: DOC_TEXT_PAGE });
+            text += chunk.text;
+            if (chunk.nextOffset === undefined) break;
+            offset = chunk.nextOffset;
+        }
+        return text;
     }
 }
 

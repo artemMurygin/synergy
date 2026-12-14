@@ -6,6 +6,13 @@ import {
 
 const RETRYABLE = new Set([429, 500, 502, 503, 504]);
 const DENIED = new Set([403, 404]);
+/** Причины 403, означающие превышение частоты запросов: повторяются как 429. */
+const RATE_LIMIT_REASONS = new Set([
+    'rateLimitExceeded',
+    'userRateLimitExceeded',
+    'sharingRateLimitExceeded',
+]);
+const EXPORT_SIZE_REASON = 'exportSizeLimitExceeded';
 const DEFAULT_BASE_DELAY_MS = 500;
 const MAX_DELAY_MS = 30_000;
 
@@ -57,11 +64,30 @@ export function httpStatusOf(error: unknown): number | null {
     return null;
 }
 
+/** Причины ошибки Google (`errors[].reason`) из GaxiosError или обычного объекта. */
+export function googleReasonsOf(error: unknown): string[] {
+    if (typeof error !== 'object' || error === null) return [];
+    const candidate = error as {
+        errors?: unknown;
+        response?: { data?: { error?: { errors?: unknown } } };
+    };
+    const lists = [candidate.errors, candidate.response?.data?.error?.errors];
+    const reasons: string[] = [];
+    for (const list of lists) {
+        if (!Array.isArray(list)) continue;
+        for (const item of list as unknown[]) {
+            const reason = (item as { reason?: unknown } | null)?.reason;
+            if (typeof reason === 'string') reasons.push(reason);
+        }
+    }
+    return reasons;
+}
+
 const defaultSleep = (ms: number): Promise<void> =>
     new Promise((resolve) => setTimeout(resolve, ms));
 
 /**
- * Повторяет 429/5xx с экспоненциальной задержкой и джиттером; 403/404 сразу превращает
+ * Повторяет 429/5xx с экспоненциальной задержкой и джиттером; 403/404 (кроме 403 с причиной превышения частоты) сразу превращает
  * в `RemoteAccessDeniedError`, остальные ошибки пробрасывает как есть.
  */
 export async function withGoogleRetry<T>(
@@ -75,8 +101,15 @@ export async function withGoogleRetry<T>(
         try {
             return await action();
         } catch (error) {
-            const status = httpStatusOf(error);
-            if (status === null) throw error;
+            const rawStatus = httpStatusOf(error);
+            if (rawStatus === null) throw error;
+            const reasons = rawStatus === 403 ? googleReasonsOf(error) : [];
+            if (reasons.includes(EXPORT_SIZE_REASON))
+                throw new RemoteServiceUnavailableError(
+                    'Файл слишком велик для экспорта из Google (лимит 10 МБ)',
+                );
+            // Квота приходит как 403 с причиной rateLimit: ведём себя как при 429.
+            const status = reasons.some((r) => RATE_LIMIT_REASONS.has(r)) ? 429 : rawStatus;
             if (DENIED.has(status))
                 throw new RemoteAccessDeniedError(
                     status === 404

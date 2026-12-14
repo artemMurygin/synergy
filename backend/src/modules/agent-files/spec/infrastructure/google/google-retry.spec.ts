@@ -86,6 +86,33 @@ describe('withGoogleRetry', () => {
         expect(h.sleeps).toHaveLength(0);
     });
 
+    it('403 rateLimitExceeded повторяется и даёт RemoteQuotaExceededError', async () => {
+        const h = harness(2);
+        let calls = 0;
+        const limited = Object.assign(new Error('limit'), {
+            code: 403,
+            errors: [{ reason: 'userRateLimitExceeded' }],
+        });
+        await expect(
+            withGoogleRetry(() => {
+                calls += 1;
+                return Promise.reject(limited);
+            }, h.options),
+        ).rejects.toBeInstanceOf(RemoteQuotaExceededError);
+        expect(calls).toBe(3);
+    });
+
+    it('403 exportSizeLimitExceeded не маскируется под отказ в доступе', async () => {
+        const h = harness();
+        const big = Object.assign(new Error('big'), {
+            code: 403,
+            errors: [{ reason: 'exportSizeLimitExceeded' }],
+        });
+        const result = withGoogleRetry(() => Promise.reject(big), h.options);
+        await expect(result).rejects.toBeInstanceOf(RemoteServiceUnavailableError);
+        await expect(result).rejects.toThrow(/10 МБ/);
+    });
+
     it('rethrows other errors untouched', async () => {
         const h = harness();
         const error = new Error('boom');

@@ -36,6 +36,9 @@ export class VerificationLedger {
                 'Файл не проверялся: сначала вызовите gfile_verify',
             );
         }
+        // Лимит кругов исчерпан: новых проверок нет, поэтому правка после последнего круга
+        // не блокирует выдачу — файл выдаётся с замечаниями последнего отчёта.
+        if (entry.rounds >= this.maxRounds) return entry;
         if (entry.verifiedVersion !== input.currentVersion) {
             throw new DocumentVerificationRequiredError('Файл изменён и требует проверки');
         }

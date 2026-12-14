@@ -5,7 +5,11 @@ import { GoogleDocsPort } from '../../domain/ports/google-docs.port';
 import { GoogleDrivePort } from '../../domain/ports/google-drive.port';
 import { GoogleSheetsPort, type SheetValues } from '../../domain/ports/google-sheets.port';
 import { GoogleSlidesPort, type SlideSummary } from '../../domain/ports/google-slides.port';
-import { PageRasterizerPort, type RenderedPage } from '../../domain/ports/page-rasterizer.port';
+import {
+    PageRasterizerPort,
+    type PageAnalysis,
+    type RenderedPage,
+} from '../../domain/ports/page-rasterizer.port';
 import { ChatBinding } from '../../domain/google/chat-binding';
 import type { DocumentTemplate } from '../../domain/google/document-template';
 import { GoogleFile } from '../../domain/google/google-file';
@@ -35,6 +39,8 @@ export class InMemoryGoogleDrive extends GoogleDrivePort {
     readonly files = new Map<string, StoredGoogleFile>();
     /** Содержимое экспорта по ключу `fileId:format`; иначе — содержимое файла. */
     readonly exports = new Map<string, Buffer>();
+    /** Если задано, `export` бросает эту ошибку. */
+    exportError: Error | null = null;
     /** Если задано, `grantWriter` бросает эту ошибку. */
     grantError: Error | null = null;
     exportCalls: { id: string; format: ExportFormat; sheetGid?: number }[] = [];
@@ -161,6 +167,7 @@ export class InMemoryGoogleDrive extends GoogleDrivePort {
         sheetGid?: number;
     }): Promise<Buffer> {
         const file = this.require(input.id);
+        if (this.exportError) throw this.exportError;
         this.exportCalls.push({ id: input.id, format: input.format, sheetGid: input.sheetGid });
         return this.exports.get(`${input.id}:${input.format}`) ?? file.content;
     }
@@ -310,6 +317,18 @@ export class FakePageRasterizer extends PageRasterizerPort {
     pageTexts: string[] = [];
     failWith: Error | null = null;
     renderCalls: number[][] = [];
+    analyzeCalls = 0;
+
+    // eslint-disable-next-line @typescript-eslint/require-await
+    async analyze(): Promise<PageAnalysis[]> {
+        if (this.failWith) throw this.failWith;
+        this.analyzeCalls += 1;
+        return Array.from({ length: this.totalPages }, (_, i) => ({
+            page: i + 1,
+            text: this.pageTexts[i] ?? 'text',
+            blank: false,
+        }));
+    }
 
     // eslint-disable-next-line @typescript-eslint/require-await
     async render(input: {
@@ -346,7 +365,7 @@ export class FakeDocumentReview extends DocumentReviewPort {
     // eslint-disable-next-line @typescript-eslint/require-await
     async review(input: {
         kind: GoogleFileKind;
-        images: { page: number; png: Buffer }[];
+        images: { page: number; jpeg: Buffer }[];
     }): Promise<{ status: 'accepted' | 'issues'; issues: DocumentIssue[] }> {
         this.calls.push({ kind: input.kind, pages: input.images.map((i) => i.page) });
         if (this.failWith) throw this.failWith;

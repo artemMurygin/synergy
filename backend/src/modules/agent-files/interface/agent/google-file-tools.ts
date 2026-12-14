@@ -121,7 +121,7 @@ const DESCRIPTIONS: Record<Name, string> = {
     gfile_verify:
         'Проверяет файл этого чата: формулы с ошибками, маркеры {{...}}, пустые страницы и внешний вид. Вход: fileId. Возвращает отчёт текстом. После правки файл нужно проверить заново.',
     gfile_deliver:
-        'Выдаёт проверенный файл пользователю: доступ редактора по его почте и вложения. Вход: fileId, formats? (docx, xlsx, pptx, pdf), link? (по умолчанию true; false — только файл). Возвращает webViewLink, published, remainingIssues, visualSkipped, linkUnavailableReason.',
+        'Выдаёт проверенный файл пользователю: доступ редактора по его почте и вложения. Вход: fileId, formats? (docx, xlsx, pptx, pdf), link? (по умолчанию true; false — только файл). Возвращает webViewLink, published, remainingIssues, visualSkipped, linkUnavailableReason, exportNote.',
 };
 
 const brief = (

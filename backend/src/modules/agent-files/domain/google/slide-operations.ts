@@ -78,12 +78,15 @@ function parseLayout(value: unknown): SlideLayout {
 
 function parseBox(value: unknown): NormalizedSlideBox {
     const raw = record(value, 'box');
-    return NormalizedSlideBox.of({
-        x: raw.x as number,
-        y: raw.y as number,
-        width: raw.width as number,
-        height: raw.height as number,
-    });
+    const { x, y, width, height } = raw;
+    if (
+        typeof x !== 'number' ||
+        typeof y !== 'number' ||
+        typeof width !== 'number' ||
+        typeof height !== 'number'
+    )
+        return fail('Координаты box (x, y, width, height) должны быть числами');
+    return NormalizedSlideBox.of({ x, y, width, height });
 }
 
 function parseElement(input: unknown): SlideElement {

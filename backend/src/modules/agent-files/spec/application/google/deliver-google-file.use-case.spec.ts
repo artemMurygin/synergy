@@ -7,7 +7,11 @@ import { PublishFileUseCase } from '../../../application/publish-file.use-case';
 import { PublishedFileRegistries } from '../../../application/published-file-registry';
 import { InMemoryWorkspaceStorage } from '../../../application/test-doubles';
 import { WorkspaceFactory } from '../../../application/workspace-factory';
-import { DocumentVerificationRequiredError, RemoteAccessDeniedError } from '../../../domain/errors';
+import {
+    DocumentVerificationRequiredError,
+    RemoteAccessDeniedError,
+    RemoteServiceUnavailableError,
+} from '../../../domain/errors';
 import { ChatBinding } from '../../../domain/google/chat-binding';
 import { TemplateCatalog } from '../../../domain/google/document-template';
 import type { GoogleFileKind } from '../../../domain/google/google-file-kind';
@@ -46,13 +50,27 @@ class FakeUserFiles extends UserFilesPort {
 function setup(emails: Record<string, string | null> = { u1: 'a@x.ru' }) {
     const drive = new InMemoryGoogleDrive();
     const storage = new InMemoryWorkspaceStorage();
-    const factory = new WorkspaceFactory(storage, WorkspaceLimits.of({ maxFiles: 10, maxBytes: 1000 }));
+    const factory = new WorkspaceFactory(
+        storage,
+        WorkspaceLimits.of({ maxFiles: 10, maxBytes: 1000 }),
+    );
     const userFiles = new FakeUserFiles();
-    const publish = new PublishFileUseCase(factory, storage, userFiles, new PublishedFileRegistries());
+    const publish = new PublishFileUseCase(
+        factory,
+        storage,
+        userFiles,
+        new PublishedFileRegistries(),
+    );
     const ledgers = new VerificationLedgers(3);
     const files = new GoogleFilesUseCases(drive, {} as UserFilesPort, TemplateCatalog.of([]));
     const useCase = new DeliverGoogleFileUseCase(
-        files, drive, ledgers, new FakeEmployeeEmail(emails), publish, factory, storage,
+        files,
+        drive,
+        ledgers,
+        new FakeEmployeeEmail(emails),
+        publish,
+        factory,
+        storage,
     );
     const ctx = AgentRunContext.create({ userId: 'u1', threadId: 't1' });
     const create = async (kind: GoogleFileKind): Promise<string> => {
@@ -67,8 +85,9 @@ function setup(emails: Record<string, string | null> = { u1: 'a@x.ru' }) {
         drive.exports.set(`${f.id}:pdf`, Buffer.from('f'));
         return f.id;
     };
-    const verify = (id: string, report: VerificationReport, version = 1): void =>
+    const verify = (id: string, report: VerificationReport, version = 1): void => {
         ledgers.for(ctx).recordCheck({ fileId: id, version, report });
+    };
     const accepted = VerificationReport.accepted({ reviewedPages: [1], totalPages: 1 });
     return { drive, userFiles, useCase, ctx, create, verify, accepted };
 }
@@ -114,8 +133,14 @@ describe('DeliverGoogleFileUseCase', () => {
         const deck = await t.create('presentation');
         t.verify(sheet, t.accepted);
         t.verify(deck, t.accepted);
-        expect((await t.useCase.execute(t.ctx, { fileId: sheet, link: false })).published).toEqual(['Отчёт.xlsx']);
-        const r = await t.useCase.execute(t.ctx, { fileId: deck, formats: ['pptx', 'pdf'], link: false });
+        expect((await t.useCase.execute(t.ctx, { fileId: sheet, link: false })).published).toEqual([
+            'Отчёт.xlsx',
+        ]);
+        const r = await t.useCase.execute(t.ctx, {
+            fileId: deck,
+            formats: ['pptx', 'pdf'],
+            link: false,
+        });
         expect(r.published).toEqual(['Отчёт.pptx', 'Отчёт.pdf']);
         expect(t.userFiles.saved.at(-2)?.mediaType).toContain('presentationml');
     });
@@ -141,6 +166,34 @@ describe('DeliverGoogleFileUseCase', () => {
         expect(r.published).toHaveLength(1);
     });
 
+    it('пустая почта считается неизвестной', async () => {
+        const t = setup({ u1: '' });
+        const id = await t.create('document');
+        t.verify(id, t.accepted);
+        const r = await t.useCase.execute(t.ctx, { fileId: id, link: true });
+        expect(r.webViewLink).toBeNull();
+        expect(r.linkUnavailableReason).toContain('почта');
+    });
+
+    it('сбой экспорта после выдачи права: ссылка всё равно возвращается с пояснением', async () => {
+        const t = setup();
+        const id = await t.create('presentation');
+        t.verify(id, t.accepted);
+        t.drive.exportError = new RemoteServiceUnavailableError('слишком велик');
+        const r = await t.useCase.execute(t.ctx, { fileId: id, link: true });
+        expect(r.webViewLink).not.toBeNull();
+        expect(r.published).toEqual([]);
+        expect(r.exportNote).toContain('только по ссылке');
+    });
+
+    it('сбой экспорта без ссылки остаётся ошибкой', async () => {
+        const t = setup();
+        const id = await t.create('document');
+        t.verify(id, t.accepted);
+        t.drive.exportError = new RemoteServiceUnavailableError('сбой');
+        await expect(t.useCase.execute(t.ctx, { fileId: id, link: false })).rejects.toThrow('сбой');
+    });
+
     it('отказ Google в праве: ссылка не отдаётся, вложение опубликовано', async () => {
         const t = setup();
         const id = await t.create('document');
@@ -160,7 +213,15 @@ describe('DeliverGoogleFileUseCase', () => {
             VerificationReport.visualSkipped({
                 reason: 'модель недоступна',
                 totalPages: 1,
-                issues: [DocumentIssue.of({ source: 'deterministic', kind: 'placeholder_marker', page: 1, location: null, description: 'маркер' })],
+                issues: [
+                    DocumentIssue.of({
+                        source: 'deterministic',
+                        kind: 'placeholder_marker',
+                        page: 1,
+                        location: null,
+                        description: 'маркер',
+                    }),
+                ],
             }),
         );
         const r = await t.useCase.execute(t.ctx, { fileId: id, link: false });

@@ -89,7 +89,7 @@ export class OpenAiDocumentReview extends DocumentReviewPort {
 
     async review(input: {
         kind: GoogleFileKind;
-        images: { page: number; png: Buffer }[];
+        images: { page: number; jpeg: Buffer }[];
     }): Promise<{ status: 'accepted' | 'issues'; issues: DocumentIssue[] }> {
         const issues: DocumentIssue[] = [];
         for (let i = 0; i < input.images.length; i += BATCH_SIZE) {
@@ -116,7 +116,7 @@ export class OpenAiDocumentReview extends DocumentReviewPort {
 
     private async reviewBatch(
         kind: GoogleFileKind,
-        batch: { page: number; png: Buffer }[],
+        batch: { page: number; jpeg: Buffer }[],
     ): Promise<Response> {
         const parts: Record<string, unknown>[] = [
             {
@@ -128,7 +128,7 @@ export class OpenAiDocumentReview extends DocumentReviewPort {
             parts.push({ type: 'text', text: `Страница ${String(image.page)}:` });
             parts.push({
                 type: 'image_url',
-                image_url: { url: `data:image/png;base64,${image.png.toString('base64')}` },
+                image_url: { url: `data:image/jpeg;base64,${image.jpeg.toString('base64')}` },
             });
         }
         let content: unknown;

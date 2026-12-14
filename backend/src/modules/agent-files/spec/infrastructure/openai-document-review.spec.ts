@@ -9,9 +9,9 @@ const logger = {
     warn: vi.fn(),
     error: vi.fn(),
 };
-const png = (n: number): { page: number; png: Buffer } => ({
+const png = (n: number): { page: number; jpeg: Buffer } => ({
     page: n,
-    png: Buffer.from(`PNG${String(n)}`),
+    jpeg: Buffer.from(`JPG${String(n)}`),
 });
 
 function review(invoke: ReturnType<typeof vi.fn>): OpenAiDocumentReview {
@@ -19,6 +19,14 @@ function review(invoke: ReturnType<typeof vi.fn>): OpenAiDocumentReview {
 }
 
 describe('OpenAiDocumentReview.review', () => {
+    it('помечает JPEG-изображения MIME image/jpeg', async () => {
+        const invoke = vi.fn().mockResolvedValue({ content: '{"status":"accepted","issues":[]}' });
+        await review(invoke).review({ kind: 'document', images: [png(1)] });
+        const sent = JSON.stringify(invoke.mock.calls[0][0]);
+        expect(sent).toContain('data:image/jpeg;base64,');
+        expect(sent).not.toContain('data:image/png');
+    });
+
     it('sends images in batches of 6 with the checklist prompt', async () => {
         const invoke = vi.fn().mockResolvedValue({ content: '{"status":"accepted","issues":[]}' });
         const images = Array.from({ length: 13 }, (_, i) => png(i + 1));

@@ -27,6 +27,8 @@ export interface DeliverGoogleFileResult {
     /** Пометка для ответа пользователю, если внешний вид не проверен. */
     visualNote: string | null;
     linkUnavailableReason: string | null;
+    /** Причина, по которой вложения не приложены (например, экспорт больше лимита Drive). */
+    exportNote: string | null;
 }
 
 const NO_EMAIL = 'почта сотрудника неизвестна: доступ по ссылке не выдан, файл приложен вложением';
@@ -67,8 +69,17 @@ export class DeliverGoogleFileUseCase {
         }
 
         const published: string[] = [];
+        let exportNote: string | null = null;
         for (const format of formats) {
-            const content = await this.drive.export({ id: file.id, format });
+            let content: Buffer;
+            try {
+                content = await this.drive.export({ id: file.id, format });
+            } catch (error) {
+                // Доступ уже выдан: при сбое экспорта пользователь всё равно получает ссылку.
+                if (!(error instanceof RemoteDocumentError) || webViewLink === null) throw error;
+                exportNote = `экспорт в ${format} не выполнен (${error.message}): файл доступен только по ссылке`;
+                continue;
+            }
             const name = await this.putInWorkspace(ctx, file.title, format, content);
             const ref = await this.publish.execute({ ctx, name });
             published.push(ref.name);
@@ -82,6 +93,7 @@ export class DeliverGoogleFileUseCase {
             visualSkipped,
             visualNote: visualSkipped ? VISUAL_NOTE : null,
             linkUnavailableReason,
+            exportNote,
         };
     }
 
@@ -95,7 +107,7 @@ export class DeliverGoogleFileUseCase {
         id: Parameters<GoogleDrivePort['grantWriter']>[0]['id'],
     ): Promise<{ granted: boolean; reason: string | null }> {
         const email = await this.emails.findEmail(ctx.userId);
-        if (email === null) return { granted: false, reason: NO_EMAIL };
+        if (email === null || email.trim() === '') return { granted: false, reason: NO_EMAIL };
         try {
             await this.drive.grantWriter({ id, email });
             return { granted: true, reason: null };

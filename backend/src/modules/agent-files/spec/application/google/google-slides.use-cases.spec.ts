@@ -1,5 +1,6 @@
 import type { SlideSummary } from '../../../domain/ports/google-slides.port';
-import { describe, expect, it } from 'vitest';
+import type { PinoLogger } from 'nestjs-pino';
+import { describe, expect, it, vi } from 'vitest';
 import { AgentRunContext } from '../../../../../shared/agent-capability';
 import { GoogleFilesUseCases } from '../../../application/google/google-files.use-cases';
 import { GoogleSlidesUseCases } from '../../../application/google/google-slides.use-cases';
@@ -30,7 +31,7 @@ const box = NormalizedSlideBox.of({ x: 0.1, y: 0.1, width: 0.5, height: 0.5 });
 const plain = SlideSpec.of({ layout: 'TITLE', title: 'Привет' });
 
 // eslint-disable-next-line @typescript-eslint/explicit-function-return-type
-function setup() {
+function setup(logger?: PinoLogger) {
     const drive = new InMemoryGoogleDrive();
     const slides = new InMemoryGoogleSlides(drive);
     const files = new GoogleFilesUseCases(drive, {} as UserFilesPort, catalog);
@@ -39,7 +40,16 @@ function setup() {
         storage,
         WorkspaceLimits.of({ maxFiles: 5, maxBytes: 1000 }),
     );
-    const useCases = new GoogleSlidesUseCases(drive, slides, files, catalog, factory, storage);
+    const useCases = new GoogleSlidesUseCases(
+        drive,
+        slides,
+        files,
+        catalog,
+        factory,
+        storage,
+        undefined,
+        logger,
+    );
     const ctx = AgentRunContext.create({ userId: 'u1', threadId: 't1' });
     const putImage = async (name: string): Promise<void> => {
         factory.forRun(ctx);
@@ -132,6 +142,20 @@ describe('GoogleSlidesUseCases create', () => {
         const temporary = [...drive.files.values()].filter((f) => f.temporary);
         expect(temporary).toHaveLength(1);
         expect(temporary[0]?.deleted).toBe(true);
+    });
+
+    it('сбой удаления временного изображения логируется и не обрывает вставку', async () => {
+        const error = vi.fn();
+        const { drive, useCases, ctx, putImage } = setup({ error } as unknown as PinoLogger);
+        await putImage('logo.png');
+        drive.deleteFile = () => Promise.reject(new Error('503'));
+        const slide = SlideSpec.of({
+            layout: 'BLANK',
+            elements: [{ type: 'image', fileName: 'logo.png', box }],
+        });
+        await useCases.create(ctx, { title: 'Д', slides: [slide] });
+        expect(error).toHaveBeenCalledTimes(1);
+        expect(error.mock.calls[0][0]).toHaveProperty('fileId');
     });
 
     it('отсутствующее изображение даёт ошибку до создания файла', async () => {

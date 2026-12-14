@@ -81,6 +81,9 @@ describe('SlideSpec', () => {
         expect(el({ type: 'textBox', text: 'x', box: { ...box, x: 0.9 } })).toThrow(
             InvalidRemoteSpecError,
         );
+        expect(el({ type: 'textBox', text: 'x', box: { ...box, x: '0.1' } })).toThrow(
+            InvalidRemoteSpecError,
+        );
         expect(el({ type: 'video', box })).toThrow(InvalidRemoteSpecError);
     });
 });

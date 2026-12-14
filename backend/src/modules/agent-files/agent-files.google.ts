@@ -95,12 +95,14 @@ export function createFilesAgentGoogle(input: FilesAgentGoogleInput): FilesAgent
             input.factory,
             input.storage,
             journal,
+            input.logger,
         ),
         verify: new VerifyGoogleFileUseCase(
             files,
             drive,
             slidesPort,
             sheetsPort,
+            docsPort,
             rasterizer,
             review,
             input.resizer,
@@ -110,6 +112,7 @@ export function createFilesAgentGoogle(input: FilesAgentGoogleInput): FilesAgent
                 reviewMaxPages: google.reviewMaxPages,
                 reviewImageMaxSidePx: google.reviewImageMaxSidePx,
             },
+            input.logger,
         ),
         deliver: new DeliverGoogleFileUseCase(
             files,

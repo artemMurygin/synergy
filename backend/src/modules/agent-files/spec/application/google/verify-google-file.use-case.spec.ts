@@ -19,6 +19,7 @@ import { DocumentIssue } from '../../../domain/verification/document-issue';
 import {
     FakeDocumentReview,
     FakePageRasterizer,
+    InMemoryGoogleDocs,
     InMemoryGoogleDrive,
     InMemoryGoogleSheets,
     InMemoryGoogleSlides,
@@ -37,6 +38,7 @@ function setup(settings = { reviewMaxPages: 12, reviewImageMaxSidePx: 800 }) {
     const drive = new InMemoryGoogleDrive();
     const slides = new InMemoryGoogleSlides(drive);
     const sheets = new InMemoryGoogleSheets(drive);
+    const docs = new InMemoryGoogleDocs(drive);
     const rasterizer = new FakePageRasterizer();
     const review = new FakeDocumentReview();
     const resizer = new FakeResizer();
@@ -48,6 +50,7 @@ function setup(settings = { reviewMaxPages: 12, reviewImageMaxSidePx: 800 }) {
         drive,
         slides,
         sheets,
+        docs,
         rasterizer,
         review,
         resizer,
@@ -76,6 +79,7 @@ function setup(settings = { reviewMaxPages: 12, reviewImageMaxSidePx: 800 }) {
         drive,
         slides,
         sheets,
+        docs,
         rasterizer,
         review,
         resizer,
@@ -187,6 +191,35 @@ describe('VerifyGoogleFileUseCase', () => {
         expect(text).toContain('внешний вид не проверен');
         expect(text).toContain('S!A1');
         expect(t.review.calls).toEqual([]);
+    });
+
+    it('документ: маркер находится по тексту документа, даже если рендер PDF упал', async () => {
+        const t = setup();
+        const id = await t.create('document');
+        t.docs.texts.set(id, 'Уважаемый {{client}}');
+        t.rasterizer.failWith = new Error('render');
+        const text = await t.useCase.execute(t.ctx, id);
+        expect(text).toContain('{{client}}');
+        expect(text).toContain('внешний вид не проверен');
+    });
+
+    it('сбой чтения содержимого не маскируется под visual_skipped и не засчитывается как проверка', async () => {
+        const t = setup();
+        const id = await t.create('spreadsheet');
+        t.sheets.readAllValues = () => Promise.reject(new Error('503'));
+        await expect(t.useCase.execute(t.ctx, id)).rejects.toThrow('503');
+        expect(() =>
+            t.ledgers.for(t.ctx).assertDeliverable({ fileId: id, currentVersion: 1 }),
+        ).toThrow(DocumentVerificationRequiredError);
+    });
+
+    it('полноразмерно растеризуются только выбранные для модели страницы', async () => {
+        const t = setup({ reviewMaxPages: 2, reviewImageMaxSidePx: 800 });
+        const id = await t.create('document');
+        t.rasterizer.totalPages = 50;
+        await t.useCase.execute(t.ctx, id);
+        expect(t.rasterizer.analyzeCalls).toBe(1);
+        expect(t.rasterizer.renderCalls).toEqual([[1, 50]]);
     });
 
     it('результат привязан к текущей version: после правки выдача требует новой проверки', async () => {

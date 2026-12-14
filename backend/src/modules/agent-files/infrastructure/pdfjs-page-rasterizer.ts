@@ -1,5 +1,12 @@
 import { createCanvas } from '@napi-rs/canvas';
-import { PageRasterizerPort, type RenderedPage } from '../domain/ports/page-rasterizer.port';
+import {
+    PageRasterizerPort,
+    type PageAnalysis,
+    type RenderedPage,
+} from '../domain/ports/page-rasterizer.port';
+
+/** Сторона миниатюры для анализа пустоты и текста: полноразмерный растр не нужен. */
+const ANALYSIS_SIDE_PX = 400;
 
 /** Доля пикселей, отличающихся от фона, ниже которой страница считается пустой. */
 const BLANK_RATIO = 0.0005;
@@ -69,6 +76,31 @@ export class PdfJsPageRasterizer extends PageRasterizerPort {
         return this.withDocument(pdf, (doc) => Promise.resolve(doc.numPages));
     }
 
+    async analyze(input: { pdf: Buffer; maxSidePx: number }): Promise<PageAnalysis[]> {
+        return this.withDocument(input.pdf, async (doc) => {
+            const result: PageAnalysis[] = [];
+            for (let number = 1; number <= doc.numPages; number += 1) {
+                const page = await doc.getPage(number);
+                try {
+                    const rendered = await this.renderPage(
+                        page,
+                        number,
+                        Math.min(input.maxSidePx, ANALYSIS_SIDE_PX),
+                        false,
+                    );
+                    result.push({
+                        page: rendered.page,
+                        text: rendered.text,
+                        blank: rendered.blank,
+                    });
+                } finally {
+                    page.cleanup();
+                }
+            }
+            return result;
+        });
+    }
+
     async render(input: {
         pdf: Buffer;
         pages: number[];
@@ -80,7 +112,7 @@ export class PdfJsPageRasterizer extends PageRasterizerPort {
                 if (number < 1 || number > doc.numPages) continue;
                 const page = await doc.getPage(number);
                 try {
-                    result.push(await this.renderPage(page, number, input.maxSidePx));
+                    result.push(await this.renderPage(page, number, input.maxSidePx, true));
                 } finally {
                     page.cleanup();
                 }
@@ -93,6 +125,7 @@ export class PdfJsPageRasterizer extends PageRasterizerPort {
         page: PdfPage,
         number: number,
         maxSidePx: number,
+        withImage: boolean,
     ): Promise<RenderedPage> {
         const base = page.getViewport({ scale: 1 });
         const scale = maxSidePx / Math.max(base.width, base.height);
@@ -114,7 +147,12 @@ export class PdfJsPageRasterizer extends PageRasterizerPort {
             .map((item) => (item.str ?? '') + (item.hasEOL === true ? '\n' : ''))
             .join('')
             .trim();
-        return { page: number, png: canvas.toBuffer('image/png'), text, blank };
+        return {
+            page: number,
+            png: withImage ? canvas.toBuffer('image/png') : Buffer.alloc(0),
+            text,
+            blank,
+        };
     }
 
     private async withDocument<T>(pdf: Buffer, fn: (doc: PdfDocument) => Promise<T>): Promise<T> {

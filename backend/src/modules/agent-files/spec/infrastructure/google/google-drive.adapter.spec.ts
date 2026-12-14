@@ -1,5 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-member-access, @typescript-eslint/explicit-function-return-type, @typescript-eslint/restrict-template-expressions -- двойники Google API */
 import { describe, expect, it } from 'vitest';
+import { RemoteAccessDeniedError } from '../../../domain/errors';
 import { ChatBinding } from '../../../domain/google/chat-binding';
 import { DocumentTemplate } from '../../../domain/google/document-template';
 import { RemoteFileId } from '../../../domain/google/remote-file-id';
@@ -292,10 +293,22 @@ describe('GoogleDriveAdapter permissions and temporary files', () => {
         ).resolves.toBeUndefined();
     });
 
-    it('grantWriter propagates other failures', async () => {
+    it('grantWriter maps a 400 refusal to RemoteAccessDeniedError', async () => {
         const { client } = fakeDrive({
             'permissions.create': () => {
                 throw Object.assign(new Error('bad'), { code: 400 });
+            },
+        });
+
+        await expect(
+            adapter(client).grantWriter({ id: RemoteFileId.of('file1'), email: 'a@b.ru' }),
+        ).rejects.toThrow(RemoteAccessDeniedError);
+    });
+
+    it('grantWriter propagates unexpected failures', async () => {
+        const { client } = fakeDrive({
+            'permissions.create': () => {
+                throw new Error('bad');
             },
         });
 

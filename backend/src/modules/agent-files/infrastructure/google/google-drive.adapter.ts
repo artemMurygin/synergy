@@ -209,6 +209,9 @@ export class GoogleDriveAdapter extends GoogleDrivePort {
                 });
             } catch (error) {
                 if (isAlreadyShared(error)) return;
+                // 400 (почта не Google-аккаунта, запрет внешнего доступа): отказ Google, не сбой.
+                if (httpStatusOf(error) === 400)
+                    throw new RemoteAccessDeniedError('Google не принял адрес для выдачи доступа');
                 throw error;
             }
         });

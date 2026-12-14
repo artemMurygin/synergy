@@ -1,4 +1,5 @@
 import { Injectable, Optional } from '@nestjs/common';
+import type { PinoLogger } from 'nestjs-pino';
 import type { AgentRunContext } from '../../../../shared/agent-capability';
 import { InvalidRemoteSpecError } from '../../domain/errors';
 import { ChatBinding } from '../../domain/google/chat-binding';
@@ -43,6 +44,7 @@ export class GoogleSlidesUseCases {
         private readonly factory: WorkspaceFactory,
         private readonly storage: WorkspaceStoragePort,
         @Optional() private readonly journal?: SlideChangeJournal,
+        @Optional() private readonly logger?: PinoLogger,
     ) {}
 
     async create(ctx: AgentRunContext, input: CreateSlidesInput): Promise<GoogleFile> {
@@ -162,7 +164,17 @@ export class GoogleSlidesUseCases {
             }
             return await this.slides.apply({ id, operations, images: urls });
         } finally {
-            await Promise.allSettled(temporary.map((t) => this.drive.deleteFile(t)));
+            const results = await Promise.allSettled(
+                temporary.map((t) => this.drive.deleteFile(t)),
+            );
+            results.forEach((result, index) => {
+                if (result.status === 'rejected')
+                    // Файл временно открыт «по ссылке»: по записи в логе его можно найти и удалить вручную.
+                    this.logger?.error(
+                        { err: result.reason as unknown, fileId: temporary[index] },
+                        'Temporary Google Drive image was not deleted',
+                    );
+            });
         }
     }
 }

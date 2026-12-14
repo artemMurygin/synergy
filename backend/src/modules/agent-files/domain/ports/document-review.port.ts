@@ -5,6 +5,6 @@ import type { DocumentIssue } from '../verification/document-issue';
 export abstract class DocumentReviewPort {
     abstract review(input: {
         kind: GoogleFileKind;
-        images: { page: number; png: Buffer }[];
+        images: { page: number; jpeg: Buffer }[];
     }): Promise<{ status: 'accepted' | 'issues'; issues: DocumentIssue[] }>;
 }

@@ -57,4 +57,14 @@ describe('PdfJsPageRasterizer', () => {
         expect(second?.blank).toBe(true);
         expect(second?.text.trim()).toBe('');
     });
+
+    it('analyze: текст и пустота всех страниц без изображений', async () => {
+        const pages = await rasterizer.analyze({ pdf, maxSidePx: 1600 });
+
+        expect(pages.map((p) => p.page)).toEqual([1, 2]);
+        expect(pages[0].text).toContain('Hello Rasterizer');
+        expect(pages[0].blank).toBe(false);
+        expect(pages[1].blank).toBe(true);
+        expect(pages[0]).not.toHaveProperty('png');
+    });
 });

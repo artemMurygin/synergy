@@ -46,9 +46,9 @@ describe('VerificationLedger', () => {
         const l = new VerificationLedger(2);
         l.recordCheck({ fileId: 'f', version: 1, report: bad });
         l.recordCheck({ fileId: 'f', version: 2, report: bad });
-        expect(() => l.recordCheck({ fileId: 'f', version: 3, report: bad })).toThrow(
-            VerificationRoundsExhaustedError,
-        );
+        expect(() => {
+            l.recordCheck({ fileId: 'f', version: 3, report: bad });
+        }).toThrow(VerificationRoundsExhaustedError);
     });
 
     it('при исчерпанном лимите с замечаниями выдача разрешена, запись содержит замечания', () => {
@@ -58,9 +58,21 @@ describe('VerificationLedger', () => {
         expect(e.lastReport.issues).toEqual([issue]);
     });
 
+    it('правка после последнего круга не блокирует выдачу с замечаниями', () => {
+        const l = new VerificationLedger(2);
+        l.recordCheck({ fileId: 'f', version: 1, report: bad });
+        l.recordCheck({ fileId: 'f', version: 2, report: bad });
+        const entry = l.assertDeliverable({ fileId: 'f', currentVersion: 3 });
+        expect(entry.lastReport.issues).toHaveLength(bad.issues.length);
+    });
+
     it('visual_skipped разрешает выдачу', () => {
         const l = new VerificationLedger(3);
-        const skipped = VerificationReport.visualSkipped({ reason: 'нет модели', issues: [], totalPages: 2 });
+        const skipped = VerificationReport.visualSkipped({
+            reason: 'нет модели',
+            issues: [],
+            totalPages: 2,
+        });
         l.recordCheck({ fileId: 'f', version: 1, report: skipped });
         expect(l.assertDeliverable({ fileId: 'f', currentVersion: 1 }).lastReport.status).toBe(
             'visual_skipped',
@@ -70,6 +82,8 @@ describe('VerificationLedger', () => {
     it('круги считаются по файлам независимо', () => {
         const l = new VerificationLedger(1);
         l.recordCheck({ fileId: 'a', version: 1, report: ok });
-        expect(() => l.recordCheck({ fileId: 'b', version: 1, report: ok })).not.toThrow();
+        expect(() => {
+            l.recordCheck({ fileId: 'b', version: 1, report: ok });
+        }).not.toThrow();
     });
 });
