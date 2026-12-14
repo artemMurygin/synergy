@@ -1,5 +1,5 @@
 import { InvalidRemoteSpecError } from '../errors';
-import { DocumentIssue } from './document-issue';
+import { type DocumentIssue } from './document-issue';
 
 export type VerificationStatus = 'accepted' | 'issues' | 'visual_skipped';
 
@@ -13,7 +13,10 @@ export class VerificationReport {
         readonly skipReason: string | null,
     ) {}
 
-    static accepted(input: { reviewedPages: readonly number[]; totalPages: number }): VerificationReport {
+    static accepted(input: {
+        reviewedPages: readonly number[];
+        totalPages: number;
+    }): VerificationReport {
         const extra = (input as { issues?: readonly DocumentIssue[] }).issues;
         if (extra && extra.length > 0) {
             throw new InvalidRemoteSpecError('Отчёт «принято» не может содержать замечаний');
@@ -27,9 +30,17 @@ export class VerificationReport {
         totalPages: number;
     }): VerificationReport {
         if (input.issues.length === 0) {
-            throw new InvalidRemoteSpecError('Отчёт с замечаниями должен содержать хотя бы одно замечание');
+            throw new InvalidRemoteSpecError(
+                'Отчёт с замечаниями должен содержать хотя бы одно замечание',
+            );
         }
-        return new VerificationReport('issues', input.issues, input.reviewedPages, input.totalPages, null);
+        return new VerificationReport(
+            'issues',
+            input.issues,
+            input.reviewedPages,
+            input.totalPages,
+            null,
+        );
     }
 
     static visualSkipped(input: {
@@ -40,24 +51,34 @@ export class VerificationReport {
         if (input.reason.trim() === '') {
             throw new InvalidRemoteSpecError('Для пропуска визуальной оценки нужна причина');
         }
-        return new VerificationReport('visual_skipped', input.issues, [], input.totalPages, input.reason);
+        return new VerificationReport(
+            'visual_skipped',
+            input.issues,
+            [],
+            input.totalPages,
+            input.reason,
+        );
     }
 
     toText(): string {
         const lines: string[] = [];
         if (this.status === 'accepted') lines.push('Проверка пройдена: замечаний нет.');
-        else if (this.status === 'issues') lines.push(`Найдены замечания (${this.issues.length}):`);
+        else if (this.status === 'issues')
+            lines.push(`Найдены замечания (${String(this.issues.length)}):`);
         else {
-            lines.push(`Визуальная оценка не выполнена (${this.skipReason}): внешний вид не проверен.`);
-            if (this.issues.length > 0) lines.push(`Найдены замечания (${this.issues.length}):`);
+            lines.push(
+                `Визуальная оценка не выполнена (${String(this.skipReason)}): внешний вид не проверен.`,
+            );
+            if (this.issues.length > 0)
+                lines.push(`Найдены замечания (${String(this.issues.length)}):`);
         }
-        this.issues.forEach((issue, i) => lines.push(`${i + 1}. ${issue.toText()}`));
+        this.issues.forEach((issue, i) => lines.push(`${String(i + 1)}. ${issue.toText()}`));
         if (this.status !== 'visual_skipped') {
             lines.push(
-                `Оценены страницы: ${this.reviewedPages.join(', ') || 'нет'}; всего страниц/слайдов: ${this.totalPages}.`,
+                `Оценены страницы: ${this.reviewedPages.join(', ') || 'нет'}; всего страниц/слайдов: ${String(this.totalPages)}.`,
             );
         } else {
-            lines.push(`Всего страниц/слайдов: ${this.totalPages}.`);
+            lines.push(`Всего страниц/слайдов: ${String(this.totalPages)}.`);
         }
         return lines.join('\n');
     }

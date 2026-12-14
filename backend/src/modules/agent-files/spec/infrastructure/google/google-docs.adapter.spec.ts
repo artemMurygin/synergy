@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-member-access, @typescript-eslint/explicit-function-return-type -- двойники Google API */
 import { describe, expect, it } from 'vitest';
 import { RemoteFileId } from '../../../domain/google/remote-file-id';
 import { TextReplacement } from '../../../domain/google/text-replacement';

@@ -21,13 +21,19 @@ export class DocumentIssue {
     ) {}
 
     static of(props: DocumentIssueProps): DocumentIssue {
-        return new DocumentIssue(props.source, props.kind, props.page, props.location, props.description);
+        return new DocumentIssue(
+            props.source,
+            props.kind,
+            props.page,
+            props.location,
+            props.description,
+        );
     }
 
     toText(): string {
         const where = [
             this.location,
-            this.page !== null ? `страница/слайд ${this.page}` : null,
+            this.page !== null ? `страница/слайд ${String(this.page)}` : null,
         ].filter((x): x is string => x !== null);
         const prefix = where.length > 0 ? `[${where.join(', ')}] ` : '';
         return `${prefix}${this.kind}: ${this.description}`;

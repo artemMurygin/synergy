@@ -1,4 +1,5 @@
 /** Выбор страниц для визуальной оценки при превышении лимита. */
+// eslint-disable-next-line @typescript-eslint/no-extraneous-class -- статический доменный сервис
 export class PageSelection {
     /** Приоритет: последняя, изменённые, затем первые страницы; результат по возрастанию, без повторов. */
     static pick(total: number, changed: readonly number[], limit: number): number[] {

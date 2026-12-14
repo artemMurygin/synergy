@@ -1,4 +1,4 @@
-import { GoogleFileKind } from '../google/google-file-kind';
+import { type GoogleFileKind } from '../google/google-file-kind';
 import { DocumentIssue } from './document-issue';
 
 export interface SheetContent {
@@ -48,26 +48,30 @@ const issue = (
     description: string,
     page: number | null = null,
     location: string | null = null,
-): DocumentIssue => DocumentIssue.of({ source: 'deterministic', kind, page, location, description });
+): DocumentIssue =>
+    DocumentIssue.of({ source: 'deterministic', kind, page, location, description });
 
 /** Проверки по всему файлу без модели. */
+// eslint-disable-next-line @typescript-eslint/no-extraneous-class -- статический доменный сервис
 export class DeterministicChecks {
     static run(input: DeterministicInput): DocumentIssue[] {
         const out: DocumentIssue[] = [];
 
         for (const sheet of input.sheets ?? []) {
-            sheet.rows.forEach((row, r) =>
+            sheet.rows.forEach((row, r) => {
                 row.forEach((value, c) => {
-                    const cell = `${sheet.name}!${columnLetters(c)}${r + 1}`;
+                    const cell = `${sheet.name}!${columnLetters(c)}${String(r + 1)}`;
                     const trimmed = value.trim();
                     if (FORMULA_ERRORS.includes(trimmed)) {
                         out.push(issue('formula_error', `ошибка формулы ${trimmed}`, null, cell));
                     }
                     for (const m of markers(value)) {
-                        out.push(issue('placeholder_marker', `незаполненный маркер ${m}`, null, cell));
+                        out.push(
+                            issue('placeholder_marker', `незаполненный маркер ${m}`, null, cell),
+                        );
                     }
-                }),
-            );
+                });
+            });
         }
 
         for (const slide of input.slides ?? []) {
@@ -75,7 +79,13 @@ export class DeterministicChecks {
                 out.push(issue('placeholder_marker', `незаполненный маркер ${m}`, slide.number));
             }
             if (slide.text.trim() === '' && slide.imageCount === 0 && slide.chartCount === 0) {
-                out.push(issue('empty_slide', 'слайд пуст: нет текста, изображений и диаграмм', slide.number));
+                out.push(
+                    issue(
+                        'empty_slide',
+                        'слайд пуст: нет текста, изображений и диаграмм',
+                        slide.number,
+                    ),
+                );
             }
         }
 

@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-member-access, @typescript-eslint/explicit-function-return-type, @typescript-eslint/restrict-template-expressions -- двойники Google API */
 import { describe, expect, it } from 'vitest';
 import { ChatBinding } from '../../../domain/google/chat-binding';
 import { DocumentTemplate } from '../../../domain/google/document-template';
@@ -7,7 +8,10 @@ import {
     type DriveClient,
 } from '../../../infrastructure/google/google-drive.adapter';
 
-type Call = { method: string; params: Record<string, any> };
+interface Call {
+    method: string;
+    params: Record<string, any>;
+}
 
 const DOC_MIME = 'application/vnd.google-apps.document';
 

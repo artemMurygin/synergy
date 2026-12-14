@@ -1,5 +1,5 @@
 import { DocumentVerificationRequiredError, VerificationRoundsExhaustedError } from '../errors';
-import { VerificationReport } from './verification-report';
+import { type VerificationReport } from './verification-report';
 
 export interface VerificationEntry {
     readonly fileId: string;
@@ -18,7 +18,7 @@ export class VerificationLedger {
         const rounds = this.entries.get(input.fileId)?.rounds ?? 0;
         if (rounds >= this.maxRounds) {
             throw new VerificationRoundsExhaustedError(
-                `Лимит кругов проверки (${this.maxRounds}) исчерпан: файл можно выдавать с оставшимися замечаниями`,
+                `Лимит кругов проверки (${String(this.maxRounds)}) исчерпан: файл можно выдавать с оставшимися замечаниями`,
             );
         }
         this.entries.set(input.fileId, {
@@ -32,7 +32,9 @@ export class VerificationLedger {
     assertDeliverable(input: { fileId: string; currentVersion: number }): VerificationEntry {
         const entry = this.entries.get(input.fileId);
         if (!entry) {
-            throw new DocumentVerificationRequiredError('Файл не проверялся: сначала вызовите gfile_verify');
+            throw new DocumentVerificationRequiredError(
+                'Файл не проверялся: сначала вызовите gfile_verify',
+            );
         }
         if (entry.verifiedVersion !== input.currentVersion) {
             throw new DocumentVerificationRequiredError('Файл изменён и требует проверки');

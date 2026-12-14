@@ -220,6 +220,11 @@ Change `hr-resume-screening-agent`. Специалист `recruiting` в про�
 - Сквозной тест: `npx vitest run src/modules/recruiting/recruiting.e2e.spec.ts`.
 - Откат: убрать `RecruitingModule` из `AppModule`; `DROP TABLE recruiting_resume_evaluations, recruiting_screenings`; удалить право `recruiting.screen` из ролей.
 
+## Google-файлы специалиста `files` (`src/modules/agent-files`)
+
+- Включение: `GOOGLE_SERVICE_ACCOUNT_EMAIL`/`_PRIVATE_KEY` в env и `google.sharedDriveId` в `agent-files.config.ts` (профиль). Сервисный аккаунт — участник общего диска; API Drive/Docs/Sheets/Slides включены. Подробности — `agent-files/README.md`.
+- Откат: `google.sharedDriveId: null` — инструменты `g*` не регистрируются и не упоминаются в промпте, поведение как до изменения. Миграций и таблиц нет.
+
 ## Прочее
 
 - Окружение развёртывания — `APP_ENV` (`dev`/`prod`, Helm: `prod` только при `global.env_name=prod`): выбирает профиль `<module>.config.ts`; `NODE_ENV` на всех серверах `production` (логгер, сиды, обязательные секреты). Telegram: на деве `updatesMode: off` (бот не опрашивает `getUpdates`), на проде `polling`.

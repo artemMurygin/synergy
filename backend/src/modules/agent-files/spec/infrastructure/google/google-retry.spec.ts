@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/explicit-function-return-type, @typescript-eslint/restrict-template-expressions -- двойники Google API */
 import { describe, expect, it } from 'vitest';
 import {
     RemoteAccessDeniedError,

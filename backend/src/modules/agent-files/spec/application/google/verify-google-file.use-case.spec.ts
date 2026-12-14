@@ -1,10 +1,15 @@
+/* eslint-disable @typescript-eslint/explicit-function-return-type -- двойники Google API */
+import type { SlideSummary } from '../../../domain/ports/google-slides.port';
 import { describe, expect, it } from 'vitest';
 import { AgentRunContext } from '../../../../../shared/agent-capability';
 import { GoogleFilesUseCases } from '../../../application/google/google-files.use-cases';
 import { SlideChangeJournal } from '../../../application/google/slide-change-journal';
 import { VerificationLedgers } from '../../../application/google/verification-ledgers';
 import { VerifyGoogleFileUseCase } from '../../../application/google/verify-google-file.use-case';
-import { DocumentVerificationRequiredError, ForeignRemoteDocumentError } from '../../../domain/errors';
+import {
+    DocumentVerificationRequiredError,
+    ForeignRemoteDocumentError,
+} from '../../../domain/errors';
 import { ChatBinding } from '../../../domain/google/chat-binding';
 import { TemplateCatalog } from '../../../domain/google/document-template';
 import type { GoogleFileKind } from '../../../domain/google/google-file-kind';
@@ -28,7 +33,6 @@ class FakeResizer extends ImageResizerPort {
     }
 }
 
-// eslint-disable-next-line @typescript-eslint/explicit-function-return-type
 function setup(settings = { reviewMaxPages: 12, reviewImageMaxSidePx: 800 }) {
     const drive = new InMemoryGoogleDrive();
     const slides = new InMemoryGoogleSlides(drive);
@@ -40,7 +44,16 @@ function setup(settings = { reviewMaxPages: 12, reviewImageMaxSidePx: 800 }) {
     const journal = new SlideChangeJournal();
     const files = new GoogleFilesUseCases(drive, {} as UserFilesPort, TemplateCatalog.of([]));
     const useCase = new VerifyGoogleFileUseCase(
-        files, drive, slides, sheets, rasterizer, review, resizer, ledgers, journal, settings,
+        files,
+        drive,
+        slides,
+        sheets,
+        rasterizer,
+        review,
+        resizer,
+        ledgers,
+        journal,
+        settings,
     );
     const ctx = AgentRunContext.create({ userId: 'u1', threadId: 't1' });
     const create = async (kind: GoogleFileKind, threadId = 't1'): Promise<string> => {
@@ -51,10 +64,28 @@ function setup(settings = { reviewMaxPages: 12, reviewImageMaxSidePx: 800 }) {
         });
         return file.id;
     };
-    const slide = (n: number, text = 'текст'): import('../../../domain/ports/google-slides.port').SlideSummary => ({
-        number: n, objectId: `s${String(n)}`, layout: 'L', text, hasImages: false, hasCharts: false,
+    const slide = (n: number, text = 'текст'): SlideSummary => ({
+        number: n,
+        objectId: `s${String(n)}`,
+        layout: 'L',
+        text,
+        hasImages: false,
+        hasCharts: false,
     });
-    return { drive, slides, sheets, rasterizer, review, resizer, ledgers, journal, useCase, ctx, create, slide };
+    return {
+        drive,
+        slides,
+        sheets,
+        rasterizer,
+        review,
+        resizer,
+        ledgers,
+        journal,
+        useCase,
+        ctx,
+        create,
+        slide,
+    };
 }
 
 describe('VerifyGoogleFileUseCase', () => {
@@ -69,13 +100,19 @@ describe('VerifyGoogleFileUseCase', () => {
         expect(t.review.calls).toEqual([{ kind: 'presentation', pages: [1, 2] }]);
         expect(text).toContain('Проверка пройдена');
         const version = (await t.drive.get(id as never)).version;
-        expect(t.ledgers.for(t.ctx).assertDeliverable({ fileId: id, currentVersion: version }).lastReport.status).toBe('accepted');
+        expect(
+            t.ledgers.for(t.ctx).assertDeliverable({ fileId: id, currentVersion: version })
+                .lastReport.status,
+        ).toBe('accepted');
     });
 
     it('презентация: при превышении лимита берутся последний и изменённые слайды из журнала', async () => {
         const t = setup({ reviewMaxPages: 2, reviewImageMaxSidePx: 800 });
         const id = await t.create('presentation');
-        t.slides.slides.set(id, [1, 2, 3, 4, 5].map((n) => t.slide(n)));
+        t.slides.slides.set(
+            id,
+            [1, 2, 3, 4, 5].map((n) => t.slide(n)),
+        );
         t.journal.record(t.ctx, id, ['s2']);
         const text = await t.useCase.execute(t.ctx, id);
 
@@ -117,7 +154,15 @@ describe('VerifyGoogleFileUseCase', () => {
         const id = await t.create('document');
         t.review.result = {
             status: 'issues',
-            issues: [DocumentIssue.of({ source: 'visual', kind: 'overlap', page: 1, location: null, description: 'наложение' })],
+            issues: [
+                DocumentIssue.of({
+                    source: 'visual',
+                    kind: 'overlap',
+                    page: 1,
+                    location: null,
+                    description: 'наложение',
+                }),
+            ],
         };
         const text = await t.useCase.execute(t.ctx, id);
         expect(text).toContain('наложение');

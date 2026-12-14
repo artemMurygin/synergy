@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-return, @typescript-eslint/no-unsafe-argument, @typescript-eslint/explicit-function-return-type -- двойники Google API */
 import { describe, expect, it } from 'vitest';
 import { RemoteFileId } from '../../../domain/google/remote-file-id';
 import { SpreadsheetOperation } from '../../../domain/google/spreadsheet-operations';
