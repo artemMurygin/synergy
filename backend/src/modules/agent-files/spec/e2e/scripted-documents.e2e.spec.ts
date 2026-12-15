@@ -146,6 +146,10 @@ const fs = require('node:fs');
         const report = await s.presentationTools.file_verify.invoke({ name: 'broken.pptx' });
         expect(report).toContain('файл повреждён');
         expect(s.renderer.calls).toHaveLength(0);
+        expect(await s.presentationTools.publish_file.invoke({ name: 'broken.pptx' })).toContain(
+            'файл повреждён',
+        );
+        expect(s.userFiles.saved).toHaveLength(0);
     });
 
     it('программная ошибка двойника модели: общий текст, публикация отклонена', async () => {

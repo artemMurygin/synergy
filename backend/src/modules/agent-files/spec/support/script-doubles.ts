@@ -26,6 +26,8 @@ export class FakeWorkspaceInspector extends WorkspaceInspectorPort {
     readonly scripts = new Map<string, string>();
     readonly disposed: string[] = [];
     private readonly backups = new Map<string, Map<string, FakeFile>>();
+    /** Объём папки, который вернёт `usageBytes`; `null` — сумма содержимого файлов. */
+    usage: number | null = null;
     private counter = 0;
 
     put(name: string, content: string, kind: SnapshotEntryKind = 'file'): void {
@@ -40,6 +42,13 @@ export class FakeWorkspaceInspector extends WorkspaceInspectorPort {
             hash: file.kind === 'file' ? file.content : '',
         }));
         return Promise.resolve(WorkspaceSnapshot.of(entries));
+    }
+
+    usageBytes(): Promise<number> {
+        if (this.usage !== null) return Promise.resolve(this.usage);
+        let total = 0;
+        for (const file of this.files.values()) total += file.content.length;
+        return Promise.resolve(total);
     }
 
     backup(_dir: string, names: string[]): Promise<WorkspaceBackupHandle> {
@@ -94,11 +103,25 @@ export class FakeScriptRunner extends ScriptRunnerPort {
     };
     onRun: (input: ScriptRunInput) => void = () => undefined;
     failWith: Error | null = null;
+    /** Если задан, запуск ждёт его завершения до возврата результата. */
+    gate: (() => Promise<void>) | null = null;
+    /** Запуск «висит», пока его не прервут сигналом. */
+    hangUntilAborted = false;
 
-    run(input: ScriptRunInput): Promise<ScriptRunOutput> {
+    async run(input: ScriptRunInput): Promise<ScriptRunOutput> {
         this.calls.push(input);
-        if (this.failWith !== null) return Promise.reject(this.failWith);
+        if (this.failWith !== null) throw this.failWith;
         this.onRun(input);
-        return Promise.resolve(this.output);
+        if (this.gate !== null) await this.gate();
+        if (this.hangUntilAborted) {
+            await new Promise<void>((resolve) => {
+                if (input.signal?.aborted === true) resolve();
+                input.signal?.addEventListener('abort', () => {
+                    resolve();
+                });
+            });
+            return { ...this.output, exitCode: null };
+        }
+        return this.output;
     }
 }

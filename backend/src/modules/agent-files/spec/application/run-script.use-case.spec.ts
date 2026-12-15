@@ -26,7 +26,14 @@ const limits = ScriptExecutionLimits.of({
 const request = (code = 'console.log(1)'): ScriptRequest => ScriptRequest.of({ code }, limits);
 
 // eslint-disable-next-line @typescript-eslint/explicit-function-return-type
-function setup(options: { maxFiles?: number; maxBytes?: number; queueWaitSec?: number } = {}) {
+function setup(
+    options: {
+        maxFiles?: number;
+        maxBytes?: number;
+        queueWaitSec?: number;
+        slots?: number;
+    } = {},
+) {
     const factory = new WorkspaceFactory(
         new InMemoryWorkspaceStorage(),
         WorkspaceLimits.of({ maxFiles: options.maxFiles ?? 5, maxBytes: options.maxBytes ?? 100 }),
@@ -34,7 +41,7 @@ function setup(options: { maxFiles?: number; maxBytes?: number; queueWaitSec?: n
     const ledgers = new VerificationLedgers(1);
     const runner = new FakeScriptRunner();
     const inspector = new FakeWorkspaceInspector();
-    const semaphore = new RenderSemaphore(1);
+    const semaphore = new RenderSemaphore(options.slots ?? 1);
     const logger = { info: vi.fn(), warn: vi.fn(), error: vi.fn() };
     const useCase = new RunScriptUseCase(
         factory,
@@ -54,6 +61,7 @@ function setup(options: { maxFiles?: number; maxBytes?: number; queueWaitSec?: n
               }),
         (id) => `/w/${id}`,
         logger as unknown as PinoLogger,
+        10,
     );
     const ctx = AgentRunContext.create({ userId: 'u1', threadId: 't1' });
     return { factory, ledgers, runner, inspector, semaphore, logger, useCase, ctx };
@@ -227,5 +235,79 @@ describe('RunScriptUseCase', () => {
         expect(result.changes.modified).toEqual([]);
         expect(result.output).toContain('Лимит кругов проверки');
         expect(workspace.sizeOf(WorkspaceFileName.of('doc.docx'))).toBe(3);
+    });
+
+    it('serializes runs in the same workspace even when slots are free', async () => {
+        const s = setup({ slots: 2 });
+        let release: () => void = () => undefined;
+        s.runner.gate = () =>
+            new Promise<void>((resolve) => {
+                release = resolve;
+            });
+        s.runner.onRun = (input) => {
+            s.inspector.put(
+                input.scriptPath.includes('.script-')
+                    ? `f${String(s.runner.calls.length)}.txt`
+                    : 'x',
+                'ab',
+            );
+        };
+
+        const a = s.useCase.execute(s.ctx, request('a'));
+        const b = s.useCase.execute(s.ctx, request('b'));
+        await vi.waitFor(() => {
+            expect(s.runner.calls).toHaveLength(1);
+        });
+        await new Promise((resolve) => setTimeout(resolve, 20));
+        expect(s.runner.calls).toHaveLength(1);
+        s.runner.gate = null;
+        release();
+        const [ra, rb] = await Promise.all([a, b]);
+
+        expect(ra.changes.created).toEqual(['f1.txt']);
+        expect(rb.changes.created).toEqual(['f2.txt']);
+    });
+
+    it('does not attribute files reserved by another tool during the run to the script', async () => {
+        const s = setup();
+        s.runner.onRun = () => {
+            s.factory.forRun(s.ctx).reserve(WorkspaceFileName.of('notes.md'), 2);
+            s.inspector.put('notes.md', 'hi');
+            s.inspector.put('report.xlsx', 'abcd');
+        };
+
+        const result = await s.useCase.execute(s.ctx, request());
+
+        expect(result.changes.created).toEqual(['report.xlsx']);
+        expect(s.inspector.files.has('notes.md')).toBe(true);
+        expect(s.factory.forRun(s.ctx).has(WorkspaceFileName.of('report.xlsx'))).toBe(true);
+    });
+
+    it('ignores storage temp files written during the run', async () => {
+        const s = setup();
+        s.runner.onRun = () => {
+            s.inspector.put('.tmp-6f1d2c8e-0000-4000-8000-000000000000', 'zz');
+            s.inspector.put('a.txt', 'ab');
+        };
+
+        const result = await s.useCase.execute(s.ctx, request());
+
+        expect(result.changes.rejected).toEqual([]);
+        expect(s.inspector.files.has('.tmp-6f1d2c8e-0000-4000-8000-000000000000')).toBe(true);
+    });
+
+    it('aborts the script and rolls back when disk usage exceeds the folder limit during the run', async () => {
+        const s = setup({ maxBytes: 100 });
+        s.runner.hangUntilAborted = true;
+        s.runner.onRun = () => {
+            s.inspector.put('big.bin', 'x'.repeat(10));
+            s.inspector.usage = 5000;
+        };
+
+        const result = await s.useCase.execute(s.ctx, request());
+
+        expect(result.rolledBack).toBe(true);
+        expect(result.output).toContain('превышен лимит рабочей папки');
+        expect(s.inspector.files.has('big.bin')).toBe(false);
     });
 });

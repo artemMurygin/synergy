@@ -171,4 +171,12 @@ describe('DiskWorkspaceInspector', () => {
             await expect(inspector.backup(dir, ['../x'])).rejects.toBeInstanceOf(WorkspaceError);
         });
     });
+
+    it('usageBytes учитывает содержимое подкаталогов', async () => {
+        await writeFile(join(dir, 'a.txt'), 'x'.repeat(100));
+        await mkdir(join(dir, 'sub'));
+        await writeFile(join(dir, 'sub', 'b.bin'), 'y'.repeat(1000));
+
+        expect(await inspector.usageBytes(dir)).toBeGreaterThanOrEqual(1100);
+    });
 });

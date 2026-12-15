@@ -1,5 +1,6 @@
 import { DocumentVerificationRequiredError, VerificationRoundsExhaustedError } from '../errors';
 import { type ContentHash } from './content-hash';
+import { STRUCTURE_ISSUE_KIND } from './document-issue';
 import { type VerificationReport } from './verification-report';
 
 export interface VerificationEntry {
@@ -49,7 +50,18 @@ export class VerificationLedger {
     /** Последний отчёт для проверенного файла; `null` для неизменённого вложения. */
     assertPublishable(input: { fileName: string; hash: ContentHash }): VerificationReport | null {
         const entry = this.entries.get(input.fileName);
-        if (entry?.verifiedHash.equals(input.hash) === true) return entry.lastReport;
+        if (entry?.verifiedHash.equals(input.hash) === true) {
+            // Повреждённый файл не публикуется даже при исчерпанных кругах: его нужно исправить.
+            const structural = entry.lastReport.issues.filter(
+                (issue) => issue.kind === STRUCTURE_ISSUE_KIND,
+            );
+            if (structural.length > 0) {
+                throw new DocumentVerificationRequiredError(
+                    `Публикация отклонена, пока файл не исправлен: ${structural.map((issue) => issue.toText()).join('; ')}`,
+                );
+            }
+            return entry.lastReport;
+        }
         const imported = this.importedHashes.get(input.fileName);
         if (imported?.equals(input.hash) === true) return null;
         if (entry === undefined && imported === undefined) {

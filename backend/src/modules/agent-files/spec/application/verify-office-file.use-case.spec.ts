@@ -293,7 +293,7 @@ describe('VerifyOfficeFileUseCase', () => {
         },
     );
 
-    it('дефект структуры: «файл повреждён», рендер не выполняется, проверка записана', async () => {
+    it('дефект структуры: «файл повреждён», рендер не выполняется, публикация отклоняется', async () => {
         const s = await setup();
         s.validator.issues = [OoxmlStructureIssue.of('нет части word/document.xml')];
 
@@ -304,11 +304,11 @@ describe('VerifyOfficeFileUseCase', () => {
         expect(s.renderer.calls).toHaveLength(0);
         expect(s.review.calls).toHaveLength(0);
         expect(s.validator.calls).toEqual(['document']);
-        expect(
+        expect(() =>
             s.ledgers
                 .for(s.ctx)
                 .assertPublishable({ fileName: s.fileName, hash: ContentHash.of(s.data) }),
-        ).not.toBeNull();
+        ).toThrow(/файл повреждён/);
     });
 
     it('оценка ниже порога без дефектов: «есть замечания по оформлению» с оценками и рекомендациями', async () => {

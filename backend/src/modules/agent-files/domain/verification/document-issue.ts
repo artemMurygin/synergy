@@ -40,12 +40,14 @@ export class DocumentIssue {
     }
 }
 
+export const STRUCTURE_ISSUE_KIND = 'файл повреждён';
+
 /** Дефект структуры OOXML-пакета: «файл повреждён: <причина>». */
 export const OoxmlStructureIssue = {
     of(reason: string): DocumentIssue {
         return DocumentIssue.of({
             source: 'deterministic',
-            kind: 'файл повреждён',
+            kind: STRUCTURE_ISSUE_KIND,
             page: null,
             location: null,
             description: reason,

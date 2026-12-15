@@ -2,6 +2,8 @@ export interface ScriptRunInput {
     workspaceDir: string;
     scriptPath: string;
     timeoutSec: number;
+    /** Прерывание запуска: процесс убивается, результат без кода выхода. */
+    signal?: AbortSignal;
 }
 
 export interface ScriptRunOutput {

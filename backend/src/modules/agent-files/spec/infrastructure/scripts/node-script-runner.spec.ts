@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
     NodeScriptRunner,
+    supportsNetworkIsolation,
     type RunProcessFn,
 } from '../../../infrastructure/scripts/node-script-runner';
 
@@ -88,5 +89,16 @@ describe('NodeScriptRunner', () => {
             timedOut: true,
             durationMs: 12,
         });
+    });
+});
+
+describe('supportsNetworkIsolation', () => {
+    it.each([
+        ['24.24.0', false],
+        ['22.1.0', false],
+        ['25.0.0', true],
+        ['26.2.1', true],
+    ])('Node %s: %s', (version, expected) => {
+        expect(supportsNetworkIsolation(version)).toBe(expected);
     });
 });

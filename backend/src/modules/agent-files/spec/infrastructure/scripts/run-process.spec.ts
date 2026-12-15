@@ -82,4 +82,22 @@ describe('runProcess', () => {
             runProcess('/nonexistent/binary-xyz', [], { timeoutMs: 1000, outputMaxChars: 100 }),
         ).rejects.toThrow();
     });
+
+    it('прерывание сигналом убивает процесс, код выхода null', async () => {
+        const controller = new AbortController();
+        const pending = runProcess(node, ['-e', 'setTimeout(() => {}, 60000)'], {
+            timeoutMs: 30_000,
+            outputMaxChars: 100,
+            signal: controller.signal,
+        });
+        setTimeout(() => {
+            controller.abort();
+        }, 200);
+
+        const result = await pending;
+
+        expect(result.exitCode).toBeNull();
+        expect(result.timedOut).toBe(false);
+        expect(result.durationMs).toBeLessThan(10_000);
+    });
 });

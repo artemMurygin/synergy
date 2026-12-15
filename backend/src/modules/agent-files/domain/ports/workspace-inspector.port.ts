@@ -9,6 +9,8 @@ export interface WorkspaceBackupHandle {
 export abstract class WorkspaceInspectorPort {
     /** Включая ссылки, каталоги и недопустимые имена; ссылки не разыменовываются. */
     abstract snapshot(dir: string): Promise<WorkspaceSnapshot>;
+    /** Объём папки в байтах, включая содержимое подкаталогов; ссылки не разыменовываются. */
+    abstract usageBytes(dir: string): Promise<number>;
     /** Копии указанных файлов для отката. */
     abstract backup(dir: string, names: string[]): Promise<WorkspaceBackupHandle>;
     abstract restore(handle: WorkspaceBackupHandle, names: string[]): Promise<void>;

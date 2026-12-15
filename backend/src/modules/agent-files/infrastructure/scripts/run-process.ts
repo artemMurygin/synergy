@@ -6,6 +6,8 @@ export interface RunProcessOptions {
     outputMaxChars: number;
     cwd?: string;
     env?: Readonly<Record<string, string>>;
+    /** Прерывание: вся группа процессов убивается, код выхода — `null`. */
+    signal?: AbortSignal;
 }
 
 export interface ProcessResult {
@@ -31,6 +33,7 @@ export function runProcess(
         const startedAt = Date.now();
         const output = new OutputBuffer(options.outputMaxChars);
         let timedOut = false;
+        let aborted = false;
         let exitCode: number | null = null;
         const child = spawn(command, [...args], {
             cwd: options.cwd,
@@ -42,6 +45,12 @@ export function runProcess(
             timedOut = true;
             killGroup(child.pid);
         }, options.timeoutMs);
+        const onAbort = (): void => {
+            aborted = true;
+            killGroup(child.pid);
+        };
+        if (options.signal?.aborted === true) onAbort();
+        else options.signal?.addEventListener('abort', onAbort, { once: true });
         for (const stream of [child.stdout, child.stderr]) {
             stream.setEncoding('utf8');
             stream.on('data', (chunk: string) => {
@@ -55,11 +64,12 @@ export function runProcess(
         });
         // Потомки могли пережить основной процесс: их открытые каналы задержали бы 'close'.
         child.on('exit', (code) => {
-            exitCode = timedOut ? null : code;
+            exitCode = timedOut || aborted ? null : code;
             killGroup(child.pid);
         });
         child.on('close', () => {
             clearTimeout(timer);
+            options.signal?.removeEventListener('abort', onAbort);
             resolve({
                 exitCode,
                 output: output.text,

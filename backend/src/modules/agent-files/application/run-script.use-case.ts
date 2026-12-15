@@ -28,6 +28,8 @@ export interface ScriptSlots {
 
 /** Служебный файл учёта папки, который создаёт хранилище; в сверку не входит. */
 const STORAGE_MARKER = '.agent-workspace';
+/** Временные файлы хранилища (`DiskWorkspaceStorage.write`): не принадлежат скрипту. */
+const STORAGE_TEMP = /^\.tmp-[0-9a-f-]{36}$/;
 const LIMIT_REASON = 'превышен лимит рабочей папки';
 
 /**
@@ -47,7 +49,12 @@ export class RunScriptUseCase {
         /** Путь рабочей папки запуска на диске по её идентификатору. */
         private readonly dirOf: (workspaceId: string) => string,
         private readonly logger?: PinoLogger,
+        /** Период проверки объёма папки во время запуска, мс. */
+        private readonly quotaPollMs = 500,
     ) {}
+
+    /** Хвосты очередей запусков по рабочим папкам: запуски одной папки идут по одному. */
+    private readonly queues = new Map<string, Promise<void>>();
 
     async execute(ctx: AgentRunContext, request: ScriptRequest): Promise<ScriptResult> {
         const workspace = this.factory.forRun(ctx);
@@ -60,6 +67,38 @@ export class RunScriptUseCase {
         const dir = this.dirOf(this.factory.workspaceIdOf(ctx));
         const ledger = this.ledgers.for(ctx);
 
+        const workspaceId = this.factory.workspaceIdOf(ctx);
+        const turn = await this.enterQueue(workspaceId);
+        try {
+            return await this.executeExclusive(ctx, request, workspace, dir, ledger);
+        } finally {
+            turn();
+        }
+    }
+
+    /** Ждёт окончания предыдущих запусков той же папки; возвращает функцию завершения очереди. */
+    private async enterQueue(workspaceId: string): Promise<() => void> {
+        const previous = this.queues.get(workspaceId) ?? Promise.resolve();
+        let done: () => void = () => undefined;
+        const tail = new Promise<void>((resolve) => {
+            done = resolve;
+        });
+        const chained = previous.then(() => tail);
+        this.queues.set(workspaceId, chained);
+        await previous;
+        return () => {
+            done();
+            if (this.queues.get(workspaceId) === chained) this.queues.delete(workspaceId);
+        };
+    }
+
+    private async executeExclusive(
+        ctx: AgentRunContext,
+        request: ScriptRequest,
+        workspace: RunWorkspace,
+        dir: string,
+        ledger: ReturnType<VerificationLedgers['for']>,
+    ): Promise<ScriptResult> {
         const release = await this.acquireSlot();
         const serviceName = `.script-${randomUUID()}.cjs`;
         let backup: WorkspaceBackupHandle | null = null;
@@ -73,13 +112,25 @@ export class RunScriptUseCase {
                 scriptName = serviceName;
             }
             const scriptPath = join(dir, scriptName);
-            const run = await this.runner.run({
-                workspaceDir: dir,
-                scriptPath,
-                timeoutSec: request.timeoutSec,
-            });
+            const quota = this.watchQuota(dir, workspace.limits.maxBytes);
+            let run;
+            try {
+                run = await this.runner.run({
+                    workspaceDir: dir,
+                    scriptPath,
+                    timeoutSec: request.timeoutSec,
+                    signal: quota.signal,
+                });
+            } finally {
+                quota.stop();
+            }
             const after = withoutService(await this.inspector.snapshot(dir), [serviceName]);
-            const changes = before.diff(after);
+            const diff = before.diff(after);
+            // Файлы, которые за время запуска учёл другой инструмент, скрипту не принадлежат.
+            const changes: WorkspaceChanges = {
+                ...diff,
+                created: diff.created.filter((name) => !isTracked(workspace, name)),
+            };
 
             if (changes.rejected.length > 0) {
                 await this.inspector.remove(
@@ -112,6 +163,7 @@ export class RunScriptUseCase {
                 after,
                 changes: { ...changes, modified },
                 blocked,
+                quotaExceeded: quota.exceeded(),
             });
             for (const name of changes.deleted) ledger.forget(name);
 
@@ -149,6 +201,39 @@ export class RunScriptUseCase {
         }
     }
 
+    /** Следит за объёмом папки во время запуска: при превышении лимита прерывает скрипт. */
+    private watchQuota(
+        dir: string,
+        maxBytes: number,
+    ): { signal: AbortSignal; stop: () => void; exceeded: () => boolean } {
+        const controller = new AbortController();
+        let exceeded = false;
+        let checking = false;
+        const timer = setInterval(() => {
+            if (checking || exceeded) return;
+            checking = true;
+            this.inspector
+                .usageBytes(dir)
+                .then((used) => {
+                    if (used > maxBytes) {
+                        exceeded = true;
+                        controller.abort();
+                    }
+                })
+                .catch(() => undefined)
+                .finally(() => {
+                    checking = false;
+                });
+        }, this.quotaPollMs);
+        return {
+            signal: controller.signal,
+            stop: () => {
+                clearInterval(timer);
+            },
+            exceeded: () => exceeded,
+        };
+    }
+
     private async acquireSlot(): Promise<() => void> {
         try {
             return await this.slots.acquire(Date.now() + this.limits.queueWaitSec * 1000);
@@ -169,8 +254,9 @@ export class RunScriptUseCase {
         after: WorkspaceSnapshot;
         changes: WorkspaceChanges;
         blocked: string[];
+        quotaExceeded: boolean;
     }): Promise<{ changes: WorkspaceChanges; rolledBack: boolean }> {
-        const { dir, backup, before, after, changes, blocked } = input;
+        const { dir, backup, before, after, changes, blocked, quotaExceeded } = input;
         const workspace = this.factory.forRun(input.ctx);
         const sizeOf = (name: string): number =>
             (blocked.includes(name) ? before : after).entries.get(name)?.sizeBytes ?? 0;
@@ -180,7 +266,7 @@ export class RunScriptUseCase {
         const total = finalNames.reduce((sum, name) => sum + sizeOf(name), 0);
         const { maxFiles, maxBytes } = workspace.limits;
 
-        if (finalNames.length > maxFiles || total > maxBytes) {
+        if (quotaExceeded || finalNames.length > maxFiles || total > maxBytes) {
             await this.inspector.remove(dir, changes.created);
             await this.inspector.restore(backup, [...changes.modified]);
             this.releaseDeleted(workspace, changes);
@@ -211,6 +297,14 @@ export class RunScriptUseCase {
     }
 }
 
+function isTracked(workspace: RunWorkspace, name: string): boolean {
+    try {
+        return workspace.has(WorkspaceFileName.of(name));
+    } catch {
+        return false;
+    }
+}
+
 function isAccepted(entry: SnapshotEntry, changes: WorkspaceChanges): boolean {
     return !changes.rejected.some((rejected) => rejected.name === entry.name);
 }
@@ -223,5 +317,9 @@ function fileNames(snapshot: WorkspaceSnapshot): string[] {
 
 function withoutService(snapshot: WorkspaceSnapshot, extra: string[]): WorkspaceSnapshot {
     const skip = new Set([STORAGE_MARKER, ...extra]);
-    return WorkspaceSnapshot.of([...snapshot.entries.values()].filter((e) => !skip.has(e.name)));
+    return WorkspaceSnapshot.of(
+        [...snapshot.entries.values()].filter(
+            (e) => !skip.has(e.name) && !STORAGE_TEMP.test(e.name),
+        ),
+    );
 }

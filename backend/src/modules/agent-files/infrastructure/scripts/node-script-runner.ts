@@ -21,6 +21,11 @@ export interface NodeScriptRunnerOptions {
     librariesDir?: string;
 }
 
+/** Модель разрешений ограничивает сеть только начиная с Node 25: на более старых версиях запрет не действует. */
+export function supportsNetworkIsolation(nodeVersion: string = process.versions.node): boolean {
+    return Number.parseInt(nodeVersion.split('.')[0] ?? '0', 10) >= 25;
+}
+
 /**
  * Запуск скрипта процессом Node с моделью разрешений: чтение — папка запуска и библиотеки,
  * запись — только папка запуска; сеть, дочерние процессы, воркеры и аддоны не разрешены.
@@ -53,6 +58,7 @@ export class NodeScriptRunner extends ScriptRunnerPort {
                 env: { NODE_PATH: this.librariesDir },
                 timeoutMs: input.timeoutSec * 1000,
                 outputMaxChars: this.options.outputMaxChars,
+                ...(input.signal === undefined ? {} : { signal: input.signal }),
             },
         );
         return {

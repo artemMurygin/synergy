@@ -45,6 +45,10 @@ export class DiskWorkspaceInspector extends WorkspaceInspectorPort {
         return WorkspaceSnapshot.of(entries);
     }
 
+    async usageBytes(dir: string): Promise<number> {
+        return directorySize(dir);
+    }
+
     async backup(dir: string, names: string[]): Promise<WorkspaceBackupHandle> {
         // Папка запуска создаётся лениво при первой записи: у новой копировать нечего.
         if (names.length > 0) await assertPlainDirectory(dir);
@@ -105,6 +109,20 @@ export class DiskWorkspaceInspector extends WorkspaceInspectorPort {
         this.backups.delete(handle.id);
         await rm(backup.backupDir, { recursive: true, force: true });
     }
+}
+
+/** Сумма размеров всех записей дерева; ссылки не разыменовываются. */
+async function directorySize(dir: string): Promise<number> {
+    let total = 0;
+    const names = await readdir(dir).catch(() => [] as string[]);
+    for (const name of names) {
+        const path = join(dir, name);
+        const info = await lstat(path).catch(() => null);
+        if (info === null) continue;
+        total += info.size;
+        if (info.isDirectory() && !info.isSymbolicLink()) total += await directorySize(path);
+    }
+    return total;
 }
 
 async function sha256(path: string): Promise<string> {
