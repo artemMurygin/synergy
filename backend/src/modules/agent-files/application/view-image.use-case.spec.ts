@@ -25,7 +25,7 @@ function build(found: FindOwnedFileResult = imageFile): {
         open: vi.fn().mockResolvedValue(original),
         saveDocument: vi.fn(),
     };
-    const resizer = { toJpeg: vi.fn().mockResolvedValue(resized) };
+    const resizer = { metadata: vi.fn(), toJpeg: vi.fn().mockResolvedValue(resized) };
     const vision = { describe: vi.fn().mockResolvedValue(ImageDescription.of('На фото кот')) };
     const useCase = new ViewImageUseCase(files, resizer, vision, 2000, {
         setContext: vi.fn(),

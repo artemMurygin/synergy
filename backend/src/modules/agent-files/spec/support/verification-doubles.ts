@@ -3,7 +3,7 @@ import {
     type RenderedDocument,
 } from '../../domain/ports/document-renderer.port';
 import { DocumentReviewPort } from '../../domain/ports/document-review.port';
-import { ImageResizerPort } from '../../domain/ports/image-resizer.port';
+import { ImageResizerPort, type ImageMetadata } from '../../domain/ports/image-resizer.port';
 import {
     PageRasterizerPort,
     type PageAnalysis,
@@ -85,5 +85,9 @@ export class FakeImageResizer extends ImageResizerPort {
     toJpeg(data: Buffer, maxSidePx: number): Promise<Buffer> {
         this.sides.push(maxSidePx);
         return Promise.resolve(data);
+    }
+
+    metadata(): Promise<ImageMetadata> {
+        return Promise.resolve({ format: 'png', widthPx: 100, heightPx: 100 });
     }
 }

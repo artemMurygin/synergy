@@ -4,7 +4,9 @@ import { WorkspaceError, WorkspaceErrorCode } from '../domain/errors';
 import { UserFilesPort } from '../domain/ports/user-files.port';
 import { WorkspaceStoragePort } from '../domain/ports/workspace-storage.port';
 import type { WorkspaceFileEntry } from '../domain/run-workspace';
+import { ContentHash } from '../domain/verification/content-hash';
 import { WorkspaceFileName } from '../domain/workspace-file-name';
+import { VerificationLedgers } from './verification-ledgers';
 import { WorkspaceFactory } from './workspace-factory';
 
 export interface ImportFileInput {
@@ -14,7 +16,7 @@ export interface ImportFileInput {
 
 /**
  * Копирует вложение пользователя в рабочую папку под безопасным именем (при совпадении имён
- * добавляется суффикс). Исходный файл в хранилище не меняется; владелец берётся из ctx.
+ * добавляется суффикс) и запоминает его хэш в журнале проверки. Исходный файл в хранилище не меняется; владелец берётся из ctx.
  */
 @Injectable()
 export class ImportFileUseCase {
@@ -22,6 +24,7 @@ export class ImportFileUseCase {
         private readonly factory: WorkspaceFactory,
         private readonly storage: WorkspaceStoragePort,
         private readonly userFiles: UserFilesPort,
+        private readonly ledgers: VerificationLedgers,
     ) {}
 
     async execute({ ctx, fileId }: ImportFileInput): Promise<WorkspaceFileEntry> {
@@ -51,6 +54,10 @@ export class ImportFileUseCase {
                 workspace.resize(name, content.length);
             }
             await this.storage.write(workspaceId, name, content);
+            // Неизменённое вложение публикуется без проверки, пока его содержимое не изменилось.
+            this.ledgers
+                .for(ctx)
+                .recordImport({ fileName: name.value, hash: ContentHash.of(content) });
             return { name: name.value, sizeBytes: content.length };
         } catch (error) {
             if (workspace.has(name)) workspace.release(name);

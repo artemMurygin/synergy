@@ -5,6 +5,7 @@ import { WorkspaceError, WorkspaceErrorCode } from '../domain/errors';
 import { WorkspaceStoragePort } from '../domain/ports/workspace-storage.port';
 import type { WorkspaceFileEntry } from '../domain/run-workspace';
 import { WorkspaceFileName } from '../domain/workspace-file-name';
+import { VerificationLedgers } from './verification-ledgers';
 import { WorkspaceFactory } from './workspace-factory';
 
 export interface WorkspaceFileInfo extends WorkspaceFileEntry {
@@ -20,6 +21,7 @@ export class WorkspaceFilesUseCases {
     constructor(
         private readonly factory: WorkspaceFactory,
         private readonly storage: WorkspaceStoragePort,
+        private readonly ledgers: VerificationLedgers,
     ) {}
 
     list({ ctx }: { ctx: AgentRunContext }): Promise<WorkspaceFileInfo[]> {
@@ -54,6 +56,7 @@ export class WorkspaceFilesUseCases {
         content: string;
     }): Promise<WorkspaceFileEntry> {
         const name = WorkspaceFileName.of(input.name);
+        this.ledgers.for(input.ctx).assertEditable(name.value);
         const data = Buffer.from(input.content, 'utf8');
         const workspace = this.factory.forRun(input.ctx);
         const workspaceId = this.factory.workspaceIdOf(input.ctx);
@@ -79,6 +82,7 @@ export class WorkspaceFilesUseCases {
 
         await this.storage.remove(this.factory.workspaceIdOf(input.ctx), name);
         workspace.release(name);
+        this.ledgers.for(input.ctx).forget(name.value);
     }
 
     async rename(input: {
@@ -97,6 +101,7 @@ export class WorkspaceFilesUseCases {
             workspace.rename(to, from);
             throw error;
         }
+        this.ledgers.for(input.ctx).rename(from.value, to.value);
         return { name: to.value, sizeBytes: workspace.sizeOf(to) };
     }
 

@@ -4,14 +4,20 @@ import { AttachmentRef, type AgentRunContext } from '../../../shared/agent-capab
 import { WorkspaceError, WorkspaceErrorCode } from '../domain/errors';
 import { UserFilesPort } from '../domain/ports/user-files.port';
 import { WorkspaceStoragePort } from '../domain/ports/workspace-storage.port';
+import { ContentHash } from '../domain/verification/content-hash';
+import { OfficeFileKind } from '../domain/verification/office-file-kind';
 import { WorkspaceFileName } from '../domain/workspace-file-name';
 import { PublishedFileRegistries } from './published-file-registry';
+import { VerificationLedgers } from './verification-ledgers';
 import { WorkspaceFactory } from './workspace-factory';
 
 export interface PublishFileInput {
     ctx: AgentRunContext;
     name: string;
 }
+
+/** Вложение ответа и замечания последнего отчёта проверки, оставшиеся в опубликованном файле. */
+export type PublishedFile = AttachmentRef & { readonly remainingIssues: readonly string[] };
 
 /** Расширение -> тип содержимого для публикуемых документов (изображения не публикуются). */
 const PUBLISHABLE_TYPES: Readonly<Record<string, string>> = Object.freeze({
@@ -28,6 +34,7 @@ const PUBLISHABLE_TYPES: Readonly<Record<string, string>> = Object.freeze({
 /**
  * Сохраняет файл рабочей папки как документ пользователя запуска и прикладывает его к ответу.
  * Идемпотентно в запуске: то же имя и тот же хэш содержимого дают прежний fileId.
+ * xlsx/docx/pptx публикуются только после проверки той же версии файла (или как неизменённое вложение).
  */
 @Injectable()
 export class PublishFileUseCase {
@@ -36,9 +43,10 @@ export class PublishFileUseCase {
         private readonly storage: WorkspaceStoragePort,
         private readonly userFiles: UserFilesPort,
         private readonly registries: PublishedFileRegistries,
+        private readonly ledgers: VerificationLedgers,
     ) {}
 
-    async execute({ ctx, name }: PublishFileInput): Promise<AttachmentRef> {
+    async execute({ ctx, name }: PublishFileInput): Promise<PublishedFile> {
         const fileName = WorkspaceFileName.of(name);
         const workspace = this.factory.forRun(ctx);
         if (!workspace.has(fileName)) {
@@ -55,11 +63,13 @@ export class PublishFileUseCase {
         }
 
         const registry = this.registries.forRun(ctx);
+        // Шлюз проверки до сохранения: непроверенный или изменённый файл не публикуется.
+        const remainingIssues = this.remainingIssues(ctx, fileName.value, content);
         const hash = createHash('sha256').update(content).digest('hex');
         const knownId = registry.find(fileName.value, hash);
         if (knownId !== undefined) {
             const known = ctx.attachments.list().find((a) => a.fileId === knownId);
-            if (known !== undefined) return known;
+            if (known !== undefined) return withIssues(known, remainingIssues);
         }
 
         const saved = await this.userFiles.saveDocument({
@@ -77,8 +87,31 @@ export class PublishFileUseCase {
         });
         registry.remember(fileName.value, hash, ref.fileId);
         ctx.attachments.add(ref);
-        return ref;
+        return withIssues(ref, remainingIssues);
     }
+
+    private remainingIssues(
+        ctx: AgentRunContext,
+        fileName: string,
+        content: Buffer,
+    ): readonly string[] {
+        if (OfficeFileKind.fromFileName(fileName) === null) return [];
+        const report = this.ledgers
+            .for(ctx)
+            .assertPublishable({ fileName, hash: ContentHash.of(content) });
+        return report === null ? [] : report.issues.map((issue) => issue.toText());
+    }
+}
+
+function withIssues(ref: AttachmentRef, remainingIssues: readonly string[]): PublishedFile {
+    return {
+        fileId: ref.fileId,
+        name: ref.name,
+        mediaType: ref.mediaType,
+        kind: ref.kind,
+        sizeBytes: ref.sizeBytes,
+        remainingIssues,
+    };
 }
 
 function mediaTypeOf(name: string): string {

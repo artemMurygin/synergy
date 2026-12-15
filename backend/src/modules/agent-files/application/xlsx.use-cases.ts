@@ -11,6 +11,7 @@ import { WorkspaceStoragePort } from '../domain/ports/workspace-storage.port';
 import type { WorkspaceFileEntry } from '../domain/run-workspace';
 import type { SheetSpec } from '../domain/sheet-spec';
 import { WorkspaceFileName } from '../domain/workspace-file-name';
+import { VerificationLedgers } from './verification-ledgers';
 import { WorkspaceFactory } from './workspace-factory';
 
 /** Операции с xlsx в рабочей папке запуска. Ошибки файлов — WorkspaceError с текстом для агента. */
@@ -23,6 +24,7 @@ export class XlsxUseCases {
         private readonly factory: WorkspaceFactory,
         private readonly storage: WorkspaceStoragePort,
         private readonly spreadsheet: SpreadsheetPort,
+        private readonly ledgers: VerificationLedgers,
     ) {}
 
     async inspect(input: { ctx: AgentRunContext; name: string }): Promise<WorkbookInfo> {
@@ -46,6 +48,7 @@ export class XlsxUseCases {
         sheets: readonly SheetSpec[];
     }): Promise<WorkspaceFileEntry> {
         const name = xlsxName(input.name);
+        this.ledgers.for(input.ctx).assertEditable(name.value);
         const workspace = this.factory.forRun(input.ctx);
         if (input.sheets.length === 0) {
             throw new WorkspaceError(WorkspaceErrorCode.InvalidSpec, 'Нужен хотя бы один лист');
@@ -132,6 +135,7 @@ export class XlsxUseCases {
         transform: (data: Buffer) => Promise<Buffer>,
     ): Promise<WorkspaceFileEntry> {
         const name = xlsxName(rawName);
+        this.ledgers.for(ctx).assertEditable(name.value);
         const workspace = this.factory.forRun(ctx);
         const workspaceId = this.factory.workspaceIdOf(ctx);
         const previousSize = workspace.has(name) ? workspace.sizeOf(name) : undefined;

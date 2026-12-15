@@ -23,7 +23,10 @@ function build(found: FindOwnedFileResult = imageFile): {
         open: vi.fn().mockResolvedValue(Buffer.from('ORIGINAL')),
         saveDocument: vi.fn(),
     };
-    const resizer = { toJpeg: vi.fn().mockResolvedValue(Buffer.from('RESIZED')) };
+    const resizer = {
+        metadata: vi.fn(),
+        toJpeg: vi.fn().mockResolvedValue(Buffer.from('RESIZED')),
+    };
     const vision = {
         describe: vi.fn().mockResolvedValue(ImageDescription.of('Python, от 3 лет опыта')),
     };

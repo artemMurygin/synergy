@@ -8,13 +8,14 @@ import { DocxUseCases } from './application/docx.use-cases';
 import { ImportFileUseCase } from './application/import-file.use-case';
 import { PublishedFileRegistries } from './application/published-file-registry';
 import { PublishFileUseCase } from './application/publish-file.use-case';
+import { VerificationLedgers } from './application/verification-ledgers';
 import { ViewImageUseCase } from './application/view-image.use-case';
 import { WorkspaceFactory } from './application/workspace-factory';
 import { WorkspaceFilesUseCases } from './application/workspace-files.use-cases';
 import { XlsxUseCases } from './application/xlsx.use-cases';
 import { SheetSpec } from './domain/sheet-spec';
 import { ImageDescription } from './domain/image-description';
-import { ImageResizerPort } from './domain/ports/image-resizer.port';
+import { ImageResizerPort, type ImageMetadata } from './domain/ports/image-resizer.port';
 import {
     UserFilesPort,
     type FindOwnedFileResult,
@@ -22,6 +23,9 @@ import {
     type UserFileRef,
 } from './domain/ports/user-files.port';
 import { VisionPort } from './domain/ports/vision.port';
+import { ContentHash } from './domain/verification/content-hash';
+import { VerificationReport } from './domain/verification/verification-report';
+import { WorkspaceFileName } from './domain/workspace-file-name';
 import { WorkspaceLimits } from './domain/workspace-limits';
 import { DiskWorkspaceStorage } from './infrastructure/disk-workspace-storage';
 import { DocxWordDocument } from './infrastructure/docx-word-document';
@@ -68,6 +72,10 @@ class FakeVision extends VisionPort {
 class FakeResizer extends ImageResizerPort {
     toJpeg(data: Buffer): Promise<Buffer> {
         return Promise.resolve(data);
+    }
+
+    metadata(): Promise<ImageMetadata> {
+        return Promise.resolve({ format: 'png', widthPx: 1, heightPx: 1 });
     }
 }
 
@@ -134,6 +142,7 @@ describe('agent-files: сквозной сценарий', () => {
         const ctx = AgentRunContext.create({ userId: 'u1', threadId: 't1' });
         const events: AttachmentRef[] = [];
         ctx.attachments.subscribe((file) => events.push(file));
+        const ledgers = new VerificationLedgers(3);
         const tools = createFileTools(
             {
                 viewImage: new ViewImageUseCase(
@@ -147,15 +156,16 @@ describe('agent-files: сквозной сценарий', () => {
                         warn: () => undefined,
                     } as unknown as PinoLogger,
                 ),
-                importFile: new ImportFileUseCase(factory, storage, userFiles),
-                files: new WorkspaceFilesUseCases(factory, storage),
-                xlsx: new XlsxUseCases(factory, storage, spreadsheet),
-                docx: new DocxUseCases(factory, storage, new DocxWordDocument()),
+                importFile: new ImportFileUseCase(factory, storage, userFiles, ledgers),
+                files: new WorkspaceFilesUseCases(factory, storage, ledgers),
+                xlsx: new XlsxUseCases(factory, storage, spreadsheet, ledgers),
+                docx: new DocxUseCases(factory, storage, new DocxWordDocument(), ledgers),
                 publish: new PublishFileUseCase(
                     factory,
                     storage,
                     userFiles,
                     new PublishedFileRegistries(),
+                    ledgers,
                 ),
             },
             ctx,
@@ -189,6 +199,18 @@ describe('agent-files: сквозной сценарий', () => {
         });
         const [dirName] = await readdir(root);
         expect(dirName).toBeDefined();
+
+        // Публикация xlsx разрешена только после проверки той же версии файла.
+        const created = await storage.read(
+            factory.workspaceIdOf(ctx),
+            WorkspaceFileName.of('report.xlsx'),
+        );
+        ledgers.for(ctx).recordCheck({
+            fileName: 'report.xlsx',
+            hash: ContentHash.of(created),
+            report: VerificationReport.accepted({ reviewedPages: [1], totalPages: 1 }),
+            pageTexts: [],
+        });
 
         const published = JSON.parse(await tools.publish_file.invoke({ name: 'report.xlsx' })) as {
             fileId: string;

@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import sharp from 'sharp';
-import { ImageResizerPort } from '../domain/ports/image-resizer.port';
+import { ImageResizerPort, type ImageMetadata } from '../domain/ports/image-resizer.port';
 
 const JPEG_QUALITY = 85;
 
@@ -17,5 +17,10 @@ export class SharpImageResizer extends ImageResizerPort {
             })
             .jpeg({ quality: JPEG_QUALITY })
             .toBuffer();
+    }
+
+    async metadata(data: Buffer): Promise<ImageMetadata> {
+        const { format, width, height } = await sharp(data).metadata();
+        return { format, widthPx: width, heightPx: height };
     }
 }

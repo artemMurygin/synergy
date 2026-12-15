@@ -6,6 +6,7 @@ import { FILES_AGENT_CAPABILITY } from '../../shared/agent-capability';
 import { createChatModel, type ChatModelSetting } from '../../shared/llm';
 import { FilesModule } from '../files/files.module';
 import {
+    AGENT_FILES_CONFIG,
     FILES_AGENT_CONFIG,
     VISION_MAX_TOKENS,
     resolveAgentFilesSettings,
@@ -15,6 +16,7 @@ import { DocxUseCases } from './application/docx.use-cases';
 import { ImportFileUseCase } from './application/import-file.use-case';
 import { PublishFileUseCase } from './application/publish-file.use-case';
 import { PublishedFileRegistries } from './application/published-file-registry';
+import { VerificationLedgers } from './application/verification-ledgers';
 import { ViewImageUseCase } from './application/view-image.use-case';
 import { WorkspaceFactory } from './application/workspace-factory';
 import { WorkspaceFilesUseCases } from './application/workspace-files.use-cases';
@@ -95,6 +97,11 @@ const VISION_USE_CASE = Symbol('AGENT_FILES_VISION_USE_CASE');
                       ),
         },
         PublishedFileRegistries,
+        {
+            provide: VerificationLedgers,
+            useFactory: (): VerificationLedgers =>
+                new VerificationLedgers(AGENT_FILES_CONFIG.base.reviewMaxRounds),
+        },
         WorkspaceFactory,
         ImportFileUseCase,
         WorkspaceFilesUseCases,

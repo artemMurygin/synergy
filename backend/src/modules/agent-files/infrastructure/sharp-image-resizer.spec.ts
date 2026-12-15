@@ -50,4 +50,20 @@ describe('SharpImageResizer', () => {
     it('rejects data that is not an image', async () => {
         await expect(resizer.toJpeg(Buffer.from('not an image'), 2000)).rejects.toThrow();
     });
+
+    it('metadata: формат и размеры по содержимому', async () => {
+        expect(await resizer.metadata(await png(300, 200))).toEqual({
+            format: 'png',
+            widthPx: 300,
+            heightPx: 200,
+        });
+        const jpeg = await sharp(await png(40, 20))
+            .jpeg()
+            .toBuffer();
+        expect(await resizer.metadata(jpeg)).toMatchObject({ format: 'jpeg', widthPx: 40 });
+    });
+
+    it('metadata: не изображение — ошибка', async () => {
+        await expect(resizer.metadata(Buffer.from('not an image'))).rejects.toThrow();
+    });
 });
