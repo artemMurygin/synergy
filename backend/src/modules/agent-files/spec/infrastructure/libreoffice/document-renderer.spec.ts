@@ -148,8 +148,12 @@ describe('DocumentRenderer', () => {
         await renderer.render(input('presentation', 'a.pptx'));
         expect(copied).toContain('MacroSecurityLevel');
         expect(copied).toContain('OOXMLRecalcMode');
-        expect(copied).toContain('Office.Calc/Content/Update"><prop oor:name="Link"');
-        expect(copied).toContain('Office.Writer/Content/Update"><prop oor:name="Link"');
+        expect(copied).toContain(
+            'Office.Calc/Content/Update"><prop oor:name="Link" oor:op="fuse"><value>1</value>',
+        );
+        expect(copied).toContain(
+            'Office.Writer/Content/Update"><prop oor:name="Link" oor:op="fuse"><value>0</value>',
+        );
         expect(copied).toContain('BlockUntrustedRefererLinks');
     });
 
