@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { AgentRunContext } from '../../../../../shared/agent-capability';
 import { GoogleFilesUseCases } from '../../../application/google/google-files.use-cases';
+import { VerificationLedgers } from '../../../application/google/verification-ledgers';
 import { GoogleSheetsUseCases } from '../../../application/google/google-sheets.use-cases';
 import { ForeignRemoteDocumentError, InvalidRemoteSpecError } from '../../../domain/errors';
 import { ChatBinding } from '../../../domain/google/chat-binding';
@@ -30,7 +31,8 @@ const op: SpreadsheetOperation = {
 function setup() {
     const drive = new InMemoryGoogleDrive();
     const sheets = new InMemoryGoogleSheets(drive);
-    const files = new GoogleFilesUseCases(drive, {} as UserFilesPort, catalog);
+    const ledgers = new VerificationLedgers(3);
+    const files = new GoogleFilesUseCases(drive, {} as UserFilesPort, catalog, ledgers);
     const useCases = new GoogleSheetsUseCases(drive, sheets, files, catalog);
     const ctx = AgentRunContext.create({ userId: 'u1', threadId: 't1' });
     return { drive, sheets, useCases, ctx };

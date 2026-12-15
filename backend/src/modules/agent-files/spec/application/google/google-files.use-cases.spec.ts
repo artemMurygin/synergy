@@ -1,10 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { AgentRunContext } from '../../../../../shared/agent-capability';
 import { GoogleFilesUseCases } from '../../../application/google/google-files.use-cases';
+import { VerificationLedgers } from '../../../application/google/verification-ledgers';
+import { VerificationReport } from '../../../domain/verification/verification-report';
 import {
     ForeignRemoteDocumentError,
     InvalidRemoteSpecError,
     InvalidRemoteFileIdError,
+    VerificationRoundsExhaustedError,
     WorkspaceError,
 } from '../../../domain/errors';
 import { ChatBinding } from '../../../domain/google/chat-binding';
@@ -68,9 +71,10 @@ const catalog = TemplateCatalog.of([
 function setup() {
     const drive = new InMemoryGoogleDrive();
     const userFiles = new FakeUserFiles();
-    const useCases = new GoogleFilesUseCases(drive, userFiles, catalog);
+    const ledgers = new VerificationLedgers(1);
+    const useCases = new GoogleFilesUseCases(drive, userFiles, catalog, ledgers);
     const ctx = AgentRunContext.create({ userId: 'u1', threadId: 't1' });
-    return { drive, userFiles, useCases, ctx };
+    return { drive, userFiles, useCases, ctx, ledgers };
 }
 
 const bind = (threadId: string, kind: 'document' | 'spreadsheet' = 'document'): ChatBinding =>
@@ -144,6 +148,24 @@ describe('GoogleFilesUseCases', () => {
         expect((await useCases.load(ctx, mine.id)).id).toBe(mine.id);
         await expect(useCases.load(ctx, foreign.id)).rejects.toBeInstanceOf(
             ForeignRemoteDocumentError,
+        );
+    });
+
+    it('loadForEdit: после исчерпания кругов проверки правка файла отклоняется', async () => {
+        const t = setup();
+        const file = await t.drive.createEmpty({
+            title: 'F',
+            kind: 'document',
+            binding: bind('t1'),
+        });
+        await expect(t.useCases.loadForEdit(t.ctx, file.id, 'document')).resolves.toBeDefined();
+        t.ledgers.for(t.ctx).recordCheck({
+            fileId: file.id,
+            version: file.version,
+            report: VerificationReport.accepted({ reviewedPages: [1], totalPages: 1 }),
+        });
+        await expect(t.useCases.loadForEdit(t.ctx, file.id, 'document')).rejects.toThrow(
+            VerificationRoundsExhaustedError,
         );
     });
 

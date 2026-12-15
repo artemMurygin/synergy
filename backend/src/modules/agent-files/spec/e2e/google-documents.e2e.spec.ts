@@ -117,7 +117,7 @@ function setup() {
     const ledgers = new VerificationLedgers(3);
     const journal = new SlideChangeJournal();
     const catalog = TemplateCatalog.of([]);
-    const files = new GoogleFilesUseCases(drive, userFiles, catalog);
+    const files = new GoogleFilesUseCases(drive, userFiles, catalog, ledgers);
     const publish = new PublishFileUseCase(
         factory,
         storage,

@@ -29,6 +29,15 @@ export class VerificationLedger {
         });
     }
 
+    assertEditable(fileId: string): void {
+        const entry = this.entries.get(fileId);
+        if (entry !== undefined && entry.rounds >= this.maxRounds) {
+            throw new VerificationRoundsExhaustedError(
+                `Лимит кругов проверки (${String(this.maxRounds)}) исчерпан: править файл в этом запуске нельзя, выдайте его с оставшимися замечаниями`,
+            );
+        }
+    }
+
     assertDeliverable(input: { fileId: string; currentVersion: number }): VerificationEntry {
         const entry = this.entries.get(input.fileId);
         if (!entry) {
@@ -36,12 +45,16 @@ export class VerificationLedger {
                 'Файл не проверялся: сначала вызовите gfile_verify',
             );
         }
-        // Лимит кругов исчерпан: новых проверок нет, поэтому правка после последнего круга
-        // не блокирует выдачу — файл выдаётся с замечаниями последнего отчёта.
-        if (entry.rounds >= this.maxRounds) return entry;
         if (entry.verifiedVersion !== input.currentVersion) {
             throw new DocumentVerificationRequiredError('Файл изменён и требует проверки');
         }
         return entry;
+    }
+
+    /** Изменение version нашим же действием над проверенной версией (выдача прав) не требует новой проверки. */
+    acknowledgeOwnChange(input: { fileId: string; fromVersion: number; toVersion: number }): void {
+        const entry = this.entries.get(input.fileId);
+        if (entry?.verifiedVersion !== input.fromVersion) return;
+        this.entries.set(input.fileId, { ...entry, verifiedVersion: input.toVersion });
     }
 }

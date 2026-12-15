@@ -176,8 +176,10 @@ export class InMemoryGoogleDrive extends GoogleDrivePort {
     async grantWriter(input: { id: RemoteFileId; email: string }): Promise<void> {
         if (this.grantError) throw this.grantError;
         const file = this.require(input.id);
-        if (!file.permissions.some((p) => p.email === input.email))
-            file.permissions.push({ email: input.email, role: 'writer' });
+        if (file.permissions.some((p) => p.email === input.email)) return;
+        file.permissions.push({ email: input.email, role: 'writer' });
+        // Drive поднимает version и при смене прав.
+        this.touch(input.id);
     }
 
     // eslint-disable-next-line @typescript-eslint/require-await

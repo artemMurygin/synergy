@@ -55,9 +55,8 @@ export class DeliverGoogleFileUseCase {
         input: DeliverGoogleFileInput,
     ): Promise<DeliverGoogleFileResult> {
         const file = await this.files.load(ctx, input.fileId);
-        const entry = this.ledgers
-            .for(ctx)
-            .assertDeliverable({ fileId: file.id, currentVersion: file.version });
+        const ledger = this.ledgers.for(ctx);
+        const entry = ledger.assertDeliverable({ fileId: file.id, currentVersion: file.version });
         const formats = this.resolveFormats(file.kind, input.formats);
 
         let webViewLink: string | null = null;
@@ -66,6 +65,14 @@ export class DeliverGoogleFileUseCase {
             const access = await this.grantAccess(ctx, file.id);
             webViewLink = access.granted ? file.webViewLink : null;
             linkUnavailableReason = access.reason;
+            if (access.granted) {
+                const after = await this.drive.get(file.id);
+                ledger.acknowledgeOwnChange({
+                    fileId: file.id,
+                    fromVersion: file.version,
+                    toVersion: after.version,
+                });
+            }
         }
 
         const published: string[] = [];

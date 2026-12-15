@@ -8,7 +8,15 @@ describe('DeterministicChecks.run', () => {
             const issues = DeterministicChecks.run({
                 kind: 'spreadsheet',
                 text: '',
-                sheets: [{ name: 'Итоги', rows: [['a', 'b'], ['c', err]] }],
+                sheets: [
+                    {
+                        name: 'Итоги',
+                        rows: [
+                            ['a', 'b'],
+                            ['c', err],
+                        ],
+                    },
+                ],
             });
             expect(issues).toHaveLength(1);
             expect(issues[0].source).toBe('deterministic');
@@ -36,7 +44,10 @@ describe('DeterministicChecks.run', () => {
         });
         expect(sheet).toHaveLength(1);
         expect(sheet[0].location).toBe('S!B1');
-        const doc = DeterministicChecks.run({ kind: 'document', text: 'Уважаемый {{client}}, договор {{num}}' });
+        const doc = DeterministicChecks.run({
+            kind: 'document',
+            text: 'Уважаемый {{client}}, договор {{num}}',
+        });
         expect(doc).toHaveLength(2);
         expect(doc[0].description).toContain('{{client}}');
     });

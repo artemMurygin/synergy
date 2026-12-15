@@ -88,7 +88,7 @@ export class GoogleSlidesUseCases {
         id: string,
         operations: SlideOperation[],
     ): Promise<{ changedSlideNumbers: number[] }> {
-        const file = await this.files.loadOfKind(ctx, id, 'presentation');
+        const file = await this.files.loadForEdit(ctx, id, 'presentation');
         const specs = operations.flatMap((op) =>
             op.type === 'insertSlide' || op.type === 'replaceSlide' ? [op.slide] : [],
         );

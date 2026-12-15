@@ -9,6 +9,7 @@ import { VerifyGoogleFileUseCase } from '../../../application/google/verify-goog
 import {
     DocumentVerificationRequiredError,
     ForeignRemoteDocumentError,
+    RemoteServiceUnavailableError,
 } from '../../../domain/errors';
 import { ChatBinding } from '../../../domain/google/chat-binding';
 import { TemplateCatalog } from '../../../domain/google/document-template';
@@ -44,7 +45,12 @@ function setup(settings = { reviewMaxPages: 12, reviewImageMaxSidePx: 800 }) {
     const resizer = new FakeResizer();
     const ledgers = new VerificationLedgers(3);
     const journal = new SlideChangeJournal();
-    const files = new GoogleFilesUseCases(drive, {} as UserFilesPort, TemplateCatalog.of([]));
+    const files = new GoogleFilesUseCases(
+        drive,
+        {} as UserFilesPort,
+        TemplateCatalog.of([]),
+        ledgers,
+    );
     const useCase = new VerifyGoogleFileUseCase(
         files,
         drive,
@@ -201,6 +207,29 @@ describe('VerifyGoogleFileUseCase', () => {
         const text = await t.useCase.execute(t.ctx, id);
         expect(text).toContain('{{client}}');
         expect(text).toContain('внешний вид не проверен');
+    });
+
+    it('документ: маркер находится по тексту страниц PDF без markdown-экспорта', async () => {
+        const t = setup();
+        const id = await t.create('document');
+        t.rasterizer.totalPages = 2;
+        t.rasterizer.pageTexts = ['Договор', 'Уважаемый {{client}}'];
+        t.docs.readText = () => Promise.reject(new Error('markdown export must not be called'));
+        const text = await t.useCase.execute(t.ctx, id);
+        expect(text).toContain('{{client}}');
+        expect(text).toContain('Найдены замечания');
+    });
+
+    it('документ: сбой PDF и markdown-экспорта даёт visual_skipped и разрешает выдачу', async () => {
+        const t = setup();
+        const id = await t.create('document');
+        t.rasterizer.failWith = new Error('render');
+        t.docs.readText = () =>
+            Promise.reject(new RemoteServiceUnavailableError('Файл слишком велик для экспорта'));
+        const text = await t.useCase.execute(t.ctx, id);
+        expect(text).toContain('внешний вид не проверен');
+        const entry = t.ledgers.for(t.ctx).assertDeliverable({ fileId: id, currentVersion: 1 });
+        expect(entry.lastReport.status).toBe('visual_skipped');
     });
 
     it('сбой чтения содержимого не маскируется под visual_skipped и не засчитывается как проверка', async () => {

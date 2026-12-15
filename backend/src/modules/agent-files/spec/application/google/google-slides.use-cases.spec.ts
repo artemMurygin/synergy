@@ -3,6 +3,7 @@ import type { PinoLogger } from 'nestjs-pino';
 import { describe, expect, it, vi } from 'vitest';
 import { AgentRunContext } from '../../../../../shared/agent-capability';
 import { GoogleFilesUseCases } from '../../../application/google/google-files.use-cases';
+import { VerificationLedgers } from '../../../application/google/verification-ledgers';
 import { GoogleSlidesUseCases } from '../../../application/google/google-slides.use-cases';
 import { InMemoryWorkspaceStorage } from '../../../application/test-doubles';
 import { WorkspaceFactory } from '../../../application/workspace-factory';
@@ -34,7 +35,8 @@ const plain = SlideSpec.of({ layout: 'TITLE', title: 'Привет' });
 function setup(logger?: PinoLogger) {
     const drive = new InMemoryGoogleDrive();
     const slides = new InMemoryGoogleSlides(drive);
-    const files = new GoogleFilesUseCases(drive, {} as UserFilesPort, catalog);
+    const ledgers = new VerificationLedgers(3);
+    const files = new GoogleFilesUseCases(drive, {} as UserFilesPort, catalog, ledgers);
     const storage = new InMemoryWorkspaceStorage();
     const factory = new WorkspaceFactory(
         storage,

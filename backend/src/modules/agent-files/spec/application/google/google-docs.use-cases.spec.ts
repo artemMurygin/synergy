@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { AgentRunContext } from '../../../../../shared/agent-capability';
 import { GoogleDocsUseCases } from '../../../application/google/google-docs.use-cases';
 import { GoogleFilesUseCases } from '../../../application/google/google-files.use-cases';
+import { VerificationLedgers } from '../../../application/google/verification-ledgers';
 import {
     ForeignRemoteDocumentError,
     InvalidRemoteSpecError,
@@ -26,7 +27,8 @@ const catalog = TemplateCatalog.of([
 function setup() {
     const drive = new InMemoryGoogleDrive();
     const docs = new InMemoryGoogleDocs(drive);
-    const files = new GoogleFilesUseCases(drive, {} as UserFilesPort, catalog);
+    const ledgers = new VerificationLedgers(3);
+    const files = new GoogleFilesUseCases(drive, {} as UserFilesPort, catalog, ledgers);
     const useCases = new GoogleDocsUseCases(drive, docs, files, catalog);
     const ctx = AgentRunContext.create({ userId: 'u1', threadId: 't1' });
     return { drive, docs, useCases, ctx };

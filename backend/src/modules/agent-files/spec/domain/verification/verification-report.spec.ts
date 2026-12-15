@@ -34,13 +34,23 @@ describe('VerificationReport', () => {
         expect(r.status).toBe('accepted');
         expect(r.issues).toEqual([]);
         expect(() =>
-            VerificationReport.accepted({ reviewedPages: [1], totalPages: 1, issues: [pageIssue] } as never),
+            VerificationReport.accepted({
+                reviewedPages: [1],
+                totalPages: 1,
+                issues: [pageIssue],
+            } as never),
         ).toThrow();
     });
 
     it('issues требует хотя бы одно замечание', () => {
-        expect(() => VerificationReport.withIssues({ issues: [], reviewedPages: [1], totalPages: 1 })).toThrow();
-        const r = VerificationReport.withIssues({ issues: [pageIssue], reviewedPages: [1, 3], totalPages: 5 });
+        expect(() =>
+            VerificationReport.withIssues({ issues: [], reviewedPages: [1], totalPages: 1 }),
+        ).toThrow();
+        const r = VerificationReport.withIssues({
+            issues: [pageIssue],
+            reviewedPages: [1, 3],
+            totalPages: 5,
+        });
         expect(r.status).toBe('issues');
         expect(r.issues).toHaveLength(1);
     });

@@ -9,6 +9,7 @@ import { GoogleFileKind } from '../../domain/google/google-file-kind';
 import { RemoteFileId } from '../../domain/google/remote-file-id';
 import { GoogleDrivePort } from '../../domain/ports/google-drive.port';
 import { UserFilesPort } from '../../domain/ports/user-files.port';
+import { VerificationLedgers } from './verification-ledgers';
 
 const IMPORTABLE: Partial<Record<string, GoogleFileKind>> = {
     'application/vnd.openxmlformats-officedocument.wordprocessingml.document': 'document',
@@ -23,6 +24,7 @@ export class GoogleFilesUseCases {
         private readonly drive: GoogleDrivePort,
         private readonly userFiles: UserFilesPort,
         private readonly catalog: TemplateCatalog,
+        private readonly ledgers: VerificationLedgers,
     ) {}
 
     /** Только файлы текущего чата. */
@@ -74,6 +76,13 @@ export class GoogleFilesUseCases {
             throw new InvalidRemoteSpecError(
                 `Файл ${id} — ${file.kind}, а операция требует ${kind}`,
             );
+        return file;
+    }
+
+    /** `loadOfKind` + запрет правок после исчерпания кругов проверки этого файла в запуске. */
+    async loadForEdit(ctx: AgentRunContext, id: string, kind: GoogleFileKind): Promise<GoogleFile> {
+        const file = await this.loadOfKind(ctx, id, kind);
+        this.ledgers.for(ctx).assertEditable(file.id);
         return file;
     }
 }

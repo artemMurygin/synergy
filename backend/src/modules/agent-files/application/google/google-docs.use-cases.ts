@@ -67,7 +67,7 @@ export class GoogleDocsUseCases {
 
     /** Перезапись содержимого тем же `fileId`. */
     async rewrite(ctx: AgentRunContext, id: string, html: string): Promise<GoogleFile> {
-        const file = await this.files.loadOfKind(ctx, id, 'document');
+        const file = await this.files.loadForEdit(ctx, id, 'document');
         const doc = DocHtml.of(html);
         return this.drive.replaceContent({
             id: file.id,
@@ -81,7 +81,7 @@ export class GoogleDocsUseCases {
         id: string,
         replacements: ReplacementInput[],
     ): Promise<{ occurrences: number }> {
-        const file = await this.files.loadOfKind(ctx, id, 'document');
+        const file = await this.files.loadForEdit(ctx, id, 'document');
         return this.docs.replaceAll({
             id: file.id,
             replacements: replacements.map((r) => TextReplacement.of(r)),

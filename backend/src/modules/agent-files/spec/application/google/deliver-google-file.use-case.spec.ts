@@ -62,7 +62,12 @@ function setup(emails: Record<string, string | null> = { u1: 'a@x.ru' }) {
         new PublishedFileRegistries(),
     );
     const ledgers = new VerificationLedgers(3);
-    const files = new GoogleFilesUseCases(drive, {} as UserFilesPort, TemplateCatalog.of([]));
+    const files = new GoogleFilesUseCases(
+        drive,
+        {} as UserFilesPort,
+        TemplateCatalog.of([]),
+        ledgers,
+    );
     const useCase = new DeliverGoogleFileUseCase(
         files,
         drive,
@@ -125,6 +130,16 @@ describe('DeliverGoogleFileUseCase', () => {
         expect(r.visualSkipped).toBe(false);
         expect(r.remainingIssues).toEqual([]);
         expect(t.userFiles.saved[0]?.buffer.toString()).toBe('d');
+    });
+
+    it('выдача прав поднимает version, но повторная выдача в том же запуске не требует проверки', async () => {
+        const t = setup();
+        const id = await t.create('document');
+        t.verify(id, t.accepted);
+        await t.useCase.execute(t.ctx, { fileId: id, link: true });
+        expect((await t.drive.get(id as never)).version).toBe(2);
+        const again = await t.useCase.execute(t.ctx, { fileId: id, link: true, formats: ['pdf'] });
+        expect(again.published).toHaveLength(1);
     });
 
     it('форматы по умолчанию: таблица xlsx, презентация pptx; запрошенные форматы экспортируются', async () => {

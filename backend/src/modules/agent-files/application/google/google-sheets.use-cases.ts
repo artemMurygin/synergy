@@ -52,7 +52,7 @@ export class GoogleSheetsUseCases {
         id: string,
         operations: SpreadsheetOperation[],
     ): Promise<GoogleFile> {
-        const file = await this.files.loadOfKind(ctx, id, 'spreadsheet');
+        const file = await this.files.loadForEdit(ctx, id, 'spreadsheet');
         await this.sheets.apply({ id: file.id, operations });
         return this.drive.get(file.id);
     }

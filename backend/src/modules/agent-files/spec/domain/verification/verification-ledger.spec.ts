@@ -58,12 +58,44 @@ describe('VerificationLedger', () => {
         expect(e.lastReport.issues).toEqual([issue]);
     });
 
-    it('правка после последнего круга не блокирует выдачу с замечаниями', () => {
+    it('правка после последнего круга не выдаётся без проверки', () => {
         const l = new VerificationLedger(2);
         l.recordCheck({ fileId: 'f', version: 1, report: bad });
         l.recordCheck({ fileId: 'f', version: 2, report: bad });
-        const entry = l.assertDeliverable({ fileId: 'f', currentVersion: 3 });
-        expect(entry.lastReport.issues).toHaveLength(bad.issues.length);
+        expect(() => l.assertDeliverable({ fileId: 'f', currentVersion: 3 })).toThrow(
+            DocumentVerificationRequiredError,
+        );
+    });
+
+    it('после исчерпания кругов правки файла запрещены, выдача проверенной версии разрешена', () => {
+        const l = new VerificationLedger(1);
+        expect(() => {
+            l.assertEditable('f');
+        }).not.toThrow();
+        l.recordCheck({ fileId: 'f', version: 1, report: bad });
+        expect(() => {
+            l.assertEditable('f');
+        }).toThrow(VerificationRoundsExhaustedError);
+        expect(() => {
+            l.assertEditable('other');
+        }).not.toThrow();
+        expect(l.assertDeliverable({ fileId: 'f', currentVersion: 1 }).lastReport).toBe(bad);
+    });
+
+    it('собственное изменение после проверенной версии (выдача прав) не требует новой проверки', () => {
+        const l = new VerificationLedger(3);
+        l.recordCheck({ fileId: 'f', version: 4, report: ok });
+        l.acknowledgeOwnChange({ fileId: 'f', fromVersion: 4, toVersion: 5 });
+        expect(l.assertDeliverable({ fileId: 'f', currentVersion: 5 }).lastReport).toBe(ok);
+    });
+
+    it('собственное изменение не легализует чужую непроверенную правку', () => {
+        const l = new VerificationLedger(3);
+        l.recordCheck({ fileId: 'f', version: 4, report: ok });
+        l.acknowledgeOwnChange({ fileId: 'f', fromVersion: 6, toVersion: 7 });
+        expect(() => l.assertDeliverable({ fileId: 'f', currentVersion: 7 })).toThrow(
+            DocumentVerificationRequiredError,
+        );
     });
 
     it('visual_skipped разрешает выдачу', () => {

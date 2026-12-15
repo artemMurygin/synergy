@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import type { PinoLogger } from 'nestjs-pino';
 import type { AgentRunContext } from '../../../../shared/agent-capability';
+import { RemoteDocumentError } from '../../domain/errors';
 import type { GoogleFile } from '../../domain/google/google-file';
 import { DocumentReviewPort } from '../../domain/ports/document-review.port';
 import { GoogleDocsPort } from '../../domain/ports/google-docs.port';
@@ -70,7 +71,7 @@ export class VerifyGoogleFileUseCase {
     }
 
     private async buildReport(ctx: AgentRunContext, file: GoogleFile): Promise<VerificationReport> {
-        // Сбой чтения содержимого (slides.read, sheets.readAllValues, docs.readText) не маскируется
+        // Сбой чтения содержимого (slides.read, sheets.readAllValues) не маскируется
         // под «визуальная оценка пропущена»: ошибка уходит вызывающему слою, файл остаётся непроверенным.
         const evidence = await this.collect(ctx, file);
 
@@ -162,10 +163,6 @@ export class VerifyGoogleFileUseCase {
             text: '',
         };
         const dataIssues = sheetChecks ? DeterministicChecks.run(sheetChecks) : [];
-        // Текст документа берётся без PDF: проверка маркеров не зависит от рендера.
-        const text = file.kind === 'document' ? await this.readDocumentText(file.id) : '';
-        const textIssues =
-            file.kind === 'document' ? DeterministicChecks.run({ kind: 'document', text }) : [];
 
         let pdf: Buffer;
         let analysis: PageAnalysis[];
@@ -177,6 +174,8 @@ export class VerifyGoogleFileUseCase {
             });
         } catch (error) {
             // Ошибка рендера не отменяет проверок по данным: визуальная часть будет пропущена.
+            const textIssues =
+                file.kind === 'document' ? await this.documentTextIssues(file.id) : [];
             return {
                 deterministic: [...dataIssues, ...textIssues],
                 totalPages: 0,
@@ -191,6 +190,14 @@ export class VerifyGoogleFileUseCase {
             pages: analysis.map((p) => ({ number: p.page, text: p.text, nearlyBlank: p.blank })),
             text: '',
         });
+        // Маркеры документа ищутся по тексту всех страниц PDF: без отдельного экспорта, по всему файлу.
+        const textIssues =
+            file.kind === 'document'
+                ? DeterministicChecks.run({
+                      kind: 'document',
+                      text: analysis.map((p) => p.text).join('\n'),
+                  })
+                : [];
         const selected = PageSelection.pick(totalPages, [], this.settings.reviewMaxPages);
         return {
             deterministic: [...dataIssues, ...textIssues, ...pageIssues],
@@ -213,16 +220,23 @@ export class VerifyGoogleFileUseCase {
         };
     }
 
-    private async readDocumentText(id: GoogleFile['id']): Promise<string> {
+    /** Запасной путь без PDF: текст через экспорт; его сбой не делает файл непроверяемым. */
+    private async documentTextIssues(id: GoogleFile['id']): Promise<DocumentIssue[]> {
         let text = '';
-        let offset = 0;
-        for (let i = 0; i < DOC_TEXT_MAX_PAGES; i += 1) {
-            const chunk = await this.docs.readText({ id, offset, limit: DOC_TEXT_PAGE });
-            text += chunk.text;
-            if (chunk.nextOffset === undefined) break;
-            offset = chunk.nextOffset;
+        try {
+            let offset = 0;
+            for (let i = 0; i < DOC_TEXT_MAX_PAGES; i += 1) {
+                const chunk = await this.docs.readText({ id, offset, limit: DOC_TEXT_PAGE });
+                text += chunk.text;
+                if (chunk.nextOffset === undefined) break;
+                offset = chunk.nextOffset;
+            }
+        } catch (error) {
+            if (!(error instanceof RemoteDocumentError)) throw error;
+            this.logger?.warn({ err: error, fileId: id }, 'Document text check skipped');
+            return [];
         }
-        return text;
+        return DeterministicChecks.run({ kind: 'document', text });
     }
 }
 

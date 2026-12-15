@@ -82,7 +82,7 @@ export function createFilesAgentGoogle(input: FilesAgentGoogleInput): FilesAgent
     const ledgers = new VerificationLedgers(google.reviewMaxRounds);
     const journal = new SlideChangeJournal();
 
-    const files = new GoogleFilesUseCases(drive, input.userFiles, google.templates);
+    const files = new GoogleFilesUseCases(drive, input.userFiles, google.templates, ledgers);
     const deps = {
         files,
         docs: new GoogleDocsUseCases(drive, docsPort, files, google.templates),
