@@ -220,10 +220,12 @@ Change `hr-resume-screening-agent`. Специалист `recruiting` в про�
 - Сквозной тест: `npx vitest run src/modules/recruiting/recruiting.e2e.spec.ts`.
 - Откат: убрать `RecruitingModule` из `AppModule`; `DROP TABLE recruiting_resume_evaluations, recruiting_screenings`; удалить право `recruiting.screen` из ролей.
 
-## Google-файлы специалиста `files` (`src/modules/agent-files`)
+## Документы и презентации специалистов `files` и `presentations` (`src/modules/agent-files`)
 
-- Включение: `GOOGLE_SERVICE_ACCOUNT_EMAIL`/`_PRIVATE_KEY` в env и `google.sharedDriveId` в `agent-files.config.ts` (профиль). Сервисный аккаунт — участник общего диска; API Drive/Docs/Sheets/Slides включены. Подробности — `agent-files/README.md`.
-- Откат: `google.sharedDriveId: null` — инструменты `g*` не регистрируются и не упоминаются в промпте, поведение как до изменения. Миграций и таблиц нет.
+- Change `office-documents-libreoffice`. Специалист `files` читает, правит (`docx_edit`) и проверяет xlsx/docx; специалист `presentations` (профиль «приложение») собирает и правит pptx (`pptx_create`, `pptx_edit`). Публикация (`publish_file`) отклоняет непроверенный файл; проверку (`file_verify`) делает LibreOffice (рендер в PDF) плюс визуальная оценка моделью. Подробности, инструменты и настройки `render*`, `review*`, `presentationTheme` — `agent-files/README.md`.
+- Образ: `backend/Dockerfile` ставит LibreOffice Writer/Calc/Impress и шрифты (кириллица, Carlito, Liberation). Env: `LIBREOFFICE_PATH` (необязателен, по умолчанию `soffice` из PATH; на macOS `/Applications/LibreOffice.app/Contents/MacOS/soffice`). Без LibreOffice backend стартует, проверка возвращает «визуальная оценка не выполнена».
+- Откат: вернуть предыдущий образ backend (без LibreOffice) или исключить `presentations` из профиля в `assistant/infrastructure/agent-profile-factory.ts`. Миграций и таблиц нет.
+- Сквозные тесты: `npx vitest run src/modules/agent-files/spec/e2e`.
 
 ## Прочее
 

@@ -1,6 +1,11 @@
-# agent-files: специалист по файлам
+# agent-files: специалисты по файлам и презентациям
 
-Подагент (`FilesAgentCapability`, `mode: 'fork'`, токен `FILES_AGENT_CAPABILITY`) для профиля «приложение»: смотрит изображения-вложения, читает xlsx и docx, собирает новую таблицу или документ и публикует файл в ответ. Telegram-профиль не меняется. Решения — `openspec/changes/agent-file-tools/design.md`.
+Два подагента для профиля «приложение» (оба `mode: 'fork'`):
+
+- `FilesAgentCapability` (токен `FILES_AGENT_CAPABILITY`): смотрит изображения-вложения, читает и правит xlsx и docx, собирает таблицу или документ, читает pptx, проверяет и публикует файл в ответ;
+- `PresentationsAgentCapability` (токен `PRESENTATIONS_AGENT_CAPABILITY`, модель `PRESENTATIONS_AGENT_CONFIG.model`): собирает и правит презентации. Оркестратор направляет к нему презентации и правку pptx, чтение и правку xlsx/docx оставляет специалисту по файлам. Рабочая папка и журнал проверок общие через `AgentRunContext`: файл одного специалиста доступен другому.
+
+Telegram-профиль не меняется. Решения — `openspec/changes/agent-file-tools/design.md` и `openspec/changes/office-documents-libreoffice/design.md`.
 
 Модуль зависит только от `files` (use case'ы `FindOwnedFilesUseCase`, `OpenFileForProcessingUseCase`, `StoreGeneratedFileUseCase` через порт `UserFilesPort`) и `shared`. Пользователь берётся только из `AgentRunContext`, не из аргументов инструментов.
 
@@ -14,14 +19,52 @@
 | `import_file(fileId)`                                                                           | Копия вложения (document, image; recording отклоняется) в рабочую папку                                                                            |
 | `list_workspace`, `read_text`, `write_text`, `delete_file`, `rename_file`                       | Файлы рабочей папки; бинарные файлы `read_text` отклоняет, ответ ограничен, есть `nextOffset`                                                      |
 | `xlsx_inspect`, `xlsx_read`, `xlsx_create`, `xlsx_write`, `xlsx_sheet_add`, `xlsx_sheet_remove` | Таблицы; `xlsx_read` возвращает `{rows, nextRange?}` с лимитом ответа                                                                              |
-| `docx_read`, `docx_create`                                                                      | Чтение (абзацы, заголовки, таблицы; рисунки только отмечаются) и создание документа из блоков                                                      |
-| `publish_file(name)`                                                                            | Сохраняет файл как документ пользователя, добавляет `AttachmentRef` в `ctx.attachments`; клиент получает событие `CUSTOM file-attached`            |
+| `docx_read`, `docx_create`                                                                      | Чтение (абзацы, заголовки, таблицы с номерами и признаком `editable`; рисунки только отмечаются) и создание документа из блоков                    |
+| `docx_edit(name, operations)`                                                                   | Точечная правка docx на месте с сохранением стилей, нумерации и колонтитулов                                                                       |
+| `pptx_create(name, slides)`                                                                     | Сборка презентации по описанию структуры (специалист по презентациям)                                                                              |
+| `pptx_read(name, fromSlide?)`                                                                   | Слайды, фигуры `{id, kind, paragraphs, editable}`, таблицы, заметки; `nextSlide` при усечении                                                      |
+| `pptx_edit(name, operations)`                                                                   | Точечная правка pptx на месте (специалист по презентациям)                                                                                         |
+| `file_verify(name)`                                                                             | Проверка xlsx/docx/pptx: детерминированные проверки и визуальная оценка моделью; возвращает текст отчёта                                           |
+| `publish_file(name)`                                                                            | Шлюз публикации: сохраняет файл как документ пользователя, добавляет `AttachmentRef` в `ctx.attachments`; клиент получает событие `CUSTOM file-attached` |
 
 Публикация: допустимые типы xlsx, xls, csv, docx, doc, pdf, pptx, txt; файл не пустой и в пределах лимита `files`; иначе ошибка с перечнем типов. Изображения публиковать нельзя. Идемпотентна в запуске: имя + хэш содержимого дают прежний `fileId`, изменённый файл — новый.
 
-### Проверка офисных файлов
+### Правка docx и pptx на месте
 
-Классы `OfficeFileKind`, `DeterministicChecks`, `VerificationLedger`, `DocumentReviewPort`, `PageRasterizerPort` остаются от прежней проверки; визуальная оценка использует `reviewModel`, `reviewMaxPages`, `reviewMaxRounds`, `reviewImageMaxSidePx` из `agent-files.config.ts`. Новый конвейер (LibreOffice) описан в `openspec/changes/office-documents-libreoffice`.
+Операции применяются к XML в памяти (`jszip` + `@xmldom/xmldom`), файл пишется один раз: пачка атомарна, при ошибке (`EditOperationError` с номером операции и причиной) файл не меняется. Остальные части архива (стили, нумерация, колонтитулы, темы, мастера) не трогаются; исходное вложение в хранилище не меняется.
+
+- `docx_edit`: `set_paragraph_text`, `set_table_cell`, `replace_text`, `delete_paragraph`, `insert_paragraph_after`. Абзацы нумеруются по порядку `w:p` верхнего уровня, таблицы по `w:tbl`, ячейки с учётом `gridSpan`. Новый текст пишется в первый `w:r`, его `rPr` сохраняется; смешанное оформление даёт предупреждение.
+- `pptx_edit`: `set_shape_text`, `set_table_cell`, `replace_text`, `delete_slide`, `duplicate_slide`, `move_slide`. Слайды в порядке `p:sldIdLst`, фигура по `id`; замена сохраняет `a:bodyPr`, `a:pPr` и `a:rPr` первого фрагмента. Дублирование заметки не копирует.
+
+### Специалист по презентациям
+
+`pptx_create` принимает слайды `{template?, elements, notes?}`; цвета и шрифты агент не задаёт (их определяет `presentationTheme`).
+
+- Сетка: слайд 16:9 (13,333 x 7,5 дюйма с полями), сетка 12 x 6, область `GridArea {col, row, colSpan, rowSpan}` с 1; не более 100 слайдов.
+- Шаблоны: `title`, `content`, `table`, `image`, `section`, `two-columns`, `comparison`, `metrics`, `chart`; без шаблона области задаются явно (свободная композиция).
+- Элементы: `heading`, `text`, `list` (с `ordered`), `table` (`header`, `rows`), `chart` (`bar|line|pie`, `categories`, `series`), `metric` (`value`, `label`), `image` (`fileName`, `caption?`).
+- Подгонка: `TextFitter` переносит текст по словам и уменьшает шрифт шагом 1 pt от максимума до минимума диапазона темы с запасом 5%; таблица подгоняется целиком. Метрики считает `TextMeasure` по Liberation Sans (совместим по ширинам с Arial, файлы в `assets/fonts/`).
+- Ошибки раскладки (`PresentationLayoutError`) называют слайд и элемент: пересечение областей, выход за сетку, текст не помещается при минимальном шрифте (сократить текст или увеличить область). Файл при ошибке не создаётся.
+- Тема (`presentationTheme`): `fontFace` (Arial), цвета текста, фона и акцента, палитра диаграмм, диапазоны шрифтов `heading|body|table|metricValue|caption`.
+
+### Проверка через LibreOffice
+
+`file_verify` и `publish_file` образуют обязательный цикл: непроверенный сгенерированный или изменённый xlsx/docx/pptx публикация отклоняет («файл требует проверки» / «файл изменён и требует проверки»); неизменённое вложение (`import_file`) публикуется без проверки.
+
+- Рендер: `DocumentRendererPort`, адаптер запускает `soffice --headless --convert-to pdf` дочерним процессом в `renderWorkDir`. Для xlsx делается вторая конвертация в xlsx: ошибки формул (`#REF! #DIV/0! #VALUE! #NAME? #N/A #NUM!`) ищутся по пересчитанной копии с указанием листа и ячейки.
+- Профиль: на каждую конвертацию свой `-env:UserInstallation=file://<workDir>/.lo-profile-<uuid>`, копия заготовки `registrymodifications.xcu`; профиль удаляется после конвертации.
+- Макросы: в заготовке уровень безопасности «очень высокий» (макросы не выполняются), пересчёт формул OOXML при загрузке «всегда».
+- Семафор и таймаут: не более `renderMaxConcurrent` (2) конвертаций одновременно; ожидание слота входит в `renderTimeoutMs` (60000); процесс запускается `detached`, по таймауту группе процессов уходит `SIGKILL`.
+- Отчёт: детерминированные проверки идут по всему файлу (ошибки формул, пустые страницы и слайды, маркеры `{{...}}`); визуальную оценку модели (`reviewModel`) получают не более `reviewMaxPages` (12) страниц: первые, последняя и изменённые с прошлой проверки; картинки сжимаются до `reviewImageMaxSidePx` (1600). Отчёт называет оценённые номера и общее число.
+- Версия файла: SHA-256 содержимого; `VerificationLedger` по имени файла хранит проверенный хэш и число кругов. После `reviewMaxRounds` (3) правка запрещена (`assertEditable`), публикация разрешена с последним отчётом (`remainingIssues`). `rename_file` переносит запись, `delete_file` удаляет.
+- Недоступный `soffice` (`RenderUnavailableError`), таймаут (`RenderTimeoutError`) или недоступная модель: отчёт «визуальная оценка не выполнена», публикация разрешена с пометкой «внешний вид не проверен», детерминированные проверки остаются в силе. Старт backend без LibreOffice не падает.
+
+Настройки (`AGENT_FILES_CONFIG.base`): `renderMaxConcurrent`, `renderTimeoutMs`, `reviewModel`, `reviewMaxPages`, `reviewMaxRounds`, `reviewImageMaxSidePx`, `presentationTheme`, `presentationReadMaxChars`. Env: `LIBREOFFICE_PATH` (необязателен, по умолчанию `soffice` из PATH).
+
+### Установка LibreOffice
+
+- Docker: `backend/Dockerfile` ставит `libreoffice-writer`, `libreoffice-calc`, `libreoffice-impress` (без Base, Draw, Java) и шрифты `font-dejavu`, `font-noto`, `font-carlito`, `font-liberation`; процесс работает под `node`, не под root.
+- macOS: `brew install --cask libreoffice`, затем в `.env` `LIBREOFFICE_PATH=/Applications/LibreOffice.app/Contents/MacOS/soffice` (либо ссылка `soffice` в PATH). Без LibreOffice проверка вернёт «визуальная оценка не выполнена».
 
 ## Рабочая папка и лимиты
 
@@ -54,10 +97,14 @@
 ## Ограничения
 
 - Правка xlsx пересохраняет копию в рабочей папке целиком: диаграммы и макросы теряются; исходный файл в хранилище не меняется. Читаются значения, не оформление.
-- docx на месте не правится: специалист предлагает собрать новый документ. Рисунки при чтении только отмечаются.
-- Не поддерживаются: выполнение кода, pdf/doc/xls как документы для чтения, OCR, стили, колонтитулы и диаграммы.
-- `sharp` — нативная зависимость; в Docker-образе должна ставиться платформенная сборка linux.
+- Правка OOXML: абзацы и фигуры с полями, ревизиями, `w:sdt`, SmartArt помечаются `editable: false` и не правятся; при замене текста внутри абзаца со смешанным оформлением оно сводится к оформлению первого фрагмента (предупреждение в `warnings`). Рисунки при чтении только отмечаются. Дублирование слайда не копирует заметки.
+- Отрисовка: внешний вид оценивает LibreOffice, он не совпадает с Word и PowerPoint пиксель в пиксель; шрифты Arial/Calibri заменяются метрически совместимыми Liberation/Carlito. Модель оценки может ошибаться, поэтому число кругов ограничено, а замечания после лимита уходят пользователю.
+- Не поддерживаются: выполнение кода, pdf/doc/xls как документы для чтения, OCR, анимации и переходы pptx.
+- `sharp` и `@napi-rs/canvas` — нативные зависимости; в Docker-образе должны ставиться платформенные сборки linux.
 
 ## Тесты
 
-`agent-files.e2e.spec.ts` — сквозной сценарий на двойниках `files` и vision (вложение xlsx → `import_file` → `xlsx_read` → `xlsx_create` → `publish_file` → `ctx.attachments` и событие, папка удалена).
+- `agent-files.e2e.spec.ts`: сквозной сценарий на двойниках `files` и vision (вложение xlsx → `import_file` → `xlsx_read` → `xlsx_create` → проверка → `publish_file` → `ctx.attachments` и событие, папка удалена).
+- `spec/e2e/office-documents.e2e.spec.ts`: специалист по файлам с настоящими адаптерами docx/xlsx и двойниками рендера и модели оценки (ошибка формулы, правка вложения docx, недоступный рендер, вложение без правок, исчерпание кругов).
+- `spec/e2e/presentations.e2e.spec.ts`: специалист по презентациям с настоящими `Presentation` и `TextMeasure` (сборка, замечание по слайду, пересборка, правка вложения, общая рабочая папка двух специалистов).
+- Адаптер LibreOffice тестируется отдельно в `spec/infrastructure/libreoffice`.

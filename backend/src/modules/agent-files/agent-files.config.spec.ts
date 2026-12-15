@@ -26,12 +26,9 @@ describe('AGENT_FILES_CONFIG', () => {
             renderMaxConcurrent: 2,
             renderTimeoutMs: 60_000,
             presentationReadMaxChars: 20_000,
-            presentationTheme: expect.objectContaining({
-                fontFace: 'Arial',
-                palette: expect.any(Array),
-                fontSizes: expect.any(Object),
-            }),
+            presentationTheme: AGENT_FILES_CONFIG.base.presentationTheme,
         });
+        expect(AGENT_FILES_CONFIG.base.presentationTheme.fontFace).toBe('Arial');
     });
 
     it('presentation theme is a valid theme with Arial and font ranges', () => {
@@ -82,9 +79,7 @@ describe('resolveAgentFilesSettings', () => {
         expect(defaults.renderTimeoutMs).toBe(60_000);
         expect(defaults.libreOfficePath).toBe('soffice');
 
-        const custom = resolveAgentFilesSettings(
-            configOf({ LIBREOFFICE_PATH: '/opt/lo/soffice' }),
-        );
+        const custom = resolveAgentFilesSettings(configOf({ LIBREOFFICE_PATH: '/opt/lo/soffice' }));
         expect(custom.libreOfficePath).toBe('/opt/lo/soffice');
     });
 
