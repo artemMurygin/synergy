@@ -50,6 +50,8 @@ export const DocumentErrorCode = {
     ReviewUnavailable: 'AGENT_FILES.DOCUMENT.REVIEW_UNAVAILABLE',
     PresentationLayout: 'AGENT_FILES.DOCUMENT.PRESENTATION_LAYOUT',
     EditOperation: 'AGENT_FILES.DOCUMENT.EDIT_OPERATION',
+    RenderUnavailable: 'AGENT_FILES.DOCUMENT.RENDER_UNAVAILABLE',
+    RenderTimeout: 'AGENT_FILES.DOCUMENT.RENDER_TIMEOUT',
 } as const;
 
 export type DocumentErrorCode = (typeof DocumentErrorCode)[keyof typeof DocumentErrorCode];

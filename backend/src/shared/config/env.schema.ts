@@ -26,6 +26,9 @@ export const envSchema = z
         REDIS_PASSWORD: z.string().optional(),
         REDIS_DB: z.coerce.number().int().default(0),
 
+        // Путь к soffice для рендера офисных файлов; без него — soffice из PATH
+        LIBREOFFICE_PATH: z.string().min(1).optional(),
+
         OPENAI_API_KEY: z.string().optional(),
         OPENROUTER_API_KEY: z.string().optional(),
         OPENAI_BASE_URL: z.url().optional(),
