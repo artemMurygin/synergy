@@ -5,13 +5,14 @@ import {
     VerificationRoundsExhaustedError,
     WorkspaceError,
     WorkspaceErrorCode,
-    WorkspaceLimitError,
 } from '../../domain/errors';
 import { ContentHash } from '../../domain/verification/content-hash';
 import { VerificationReport } from '../../domain/verification/verification-report';
+import { WorkspaceFileName } from '../../domain/workspace-file-name';
 import { WorkspaceLimits } from '../../domain/workspace-limits';
 import { DocxWordDocument } from '../../infrastructure/docx-word-document';
 import { DocxUseCases } from '../../application/docx.use-cases';
+import { buildDocx, type DocBlockInput } from '../support/docx-builder';
 import { InMemoryWorkspaceStorage } from '../../application/test-doubles';
 import { VerificationLedgers } from '../../application/verification-ledgers';
 import { WorkspaceFactory } from '../../application/workspace-factory';
@@ -34,7 +35,14 @@ function setup(limits = WorkspaceLimits.of({ maxFiles: 2, maxBytes: 1_000_000 })
             pageTexts: [],
         });
     };
-    return { storage, factory, docx, files, ctx, exhaust };
+    /** Кладёт docx в рабочую папку запуска напрямую (создания docx в use case больше нет). */
+    const put = async (name: string, blocks: readonly DocBlockInput[]): Promise<void> => {
+        const data = await buildDocx(blocks);
+        const fileName = WorkspaceFileName.of(name);
+        factory.forRun(ctx).reserve(fileName, data.length);
+        await storage.write(factory.workspaceIdOf(ctx), fileName, data);
+    };
+    return { storage, factory, docx, files, ctx, exhaust, put };
 }
 
 const codeOf = async (promise: Promise<unknown>): Promise<unknown> => {
@@ -43,100 +51,6 @@ const codeOf = async (promise: Promise<unknown>): Promise<unknown> => {
 };
 
 describe('DocxUseCases', () => {
-    it('creates a docx in the workspace and reads it back', async () => {
-        const { docx, ctx, factory } = setup();
-
-        const entry = await docx.create({
-            ctx,
-            name: 'report.docx',
-            blocks: [
-                { type: 'heading', level: 1, text: 'Отчёт' },
-                { type: 'table', header: ['A'], rows: [['1']] },
-            ],
-        });
-
-        expect(entry.name).toBe('report.docx');
-        expect(entry.sizeBytes).toBeGreaterThan(0);
-        expect(factory.forRun(ctx).totalBytes()).toBe(entry.sizeBytes);
-        const read = await docx.read({ ctx, name: 'report.docx' });
-        expect(read.blocks).toEqual([
-            { type: 'heading', level: 1, text: 'Отчёт', paragraph: 1, editable: true },
-            { type: 'table', table: 1, editable: true, header: ['A'], rows: [['1']] },
-        ]);
-    });
-
-    it('rejects an invalid block as INVALID_SPEC and writes nothing', async () => {
-        const { docx, ctx, files } = setup();
-
-        const code = await codeOf(
-            docx.create({
-                ctx,
-                name: 'a.docx',
-                blocks: [{ type: 'heading', level: 4, text: 'x' }],
-            }),
-        );
-
-        expect(code).toBe(WorkspaceErrorCode.InvalidSpec);
-        expect(await files.list({ ctx })).toEqual([]);
-    });
-
-    it('rejects empty block list and a name without .docx', async () => {
-        const { docx, ctx } = setup();
-
-        expect(await codeOf(docx.create({ ctx, name: 'a.docx', blocks: [] }))).toBe(
-            WorkspaceErrorCode.InvalidSpec,
-        );
-        expect(
-            await codeOf(
-                docx.create({
-                    ctx,
-                    name: 'a.txt',
-                    blocks: [{ type: 'heading', level: 1, text: 'x' }],
-                }),
-            ),
-        ).toBe(WorkspaceErrorCode.InvalidSpec);
-    });
-
-    it('overwrites an existing docx and keeps the accounting right', async () => {
-        const { docx, ctx, factory } = setup();
-        const blocks = (text: string): { type: 'heading'; level: 1; text: string }[] => [
-            { type: 'heading', level: 1, text },
-        ];
-        await docx.create({ ctx, name: 'a.docx', blocks: blocks('one') });
-
-        const entry = await docx.create({ ctx, name: 'a.docx', blocks: blocks('two') });
-
-        expect(factory.forRun(ctx).list()).toHaveLength(1);
-        expect(factory.forRun(ctx).totalBytes()).toBe(entry.sizeBytes);
-    });
-
-    it('enforces the file count limit and leaves no partial file', async () => {
-        const { docx, ctx, files } = setup(
-            WorkspaceLimits.of({ maxFiles: 1, maxBytes: 1_000_000 }),
-        );
-        const blocks = [{ type: 'heading' as const, level: 1, text: 'x' }];
-        await docx.create({ ctx, name: 'a.docx', blocks });
-
-        const error = await docx.create({ ctx, name: 'b.docx', blocks }).catch((e: unknown) => e);
-
-        expect(error).toBeInstanceOf(WorkspaceLimitError);
-        expect((await files.list({ ctx })).map((f) => f.name)).toEqual(['a.docx']);
-    });
-
-    it('enforces the total size limit', async () => {
-        const { docx, ctx } = setup(WorkspaceLimits.of({ maxFiles: 5, maxBytes: 100 }));
-
-        const code = await codeOf(
-            docx.create({
-                ctx,
-                name: 'a.docx',
-                blocks: [{ type: 'heading', level: 1, text: 'x' }],
-            }),
-        );
-
-        expect(code).toBe(WorkspaceErrorCode.TotalSizeLimit);
-    });
-
     it('read: missing file is NOT_FOUND', async () => {
         const { docx, ctx } = setup();
 
@@ -155,15 +69,14 @@ describe('DocxUseCases', () => {
     });
 
     it('read: paginates by offset and validates it', async () => {
-        const { docx, ctx } = setup();
-        await docx.create({
-            ctx,
-            name: 'big.docx',
-            blocks: ['a', 'b', 'c'].map((c) => ({
+        const { docx, ctx, put } = setup();
+        await put(
+            'big.docx',
+            ['a', 'b', 'c'].map((c) => ({
                 type: 'paragraph' as const,
                 runs: [{ text: c.repeat(6000) }],
             })),
-        });
+        );
 
         const first = await docx.read({ ctx, name: 'big.docx' });
         expect(first.blocks).toHaveLength(1);
@@ -176,24 +89,18 @@ describe('DocxUseCases', () => {
     });
 
     describe('edit', () => {
-        const createDoc = async (
-            docx: DocxUseCases,
-            ctx: AgentRunContext,
+        const createDoc = (
+            put: (name: string, blocks: readonly DocBlockInput[]) => Promise<void>,
             name = 'report.docx',
-        ): Promise<void> => {
-            await docx.create({
-                ctx,
-                name,
-                blocks: [
-                    { type: 'heading', level: 1, text: 'Отчёт' },
-                    { type: 'paragraph', runs: [{ text: 'Старый текст' }] },
-                ],
-            });
-        };
+        ): Promise<void> =>
+            put(name, [
+                { type: 'heading', level: 1, text: 'Отчёт' },
+                { type: 'paragraph', runs: [{ text: 'Старый текст' }] },
+            ]);
 
         it('применяет операции и записывает результат на место', async () => {
-            const { docx, ctx, factory } = setup();
-            await createDoc(docx, ctx);
+            const { docx, ctx, factory, put } = setup();
+            await createDoc(put);
 
             const outcome = await docx.edit({
                 ctx,
@@ -209,8 +116,8 @@ describe('DocxUseCases', () => {
         });
 
         it('учёт размера папки следует за новым размером файла', async () => {
-            const { docx, ctx, factory, storage } = setup();
-            await createDoc(docx, ctx);
+            const { docx, ctx, factory, storage, put } = setup();
+            await createDoc(put);
 
             await docx.edit({
                 ctx,
@@ -223,8 +130,8 @@ describe('DocxUseCases', () => {
         });
 
         it('неприменимая операция: ошибка с номером, файл не меняется', async () => {
-            const { docx, ctx, storage, factory } = setup();
-            await createDoc(docx, ctx);
+            const { docx, ctx, storage, factory, put } = setup();
+            await createDoc(put);
             const before = Buffer.from(
                 storage.dirs.get(factory.workspaceIdOf(ctx))?.get('report.docx') ?? '',
             );
@@ -261,9 +168,9 @@ describe('DocxUseCases', () => {
             ).toBe(WorkspaceErrorCode.NotFound);
         });
 
-        it('после исчерпания кругов проверки правка и пересоздание запрещены', async () => {
-            const { docx, ctx, exhaust } = setup();
-            await createDoc(docx, ctx);
+        it('после исчерпания кругов проверки правка запрещена', async () => {
+            const { docx, ctx, exhaust, put } = setup();
+            await createDoc(put);
             exhaust('report.docx');
 
             const editError = await docx
@@ -273,10 +180,8 @@ describe('DocxUseCases', () => {
                     operations: [{ type: 'delete_paragraph', paragraph: 2 }],
                 })
                 .catch((e: unknown) => e);
-            const createError = await createDoc(docx, ctx).catch((e: unknown) => e);
 
             expect(editError).toBeInstanceOf(VerificationRoundsExhaustedError);
-            expect(createError).toBeInstanceOf(VerificationRoundsExhaustedError);
         });
     });
 });

@@ -7,9 +7,10 @@ import type {
     BuildAgentOptions,
     CapabilityAgent,
 } from '../../../../shared/agent-capability';
+import { createReadOnlySkillsMiddleware } from '../../../../shared/agent-skills';
 import type { Clock } from '../../domain/ports/clock.port';
 import { buildTasksAgentPrompt } from './tasks-agent-prompt';
-import { createTaskSkillsMiddleware } from './tasks-agent-skills';
+import { TASKS_AGENT_SKILL_SOURCES } from './tasks-agent-skills';
 import { createTaskTools, type TaskToolsDeps } from './task-tools';
 
 /** Capability "tasks": create, search and update the tasks of the user the agent talks to. */
@@ -36,7 +37,10 @@ export class TasksAgentCapability implements AgentCapability {
             model: this.model,
             tools,
             systemPrompt: buildTasksAgentPrompt(this.clock.now()),
-            middleware: createTaskSkillsMiddleware(this.skillsDir),
+            middleware: createReadOnlySkillsMiddleware({
+                rootDir: this.skillsDir,
+                sources: TASKS_AGENT_SKILL_SOURCES,
+            }),
             ...(options?.checkpointer === undefined ? {} : { checkpointer: options.checkpointer }),
         });
     }

@@ -1,25 +1,20 @@
 import { Injectable } from '@nestjs/common';
 import ExcelJS from 'exceljs';
-import { CellValue } from '../domain/cell-value';
+import type { CellValue } from '../domain/cell-value';
 import { WorkspaceError, WorkspaceErrorCode } from '../domain/errors';
 import {
     SpreadsheetPort,
     type ReadRangeResult,
     type WorkbookInfo,
 } from '../domain/ports/spreadsheet.port';
-import type { SheetSpec } from '../domain/sheet-spec';
 import type { CellValue as RecalculatedCell } from '../domain/verification/deterministic-checks';
 import { assertZipWithinLimits } from './zip-guard';
 
 /** Предел числа ячеек в одном ответе чтения по умолчанию. */
 export const DEFAULT_MAX_READ_CELLS = 2000;
 
-/** Больше стольких столбцов лист печатается альбомно. */
-const WIDE_SHEET_COLUMNS = 6;
-
 const OLE_MAGIC = Buffer.from([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1]);
 const ZIP_MAGIC = Buffer.from('PK');
-const DATE_ONLY_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 const RANGE_PATTERN = /^([A-Za-z]{1,3})(\d{1,7})(?::([A-Za-z]{1,3})(\d{1,7}))?$/;
 
 interface Range {
@@ -95,58 +90,6 @@ export class ExcelJsSpreadsheet extends SpreadsheetPort {
         const nextRange = `${columnName(target.firstCol)}${String(lastRow + 1)}:${columnName(target.lastCol)}${String(target.lastRow)}`;
         return { rows, nextRange };
     }
-
-    async create(sheets: readonly SheetSpec[]): Promise<Buffer> {
-        const wb = new ExcelJS.Workbook();
-        for (const spec of sheets) fillSheet(wb, spec);
-        return save(wb);
-    }
-
-    async write(
-        workbook: Buffer,
-        sheet: string,
-        range: string,
-        values: readonly (readonly CellValue[])[],
-    ): Promise<Buffer> {
-        const wb = await load(workbook);
-        const ws = requireSheet(wb, sheet);
-        const target = parseRange(range);
-        const isSingleCell = !range.includes(':');
-        const height = values.length;
-        const width = values.reduce((max, row) => Math.max(max, row.length), 0);
-        if (
-            !isSingleCell &&
-            (height > target.lastRow - target.firstRow + 1 ||
-                width > target.lastCol - target.firstCol + 1)
-        ) {
-            throw invalid(
-                `Значения (${String(height)}×${String(width)}) не помещаются в диапазон ${range}`,
-            );
-        }
-        values.forEach((row, r) => {
-            row.forEach((value, c) => {
-                setCell(ws.getCell(target.firstRow + r, target.firstCol + c), value);
-            });
-        });
-        return save(wb);
-    }
-
-    async addSheet(workbook: Buffer, sheet: SheetSpec): Promise<Buffer> {
-        const wb = await load(workbook);
-        if (wb.getWorksheet(sheet.name) !== undefined) {
-            throw invalid(`Лист «${sheet.name}» уже есть в книге`);
-        }
-        fillSheet(wb, sheet);
-        return save(wb);
-    }
-
-    async removeSheet(workbook: Buffer, sheet: string): Promise<Buffer> {
-        const wb = await load(workbook);
-        const ws = requireSheet(wb, sheet);
-        if (wb.worksheets.length === 1) throw invalid('Нельзя удалить единственный лист книги');
-        wb.removeWorksheet(ws.id);
-        return save(wb);
-    }
 }
 
 async function load(data: Buffer): Promise<ExcelJS.Workbook> {
@@ -162,10 +105,6 @@ async function load(data: Buffer): Promise<ExcelJS.Workbook> {
         throw corrupted(error);
     }
     return wb;
-}
-
-async function save(wb: ExcelJS.Workbook): Promise<Buffer> {
-    return Buffer.from(await wb.xlsx.writeBuffer());
 }
 
 function corrupted(cause?: unknown): WorkspaceError {
@@ -186,44 +125,6 @@ function requireSheet(wb: ExcelJS.Workbook, name: string): ExcelJS.Worksheet {
         throw new WorkspaceError(WorkspaceErrorCode.NotFound, `Лист «${name}» не найден`);
     }
     return ws;
-}
-
-function fillSheet(wb: ExcelJS.Workbook, spec: SheetSpec): void {
-    const ws = wb.addWorksheet(spec.name);
-    spec.header.forEach((title, c) => {
-        ws.getCell(1, c + 1).value = title;
-    });
-    spec.rows.forEach((row, r) => {
-        row.forEach((value, c) => {
-            setCell(ws.getCell(r + 2, c + 1), value);
-        });
-    });
-    spec.columnWidths?.forEach((width, c) => {
-        ws.getColumn(c + 1).width = width;
-    });
-    if (spec.freezeHeader) ws.views = [{ state: 'frozen', ySplit: 1 }];
-    // Печать: по ширине на одну страницу, высота не ограничена; широкая таблица — альбомная
-    ws.pageSetup = {
-        ...ws.pageSetup,
-        fitToPage: true,
-        fitToWidth: 1,
-        fitToHeight: 0,
-        orientation: spec.header.length > WIDE_SHEET_COLUMNS ? 'landscape' : 'portrait',
-    };
-}
-
-function setCell(cell: ExcelJS.Cell, value: CellValue): void {
-    if (value.kind === 'empty') {
-        cell.value = null;
-    } else if (value.kind === 'formula') {
-        cell.value = { formula: value.formula };
-    } else if (value.kind === 'date') {
-        cell.value = new Date(value.value);
-        cell.numFmt = DATE_ONLY_PATTERN.test(value.value) ? 'yyyy-mm-dd' : 'yyyy-mm-dd hh:mm:ss';
-    } else {
-        // Текст остаётся строкой: exceljs не превращает `=...` в формулу.
-        cell.value = value.value;
-    }
 }
 
 function readCell(cell: ExcelJS.Cell): CellValue {

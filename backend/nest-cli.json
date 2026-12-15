@@ -19,10 +19,6 @@
         "watchAssets": true
       },
       {
-        "include": "modules/agent-files/assets/**",
-        "watchAssets": true
-      },
-      {
         "include": "modules/agent-files/infrastructure/libreoffice/registrymodifications.xcu",
         "watchAssets": true
       }

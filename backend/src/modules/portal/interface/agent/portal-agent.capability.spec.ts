@@ -7,13 +7,16 @@ import { MemorySaver } from '@langchain/langgraph';
 import { createAgent } from 'langchain';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AgentRunContext } from '../../../../shared/agent-capability';
+import {
+    assertSkillsPresent,
+    createReadOnlySkillsMiddleware,
+} from '../../../../shared/agent-skills';
 import { PORTAL_AGENT_CONFIG } from '../../portal.config';
 import { buildPortalAgentPrompt } from './portal-agent-prompt';
 import {
     PORTAL_AGENT_REQUIRED_SKILLS,
     PORTAL_AGENT_SKILLS_DIR,
-    assertPortalSkillsPresent,
-    createPortalSkillsMiddleware,
+    PORTAL_AGENT_SKILL_SOURCES,
 } from './portal-agent-skills';
 import { PortalAgentCapability } from './portal-agent.capability';
 import type { PortalToolsDeps } from './portal-tools';
@@ -48,7 +51,7 @@ describe('portal agent skills', () => {
 
     it('finds the shipped skills', () => {
         expect(() => {
-            assertPortalSkillsPresent(PORTAL_AGENT_SKILLS_DIR);
+            assertSkillsPresent(PORTAL_AGENT_SKILLS_DIR, PORTAL_AGENT_REQUIRED_SKILLS);
         }).not.toThrow();
     });
 
@@ -57,7 +60,7 @@ describe('portal agent skills', () => {
         dirs.push(dir);
 
         expect(() => {
-            assertPortalSkillsPresent(dir);
+            assertSkillsPresent(dir, PORTAL_AGENT_REQUIRED_SKILLS);
         }).toThrow(/catalog-changes/);
     });
 
@@ -74,7 +77,10 @@ describe('portal agent skills', () => {
             model,
             tools: [],
             systemPrompt: 'Базовый',
-            middleware: createPortalSkillsMiddleware(PORTAL_AGENT_SKILLS_DIR),
+            middleware: createReadOnlySkillsMiddleware({
+                rootDir: PORTAL_AGENT_SKILLS_DIR,
+                sources: PORTAL_AGENT_SKILL_SOURCES,
+            }),
         });
 
         const result = await agent.invoke({ messages: [{ role: 'user', content: 'создай' }] });

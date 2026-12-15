@@ -58,8 +58,9 @@ describe('PresentationsAgentCapability', () => {
         expect(args.model).toBe(model);
         expect(args.systemPrompt).toBe(buildPresentationsAgentPrompt());
         expect(args.tools.map((t) => t.name)).toEqual(
-            expect.arrayContaining(['pptx_create', 'pptx_read', 'pptx_edit', 'publish_file']),
+            expect.arrayContaining(['pptx_read', 'pptx_edit', 'publish_file']),
         );
+        expect(args.tools.map((t) => t.name)).not.toContain('pptx_create');
         expect(args.checkpointer).toBe(checkpointer);
     });
 

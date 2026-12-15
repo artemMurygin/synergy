@@ -26,17 +26,7 @@ describe('AGENT_FILES_CONFIG', () => {
             renderMaxConcurrent: 2,
             renderTimeoutMs: 60_000,
             presentationReadMaxChars: 20_000,
-            presentationTheme: AGENT_FILES_CONFIG.base.presentationTheme,
         });
-        expect(AGENT_FILES_CONFIG.base.presentationTheme.fontFace).toBe('Arial');
-    });
-
-    it('presentation theme is a valid theme with Arial and font ranges', () => {
-        const theme = resolveAgentFilesSettings(configOf({})).presentationTheme;
-
-        expect(theme.fontFace).toBe('Arial');
-        expect(theme.palette.length).toBeGreaterThanOrEqual(3);
-        expect(theme.fontSizes.heading.minPt).toBeLessThanOrEqual(theme.fontSizes.heading.maxPt);
     });
 
     it('presentations model defaults to claude-sonnet-5.5 via OpenRouter', () => {

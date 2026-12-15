@@ -3,6 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import { MulterModule } from '@nestjs/platform-express';
 import { PostgresModule } from '../../database/postgres/postgres.module';
 import { TASKS_AGENT_CAPABILITY } from '../../shared/agent-capability';
+import { assertSkillsPresent } from '../../shared/agent-skills';
 import { DocumentsModule } from '../../shared/documents';
 import { AuthModule } from '../auth/auth.module';
 import { ObjectStoragePort } from '../files/domain/ports/object-storage.port';
@@ -54,7 +55,7 @@ import { SlonikUserDirectory } from './infrastructure/slonik-user-directory';
 import { SystemClock } from './infrastructure/system-clock';
 import {
     TASKS_AGENT_SKILLS_DIR,
-    assertTaskSkillsPresent,
+    TASKS_AGENT_REQUIRED_SKILLS,
 } from './interface/agent/tasks-agent-skills';
 import { TasksAgentCapability } from './interface/agent/tasks-agent.capability';
 import { TaskAttachmentsController } from './interface/http/task-attachments.controller';
@@ -140,7 +141,7 @@ import { registerTaskErrorStatuses } from './interface/tasks-error-status';
                 users: UserDirectory,
                 clock: Clock,
             ): TasksAgentCapability => {
-                assertTaskSkillsPresent(TASKS_AGENT_SKILLS_DIR);
+                assertSkillsPresent(TASKS_AGENT_SKILLS_DIR, TASKS_AGENT_REQUIRED_SKILLS);
                 return new TasksAgentCapability(
                     { proposeTasks, createTasksFromDraft, searchPeopleTasks, updateTask, users },
                     createChatModel(config, TASKS_AGENT_CONFIG.model),

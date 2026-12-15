@@ -3,6 +3,7 @@ import JSZip from 'jszip';
 import { describe, expect, it } from 'vitest';
 import { RenderUnavailableError } from '../../domain/ports/document-renderer.port';
 import { DocumentIssue } from '../../domain/verification/document-issue';
+import { buildDocx } from '../support/docx-builder';
 import { buildContractDocx } from '../support/ooxml-fixtures';
 import { buildE2e, DOCX_TYPE } from '../support/e2e-harness';
 
@@ -21,58 +22,24 @@ async function xlsxWithError(): Promise<Buffer> {
     return Buffer.from(await wb.xlsx.writeBuffer());
 }
 
-async function xlsxClean(): Promise<Buffer> {
-    const wb = new ExcelJS.Workbook();
-    wb.addWorksheet('Итог').getCell('B2').value = 5;
-    return Buffer.from(await wb.xlsx.writeBuffer());
-}
+const XLSX_TYPE = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 
-const sheet = (
-    value: string | number | { formula: string },
-): { name: string; header: string[]; rows: (string | number | { formula: string })[][] } => ({
-    name: 'Итог',
-    header: ['Товар', 'Сумма'],
-    rows: [['Стул', value]],
-});
+/** Docx с одним абзацем «Текст»: вложение пользователя (создание документов агентом удалено). */
+const noteDocx = (): Promise<Buffer> =>
+    buildDocx([{ type: 'paragraph', runs: [{ text: 'Текст' }] }]);
 
 describe('специалист по файлам: сквозные сценарии с проверкой', () => {
-    it('xlsx с ошибкой формулы: замечание с листом и ячейкой, исправление, повторная проверка, публикация', async () => {
+    it('вложение xlsx с ошибкой формулы: замечание с листом и ячейкой', async () => {
         const s = buildE2e();
+        s.userFiles.attach('att-1', 'report.xlsx', XLSX_TYPE, await xlsxWithError());
         s.rasterizer.setTexts(['таблица']);
 
-        await s.filesTools.xlsx_create.invoke({
-            name: 'report.xlsx',
-            sheets: [sheet({ formula: '1/0' })],
-        });
-        const early = await s.filesTools.publish_file.invoke({ name: 'report.xlsx' });
-        expect(early).toContain('требует проверки');
-
+        await s.filesTools.import_file.invoke({ fileId: 'att-1' });
         s.renderer.result = { pdf: Buffer.from('PDF'), recalculatedXlsx: await xlsxWithError() };
-        const first = await s.filesTools.file_verify.invoke({ name: 'report.xlsx' });
-        expect(first).toContain('Итог!B2');
-        expect(first).toContain('#DIV/0!');
+        const report = await s.filesTools.file_verify.invoke({ name: 'report.xlsx' });
 
-        await s.filesTools.xlsx_write.invoke({
-            name: 'report.xlsx',
-            sheet: 'Итог',
-            range: 'B2',
-            values: [[5]],
-        });
-        // изменённый после проверки файл снова требует проверки
-        expect(await s.filesTools.publish_file.invoke({ name: 'report.xlsx' })).toContain(
-            'Файл изменён и требует проверки',
-        );
-
-        s.renderer.result = { pdf: Buffer.from('PDF'), recalculatedXlsx: await xlsxClean() };
-        const second = await s.filesTools.file_verify.invoke({ name: 'report.xlsx' });
-        expect(second).toContain('Проверка пройдена');
-
-        const out = JSON.parse(await s.filesTools.publish_file.invoke({ name: 'report.xlsx' })) as {
-            name: string;
-        };
-        expect(out.name).toBe('report.xlsx');
-        expect(s.userFiles.saved).toHaveLength(1);
-        expect(s.ctx.attachments.list()).toHaveLength(1);
+        expect(report).toContain('Итог!B2');
+        expect(report).toContain('#DIV/0!');
     });
 
     it('вложение docx: правка требует проверки, после file_verify публикуется со стилями и колонтитулом', async () => {
@@ -115,9 +82,11 @@ describe('специалист по файлам: сквозные сценар�
         const s = buildE2e();
         s.renderer.error = new RenderUnavailableError('LibreOffice не найден');
 
-        await s.filesTools.docx_create.invoke({
+        s.userFiles.attach('att-1', 'note.docx', DOCX_TYPE, await noteDocx());
+        await s.filesTools.import_file.invoke({ fileId: 'att-1' });
+        await s.filesTools.docx_edit.invoke({
             name: 'note.docx',
-            blocks: [{ type: 'paragraph', runs: [{ text: 'Текст' }] }],
+            operations: [{ type: 'replace_text', find: 'Текст', replace: 'Новый текст' }],
         });
         const report = await s.filesTools.file_verify.invoke({ name: 'note.docx' });
         expect(report).toContain('внешний вид не проверен');
@@ -147,9 +116,11 @@ describe('специалист по файлам: сквозные сценар�
         s.rasterizer.setTexts(['текст']);
         s.review.issues = [issue];
 
-        await s.filesTools.docx_create.invoke({
+        s.userFiles.attach('att-1', 'doc.docx', DOCX_TYPE, await noteDocx());
+        await s.filesTools.import_file.invoke({ fileId: 'att-1' });
+        await s.filesTools.docx_edit.invoke({
             name: 'doc.docx',
-            blocks: [{ type: 'paragraph', runs: [{ text: 'Текст' }] }],
+            operations: [{ type: 'replace_text', find: 'Текст', replace: 'Текст ' }],
         });
         expect(await s.filesTools.file_verify.invoke({ name: 'doc.docx' })).toContain(
             'текст обрезан',

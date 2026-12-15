@@ -2,7 +2,6 @@ import { tool } from 'langchain';
 import type { PinoLogger } from 'nestjs-pino';
 import { z } from 'zod';
 import type { AgentRunContext } from '../../../../shared/agent-capability';
-import { SLIDE_TEMPLATES } from '../../domain/presentation/slide-template';
 import {
     createDocxReadTool,
     createFileVerifyTool,
@@ -18,61 +17,6 @@ import {
 } from './file-tools';
 
 const FILE_NAME = z.string().min(1).max(255);
-
-const area = z.strictObject({
-    col: z.number().int().min(1).max(12),
-    row: z.number().int().min(1).max(6),
-    colSpan: z.number().int().min(1).max(12),
-    rowSpan: z.number().int().min(1).max(6),
-});
-const series = z.strictObject({ name: z.string(), values: z.array(z.number()) });
-
-/** Элемент слайда: форма совпадает с `SlideElementInput`; цветов и шрифтов агент не задаёт. */
-const slideElement = z.discriminatedUnion('kind', [
-    z.strictObject({ kind: z.literal('heading'), text: z.string(), area: area.optional() }),
-    z.strictObject({
-        kind: z.literal('text'),
-        paragraphs: z.array(z.string()),
-        area: area.optional(),
-    }),
-    z.strictObject({
-        kind: z.literal('list'),
-        items: z.array(z.string()),
-        ordered: z.boolean().optional(),
-        area: area.optional(),
-    }),
-    z.strictObject({
-        kind: z.literal('table'),
-        header: z.array(z.string()),
-        rows: z.array(z.array(z.string())),
-        area: area.optional(),
-    }),
-    z.strictObject({
-        kind: z.literal('chart'),
-        type: z.enum(['bar', 'line', 'pie']),
-        categories: z.array(z.string()),
-        series: z.array(series),
-        area: area.optional(),
-    }),
-    z.strictObject({
-        kind: z.literal('metric'),
-        value: z.string(),
-        label: z.string(),
-        area: area.optional(),
-    }),
-    z.strictObject({
-        kind: z.literal('image'),
-        fileName: FILE_NAME,
-        caption: z.string().optional(),
-        area: area.optional(),
-    }),
-]);
-
-const slide = z.strictObject({
-    template: z.enum(SLIDE_TEMPLATES).optional(),
-    elements: z.array(slideElement).min(1).max(20),
-    notes: z.string().optional(),
-});
 
 const index = z.number().int().min(1);
 
@@ -107,7 +51,6 @@ const pptxEditOperation = z.discriminatedUnion('type', [
 ]);
 
 const Schemas = {
-    pptx_create: z.strictObject({ name: FILE_NAME, slides: z.array(slide).min(1).max(100) }),
     pptx_edit: z.strictObject({
         name: FILE_NAME,
         operations: z.array(pptxEditOperation).min(1).max(200),
@@ -115,11 +58,6 @@ const Schemas = {
 } as const;
 
 const DESCRIPTIONS: Record<keyof typeof Schemas, string> = {
-    pptx_create:
-        'Собирает новую презентацию pptx (16:9, сетка 12 колонок x 6 строк, нумерация с 1). Вход: name (*.pptx), slides: [{template?, elements, notes?}]. ' +
-        'Шаблоны: title, section, content, table, image, chart, two-columns, comparison, metrics; без шаблона у каждого элемента задай area {col, row, colSpan, rowSpan}. ' +
-        'Элементы: heading {text}, text {paragraphs}, list {items, ordered?}, table {header, rows}, chart {type: bar|line|pie, categories, series: [{name, values}]}, metric {value, label}, image {fileName, caption?}. ' +
-        'Цвета и шрифты задаёт тема, не ты. Ошибка раскладки называет слайд и элемент. Возвращает name, slides, sizeBytes.',
     pptx_edit:
         'Точечная правка pptx на месте с сохранением оформления; слайды, фигуры и таблицы из pptx_read. Вход: name, operations (пачка атомарна: при ошибке файл не меняется, ошибка называет номер операции): ' +
         'set_shape_text {slide, shape, paragraphs}, set_table_cell {slide, table, row, column, text}, replace_text {find, replace, slide?}, delete_slide {slide}, duplicate_slide {slide, after?}, move_slide {slide, to}. ' +
@@ -152,7 +90,7 @@ function make<S extends z.ZodType>(
     );
 }
 
-/** Инструменты специалиста по презентациям: сборка и правка pptx плюс общие инструменты рабочей папки. */
+/** Инструменты специалиста по презентациям: правка pptx плюс общие инструменты рабочей папки. */
 // eslint-disable-next-line @typescript-eslint/explicit-function-return-type -- tool() generics are inferred per tool
 export function createPresentationTools(
     deps: FileToolsDeps,
@@ -165,13 +103,6 @@ export function createPresentationTools(
         xlsx_read: createXlsxReadTool(deps, ctx, logger),
         docx_read: createDocxReadTool(deps, ctx, logger),
         pptx_read: createPptxReadTool(deps, ctx, logger),
-        pptx_create: make(
-            'pptx_create',
-            Schemas.pptx_create,
-            async ({ name, slides }) => json(await deps.presentation.create(ctx, { name, slides })),
-            ctx,
-            logger,
-        ),
         pptx_edit: make(
             'pptx_edit',
             Schemas.pptx_edit,

@@ -1,5 +1,4 @@
 import type { CellValue } from '../cell-value';
-import type { SheetSpec } from '../sheet-spec';
 import type { CellValue as RecalculatedCell } from '../verification/deterministic-checks';
 
 export interface SheetInfo {
@@ -19,7 +18,7 @@ export interface ReadRangeResult {
     nextRange?: string;
 }
 
-/** Работа с xlsx: читаем значения, не оформление. Правка пересохраняет книгу целиком. */
+/** Работа с xlsx: читаем значения, не оформление.  */
 export abstract class SpreadsheetPort {
     abstract inspect(workbook: Buffer): Promise<WorkbookInfo>;
     abstract read(
@@ -30,13 +29,4 @@ export abstract class SpreadsheetPort {
     ): Promise<ReadRangeResult>;
     /** Значения всех ячеек книги: ошибки формул приходят текстом (`#DIV/0!`). Для детерминированных проверок. */
     abstract cellValues(workbook: Buffer): Promise<RecalculatedCell[]>;
-    abstract create(sheets: readonly SheetSpec[]): Promise<Buffer>;
-    abstract write(
-        workbook: Buffer,
-        sheet: string,
-        range: string,
-        values: readonly (readonly CellValue[])[],
-    ): Promise<Buffer>;
-    abstract addSheet(workbook: Buffer, sheet: SheetSpec): Promise<Buffer>;
-    abstract removeSheet(workbook: Buffer, sheet: string): Promise<Buffer>;
 }

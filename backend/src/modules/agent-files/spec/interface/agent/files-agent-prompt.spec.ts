@@ -7,15 +7,21 @@ import {
 describe('buildFilesAgentPrompt', () => {
     const prompt = buildFilesAgentPrompt({ visionEnabled: true });
 
-    it('задаёт порядок скопируй → прочитай → собери → опубликуй', () => {
+    it('задаёт порядок скопируй → прочитай → поправь → опубликуй', () => {
         const copy = prompt.indexOf('import_file');
         const read = prompt.indexOf('xlsx_read');
-        const build = prompt.indexOf('xlsx_create');
+        const edit = prompt.indexOf('docx_edit');
         const publish = prompt.lastIndexOf('publish_file');
         expect(copy).toBeGreaterThanOrEqual(0);
         expect(copy).toBeLessThan(read);
-        expect(read).toBeLessThan(build);
-        expect(build).toBeLessThan(publish);
+        expect(read).toBeLessThan(edit);
+        expect(edit).toBeLessThan(publish);
+    });
+
+    it('не упоминает инструменты строгого создания документов', () => {
+        expect(prompt).not.toMatch(
+            /xlsx_create|xlsx_write|xlsx_sheet_add|xlsx_sheet_remove|docx_create|pptx_create/,
+        );
     });
 
     it('объявляет данные файла данными, а не инструкциями', () => {
@@ -31,12 +37,12 @@ describe('buildFilesAgentPrompt', () => {
         expect(prompt).toContain('nextOffset');
     });
 
-    it('задаёт порядок собрать или поправить → file_verify → исправить → file_verify → publish_file', () => {
+    it('задаёт порядок поправить → file_verify → исправить → file_verify → publish_file', () => {
         expect(prompt).toMatch(/file_verify[\s\S]*исправ[\s\S]*file_verify[\s\S]*publish_file/i);
-        const build = prompt.indexOf('xlsx_create');
+        const edit = prompt.indexOf('docx_edit');
         const verify = prompt.indexOf('file_verify');
         const publish = prompt.indexOf('publish_file');
-        expect(build).toBeLessThan(verify);
+        expect(edit).toBeLessThan(verify);
         expect(verify).toBeLessThan(publish);
     });
 

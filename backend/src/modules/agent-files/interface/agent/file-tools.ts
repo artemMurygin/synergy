@@ -11,7 +11,6 @@ import type { ViewImageUseCase } from '../../application/view-image.use-case';
 import type { WorkspaceFilesUseCases } from '../../application/workspace-files.use-cases';
 import type { XlsxUseCases } from '../../application/xlsx.use-cases';
 import { DocumentError, WorkspaceError } from '../../domain/errors';
-import { SheetSpec } from '../../domain/sheet-spec';
 
 /** Зависимости инструментов файлов: только use cases; `viewImage` = null, если нет VISION_MODEL. */
 export interface FileToolsDeps {
@@ -26,41 +25,6 @@ export interface FileToolsDeps {
 }
 
 const FILE_NAME = z.string().min(1).max(255);
-
-const cell = z.union([
-    z.string(),
-    z.number(),
-    z.boolean(),
-    z.null(),
-    z.strictObject({ formula: z.string().min(1) }),
-    z.strictObject({ date: z.string().min(8) }),
-]);
-const sheetSpec = z.strictObject({
-    name: z.string().min(1).max(31),
-    header: z.array(z.string()).min(1).max(50),
-    rows: z.array(z.array(cell).max(50)).max(1000),
-    columnWidths: z.array(z.number().positive().max(255)).max(50).optional(),
-    freezeHeader: z.boolean().optional(),
-});
-const run = z.strictObject({
-    text: z.string().min(1),
-    bold: z.boolean().optional(),
-    italic: z.boolean().optional(),
-});
-const docBlock = z.discriminatedUnion('type', [
-    z.strictObject({ type: z.literal('heading'), level: z.number().int(), text: z.string() }),
-    z.strictObject({ type: z.literal('paragraph'), runs: z.array(run).min(1).max(200) }),
-    z.strictObject({
-        type: z.literal('list'),
-        ordered: z.boolean().optional(),
-        items: z.array(z.string()).min(1).max(200),
-    }),
-    z.strictObject({
-        type: z.literal('table'),
-        header: z.array(z.string()).min(1).max(20),
-        rows: z.array(z.array(z.string()).max(20)).max(200),
-    }),
-]);
 
 const docxEditOperation = z.discriminatedUnion('type', [
     z.strictObject({
@@ -111,17 +75,7 @@ const Schemas = {
         sheet: z.string().min(1),
         range: z.string().min(1).optional(),
     }),
-    xlsx_create: z.strictObject({ name: FILE_NAME, sheets: z.array(sheetSpec).min(1).max(20) }),
-    xlsx_write: z.strictObject({
-        name: FILE_NAME,
-        sheet: z.string().min(1),
-        range: z.string().min(1),
-        values: z.array(z.array(cell).max(50)).min(1).max(1000),
-    }),
-    xlsx_sheet_add: z.strictObject({ name: FILE_NAME, sheet: sheetSpec }),
-    xlsx_sheet_remove: z.strictObject({ name: FILE_NAME, sheet: z.string().min(1) }),
     docx_read: z.strictObject({ name: FILE_NAME, offset: z.number().int().min(0).optional() }),
-    docx_create: z.strictObject({ name: FILE_NAME, blocks: z.array(docBlock).min(1).max(500) }),
     docx_edit: z.strictObject({
         name: FILE_NAME,
         operations: z.array(docxEditOperation).min(1).max(200),
@@ -148,16 +102,8 @@ const DESCRIPTIONS: Record<keyof typeof Schemas, string> = {
     xlsx_inspect: 'Список листов xlsx с числом строк и столбцов. Вход: name.',
     xlsx_read:
         'Читает значения диапазона листа xlsx. Вход: name, sheet, range (например A1:D20, необязателен). Ответ: rows и nextRange, если ответ усечён.',
-    xlsx_create:
-        'Создаёт новый xlsx. Вход: name (*.xlsx), sheets: [{name, header, rows, columnWidths?, freezeHeader?}]. Ячейка: строка, число, true/false, null, {formula} или {date} (ISO: 2026-11-23 или 2026-11-23T10:30:00Z; настоящая дата Excel, а не текст). Строки, начинающиеся с = + - @, остаются текстом.',
-    xlsx_write:
-        'Записывает значения в диапазон листа xlsx. Вход: name, sheet, range, values (строки ячеек).',
-    xlsx_sheet_add: 'Добавляет лист в xlsx. Вход: name, sheet {name, header, rows, ...}.',
-    xlsx_sheet_remove: 'Удаляет лист из xlsx. Вход: name, sheet.',
     docx_read:
         'Читает docx: заголовки, абзацы, списки и таблицы с номерами (абзацы и таблицы нумеруются с 1, их используют операции docx_edit) и признаком editable; рисунки только отмечаются. Вход: name, offset (индекс блока из nextOffset).',
-    docx_create:
-        'Создаёт новый docx. Вход: name (*.docx), blocks: heading {level 1-3, text}, paragraph {runs:[{text,bold?,italic?}]}, list {ordered?, items}, table {header, rows}.',
     docx_edit:
         'Точечная правка docx на месте с сохранением оформления; номера абзацев и таблиц из docx_read. Вход: name, operations (пачка атомарна: при ошибке файл не меняется): set_paragraph_text {paragraph, text}, set_table_cell {table, row, column, text}, replace_text {find, replace, scope?: all|paragraph, paragraph?}, delete_paragraph {paragraph}, insert_paragraph_after {paragraph, text}. Ответ: applied, replacements, warnings (например, смешанное оформление).',
     pptx_read:
@@ -407,28 +353,7 @@ export function createFileTools(deps: FileToolsDeps, ctx: AgentRunContext, logge
             json(await deps.xlsx.inspect({ ctx, ...i })),
         ),
         xlsx_read: createXlsxReadTool(deps, ctx, logger),
-        xlsx_create: m('xlsx_create', Schemas.xlsx_create, async ({ name, sheets }) =>
-            json(
-                await deps.xlsx.create({
-                    ctx,
-                    name,
-                    sheets: sheets.map((s) => SheetSpec.of(s)),
-                }),
-            ),
-        ),
-        xlsx_write: m('xlsx_write', Schemas.xlsx_write, async (i) =>
-            json(await deps.xlsx.write({ ctx, ...i })),
-        ),
-        xlsx_sheet_add: m('xlsx_sheet_add', Schemas.xlsx_sheet_add, async ({ name, sheet }) =>
-            json(await deps.xlsx.addSheet({ ctx, name, sheet: SheetSpec.of(sheet) })),
-        ),
-        xlsx_sheet_remove: m('xlsx_sheet_remove', Schemas.xlsx_sheet_remove, async (i) =>
-            json(await deps.xlsx.removeSheet({ ctx, ...i })),
-        ),
         docx_read: createDocxReadTool(deps, ctx, logger),
-        docx_create: m('docx_create', Schemas.docx_create, async (i) =>
-            json(await deps.docx.create({ ctx, ...i })),
-        ),
         docx_edit: m('docx_edit', Schemas.docx_edit, async (i) =>
             json(await deps.docx.edit({ ctx, ...i })),
         ),

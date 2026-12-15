@@ -1,6 +1,6 @@
 import { describe, expect, it, vi, type Mock } from 'vitest';
 import { AgentRunContext } from '../../../../../shared/agent-capability';
-import { EditOperationError, PresentationLayoutError } from '../../../domain/errors';
+import { EditOperationError } from '../../../domain/errors';
 import type { FileToolsDeps } from '../../../interface/agent/file-tools';
 import { createPresentationTools } from '../../../interface/agent/presentation-tools';
 
@@ -16,7 +16,6 @@ function build(): {
         xlsx: { read: vi.fn().mockResolvedValue({ rows: [] }) },
         docx: { read: vi.fn().mockResolvedValue({ blocks: [] }) },
         presentation: {
-            create: vi.fn().mockResolvedValue({ name: 'p.pptx', slides: 1, sizeBytes: 100 }),
             read: vi.fn().mockResolvedValue({ slides: [] }),
             edit: vi.fn().mockResolvedValue({ applied: 1, replacements: 0, warnings: [] }),
         },
@@ -29,19 +28,8 @@ function build(): {
     };
 }
 
-const slides = [
-    {
-        template: 'content',
-        elements: [
-            { kind: 'heading', text: 'Итоги' },
-            { kind: 'list', items: ['а', 'б'], area: { col: 1, row: 2, colSpan: 12, rowSpan: 5 } },
-        ],
-        notes: 'заметка',
-    },
-];
-
 describe('createPresentationTools', () => {
-    it('регистрирует инструменты презентаций и общие, без сборки xlsx/docx', () => {
+    it('регистрирует инструменты чтения и правки презентаций и общие, без строгого создания', () => {
         const names = Object.keys(build().tools).sort();
         expect(names).toEqual(
             [
@@ -49,7 +37,6 @@ describe('createPresentationTools', () => {
                 'file_verify',
                 'import_file',
                 'list_workspace',
-                'pptx_create',
                 'pptx_edit',
                 'pptx_read',
                 'publish_file',
@@ -58,45 +45,8 @@ describe('createPresentationTools', () => {
         );
     });
 
-    it('pptx_create передаёт слайды в use case', async () => {
-        const { deps, tools } = build();
-        const out = await tools.pptx_create.invoke({ name: 'p.pptx', slides });
-        expect(JSON.parse(out)).toEqual({ name: 'p.pptx', slides: 1, sizeBytes: 100 });
-        expect(deps.presentation.create).toHaveBeenCalledWith(ctx, { name: 'p.pptx', slides });
-    });
-
-    it('pptx_create: неизвестный вид элемента и лишнее поле отклоняются текстом', async () => {
-        const { deps, tools } = build();
-        const out = await tools.pptx_create.invoke({
-            name: 'p.pptx',
-            slides: [{ elements: [{ kind: 'video', url: 'x' }] }],
-        });
-        expect(out).toMatch(/Ошибка входных данных/);
-        const out2 = await tools.pptx_create.invoke({ name: 'p.pptx', slides, color: 'red' });
-        expect(out2).toContain('color');
-        expect(deps.presentation.create).not.toHaveBeenCalled();
-    });
-
-    it('pptx_create: агент не задаёт цвета и шрифты', async () => {
-        const { deps, tools } = build();
-        const out = await tools.pptx_create.invoke({
-            name: 'p.pptx',
-            slides: [{ elements: [{ kind: 'heading', text: 'x', color: 'FF0000' }] }],
-        });
-        expect(out).toContain('color');
-        expect(deps.presentation.create).not.toHaveBeenCalled();
-    });
-
-    it('pptx_create: ошибка раскладки уходит текстом с номерами слайда и элемента', async () => {
-        const { deps, tools } = build();
-        deps.presentation.create.mockRejectedValue(
-            new PresentationLayoutError(
-                'слайд 2, элемент 3: текст не помещается; сократите текст или увеличьте область',
-            ),
-        );
-        const out = await tools.pptx_create.invoke({ name: 'p.pptx', slides });
-        expect(out).toContain('слайд 2, элемент 3');
-        expect(out).toContain('не помещается');
+    it('инструмента pptx_create нет', () => {
+        expect(Object.keys(build().tools)).not.toContain('pptx_create');
     });
 
     it('pptx_read передаёт fromSlide только когда он задан', async () => {

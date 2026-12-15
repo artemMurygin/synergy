@@ -7,8 +7,9 @@ import type {
     BuildAgentOptions,
     CapabilityAgent,
 } from '../../../../shared/agent-capability';
+import { createReadOnlySkillsMiddleware } from '../../../../shared/agent-skills';
 import { buildPortalAgentPrompt } from './portal-agent-prompt';
-import { createPortalSkillsMiddleware } from './portal-agent-skills';
+import { PORTAL_AGENT_SKILL_SOURCES } from './portal-agent-skills';
 import { createPortalTools, type PortalToolsDeps } from './portal-tools';
 
 export class PortalAgentCapability implements AgentCapability {
@@ -31,7 +32,10 @@ export class PortalAgentCapability implements AgentCapability {
             model: this.model,
             tools,
             systemPrompt: buildPortalAgentPrompt(),
-            middleware: createPortalSkillsMiddleware(this.skillsDir),
+            middleware: createReadOnlySkillsMiddleware({
+                rootDir: this.skillsDir,
+                sources: PORTAL_AGENT_SKILL_SOURCES,
+            }),
             ...(options?.checkpointer === undefined ? {} : { checkpointer: options.checkpointer }),
         });
     }

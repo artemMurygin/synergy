@@ -38,9 +38,6 @@ import { DocumentRendererPort } from './domain/ports/document-renderer.port';
 import { DocumentReviewPort } from './domain/ports/document-review.port';
 import { PageRasterizerPort } from './domain/ports/page-rasterizer.port';
 import { PresentationPort } from './domain/ports/presentation.port';
-import { TextMeasurePort } from './domain/ports/text-measure.port';
-import { PresentationPlanner } from './domain/presentation/presentation-planner';
-import { TextFitter } from './domain/presentation/text-fitter';
 import { ImageResizerPort } from './domain/ports/image-resizer.port';
 import { SpreadsheetPort } from './domain/ports/spreadsheet.port';
 import { UserFilesPort } from './domain/ports/user-files.port';
@@ -57,7 +54,6 @@ import { OpenAiDocumentReview } from './infrastructure/openai-document-review';
 import { OpenAiVision, type VisionChatModel } from './infrastructure/openai-vision';
 import { PdfJsPageRasterizer } from './infrastructure/pdfjs-page-rasterizer';
 import { Presentation } from './infrastructure/presentation/presentation';
-import { TextMeasure } from './infrastructure/presentation/text-measure';
 import { SharpImageResizer } from './infrastructure/sharp-image-resizer';
 import { UserFilesAdapter } from './infrastructure/user-files.adapter';
 import { ReadAttachedImagePort } from './contracts/read-attached-image.port';
@@ -108,7 +104,6 @@ const VISION_USE_CASE = Symbol('AGENT_FILES_VISION_USE_CASE');
         { provide: SpreadsheetPort, useClass: ExcelJsSpreadsheet },
         { provide: WordDocumentPort, useClass: DocxWordDocument },
         { provide: PresentationPort, useClass: Presentation },
-        { provide: TextMeasurePort, useClass: TextMeasure },
         { provide: PageRasterizerPort, useClass: PdfJsPageRasterizer },
         {
             provide: DocumentRendererPort,
@@ -131,16 +126,9 @@ const VISION_USE_CASE = Symbol('AGENT_FILES_VISION_USE_CASE');
                 new OpenAiDocumentReview(createChatModel(config, settings.reviewModel), logger),
         },
         {
-            provide: PresentationPlanner,
-            inject: [TextMeasurePort],
-            useFactory: (measure: TextMeasurePort): PresentationPlanner =>
-                new PresentationPlanner(new TextFitter(measure)),
-        },
-        {
             provide: PRESENTATION_SETTINGS,
             inject: [SETTINGS],
             useFactory: (settings: AgentFilesSettings): PresentationSettings => ({
-                theme: settings.presentationTheme,
                 readMaxChars: settings.presentationReadMaxChars,
             }),
         },

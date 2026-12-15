@@ -3,6 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import { PinoLogger } from 'nestjs-pino';
 import { PostgresModule } from '../../database/postgres/postgres.module';
 import { PORTAL_AGENT_CAPABILITY } from '../../shared/agent-capability';
+import { assertSkillsPresent } from '../../shared/agent-skills';
 import type { Env } from '../../shared/config/env.schema';
 import { createChatModel } from '../../shared/llm';
 import { AuthModule } from '../auth/auth.module';
@@ -11,7 +12,7 @@ import { PortalActorRoles } from './domain/ports/portal-actor-roles.port';
 import { AuthPortalActorRoles } from './infrastructure/auth-portal-actor-roles';
 import {
     PORTAL_AGENT_SKILLS_DIR,
-    assertPortalSkillsPresent,
+    PORTAL_AGENT_REQUIRED_SKILLS,
 } from './interface/agent/portal-agent-skills';
 import { PortalAgentCapability } from './interface/agent/portal-agent.capability';
 import type { PortalToolsDeps } from './interface/agent/portal-tools';
@@ -223,7 +224,7 @@ import { registerPortalErrorStatuses } from './interface/portal-error-status';
                 archiveSkill: ArchiveSkillUseCase,
                 saveAgentGuide: SaveAgentGuideUseCase,
             ): PortalAgentCapability => {
-                assertPortalSkillsPresent(PORTAL_AGENT_SKILLS_DIR);
+                assertSkillsPresent(PORTAL_AGENT_SKILLS_DIR, PORTAL_AGENT_REQUIRED_SKILLS);
                 logger.setContext(PortalAgentCapability.name);
                 const deps: PortalToolsDeps = {
                     roles,

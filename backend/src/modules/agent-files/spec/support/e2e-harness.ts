@@ -16,15 +16,10 @@ import {
     type SaveDocumentInput,
     type UserFileRef,
 } from '../../domain/ports/user-files.port';
-import { PresentationPlanner } from '../../domain/presentation/presentation-planner';
-import { PresentationTheme } from '../../domain/presentation/presentation-theme';
-import { TextFitter } from '../../domain/presentation/text-fitter';
 import { WorkspaceLimits } from '../../domain/workspace-limits';
 import { DocxWordDocument } from '../../infrastructure/docx-word-document';
 import { ExcelJsSpreadsheet } from '../../infrastructure/exceljs-spreadsheet';
 import { Presentation } from '../../infrastructure/presentation/presentation';
-import { TextMeasure } from '../../infrastructure/presentation/text-measure';
-import { SharpImageResizer } from '../../infrastructure/sharp-image-resizer';
 import { createFileTools, type FileToolsDeps } from '../../interface/agent/file-tools';
 import { createPresentationTools } from '../../interface/agent/presentation-tools';
 import {
@@ -72,21 +67,6 @@ export class FakeUserFiles extends UserFilesPort {
     }
 }
 
-export const E2E_THEME = PresentationTheme.of({
-    fontFace: 'Arial',
-    text: '1F2933',
-    background: 'FFFFFF',
-    accent: '1F6FEB',
-    palette: ['1F6FEB', 'F59E0B', '10B981'],
-    fontSizes: {
-        heading: { minPt: 24, maxPt: 40 },
-        body: { minPt: 14, maxPt: 24 },
-        table: { minPt: 10, maxPt: 16 },
-        metricValue: { minPt: 32, maxPt: 60 },
-        caption: { minPt: 10, maxPt: 14 },
-    },
-});
-
 /**
  * Сквозная сборка специалистов по файлам и презентациям на одном запуске (`ctx`):
  * настоящие адаптеры docx/xlsx/pptx и метрики текста, двойники рендера, растеризатора и модели оценки.
@@ -106,23 +86,16 @@ export function buildE2e(maxRounds = 3) {
     const renderer = new FakeDocumentRenderer();
     const rasterizer = new FakePageRasterizer();
     const review = new FakeDocumentReview();
-    const resizer = new SharpImageResizer();
     const presentationAdapter = new Presentation();
     const deps: FileToolsDeps = {
         viewImage: null,
         importFile: new ImportFileUseCase(factory, storage, userFiles, ledgers),
         files: new WorkspaceFilesUseCases(factory, storage, ledgers),
-        xlsx: new XlsxUseCases(factory, storage, new ExcelJsSpreadsheet(), ledgers),
+        xlsx: new XlsxUseCases(factory, storage, new ExcelJsSpreadsheet()),
         docx: new DocxUseCases(factory, storage, new DocxWordDocument(), ledgers),
-        presentation: new PresentationUseCases(
-            factory,
-            storage,
-            presentationAdapter,
-            resizer,
-            new PresentationPlanner(new TextFitter(new TextMeasure())),
-            ledgers,
-            { theme: E2E_THEME, readMaxChars: 20_000 },
-        ),
+        presentation: new PresentationUseCases(factory, storage, presentationAdapter, ledgers, {
+            readMaxChars: 20_000,
+        }),
         verify: new VerifyOfficeFileUseCase(
             factory,
             storage,

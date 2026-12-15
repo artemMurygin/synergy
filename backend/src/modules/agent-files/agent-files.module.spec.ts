@@ -17,13 +17,10 @@ import { VerificationLedgers } from './application/verification-ledgers';
 import { VerifyOfficeFileUseCase } from './application/verify-office-file.use-case';
 import { DocumentRendererPort } from './domain/ports/document-renderer.port';
 import { PresentationPort } from './domain/ports/presentation.port';
-import { TextMeasurePort } from './domain/ports/text-measure.port';
 import { WordDocumentPort } from './domain/ports/word-document.port';
-import { PresentationPlanner } from './domain/presentation/presentation-planner';
 import { DocxWordDocument } from './infrastructure/docx-word-document';
 import { DocumentRenderer } from './infrastructure/libreoffice/document-renderer';
 import { Presentation } from './infrastructure/presentation/presentation';
-import { TextMeasure } from './infrastructure/presentation/text-measure';
 import { FilesAgentCapability } from './interface/agent/files-agent.capability';
 import { PresentationsAgentCapability } from './interface/agent/presentations-agent.capability';
 
@@ -110,10 +107,8 @@ describe('AgentFilesModule', () => {
         const module = await compile({ LIBREOFFICE_PATH: '/opt/lo/soffice' });
 
         expect(module.get(PresentationPort)).toBeInstanceOf(Presentation);
-        expect(module.get(TextMeasurePort)).toBeInstanceOf(TextMeasure);
         expect(module.get(WordDocumentPort)).toBeInstanceOf(DocxWordDocument);
         expect(module.get(DocumentRendererPort)).toBeInstanceOf(DocumentRenderer);
-        expect(module.get(PresentationPlanner)).toBeInstanceOf(PresentationPlanner);
         expect(module.get(PresentationUseCases)).toBeInstanceOf(PresentationUseCases);
         expect(module.get(VerifyOfficeFileUseCase)).toBeInstanceOf(VerifyOfficeFileUseCase);
         expect(module.get(VerificationLedgers)).toBeInstanceOf(VerificationLedgers);

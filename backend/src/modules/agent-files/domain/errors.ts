@@ -49,7 +49,6 @@ export const DocumentErrorCode = {
     VerificationRequired: 'AGENT_FILES.DOCUMENT.VERIFICATION_REQUIRED',
     VerificationRoundsExhausted: 'AGENT_FILES.DOCUMENT.VERIFICATION_ROUNDS_EXHAUSTED',
     ReviewUnavailable: 'AGENT_FILES.DOCUMENT.REVIEW_UNAVAILABLE',
-    PresentationLayout: 'AGENT_FILES.DOCUMENT.PRESENTATION_LAYOUT',
     EditOperation: 'AGENT_FILES.DOCUMENT.EDIT_OPERATION',
     RenderUnavailable: 'AGENT_FILES.DOCUMENT.RENDER_UNAVAILABLE',
     RenderTimeout: 'AGENT_FILES.DOCUMENT.RENDER_TIMEOUT',
@@ -78,11 +77,6 @@ export class VerificationRoundsExhaustedError extends DocumentError {
 /** Визуальная оценка недоступна: модель не ответила или вернула невалидный ответ. */
 export class DocumentReviewUnavailableError extends DocumentError {
     readonly code = DocumentErrorCode.ReviewUnavailable;
-}
-
-/** Нарушение раскладки или содержимого слайда: сетка, пересечение, лимиты, состав шаблона. */
-export class PresentationLayoutError extends DocumentError {
-    readonly code = DocumentErrorCode.PresentationLayout;
 }
 
 /** Неприменимая операция точечной правки: номер операции (с 1) и причина; файл при этом не меняется. */

@@ -1,6 +1,5 @@
 import JSZip from 'jszip';
-import { DocBlock } from '../../domain/doc-block';
-import { DocxWordDocument } from '../../infrastructure/docx-word-document';
+import { buildDocx } from './docx-builder';
 
 const W = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
 const R = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
@@ -87,14 +86,14 @@ export async function buildContractDocx(body: string = CONTRACT_BODY): Promise<B
 
 /** docx, собранный библиотекой `docx` (заголовок, абзац с оформлением, список, таблица). */
 export function buildLibraryDocx(): Promise<Buffer> {
-    return new DocxWordDocument().create([
-        DocBlock.of({ type: 'heading', level: 1, text: 'Отчёт' }),
-        DocBlock.of({
+    return buildDocx([
+        { type: 'heading', level: 1, text: 'Отчёт' },
+        {
             type: 'paragraph',
             runs: [{ text: 'Жирный', bold: true }, { text: ' и обычный' }],
-        }),
-        DocBlock.of({ type: 'list', ordered: true, items: ['Первый', 'Второй'] }),
-        DocBlock.of({ type: 'table', header: ['A', 'B'], rows: [['1', '2']] }),
+        },
+        { type: 'list', ordered: true, items: ['Первый', 'Второй'] },
+        { type: 'table', header: ['A', 'B'], rows: [['1', '2']] },
     ]);
 }
 

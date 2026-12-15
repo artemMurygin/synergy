@@ -1,18 +1,5 @@
-import {
-    Document,
-    HeadingLevel,
-    LevelFormat,
-    Packer,
-    Paragraph,
-    Table,
-    TableRow,
-    TableCell,
-    TextRun,
-    WidthType,
-    type FileChild,
-} from 'docx';
 import { Injectable } from '@nestjs/common';
-import type { DocBlock, ReadBlock, ReadListItem } from '../domain/doc-block';
+import type { ReadBlock, ReadListItem } from '../domain/doc-block';
 import type { DocxEditOperation } from '../domain/docx-edit-operation';
 import type { EditOutcome } from '../domain/edit-outcome';
 import { WorkspaceError, WorkspaceErrorCode } from '../domain/errors';
@@ -23,106 +10,14 @@ import { OoxmlDom } from './ooxml-dom';
 import type { DocReadResult } from '../domain/ports/word-document.port';
 import { WordDocumentPort } from '../domain/ports/word-document.port';
 
-const HEADINGS = {
-    1: HeadingLevel.HEADING_1,
-    2: HeadingLevel.HEADING_2,
-    3: HeadingLevel.HEADING_3,
-} as const;
-
 const DEFAULT_READ_CHARS = 8000;
 
 const DOCUMENT_PART = 'word/document.xml';
 const NUMBERING_PART = 'word/numbering.xml';
 
-const BULLET_REF = 'bullet-list';
-const ORDERED_REF = 'ordered-list';
-
-/* eslint-disable @typescript-eslint/no-deprecated -- bold/italics в TextRun штатные, предупреждение ложное */
-/** docx: создание на библиотеке `docx` (текст идёт в TextRun как данные), чтение — разбор XML. */
+/** docx: чтение и правка через разбор XML. */
 @Injectable()
 export class DocxWordDocument extends WordDocumentPort {
-    async create(blocks: readonly DocBlock[]): Promise<Buffer> {
-        let orderedInstance = 0;
-        const children: FileChild[] = [];
-        for (const block of blocks) {
-            switch (block.type) {
-                case 'heading':
-                    children.push(
-                        new Paragraph({
-                            heading: HEADINGS[block.level],
-                            children: [new TextRun({ text: block.text })],
-                        }),
-                    );
-                    break;
-                case 'paragraph':
-                    children.push(
-                        new Paragraph({
-                            children: block.runs.map(
-                                (run) =>
-                                    new TextRun({
-                                        text: run.text,
-                                        bold: run.bold || undefined,
-                                        italics: run.italic || undefined,
-                                    }),
-                            ),
-                        }),
-                    );
-                    break;
-                case 'list': {
-                    // Каждый нумерованный список начинает счёт заново (свой instance).
-                    const instance = block.ordered ? ++orderedInstance : 0;
-                    for (const item of block.items) {
-                        children.push(
-                            new Paragraph({
-                                numbering: {
-                                    reference: block.ordered ? ORDERED_REF : BULLET_REF,
-                                    level: 0,
-                                    instance,
-                                },
-                                children: [new TextRun({ text: item })],
-                            }),
-                        );
-                    }
-                    break;
-                }
-                case 'table':
-                    children.push(buildTable(block.header, block.rows));
-                    break;
-            }
-        }
-
-        const document = new Document({
-            numbering: {
-                config: [
-                    {
-                        reference: BULLET_REF,
-                        levels: [
-                            {
-                                level: 0,
-                                format: LevelFormat.BULLET,
-                                text: '•',
-                                alignment: 'left',
-                            },
-                        ],
-                    },
-                    {
-                        reference: ORDERED_REF,
-                        levels: [
-                            {
-                                level: 0,
-                                format: LevelFormat.DECIMAL,
-                                text: '%1.',
-                                alignment: 'left',
-                            },
-                        ],
-                    },
-                ],
-            },
-            sections: [{ children }],
-        });
-        return Packer.toBuffer(document);
-    }
-
     async read(
         document: Buffer,
         offset = 0,
@@ -139,25 +34,6 @@ export class DocxWordDocument extends WordDocumentPort {
     }): Promise<{ file: Buffer; outcome: EditOutcome }> {
         return editDocx(input.file, input.operations);
     }
-}
-
-function buildTable(header: readonly string[], rows: readonly (readonly string[])[]): Table {
-    const cell = (text: string, bold: boolean): TableCell =>
-        new TableCell({
-            children: [
-                new Paragraph({ children: [new TextRun({ text, bold: bold || undefined })] }),
-            ],
-        });
-    return new Table({
-        width: { size: 100, type: WidthType.PERCENTAGE },
-        rows: [
-            new TableRow({
-                tableHeader: true,
-                children: header.map((text) => cell(text, true)),
-            }),
-            ...rows.map((row) => new TableRow({ children: row.map((text) => cell(text, false)) })),
-        ],
-    });
 }
 
 const corrupted = (detail: string): WorkspaceError =>

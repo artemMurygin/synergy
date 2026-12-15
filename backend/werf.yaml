@@ -94,7 +94,7 @@ import:
     after: install
 shell:
   beforeInstall:
-    - apk add --no-cache ffmpeg tini
+    - apk add --no-cache ffmpeg tini libreoffice-writer libreoffice-calc libreoffice-impress font-dejavu font-noto font-carlito font-liberation
     - addgroup -S node 2>/dev/null || true
     - adduser -S -G node node 2>/dev/null || true
   install:

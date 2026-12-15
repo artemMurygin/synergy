@@ -31,14 +31,9 @@ function build(overrides: Partial<Record<keyof FileToolsDeps, unknown>> = {}): {
         xlsx: {
             inspect: vi.fn().mockResolvedValue({ sheets: [] }),
             read: vi.fn().mockResolvedValue({ rows: [[{ kind: 'text', value: 'x' }]] }),
-            create: vi.fn().mockResolvedValue(entry),
-            write: vi.fn().mockResolvedValue(entry),
-            addSheet: vi.fn().mockResolvedValue(entry),
-            removeSheet: vi.fn().mockResolvedValue(entry),
         },
         docx: {
             read: vi.fn().mockResolvedValue({ blocks: [], skippedImages: 0 }),
-            create: vi.fn().mockResolvedValue({ name: 'd.docx', sizeBytes: 5 }),
             edit: vi.fn().mockResolvedValue({ applied: 1, replacements: 0, warnings: [] }),
         },
         presentation: {
@@ -77,12 +72,7 @@ describe('createFileTools', () => {
             'rename_file',
             'xlsx_inspect',
             'xlsx_read',
-            'xlsx_create',
-            'xlsx_write',
-            'xlsx_sheet_add',
-            'xlsx_sheet_remove',
             'docx_read',
-            'docx_create',
             'docx_edit',
             'pptx_read',
             'file_verify',
@@ -149,34 +139,6 @@ describe('createFileTools', () => {
         });
     });
 
-    it('xlsx_create передаёт листы, формулы только через поле formula', async () => {
-        const { deps, tools } = build();
-        await tools.xlsx_create.invoke({
-            name: 'a.xlsx',
-            sheets: [
-                { name: 'L', header: ['a'], rows: [['=1+1', { formula: 'A1' }, 5, null, true]] },
-            ],
-        });
-        const call = deps.xlsx.create.mock.calls[0]?.[0] as { sheets: { rows: unknown[][] }[] };
-        expect(call.sheets[0]?.rows[0]).toEqual([
-            { kind: 'text', value: '=1+1' },
-            { kind: 'formula', formula: 'A1' },
-            { kind: 'number', value: 5 },
-            { kind: 'empty' },
-            { kind: 'boolean', value: true },
-        ]);
-    });
-
-    it('xlsx_create: ячейка-объект с лишним полем отклоняется', async () => {
-        const { deps, tools } = build();
-        const out = await tools.xlsx_create.invoke({
-            name: 'a.xlsx',
-            sheets: [{ name: 'L', header: ['a'], rows: [[{ formula: 'A1', x: 1 }]] }],
-        });
-        expect(out).toMatch(/x/);
-        expect(deps.xlsx.create).not.toHaveBeenCalled();
-    });
-
     it('xlsx_read вызывает use case с листом и диапазоном', async () => {
         const { deps, tools } = build();
         await tools.xlsx_read.invoke({ name: 'a.xlsx', sheet: 'L', range: 'A1:B2' });
@@ -188,16 +150,23 @@ describe('createFileTools', () => {
         });
     });
 
-    it('docx_create передаёт блоки; docx_read принимает offset', async () => {
+    it('инструментов строгого создания документов нет', () => {
+        const { tools } = build();
+        const names = Object.keys(tools);
+        for (const removed of [
+            'xlsx_create',
+            'xlsx_write',
+            'xlsx_sheet_add',
+            'xlsx_sheet_remove',
+            'docx_create',
+            'pptx_create',
+        ]) {
+            expect(names).not.toContain(removed);
+        }
+    });
+
+    it('docx_read принимает offset', async () => {
         const { deps, tools } = build();
-        await tools.docx_create.invoke({
-            name: 'd.docx',
-            blocks: [
-                { type: 'heading', level: 1, text: 'T' },
-                { type: 'paragraph', runs: [{ text: 'x', bold: true }] },
-            ],
-        });
-        expect(deps.docx.create).toHaveBeenCalledOnce();
         await tools.docx_read.invoke({ name: 'd.docx', offset: 4 });
         expect(deps.docx.read).toHaveBeenCalledWith({ ctx, name: 'd.docx', offset: 4 });
     });
@@ -236,25 +205,6 @@ describe('createFileTools', () => {
             { err: failure, tool: 'list_workspace', userId: 'owner-1', threadId: 't-1' },
             'File tool failed',
         );
-    });
-
-    it('xlsx_write принимает ячейку-дату {date}', async () => {
-        const { deps, tools } = build();
-
-        await tools.xlsx_write.invoke({
-            name: 'a.xlsx',
-            sheet: 'S',
-            range: 'A1',
-            values: [[{ date: '2026-11-23' }]],
-        });
-
-        expect(deps.xlsx.write).toHaveBeenCalledWith({
-            ctx,
-            name: 'a.xlsx',
-            sheet: 'S',
-            range: 'A1',
-            values: [[{ date: '2026-11-23' }]],
-        });
     });
 
     it('docx_edit передаёт операции пачкой в use case', async () => {

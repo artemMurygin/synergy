@@ -3,7 +3,6 @@ import { join } from 'node:path';
 import type { ConfigService } from '@nestjs/config';
 import type { Env } from '../../shared/config/env.schema';
 import type { ChatModelSetting } from '../../shared/llm';
-import { PresentationTheme } from './domain/presentation/presentation-theme';
 import { WorkspaceLimits } from './domain/workspace-limits';
 import { TASKS_AGENT_CONFIG } from '../tasks/tasks.config';
 import { defineModuleConfig } from '../../shared/config/define-module-config';
@@ -63,21 +62,6 @@ export const AGENT_FILES_CONFIG = defineModuleConfig({
         renderTimeoutMs: 60_000,
         /** Лимит текста в одном ответе `pptx_read`. */
         presentationReadMaxChars: 20_000,
-        /** Тема оформления презентаций: агент цвета и шрифты не задаёт. */
-        presentationTheme: {
-            fontFace: 'Arial',
-            text: '1F2933',
-            background: 'FFFFFF',
-            accent: '1F6FEB',
-            palette: ['1F6FEB', 'F59E0B', '10B981', 'EF4444', '8B5CF6', '64748B'],
-            fontSizes: {
-                heading: { minPt: 24, maxPt: 40 },
-                body: { minPt: 14, maxPt: 24 },
-                table: { minPt: 10, maxPt: 16 },
-                metricValue: { minPt: 32, maxPt: 60 },
-                caption: { minPt: 10, maxPt: 14 },
-            },
-        },
     },
     development: {},
     production: {},
@@ -92,7 +76,6 @@ export interface AgentFilesSettings {
     /** null — модель не выбрана, `view_image` не регистрируется. */
     readonly visionModel: ChatModelSetting | null;
     readonly visionMaxSidePx: number;
-    readonly presentationTheme: PresentationTheme;
     readonly presentationReadMaxChars: number;
     /** Модель визуальной оценки файлов. */
     readonly reviewModel: ChatModelSetting;
@@ -121,7 +104,6 @@ export function resolveAgentFilesSettings(config: ConfigService<Env, true>): Age
         }),
         visionModel,
         visionMaxSidePx,
-        presentationTheme: PresentationTheme.of(base.presentationTheme),
         presentationReadMaxChars: base.presentationReadMaxChars,
         reviewModel: base.reviewModel,
         reviewMaxPages: base.reviewMaxPages,

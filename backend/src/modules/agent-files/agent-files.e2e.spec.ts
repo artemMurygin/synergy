@@ -1,3 +1,4 @@
+import ExcelJS from 'exceljs';
 import { mkdir, mkdtemp, readdir, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -15,7 +16,6 @@ import { ViewImageUseCase } from './application/view-image.use-case';
 import { WorkspaceFactory } from './application/workspace-factory';
 import { WorkspaceFilesUseCases } from './application/workspace-files.use-cases';
 import { XlsxUseCases } from './application/xlsx.use-cases';
-import { SheetSpec } from './domain/sheet-spec';
 import { ImageDescription } from './domain/image-description';
 import { ImageResizerPort, type ImageMetadata } from './domain/ports/image-resizer.port';
 import {
@@ -25,9 +25,6 @@ import {
     type UserFileRef,
 } from './domain/ports/user-files.port';
 import { VisionPort } from './domain/ports/vision.port';
-import { ContentHash } from './domain/verification/content-hash';
-import { VerificationReport } from './domain/verification/verification-report';
-import { WorkspaceFileName } from './domain/workspace-file-name';
 import { WorkspaceLimits } from './domain/workspace-limits';
 import { DiskWorkspaceStorage } from './infrastructure/disk-workspace-storage';
 import { DocxWordDocument } from './infrastructure/docx-word-document';
@@ -95,18 +92,14 @@ describe('agent-files: сквозной сценарий', () => {
         await rm(base, { recursive: true, force: true });
     });
 
-    it('xlsx-вложение -> import -> read -> create -> publish: файл в ответе, папка удалена', async () => {
+    it('xlsx-вложение -> import -> read -> publish: файл в ответе, папка удалена', async () => {
         const spreadsheet = new ExcelJsSpreadsheet();
-        const source = await spreadsheet.create([
-            SheetSpec.of({
-                name: 'Цены',
-                header: ['Товар', 'Цена'],
-                rows: [
-                    ['Яблоко', 10],
-                    ['Груша', 20],
-                ],
-            }),
-        ]);
+        const book = new ExcelJS.Workbook();
+        const sheet = book.addWorksheet('Цены');
+        sheet.addRow(['Товар', 'Цена']);
+        sheet.addRow(['Яблоко', 10]);
+        sheet.addRow(['Груша', 20]);
+        const source = Buffer.from(await book.xlsx.writeBuffer());
         const stored = new Map<string, { ref: UserFileRef; data: Buffer }>([
             [
                 'att-1',
@@ -160,7 +153,7 @@ describe('agent-files: сквозной сценарий', () => {
                 ),
                 importFile: new ImportFileUseCase(factory, storage, userFiles, ledgers),
                 files: new WorkspaceFilesUseCases(factory, storage, ledgers),
-                xlsx: new XlsxUseCases(factory, storage, spreadsheet, ledgers),
+                xlsx: new XlsxUseCases(factory, storage, spreadsheet),
                 docx: new DocxUseCases(factory, storage, new DocxWordDocument(), ledgers),
                 // Презентации и проверка в этом сценарии не участвуют (сквозные сценарии: группа 15).
                 presentation: {} as unknown as PresentationUseCases,
@@ -189,53 +182,28 @@ describe('agent-files: сквозной сценарий', () => {
         ) as { rows: { kind: string; value?: unknown }[][] };
         expect(read.rows[1]?.map((c) => c.value)).toEqual(['Яблоко', 10]);
 
-        await tools.xlsx_create.invoke({
-            name: 'report.xlsx',
-            sheets: [
-                {
-                    name: 'Итог',
-                    header: ['Товар', 'Цена x2'],
-                    rows: [
-                        ['Яблоко', 20],
-                        ['Груша', 40],
-                    ],
-                },
-            ],
-        });
         const [dirName] = await readdir(root);
         expect(dirName).toBeDefined();
 
-        // Публикация xlsx разрешена только после проверки той же версии файла.
-        const created = await storage.read(
-            factory.workspaceIdOf(ctx),
-            WorkspaceFileName.of('report.xlsx'),
-        );
-        ledgers.for(ctx).recordCheck({
-            fileName: 'report.xlsx',
-            hash: ContentHash.of(created),
-            report: VerificationReport.accepted({ reviewedPages: [1], totalPages: 1 }),
-            pageTexts: [],
-        });
-
-        const published = JSON.parse(await tools.publish_file.invoke({ name: 'report.xlsx' })) as {
+        const published = JSON.parse(await tools.publish_file.invoke({ name: 'price.xlsx' })) as {
             fileId: string;
             name: string;
             mediaType: string;
             kind: string;
         };
-        expect(published).toMatchObject({ name: 'report.xlsx', mediaType: XLSX, kind: 'document' });
+        expect(published).toMatchObject({ name: 'price.xlsx', mediaType: XLSX, kind: 'document' });
 
         expect(ctx.attachments.list().map((a) => a.fileId)).toEqual([published.fileId]);
         expect(events.map((a) => a.fileId)).toEqual([published.fileId]);
         expect(userFiles.saved).toHaveLength(1);
         const reread = await spreadsheet.read(
             userFiles.saved[0]?.buffer ?? Buffer.alloc(0),
-            'Итог',
+            'Цены',
         );
         expect(reread.rows).toHaveLength(3);
 
         // повторная публикация того же содержимого не создаёт второй файл и событие
-        await tools.publish_file.invoke({ name: 'report.xlsx' });
+        await tools.publish_file.invoke({ name: 'price.xlsx' });
         expect(userFiles.saved).toHaveLength(1);
         expect(events).toHaveLength(1);
 
