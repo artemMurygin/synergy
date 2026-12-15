@@ -54,6 +54,27 @@ export class OoxmlDom {
         return this.zip.file(path) !== null;
     }
 
+    /** Имена всех частей архива (без папок). */
+    partNames(): string[] {
+        return Object.values(this.zip.files)
+            .filter((file) => !file.dir)
+            .map((file) => file.name);
+    }
+
+    /** Добавляет или заменяет часть архива готовым текстом. */
+    addPart(path: string, content: string): void {
+        this.parsed.delete(path);
+        this.touched.delete(path);
+        this.zip.file(path, content);
+    }
+
+    /** Удаляет часть из архива (если есть). */
+    removePart(path: string): void {
+        this.parsed.delete(path);
+        this.touched.delete(path);
+        this.zip.remove(path);
+    }
+
     /** DOM части; повторный вызов возвращает тот же документ. Нет части или битый XML — «файл повреждён». */
     async part(path: string): Promise<Document> {
         const cached = this.parsed.get(path);

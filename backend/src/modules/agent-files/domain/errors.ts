@@ -14,6 +14,7 @@ export const WorkspaceErrorCode = {
     PasswordProtected: 'AGENT_FILES.PASSWORD_PROTECTED',
     NotXlsx: 'AGENT_FILES.NOT_XLSX',
     NotDocx: 'AGENT_FILES.NOT_DOCX',
+    NotPptx: 'AGENT_FILES.NOT_PPTX',
     BinaryFile: 'AGENT_FILES.BINARY_FILE',
     Expired: 'AGENT_FILES.EXPIRED',
     UnsupportedKind: 'AGENT_FILES.UNSUPPORTED_KIND',

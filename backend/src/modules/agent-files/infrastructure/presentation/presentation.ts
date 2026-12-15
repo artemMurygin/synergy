@@ -1,16 +1,15 @@
 import { Injectable } from '@nestjs/common';
 import type { EditOutcome } from '../../domain/edit-outcome';
-import {
-    PresentationPort,
-    type PresentationEditOperation,
-    type PresentationImage,
-    type PresentationText,
-} from '../../domain/ports/presentation.port';
+import { PresentationPort, type PresentationImage } from '../../domain/ports/presentation.port';
+import type { PptxEditOperation } from '../../domain/presentation/pptx-edit-operation';
+import type { PresentationText } from '../../domain/presentation/presentation-text';
 import type { PresentationPlan } from '../../domain/presentation/presentation-plan';
 import type { PresentationTheme } from '../../domain/presentation/presentation-theme';
 import { buildPptx } from './pptx-builder';
+import { editPptx } from './pptx-editor';
+import { readPptx } from './pptx-reader';
 
-/** Адаптер pptx на `pptxgenjs`: создание по плану раскладки; чтение и правку добавляет группа 7. */
+/** Адаптер pptx на `pptxgenjs`: создание по плану раскладки, чтение и точечная правка через разбор XML. */
 @Injectable()
 export class Presentation extends PresentationPort {
     create(input: {
@@ -21,14 +20,14 @@ export class Presentation extends PresentationPort {
         return buildPptx(input.plan, input.theme, input.images);
     }
 
-    read(_input: { file: Buffer; fromSlide: number; maxChars: number }): Promise<PresentationText> {
-        return Promise.reject(new Error('Чтение pptx не реализовано'));
+    read(input: { file: Buffer; fromSlide: number; maxChars: number }): Promise<PresentationText> {
+        return readPptx(input.file, input.fromSlide, input.maxChars);
     }
 
-    edit(_input: {
+    edit(input: {
         file: Buffer;
-        operations: readonly PresentationEditOperation[];
+        operations: readonly PptxEditOperation[];
     }): Promise<{ file: Buffer; outcome: EditOutcome }> {
-        return Promise.reject(new Error('Правка pptx не реализована'));
+        return editPptx(input.file, input.operations);
     }
 }

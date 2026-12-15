@@ -1,3 +1,4 @@
+import JSZip from 'jszip';
 import PptxGenJS from 'pptxgenjs';
 import { PresentationLayoutError } from '../../domain/errors';
 import type { PresentationImage } from '../../domain/ports/presentation.port';
@@ -217,5 +218,29 @@ export async function buildPptx(
     }
     const output = await pptx.write({ outputType: 'nodebuffer' });
     if (!Buffer.isBuffer(output)) throw new Error('pptxgenjs вернул не Buffer');
-    return output;
+    return uniqueShapeIds(output);
+}
+
+/**
+ * pptxgenjs ставит всем фигурам слайда один и тот же `id`; для точечной правки по `id` нужны
+ * уникальные в пределах слайда: нумеруем `p:cNvPr` подряд с 1 (корень дерева фигур остаётся 1).
+ */
+async function uniqueShapeIds(file: Buffer): Promise<Buffer> {
+    const zip = await JSZip.loadAsync(file);
+    const slides = Object.keys(zip.files).filter((name) =>
+        /^ppt\/slides\/slide\d+\.xml$/.test(name),
+    );
+    for (const name of slides) {
+        const xml = await zip.file(name)?.async('string');
+        if (xml === undefined) continue;
+        let next = 0;
+        zip.file(
+            name,
+            xml.replace(/<p:cNvPr id="\d+"/g, () => {
+                next += 1;
+                return `<p:cNvPr id="${String(next)}"`;
+            }),
+        );
+    }
+    return zip.generateAsync({ type: 'nodebuffer', compression: 'DEFLATE' });
 }
