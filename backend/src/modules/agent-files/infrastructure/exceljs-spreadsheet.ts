@@ -13,6 +13,9 @@ import { assertZipWithinLimits } from './zip-guard';
 /** Предел числа ячеек в одном ответе чтения по умолчанию. */
 export const DEFAULT_MAX_READ_CELLS = 2000;
 
+/** Больше стольких столбцов лист печатается альбомно. */
+const WIDE_SHEET_COLUMNS = 6;
+
 const OLE_MAGIC = Buffer.from([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1]);
 const ZIP_MAGIC = Buffer.from('PK');
 const DATE_ONLY_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
@@ -181,6 +184,14 @@ function fillSheet(wb: ExcelJS.Workbook, spec: SheetSpec): void {
         ws.getColumn(c + 1).width = width;
     });
     if (spec.freezeHeader) ws.views = [{ state: 'frozen', ySplit: 1 }];
+    // Печать: по ширине на одну страницу, высота не ограничена; широкая таблица — альбомная
+    ws.pageSetup = {
+        ...ws.pageSetup,
+        fitToPage: true,
+        fitToWidth: 1,
+        fitToHeight: 0,
+        orientation: spec.header.length > WIDE_SHEET_COLUMNS ? 'landscape' : 'portrait',
+    };
 }
 
 function setCell(cell: ExcelJS.Cell, value: CellValue): void {

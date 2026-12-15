@@ -8,9 +8,6 @@ import { AUTH_REDIS } from './auth.tokens';
 vi.hoisted(() => {
     // ConfigModule читает backend/.env при импорте модуля; тест не должен зависеть от локального AUTH_SEED_USERS
     process.env.AUTH_SEED_USERS = '';
-    // ConfigModule.forRoot валидирует env при импорте модуля, поэтому обязательные переменные нужны до импортов
-    process.env.POSTGRES_URL ||= 'postgresql://user:pass@127.0.0.1:1/none';
-    process.env.JWT_SECRET ||= 's'.repeat(40);
 });
 
 const env: Record<string, string> = {

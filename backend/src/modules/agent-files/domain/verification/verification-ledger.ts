@@ -8,7 +8,7 @@ export interface VerificationEntry {
     readonly lastReport: VerificationReport;
 }
 
-/** Журнал проверок на запуск: шлюз выдачи Google-файлов. */
+/** Журнал проверок на запуск: шлюз публикации файлов. */
 export class VerificationLedger {
     private readonly entries = new Map<string, VerificationEntry>();
 

@@ -272,7 +272,6 @@ class RedisLifecycle implements OnApplicationShutdown {
         FindActiveUserUseCase,
         RolesGuard,
         ListEmployeesUseCase,
-        GetEmployeeUseCase,
         ListDepartmentsUseCase,
         GetOrgPositionUseCase,
         ListOrgEmployeesUseCase,

@@ -10,7 +10,7 @@ export interface DocumentIssueProps {
     description: string;
 }
 
-/** Замечание к Google-файлу, найденное проверкой. */
+/** Замечание к офисному файлу, найденное проверкой. */
 export class DocumentIssue {
     private constructor(
         readonly source: IssueSource,

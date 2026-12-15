@@ -4,8 +4,6 @@ import { PinoLogger } from 'nestjs-pino';
 import type { Env } from '../../shared/config/env.schema';
 import { FILES_AGENT_CAPABILITY } from '../../shared/agent-capability';
 import { createChatModel, type ChatModelSetting } from '../../shared/llm';
-import { GetEmployeeUseCase } from '../auth/application/get-employee.use-case';
-import { AuthModule } from '../auth/auth.module';
 import { FilesModule } from '../files/files.module';
 import {
     FILES_AGENT_CONFIG,
@@ -13,7 +11,6 @@ import {
     resolveAgentFilesSettings,
     type AgentFilesSettings,
 } from './agent-files.config';
-import { createFilesAgentGoogle } from './agent-files.google';
 import { DocxUseCases } from './application/docx.use-cases';
 import { ImportFileUseCase } from './application/import-file.use-case';
 import { PublishFileUseCase } from './application/publish-file.use-case';
@@ -37,10 +34,7 @@ import { SharpImageResizer } from './infrastructure/sharp-image-resizer';
 import { UserFilesAdapter } from './infrastructure/user-files.adapter';
 import { ReadAttachedImagePort } from './contracts/read-attached-image.port';
 import { ViewImageAttachedImageReader } from './infrastructure/view-image-attached-image-reader';
-import {
-    FilesAgentCapability,
-    type FilesAgentGoogle,
-} from './interface/agent/files-agent.capability';
+import { FilesAgentCapability } from './interface/agent/files-agent.capability';
 
 /** Vision-модель с ограничением токенов ответа на уровне самой модели. */
 function visionChatModel(
@@ -53,14 +47,12 @@ function visionChatModel(
 }
 
 const SETTINGS = Symbol('AGENT_FILES_SETTINGS');
-/** null, если Google выключен: адаптеры и клиенты Google тогда не создаются. */
-const GOOGLE = Symbol('AGENT_FILES_GOOGLE');
 /** null, если vision-модель не выбрана. */
 const VISION_USE_CASE = Symbol('AGENT_FILES_VISION_USE_CASE');
 
-/** Специалист по файлам: рабочая папка запуска, изображения, xlsx, docx, Google-файлы (при включённой интеграции); возможность под FILES_AGENT_CAPABILITY. */
+/** Специалист по файлам: рабочая папка запуска, изображения, xlsx, docx; возможность под FILES_AGENT_CAPABILITY. */
 @Module({
-    imports: [FilesModule, AuthModule],
+    imports: [FilesModule],
     providers: [
         {
             provide: SETTINGS,
@@ -136,44 +128,6 @@ const VISION_USE_CASE = Symbol('AGENT_FILES_VISION_USE_CASE');
                 new ViewImageAttachedImageReader(viewImage),
         },
         {
-            provide: GOOGLE,
-            inject: [
-                ConfigService,
-                SETTINGS,
-                PublishFileUseCase,
-                UserFilesPort,
-                WorkspaceFactory,
-                WorkspaceStoragePort,
-                ImageResizerPort,
-                GetEmployeeUseCase,
-                PinoLogger,
-            ],
-            useFactory: (
-                config: ConfigService<Env, true>,
-                settings: AgentFilesSettings,
-                publish: PublishFileUseCase,
-                userFiles: UserFilesPort,
-                factory: WorkspaceFactory,
-                storage: WorkspaceStoragePort,
-                resizer: ImageResizerPort,
-                getEmployee: GetEmployeeUseCase,
-                logger: PinoLogger,
-            ): FilesAgentGoogle | null =>
-                settings.google.enabled
-                    ? createFilesAgentGoogle({
-                          config,
-                          google: settings.google,
-                          publish,
-                          userFiles,
-                          factory,
-                          storage,
-                          resizer,
-                          getEmployee,
-                          logger,
-                      })
-                    : null,
-        },
-        {
             provide: FILES_AGENT_CAPABILITY,
             inject: [
                 ConfigService,
@@ -183,7 +137,6 @@ const VISION_USE_CASE = Symbol('AGENT_FILES_VISION_USE_CASE');
                 XlsxUseCases,
                 DocxUseCases,
                 PublishFileUseCase,
-                GOOGLE,
                 PinoLogger,
             ],
             useFactory: (
@@ -194,14 +147,12 @@ const VISION_USE_CASE = Symbol('AGENT_FILES_VISION_USE_CASE');
                 xlsx: XlsxUseCases,
                 docx: DocxUseCases,
                 publish: PublishFileUseCase,
-                google: FilesAgentGoogle | null,
                 logger: PinoLogger,
             ): FilesAgentCapability =>
                 new FilesAgentCapability(
                     { viewImage, importFile, files, xlsx, docx, publish },
                     createChatModel(config, FILES_AGENT_CONFIG.model),
                     logger,
-                    google,
                 ),
         },
     ],

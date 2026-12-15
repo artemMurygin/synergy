@@ -1,4 +1,4 @@
-import { type GoogleFileKind } from '../google/google-file-kind';
+import { type OfficeFileKind } from './office-file-kind';
 import { DocumentIssue } from './document-issue';
 
 export interface SheetContent {
@@ -18,7 +18,7 @@ export interface PageContent {
     nearlyBlank: boolean;
 }
 export interface DeterministicInput {
-    kind: GoogleFileKind;
+    kind: OfficeFileKind;
     sheets?: readonly SheetContent[];
     slides?: readonly SlideContent[];
     pages?: readonly PageContent[];

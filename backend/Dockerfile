@@ -15,8 +15,12 @@ RUN npm run build && npm prune --omit=dev
 # --- 2. Runtime ---
 FROM ${NODE_IMAGE} AS runtime
 # ffmpeg/ffprobe — нарезка и сжатие аудио (транскрибация встреч и голосовых);
-# tini — корректная передача сигналов и graceful shutdown
-RUN apk add --no-cache ffmpeg tini
+# tini — корректная передача сигналов и graceful shutdown;
+# LibreOffice Writer/Calc/Impress (без Base, Draw, Java) — проверка и рендер docx/xlsx/pptx через soffice;
+# шрифты: DejaVu, Noto (кириллица), Carlito (метрики Calibri), Liberation (метрики Arial/Times)
+RUN apk add --no-cache ffmpeg tini \
+    libreoffice-writer libreoffice-calc libreoffice-impress \
+    font-dejavu font-noto font-carlito font-liberation
 
 ENV NODE_ENV=production \
     PORT=3000 \

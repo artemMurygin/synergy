@@ -2,7 +2,7 @@ import { HumanMessage, SystemMessage, type BaseMessage } from '@langchain/core/m
 import type { PinoLogger } from 'nestjs-pino';
 import { z } from 'zod';
 import { DocumentReviewUnavailableError } from '../domain/errors';
-import type { GoogleFileKind } from '../domain/google/google-file-kind';
+import type { OfficeFileKind } from '../domain/verification/office-file-kind';
 import { DocumentReviewPort } from '../domain/ports/document-review.port';
 import { DocumentIssue } from '../domain/verification/document-issue';
 
@@ -71,7 +71,7 @@ function toError(error: unknown): Error {
     return error instanceof Error ? error : new Error(String(error));
 }
 
-const KIND_LABEL: Record<GoogleFileKind, string> = {
+const KIND_LABEL: Record<OfficeFileKind, string> = {
     document: 'документа',
     spreadsheet: 'таблицы',
     presentation: 'презентации',
@@ -88,7 +88,7 @@ export class OpenAiDocumentReview extends DocumentReviewPort {
     }
 
     async review(input: {
-        kind: GoogleFileKind;
+        kind: OfficeFileKind;
         images: { page: number; jpeg: Buffer }[];
     }): Promise<{ status: 'accepted' | 'issues'; issues: DocumentIssue[] }> {
         const issues: DocumentIssue[] = [];
@@ -115,7 +115,7 @@ export class OpenAiDocumentReview extends DocumentReviewPort {
     }
 
     private async reviewBatch(
-        kind: GoogleFileKind,
+        kind: OfficeFileKind,
         batch: { page: number; jpeg: Buffer }[],
     ): Promise<Response> {
         const parts: Record<string, unknown>[] = [

@@ -3,7 +3,6 @@ import type { BaseCheckpointSaver } from '@langchain/langgraph';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { AgentRunContext } from '../../../../shared/agent-capability';
 import type { FileToolsDeps } from './file-tools';
-import type { GoogleFileToolsDeps } from './google-file-tools';
 
 const createAgent = vi.hoisted(() => vi.fn());
 
@@ -53,9 +52,7 @@ describe('FilesAgentCapability', () => {
             checkpointer: unknown;
         };
         expect(args.model).toBe(model);
-        expect(args.systemPrompt).toBe(
-            buildFilesAgentPrompt({ visionEnabled: true, googleEnabled: false, templates: [] }),
-        );
+        expect(args.systemPrompt).toBe(buildFilesAgentPrompt({ visionEnabled: true }));
         expect(args.tools.map((t) => t.name)).toContain('publish_file');
         expect(args.checkpointer).toBe(checkpointer);
     });
@@ -76,54 +73,15 @@ describe('FilesAgentCapability', () => {
         expect(args.systemPrompt).not.toContain('view_image');
     });
 
-    it('без Google нет инструментов gfile_/gdoc_ и раздела в промпте', () => {
+    it('нет инструментов и упоминаний Google', () => {
         capability.buildAgent(ctx);
         const args = createAgent.mock.calls[0]?.[0] as {
             tools: { name: string }[];
             systemPrompt: string;
         };
         expect(
-            args.tools
-                .map((t) => t.name)
-                .filter((n) => /^g(file|doc|sheet|slides|templates)_/.test(n)),
+            args.tools.map((t) => t.name).filter((n) => /^g(file|doc|sheet|slides)/.test(n)),
         ).toEqual([]);
-        expect(args.systemPrompt).not.toMatch(/google/i);
-    });
-
-    it('с Google регистрирует 15 инструментов и раздел с шаблонами', () => {
-        const templates = [
-            { key: 'report', kind: 'document' as const, title: 'Отчёт', purpose: 'отчёты' },
-        ];
-        const google = { deps: {} as unknown as GoogleFileToolsDeps, templates };
-        new FilesAgentCapability(deps({ execute: vi.fn() }), model, undefined, google).buildAgent(
-            ctx,
-        );
-
-        const args = createAgent.mock.calls[0]?.[0] as {
-            tools: { name: string }[];
-            systemPrompt: string;
-        };
-        const names = args.tools.map((t) => t.name);
-        for (const n of [
-            'gfile_list',
-            'gdoc_create',
-            'gsheet_apply',
-            'gslides_create',
-            'gfile_deliver',
-        ])
-            expect(names).toContain(n);
-        expect(names.filter((n) => /^g(file|doc|sheet|slides|templates)_/.test(n))).toHaveLength(
-            15,
-        );
-        expect(names).toContain('publish_file');
-        expect(args.systemPrompt).toBe(
-            buildFilesAgentPrompt({ visionEnabled: true, googleEnabled: true, templates }),
-        );
-    });
-
-    it('google = null равносильно выключенной интеграции', () => {
-        new FilesAgentCapability(deps(null), model, undefined, null).buildAgent(ctx);
-        const args = createAgent.mock.calls[0]?.[0] as { systemPrompt: string };
         expect(args.systemPrompt).not.toMatch(/google/i);
     });
 });

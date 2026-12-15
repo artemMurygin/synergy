@@ -1,9 +1,9 @@
-import { InvalidRemoteSpecError } from '../errors';
+import { InvalidDocumentSpecError } from '../errors';
 import { type DocumentIssue } from './document-issue';
 
 export type VerificationStatus = 'accepted' | 'issues' | 'visual_skipped';
 
-/** Итог проверки Google-файла. */
+/** Итог проверки офисного файла. */
 export class VerificationReport {
     private constructor(
         readonly status: VerificationStatus,
@@ -19,7 +19,7 @@ export class VerificationReport {
     }): VerificationReport {
         const extra = (input as { issues?: readonly DocumentIssue[] }).issues;
         if (extra && extra.length > 0) {
-            throw new InvalidRemoteSpecError('Отчёт «принято» не может содержать замечаний');
+            throw new InvalidDocumentSpecError('Отчёт «принято» не может содержать замечаний');
         }
         return new VerificationReport('accepted', [], input.reviewedPages, input.totalPages, null);
     }
@@ -30,7 +30,7 @@ export class VerificationReport {
         totalPages: number;
     }): VerificationReport {
         if (input.issues.length === 0) {
-            throw new InvalidRemoteSpecError(
+            throw new InvalidDocumentSpecError(
                 'Отчёт с замечаниями должен содержать хотя бы одно замечание',
             );
         }
@@ -49,7 +49,7 @@ export class VerificationReport {
         totalPages: number;
     }): VerificationReport {
         if (input.reason.trim() === '') {
-            throw new InvalidRemoteSpecError('Для пропуска визуальной оценки нужна причина');
+            throw new InvalidDocumentSpecError('Для пропуска визуальной оценки нужна причина');
         }
         return new VerificationReport(
             'visual_skipped',
