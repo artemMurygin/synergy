@@ -13,4 +13,13 @@ export class PageSelection {
         for (let p = 1; p <= total && chosen.size < limit; p++) add(p);
         return [...chosen].sort((a, b) => a - b);
     }
+
+    /** Номера (с 1) страниц, текст которых отличается от прошлой проверки; без прошлой проверки — все. */
+    static changed(current: readonly string[], previous: readonly string[] | null): number[] {
+        const out: number[] = [];
+        current.forEach((text, i) => {
+            if (previous?.[i] !== text) out.push(i + 1);
+        });
+        return out;
+    }
 }

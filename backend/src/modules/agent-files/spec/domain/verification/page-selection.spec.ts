@@ -28,3 +28,15 @@ describe('PageSelection.pick', () => {
         expect(PageSelection.pick(5, [], 0)).toEqual([]);
     });
 });
+
+describe('PageSelection.changed', () => {
+    it('без прошлой проверки изменёнными считаются все страницы', () => {
+        expect(PageSelection.changed(['a', 'b'], null)).toEqual([1, 2]);
+    });
+    it('страницы с изменившимся текстом, новые и сдвинутые', () => {
+        expect(PageSelection.changed(['a', 'B', 'c', 'd'], ['a', 'b', 'c'])).toEqual([2, 4]);
+    });
+    it('без изменений — пусто', () => {
+        expect(PageSelection.changed(['a', 'b'], ['a', 'b'])).toEqual([]);
+    });
+});

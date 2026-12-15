@@ -1,43 +1,25 @@
-import { type OfficeFileKind } from './office-file-kind';
+import { type PageAnalysis } from '../ports/page-rasterizer.port';
 import { DocumentIssue } from './document-issue';
+import { type OfficeFileKind } from './office-file-kind';
 
-export interface SheetContent {
-    name: string;
-    /** Значения построчно, начиная с A1. */
-    rows: readonly (readonly string[])[];
+/** Пересчитанная ячейка таблицы. */
+export interface CellValue {
+    sheet: string;
+    /** Адрес A1. */
+    address: string;
+    value: string;
 }
-export interface SlideContent {
-    number: number;
-    text: string;
-    imageCount: number;
-    chartCount: number;
-}
-export interface PageContent {
-    number: number;
-    text: string;
-    nearlyBlank: boolean;
-}
+
 export interface DeterministicInput {
     kind: OfficeFileKind;
-    sheets?: readonly SheetContent[];
-    slides?: readonly SlideContent[];
-    pages?: readonly PageContent[];
-    text: string;
+    /** Все страницы или слайды файла. */
+    pages: readonly PageAnalysis[];
+    /** Ячейки таблицы после пересчёта. */
+    cells?: readonly CellValue[];
 }
 
-const FORMULA_ERRORS = ['#REF!', '#DIV/0!', '#VALUE!', '#NAME?', '#N/A', '#NUM!', '#ERROR!'];
+const FORMULA_ERRORS = ['#REF!', '#DIV/0!', '#VALUE!', '#NAME?', '#N/A', '#NUM!'];
 const MARKER = /\{\{[^}]+\}\}/g;
-
-function columnLetters(index: number): string {
-    let n = index + 1;
-    let s = '';
-    while (n > 0) {
-        const r = (n - 1) % 26;
-        s = String.fromCharCode(65 + r) + s;
-        n = Math.floor((n - 1) / 26);
-    }
-    return s;
-}
 
 function markers(text: string): string[] {
     return text.match(MARKER) ?? [];
@@ -57,46 +39,29 @@ export class DeterministicChecks {
     static run(input: DeterministicInput): DocumentIssue[] {
         const out: DocumentIssue[] = [];
 
-        for (const sheet of input.sheets ?? []) {
-            sheet.rows.forEach((row, r) => {
-                row.forEach((value, c) => {
-                    const cell = `${sheet.name}!${columnLetters(c)}${String(r + 1)}`;
-                    const trimmed = value.trim();
-                    if (FORMULA_ERRORS.includes(trimmed)) {
-                        out.push(issue('formula_error', `ошибка формулы ${trimmed}`, null, cell));
-                    }
-                    for (const m of markers(value)) {
-                        out.push(
-                            issue('placeholder_marker', `незаполненный маркер ${m}`, null, cell),
-                        );
-                    }
-                });
-            });
+        for (const cell of input.cells ?? []) {
+            const location = `${cell.sheet}!${cell.address}`;
+            const trimmed = cell.value.trim();
+            if (FORMULA_ERRORS.includes(trimmed)) {
+                out.push(issue('formula_error', `ошибка формулы ${trimmed}`, null, location));
+            }
+            for (const m of markers(cell.value)) {
+                out.push(issue('placeholder_marker', `незаполненный маркер ${m}`, null, location));
+            }
         }
 
-        for (const slide of input.slides ?? []) {
-            for (const m of markers(slide.text)) {
-                out.push(issue('placeholder_marker', `незаполненный маркер ${m}`, slide.number));
+        const isSlides = input.kind === 'presentation';
+        for (const page of input.pages) {
+            for (const m of markers(page.text)) {
+                out.push(issue('placeholder_marker', `незаполненный маркер ${m}`, page.page));
             }
-            if (slide.text.trim() === '' && slide.imageCount === 0 && slide.chartCount === 0) {
+            if (page.blank) {
                 out.push(
-                    issue(
-                        'empty_slide',
-                        'слайд пуст: нет текста, изображений и диаграмм',
-                        slide.number,
-                    ),
+                    isSlides
+                        ? issue('empty_slide', 'слайд пуст', page.page)
+                        : issue('empty_page', 'страница пуста', page.page),
                 );
             }
-        }
-
-        for (const page of input.pages ?? []) {
-            if (page.text.trim() === '' && page.nearlyBlank) {
-                out.push(issue('empty_page', 'страница пуста', page.number));
-            }
-        }
-
-        for (const m of markers(input.text)) {
-            out.push(issue('placeholder_marker', `незаполненный маркер ${m}`));
         }
         return out;
     }

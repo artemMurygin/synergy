@@ -1,98 +1,92 @@
 import { describe, expect, it } from 'vitest';
 import { DeterministicChecks } from '../../../domain/verification/deterministic-checks';
 
+const page = (
+    n: number,
+    text = 'Текст',
+    blank = false,
+): { page: number; text: string; blank: boolean } => ({
+    page: n,
+    text,
+    blank,
+});
+
 describe('DeterministicChecks.run', () => {
-    it.each(['#REF!', '#DIV/0!', '#VALUE!', '#NAME?', '#N/A', '#NUM!', '#ERROR!'])(
-        'находит %s с листом и ячейкой A1',
+    it.each(['#REF!', '#DIV/0!', '#VALUE!', '#NAME?', '#N/A', '#NUM!'])(
+        'находит %s с листом и ячейкой',
         (err) => {
             const issues = DeterministicChecks.run({
                 kind: 'spreadsheet',
-                text: '',
-                sheets: [
-                    {
-                        name: 'Итоги',
-                        rows: [
-                            ['a', 'b'],
-                            ['c', err],
-                        ],
-                    },
+                pages: [page(1)],
+                cells: [
+                    { sheet: 'Итоги', address: 'A1', value: 'ok' },
+                    { sheet: 'Итоги', address: 'B2', value: err },
                 ],
             });
             expect(issues).toHaveLength(1);
             expect(issues[0].source).toBe('deterministic');
+            expect(issues[0].kind).toBe('formula_error');
             expect(issues[0].location).toBe('Итоги!B2');
             expect(issues[0].description).toContain(err);
         },
     );
 
-    it('A1 для столбцов после Z', () => {
-        const row = Array(28).fill('');
-        row[27] = '#N/A';
+    it('маркеры {{…}} в ячейках с адресом', () => {
         const issues = DeterministicChecks.run({
             kind: 'spreadsheet',
-            text: '',
-            sheets: [{ name: 'S', rows: [row] }],
+            pages: [page(1)],
+            cells: [{ sheet: 'S', address: 'AB1', value: 'Привет {{name}}' }],
         });
+        expect(issues).toHaveLength(1);
+        expect(issues[0].kind).toBe('placeholder_marker');
         expect(issues[0].location).toBe('S!AB1');
     });
 
-    it('маркеры {{…}} в ячейках и в тексте документа', () => {
-        const sheet = DeterministicChecks.run({
-            kind: 'spreadsheet',
-            text: '',
-            sheets: [{ name: 'S', rows: [['ok', 'Привет {{name}}']] }],
-        });
-        expect(sheet).toHaveLength(1);
-        expect(sheet[0].location).toBe('S!B1');
-        const doc = DeterministicChecks.run({
+    it('маркеры в тексте страниц документа с номером страницы', () => {
+        const issues = DeterministicChecks.run({
             kind: 'document',
-            text: 'Уважаемый {{client}}, договор {{num}}',
+            pages: [page(1), page(2, 'Уважаемый {{client}}, договор {{num}}')],
         });
-        expect(doc).toHaveLength(2);
-        expect(doc[0].description).toContain('{{client}}');
+        expect(issues).toHaveLength(2);
+        expect(issues.every((i) => i.page === 2)).toBe(true);
+        expect(issues[0].description).toContain('{{client}}');
     });
 
-    it('маркеры в слайдах с номером', () => {
+    it('маркеры в слайдах с номером слайда', () => {
         const issues = DeterministicChecks.run({
             kind: 'presentation',
-            text: '',
-            slides: [{ number: 2, text: 'Итог {{total}}', imageCount: 0, chartCount: 0 }],
+            pages: [page(1), page(2), page(3, 'Итог {{total}}')],
         });
         expect(issues).toHaveLength(1);
-        expect(issues[0].page).toBe(2);
+        expect(issues[0].page).toBe(3);
     });
 
-    it('пустые слайды: нет текста, изображений и диаграмм', () => {
+    it('пустые слайды по blank', () => {
         const issues = DeterministicChecks.run({
             kind: 'presentation',
-            text: '',
-            slides: [
-                { number: 1, text: '  ', imageCount: 0, chartCount: 0 },
-                { number: 2, text: '', imageCount: 1, chartCount: 0 },
-                { number: 3, text: '', imageCount: 0, chartCount: 1 },
-                { number: 4, text: 'Текст', imageCount: 0, chartCount: 0 },
-            ],
+            pages: [page(1, '', true), page(2, '', false), page(3, 'Т', false), page(4, '', true)],
         });
-        expect(issues.map((i) => i.page)).toEqual([1]);
+        expect(issues.map((i) => i.page)).toEqual([1, 4]);
         expect(issues[0].kind).toBe('empty_slide');
     });
 
-    it('пустые страницы: нет текста и почти однотонная', () => {
+    it('пустые страницы документа по blank', () => {
         const issues = DeterministicChecks.run({
             kind: 'document',
-            text: '',
-            pages: [
-                { number: 1, text: 'Текст', nearlyBlank: false },
-                { number: 2, text: '', nearlyBlank: true },
-                { number: 3, text: '', nearlyBlank: false },
-                { number: 4, text: 'x', nearlyBlank: true },
-            ],
+            pages: [page(1), page(2, '', true)],
         });
         expect(issues.map((i) => i.page)).toEqual([2]);
         expect(issues[0].kind).toBe('empty_page');
     });
 
+    it('проверки идут по всем страницам, а не только выбранным', () => {
+        const pages = Array.from({ length: 50 }, (_, i) => page(i + 1));
+        pages[39] = page(40, '{{x}}');
+        const issues = DeterministicChecks.run({ kind: 'document', pages });
+        expect(issues.map((i) => i.page)).toEqual([40]);
+    });
+
     it('чистый файл без замечаний', () => {
-        expect(DeterministicChecks.run({ kind: 'document', text: 'Всё хорошо' })).toEqual([]);
+        expect(DeterministicChecks.run({ kind: 'document', pages: [page(1)] })).toEqual([]);
     });
 });

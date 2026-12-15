@@ -41,8 +41,8 @@ describe('DocxUseCases', () => {
         expect(factory.forRun(ctx).totalBytes()).toBe(entry.sizeBytes);
         const read = await docx.read({ ctx, name: 'report.docx' });
         expect(read.blocks).toEqual([
-            { type: 'heading', level: 1, text: 'Отчёт' },
-            { type: 'table', header: ['A'], rows: [['1']] },
+            { type: 'heading', level: 1, text: 'Отчёт', paragraph: 1, editable: true },
+            { type: 'table', table: 1, editable: true, header: ['A'], rows: [['1']] },
         ]);
     });
 
