@@ -46,7 +46,8 @@ export class DiskWorkspaceInspector extends WorkspaceInspectorPort {
     }
 
     async backup(dir: string, names: string[]): Promise<WorkspaceBackupHandle> {
-        await assertPlainDirectory(dir);
+        // Папка запуска создаётся лениво при первой записи: у новой копировать нечего.
+        if (names.length > 0) await assertPlainDirectory(dir);
         for (const name of names) {
             assertPlainEntryName(name);
             const info = await lstat(join(dir, name)).catch(() => null);

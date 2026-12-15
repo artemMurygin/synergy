@@ -173,11 +173,9 @@ describe('OpenAiDocumentReview.review', () => {
     });
 
     it('throws DocumentReviewUnavailableError on a schema violation', async () => {
-        const invoke = vi
-            .fn()
-            .mockResolvedValue({
-                content: answer('[]', '[]', SCORES.replace('"fitness":5', '"fitness":6')),
-            });
+        const invoke = vi.fn().mockResolvedValue({
+            content: answer('[]', '[]', SCORES.replace('"fitness":5', '"fitness":6')),
+        });
 
         await expect(
             review(invoke).review({ kind: 'document', images: [png(1)], rubric: RUBRIC }),
