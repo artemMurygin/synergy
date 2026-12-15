@@ -69,31 +69,16 @@ describe('NodeScriptRunner (настоящий Node)', () => {
         expect(existsSync(join(workspace, 'c.pptx'))).toBe(true);
     });
 
-    // Сеть в модели разрешений появилась в Node 25 (`--allow-net`); в Node 24 она не ограничивается.
-    it.skipIf(Number(process.versions.node.split('.')[0]) < 25)(
-        'запрещает сеть: fetch и node:http',
-        async () => {
-            const result = await run(`
-            const report = (label, error) => console.log(label + ':' + (error.code ?? error.cause?.code ?? error.name));
-            (async () => {
-                try { await fetch('http://127.0.0.1:1'); console.log('fetch:ok'); }
-                catch (e) { report('fetch', e); }
-                try {
-                    await new Promise((resolve, reject) => {
-                        require('node:http').get('http://127.0.0.1:1', resolve).on('error', reject);
-                    });
-                    console.log('http:ok');
-                } catch (e) { report('http', e); }
-            })();
+    it('не ограничивает сеть: запрос доходит до адреса', async () => {
+        const result = await run(`
+            require('node:http')
+                .get('http://127.0.0.1:1', () => console.log('http:ok'))
+                .on('error', (e) => console.log('http:' + (e.code ?? e.name)));
         `);
 
-            // ECONNREFUSED означал бы, что запрос ушёл в сеть; ожидается отказ модели разрешений.
-            expect(result.output).not.toContain('ok');
-            expect(result.output).not.toContain('ECONNREFUSED');
-            expect(result.output).toMatch(/fetch:/);
-            expect(result.output).toMatch(/http:/);
-        },
-    );
+        expect(result.output).toMatch(/http:(ok|ECONNREFUSED)/);
+        expect(result.output).not.toContain('ERR_ACCESS_DENIED');
+    });
 
     it('запрещает чтение вне папки: /etc/hosts и соседний файл', async () => {
         await writeFile(join(base, 'neighbour.txt'), 'secret');

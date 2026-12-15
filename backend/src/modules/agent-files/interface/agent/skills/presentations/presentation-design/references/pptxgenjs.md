@@ -87,7 +87,7 @@ const b64 = fs.readFileSync('logo.png').toString('base64');
 slide.addImage({ data: 'image/png;base64,' + b64, x: 10.8, y: 0.4, w: 2, h: 0.8 });
 // или по пути в рабочей папке: slide.addImage({ path: 'logo.png', x: 10.8, y: 0.4, w: 2, h: 0.8 });
 ```
-Сети нет: внешние `http`-пути не работают. Сохраняй пропорции, указывая `sizing: { type: 'contain', w, h }`.
+Внешние `http`-пути не используй, бери файлы из рабочей папки. Сохраняй пропорции, указывая `sizing: { type: 'contain', w, h }`.
 
 ## Заметки докладчика
 ```js

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
     NodeScriptRunner,
-    supportsNetworkIsolation,
+    supportsNetPermissionFlag,
     type RunProcessFn,
 } from '../../../infrastructure/scripts/node-script-runner';
 
@@ -11,7 +11,9 @@ interface Call {
     options: Parameters<RunProcessFn>[2];
 }
 
-function setup(overrides: { timedOut?: boolean; discardedChars?: number } = {}): {
+function setup(
+    overrides: { timedOut?: boolean; discardedChars?: number; nodeVersion?: string } = {},
+): {
     runner: NodeScriptRunner;
     calls: Call[];
 } {
@@ -26,7 +28,12 @@ function setup(overrides: { timedOut?: boolean; discardedChars?: number } = {}):
             durationMs: 12,
         });
     };
-    const runner = new NodeScriptRunner({ memoryMb: 512, outputMaxChars: 777, run });
+    const runner = new NodeScriptRunner({
+        memoryMb: 512,
+        outputMaxChars: 777,
+        run,
+        nodeVersion: overrides.nodeVersion ?? '26.0.0',
+    });
     return { runner, calls };
 }
 
@@ -51,14 +58,19 @@ describe('NodeScriptRunner', () => {
         expect(args).toContain('--allow-fs-write=/w/run');
         expect(args).toContain('--max-old-space-size=512');
         expect(args.at(-1)).toBe('/w/run/.exec/s.cjs');
-        for (const forbidden of [
-            '--allow-net',
-            '--allow-child-process',
-            '--allow-worker',
-            '--allow-addons',
-        ]) {
+        expect(args).toContain('--allow-net');
+        for (const forbidden of ['--allow-child-process', '--allow-worker', '--allow-addons']) {
             expect(args.some((a) => a.startsWith(forbidden))).toBe(false);
         }
+    });
+
+    it('на Node без флага --allow-net не передаёт его: сеть там не ограничивается', async () => {
+        const { runner, calls } = setup({ nodeVersion: '24.24.0' });
+
+        await runner.run({ workspaceDir: '/w/run', scriptPath: '/w/run/s.cjs', timeoutSec: 30 });
+
+        expect(calls[0].args.some((a) => a.startsWith('--allow-net'))).toBe(false);
+        expect(calls[0].args).toContain('--permission');
     });
 
     it('cwd — рабочая папка, окружение — только NODE_PATH, таймаут в миллисекундах', async () => {
@@ -92,13 +104,13 @@ describe('NodeScriptRunner', () => {
     });
 });
 
-describe('supportsNetworkIsolation', () => {
+describe('supportsNetPermissionFlag', () => {
     it.each([
         ['24.24.0', false],
         ['22.1.0', false],
         ['25.0.0', true],
         ['26.2.1', true],
     ])('Node %s: %s', (version, expected) => {
-        expect(supportsNetworkIsolation(version)).toBe(expected);
+        expect(supportsNetPermissionFlag(version)).toBe(expected);
     });
 });

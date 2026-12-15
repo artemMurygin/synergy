@@ -19,26 +19,32 @@ export interface NodeScriptRunnerOptions {
     run?: RunProcessFn;
     /** Каталог node_modules с библиотеками скриптов; по умолчанию — найденный по `exceljs`. */
     librariesDir?: string;
+    /** Версия Node процесса скрипта; по умолчанию — текущая. */
+    nodeVersion?: string;
 }
 
-/** Модель разрешений ограничивает сеть только начиная с Node 25: на более старых версиях запрет не действует. */
-export function supportsNetworkIsolation(nodeVersion: string = process.versions.node): boolean {
-    return Number.parseInt(nodeVersion.split('.')[0] ?? '0', 10) >= 25;
+const NET_PERMISSION_MIN_NODE_MAJOR = 25;
+
+/** Флаг `--allow-net` есть с Node 25; более старый Node его не знает и сеть не ограничивает. */
+export function supportsNetPermissionFlag(nodeVersion: string = process.versions.node): boolean {
+    return Number.parseInt(nodeVersion.split('.')[0] ?? '0', 10) >= NET_PERMISSION_MIN_NODE_MAJOR;
 }
 
 /**
  * Запуск скрипта процессом Node с моделью разрешений: чтение — папка запуска и библиотеки,
- * запись — только папка запуска; сеть, дочерние процессы, воркеры и аддоны не разрешены.
+ * запись — только папка запуска; сеть разрешена, дочерние процессы, воркеры и аддоны — нет.
  * Окружение процесса — только `NODE_PATH`. Ненулевой код выхода — результат, а не ошибка.
  */
 export class NodeScriptRunner extends ScriptRunnerPort {
     private readonly librariesDir: string;
     private readonly run_: RunProcessFn;
+    private readonly netFlags: readonly string[];
 
     constructor(private readonly options: NodeScriptRunnerOptions) {
         super();
         this.librariesDir = options.librariesDir ?? resolveLibrariesDir();
         this.run_ = options.run ?? runProcess;
+        this.netFlags = supportsNetPermissionFlag(options.nodeVersion) ? ['--allow-net'] : [];
     }
 
     async run(input: ScriptRunInput): Promise<ScriptRunOutput> {
@@ -50,6 +56,7 @@ export class NodeScriptRunner extends ScriptRunnerPort {
                 `--allow-fs-read=${input.workspaceDir}`,
                 `--allow-fs-read=${this.librariesDir}`,
                 `--allow-fs-write=${input.workspaceDir}`,
+                ...this.netFlags,
                 `--max-old-space-size=${String(this.options.memoryMb)}`,
                 input.scriptPath,
             ],

@@ -39,10 +39,7 @@ import { OoxmlPackageValidator } from './infrastructure/ooxml-package-validator'
 import { ScriptRunnerPort } from './domain/ports/script-runner.port';
 import { WorkspaceInspectorPort } from './domain/ports/workspace-inspector.port';
 import { DiskWorkspaceInspector } from './infrastructure/scripts/disk-workspace-inspector';
-import {
-    NodeScriptRunner,
-    supportsNetworkIsolation,
-} from './infrastructure/scripts/node-script-runner';
+import { NodeScriptRunner } from './infrastructure/scripts/node-script-runner';
 import { DocumentSkills } from './interface/agent/document-skills';
 import type { ScriptToolDeps } from './interface/agent/file-tools';
 import { ViewImageUseCase } from './application/view-image.use-case';
@@ -276,21 +273,12 @@ const VISION_USE_CASE = Symbol('AGENT_FILES_VISION_USE_CASE');
         },
         {
             provide: SCRIPT_TOOL_DEPS,
-            inject: [RunScriptUseCase, SETTINGS, PinoLogger],
+            inject: [RunScriptUseCase, SETTINGS],
             useFactory: (
                 run: RunScriptUseCase,
                 settings: AgentFilesSettings,
-                logger: PinoLogger,
             ): ScriptToolDeps | null => {
                 if (!settings.scriptExecution.enabled) return null;
-                // Требование «без сети» выполняется только моделью разрешений Node 25+.
-                if (!supportsNetworkIsolation()) {
-                    logger.warn(
-                        { nodeVersion: process.versions.node },
-                        'run_script отключён: запрет сети скриптам требует Node 25 или новее',
-                    );
-                    return null;
-                }
                 return { run, limits: settings.scriptExecution.limits };
             },
         },
