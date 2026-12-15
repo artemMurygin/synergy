@@ -1,0 +1,89 @@
+import {
+    DocumentRendererPort,
+    type RenderedDocument,
+} from '../../domain/ports/document-renderer.port';
+import { DocumentReviewPort } from '../../domain/ports/document-review.port';
+import { ImageResizerPort } from '../../domain/ports/image-resizer.port';
+import {
+    PageRasterizerPort,
+    type PageAnalysis,
+    type RenderedPage,
+} from '../../domain/ports/page-rasterizer.port';
+import type { DocumentIssue } from '../../domain/verification/document-issue';
+import type { OfficeFileKind } from '../../domain/verification/office-file-kind';
+
+/** Рендер-двойник: отдаёт заданный результат или бросает заданную ошибку. */
+export class FakeDocumentRenderer extends DocumentRendererPort {
+    readonly calls: { fileName: string; kind: OfficeFileKind; workDir: string }[] = [];
+    result: RenderedDocument = { pdf: Buffer.from('PDF') };
+    error: Error | null = null;
+
+    render(input: {
+        file: Buffer;
+        fileName: string;
+        kind: OfficeFileKind;
+        workDir: string;
+    }): Promise<RenderedDocument> {
+        this.calls.push({ fileName: input.fileName, kind: input.kind, workDir: input.workDir });
+        return this.error === null ? Promise.resolve(this.result) : Promise.reject(this.error);
+    }
+}
+
+/** Растеризатор-двойник: страницы задаются текстами, render возвращает по PNG на страницу. */
+export class FakePageRasterizer extends PageRasterizerPort {
+    pages: PageAnalysis[] = [];
+    readonly rendered: number[][] = [];
+
+    setTexts(texts: readonly string[], blank: readonly number[] = []): void {
+        this.pages = texts.map((text, i) => ({ page: i + 1, text, blank: blank.includes(i + 1) }));
+    }
+
+    analyze(): Promise<PageAnalysis[]> {
+        return Promise.resolve(this.pages);
+    }
+
+    render(input: { pages: number[] }): Promise<RenderedPage[]> {
+        this.rendered.push(input.pages);
+        return Promise.resolve(
+            input.pages.map((page) => ({
+                page,
+                png: Buffer.from(`PNG${String(page)}`),
+                text: '',
+                blank: false,
+            })),
+        );
+    }
+
+    pageCount(): Promise<number> {
+        return Promise.resolve(this.pages.length);
+    }
+}
+
+/** Модель-двойник: запоминает вызовы, возвращает заданный ответ или бросает ошибку. */
+export class FakeDocumentReview extends DocumentReviewPort {
+    readonly calls: { kind: OfficeFileKind; pages: number[] }[] = [];
+    issues: DocumentIssue[] = [];
+    error: Error | null = null;
+
+    review(input: {
+        kind: OfficeFileKind;
+        images: { page: number; jpeg: Buffer }[];
+    }): Promise<{ status: 'accepted' | 'issues'; issues: DocumentIssue[] }> {
+        this.calls.push({ kind: input.kind, pages: input.images.map((i) => i.page) });
+        if (this.error !== null) return Promise.reject(this.error);
+        return Promise.resolve({
+            status: this.issues.length > 0 ? 'issues' : 'accepted',
+            issues: this.issues,
+        });
+    }
+}
+
+/** Уменьшитель-двойник: запоминает максимальную сторону, возвращает вход как есть. */
+export class FakeImageResizer extends ImageResizerPort {
+    readonly sides: number[] = [];
+
+    toJpeg(data: Buffer, maxSidePx: number): Promise<Buffer> {
+        this.sides.push(maxSidePx);
+        return Promise.resolve(data);
+    }
+}

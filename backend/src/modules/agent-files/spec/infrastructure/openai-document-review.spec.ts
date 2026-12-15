@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { DocumentReviewUnavailableError } from '../../domain/errors';
+import type { OfficeFileKind } from '../../domain/verification/office-file-kind';
 import { OpenAiDocumentReview } from '../../infrastructure/openai-document-review';
 
 const logger = {
@@ -25,6 +26,29 @@ describe('OpenAiDocumentReview.review', () => {
         const sent = JSON.stringify(invoke.mock.calls[0][0]);
         expect(sent).toContain('data:image/jpeg;base64,');
         expect(sent).not.toContain('data:image/png');
+    });
+
+    it('подписывает вид файла: таблица, документ, презентация', async () => {
+        const labels: [OfficeFileKind, string][] = [
+            ['spreadsheet', 'Страницы таблицы'],
+            ['document', 'Страницы документа'],
+            ['presentation', 'Страницы презентации'],
+        ];
+        for (const [kind, label] of labels) {
+            const invoke = vi
+                .fn()
+                .mockResolvedValue({ content: '{"status":"accepted","issues":[]}' });
+            await review(invoke).review({ kind, images: [png(1)] });
+            expect(JSON.stringify(invoke.mock.calls[0][0])).toContain(label);
+        }
+    });
+
+    it('контрольный список включает обрезанные столбцы и ячейки ###', async () => {
+        const invoke = vi.fn().mockResolvedValue({ content: '{"status":"accepted","issues":[]}' });
+        await review(invoke).review({ kind: 'spreadsheet', images: [png(1)] });
+        const sent = JSON.stringify(invoke.mock.calls[0][0]);
+        expect(sent).toContain('обрезанные столбцы');
+        expect(sent).toContain('###');
     });
 
     it('sends images in batches of 6 with the checklist prompt', async () => {
