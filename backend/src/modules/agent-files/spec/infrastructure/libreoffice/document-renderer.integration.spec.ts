@@ -7,6 +7,7 @@ import { Document, Packer, Paragraph } from 'docx';
 import ExcelJS from 'exceljs';
 import JSZip from 'jszip';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { ExcelJsSpreadsheet } from '../../../infrastructure/exceljs-spreadsheet';
 import { DocumentRenderer } from '../../../infrastructure/libreoffice/document-renderer';
 import { RenderSemaphore } from '../../../infrastructure/libreoffice/render-semaphore';
 import { PdfJsPageRasterizer } from '../../../infrastructure/pdfjs-page-rasterizer';
@@ -123,11 +124,9 @@ describe.skipIf(soffice === null)('DocumentRenderer + настоящий LibreOf
             workDir,
         });
         expect(result.pdf.subarray(0, 4).toString()).toBe('%PDF');
-        expect(result.recalculatedXlsx).toBeDefined();
-        const wb = new ExcelJS.Workbook();
-        await wb.xlsx.load(result.recalculatedXlsx as unknown as ArrayBuffer);
-        const cell = wb.getWorksheet('Лист1')?.getCell('B1').value;
-        expect(cell).toMatchObject({ error: '#DIV/0!' });
+        if (result.recalculatedXlsx === undefined) throw new Error('нет пересчитанной копии');
+        const cells = await new ExcelJsSpreadsheet().cellValues(result.recalculatedXlsx);
+        expect(cells).toContainEqual({ sheet: 'Лист1', address: 'B1', value: '#DIV/0!' });
         expect(await readdir(workDir)).toEqual([]);
     }, 130_000);
 
