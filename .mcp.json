@@ -7,6 +7,10 @@
     "electron-stagewright": {
       "command": "electron-stagewright",
       "args": ["--app-root", "control-center", "--plugin", "storage", "--plugin", "native-ui"]
+    },
+    "pencil": {
+      "command": "/Applications/Pencil.app/Contents/Resources/app.asar.unpacked/out/mcp-server-darwin-arm64",
+      "args": ["--app", "desktop"]
     }
   }
 }
