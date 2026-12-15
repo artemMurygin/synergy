@@ -14490,6 +14490,341 @@
           ]
         }
       ]
+    },
+    {
+      "type": "frame",
+      "id": "S4jMaz",
+      "x": 0,
+      "y": 5600,
+      "name": "Центр управления КЦ · Аватар · вариант 4 · 1280",
+      "clip": true,
+      "width": 1280,
+      "height": 1280,
+      "fill": "$t:brand-red",
+      "justifyContent": "center",
+      "alignItems": "center",
+      "children": [
+        {
+          "type": "frame",
+          "id": "E5G9I",
+          "name": "Icon Ring",
+          "width": 780,
+          "height": 780,
+          "fill": "$t:brand-red-hover",
+          "cornerRadius": 390,
+          "justifyContent": "center",
+          "alignItems": "center",
+          "children": [
+            {
+              "type": "icon",
+              "id": "yPEOc",
+              "name": "Main Icon",
+              "width": 480,
+              "height": 480,
+              "icon": "layout-dashboard",
+              "library": "lucide",
+              "fill": "$t:surface"
+            }
+          ]
+        },
+        {
+          "type": "frame",
+          "id": "TrVLO",
+          "layoutPosition": "absolute",
+          "x": 817,
+          "y": 817,
+          "name": "Service Badge",
+          "width": 252,
+          "height": 252,
+          "fill": "$t:surface",
+          "cornerRadius": 126,
+          "stroke": "$t:brand-red",
+          "strokeWidth": 20,
+          "strokeAlignment": "outer",
+          "justifyContent": "center",
+          "alignItems": "center",
+          "children": [
+            {
+              "type": "icon",
+              "id": "sSuRg",
+              "name": "Badge Icon",
+              "width": 126,
+              "height": 126,
+              "icon": "settings",
+              "library": "lucide",
+              "fill": "$t:brand-red"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "frame",
+      "id": "n30Gb",
+      "x": 0,
+      "y": 6960,
+      "name": "Центр управления КЦ · Аватар · вариант 5 · 1280",
+      "clip": true,
+      "width": 1280,
+      "height": 1280,
+      "fill": "$t:brand-red",
+      "justifyContent": "center",
+      "alignItems": "center",
+      "children": [
+        {
+          "type": "frame",
+          "id": "zVpV8",
+          "name": "Icon Ring",
+          "width": 780,
+          "height": 780,
+          "fill": "$t:brand-red-hover",
+          "cornerRadius": 390,
+          "justifyContent": "center",
+          "alignItems": "center",
+          "children": [
+            {
+              "type": "icon",
+              "id": "Bkxgc",
+              "name": "Main Icon",
+              "width": 480,
+              "height": 480,
+              "icon": "shield-check",
+              "library": "lucide",
+              "fill": "$t:surface"
+            }
+          ]
+        },
+        {
+          "type": "frame",
+          "id": "SzgdT",
+          "layoutPosition": "absolute",
+          "x": 817,
+          "y": 817,
+          "name": "Service Badge",
+          "width": 252,
+          "height": 252,
+          "fill": "$t:surface",
+          "cornerRadius": 126,
+          "stroke": "$t:brand-red",
+          "strokeWidth": 20,
+          "strokeAlignment": "outer",
+          "justifyContent": "center",
+          "alignItems": "center",
+          "children": [
+            {
+              "type": "icon",
+              "id": "cJs2O",
+              "name": "Badge Icon",
+              "width": 126,
+              "height": 126,
+              "icon": "lock",
+              "library": "lucide",
+              "fill": "$t:brand-red"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "frame",
+      "id": "goBAd",
+      "x": 0,
+      "y": 8320,
+      "name": "Центр управления КЦ · Аватар · вариант 6 · 1280",
+      "clip": true,
+      "width": 1280,
+      "height": 1280,
+      "fill": "$t:brand-red",
+      "justifyContent": "center",
+      "alignItems": "center",
+      "children": [
+        {
+          "type": "frame",
+          "id": "Bjqcq",
+          "name": "Icon Ring",
+          "width": 780,
+          "height": 780,
+          "fill": "$t:brand-red-hover",
+          "cornerRadius": 390,
+          "justifyContent": "center",
+          "alignItems": "center",
+          "children": [
+            {
+              "type": "icon",
+              "id": "m4qJF6",
+              "name": "Main Icon",
+              "width": 480,
+              "height": 480,
+              "icon": "users",
+              "library": "lucide",
+              "fill": "$t:surface"
+            }
+          ]
+        },
+        {
+          "type": "frame",
+          "id": "zXsg9",
+          "layoutPosition": "absolute",
+          "x": 817,
+          "y": 817,
+          "name": "Service Badge",
+          "width": 252,
+          "height": 252,
+          "fill": "$t:surface",
+          "cornerRadius": 126,
+          "stroke": "$t:brand-red",
+          "strokeWidth": 20,
+          "strokeAlignment": "outer",
+          "justifyContent": "center",
+          "alignItems": "center",
+          "children": [
+            {
+              "type": "icon",
+              "id": "hXauh",
+              "name": "Badge Icon",
+              "width": 126,
+              "height": 126,
+              "icon": "user-plus",
+              "library": "lucide",
+              "fill": "$t:brand-red"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "frame",
+      "id": "BG9oP",
+      "x": 0,
+      "y": 9680,
+      "name": "Центр управления КЦ · Аватар · вариант 7 · 1280",
+      "clip": true,
+      "width": 1280,
+      "height": 1280,
+      "fill": "$t:brand-red",
+      "justifyContent": "center",
+      "alignItems": "center",
+      "children": [
+        {
+          "type": "frame",
+          "id": "awls9",
+          "name": "Icon Ring",
+          "width": 780,
+          "height": 780,
+          "fill": "$t:brand-red-hover",
+          "cornerRadius": 390,
+          "justifyContent": "center",
+          "alignItems": "center",
+          "children": [
+            {
+              "type": "icon",
+              "id": "EVRwX",
+              "name": "Main Icon",
+              "width": 480,
+              "height": 480,
+              "icon": "phone",
+              "library": "lucide",
+              "fill": "$t:surface"
+            }
+          ]
+        },
+        {
+          "type": "frame",
+          "id": "qjN7V",
+          "layoutPosition": "absolute",
+          "x": 817,
+          "y": 817,
+          "name": "Service Badge",
+          "width": 252,
+          "height": 252,
+          "fill": "$t:surface",
+          "cornerRadius": 126,
+          "stroke": "$t:brand-red",
+          "strokeWidth": 20,
+          "strokeAlignment": "outer",
+          "justifyContent": "center",
+          "alignItems": "center",
+          "children": [
+            {
+              "type": "icon",
+              "id": "I39me",
+              "name": "Badge Icon",
+              "width": 126,
+              "height": 126,
+              "icon": "mic",
+              "library": "lucide",
+              "fill": "$t:brand-red"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "frame",
+      "id": "pWfJG",
+      "x": 0,
+      "y": 11040,
+      "name": "Центр управления КЦ · Аватар · вариант 8 · 1280",
+      "clip": true,
+      "width": 1280,
+      "height": 1280,
+      "fill": "$t:brand-red",
+      "justifyContent": "center",
+      "alignItems": "center",
+      "children": [
+        {
+          "type": "frame",
+          "id": "MaP7o",
+          "name": "Icon Ring",
+          "width": 780,
+          "height": 780,
+          "fill": "$t:brand-red-hover",
+          "cornerRadius": 390,
+          "justifyContent": "center",
+          "alignItems": "center",
+          "children": [
+            {
+              "type": "icon",
+              "id": "VILYj",
+              "name": "Main Icon",
+              "width": 480,
+              "height": 480,
+              "icon": "calendar-days",
+              "library": "lucide",
+              "fill": "$t:surface"
+            }
+          ]
+        },
+        {
+          "type": "frame",
+          "id": "CcZRs",
+          "layoutPosition": "absolute",
+          "x": 817,
+          "y": 817,
+          "name": "Service Badge",
+          "width": 252,
+          "height": 252,
+          "fill": "$t:surface",
+          "cornerRadius": 126,
+          "stroke": "$t:brand-red",
+          "strokeWidth": 20,
+          "strokeAlignment": "outer",
+          "justifyContent": "center",
+          "alignItems": "center",
+          "children": [
+            {
+              "type": "icon",
+              "id": "ChgW6",
+              "name": "Badge Icon",
+              "width": 126,
+              "height": 126,
+              "icon": "clock",
+              "library": "lucide",
+              "fill": "$t:brand-red"
+            }
+          ]
+        }
+      ]
     }
   ],
   "imports": {
