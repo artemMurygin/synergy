@@ -25,6 +25,8 @@ export interface AgentProfileFactoryOptions {
     readonly vocalAi: AgentCapability;
     /** Files specialist: images, xlsx and docx in a run workspace; the app profile only. */
     readonly files: AgentCapability;
+    /** Presentations specialist: building, reading and editing pptx in the run workspace; the app profile only. */
+    readonly presentations: AgentCapability;
     /** Portal specialist: what agents can do, skill requests, catalog changes; the app profile only. */
     readonly portal: AgentCapability;
     /** Site monitor specialist: changes on synergy.ru by published reports; the app profile only. */
@@ -86,7 +88,7 @@ export class AgentProfileFactory implements AgentContextWriterPort {
         }
     }
 
-    /** Orchestrator deep agent that delegates to the catalog, task, meeting, vocal-ai, files, site monitor and recruiting specialists. */
+    /** Orchestrator deep agent that delegates to the catalog, task, meeting, vocal-ai, files, presentations, site monitor and recruiting specialists. */
     private buildApp(ctx: AgentRunContext): CapabilityAgent {
         const {
             catalog,
@@ -94,6 +96,7 @@ export class AgentProfileFactory implements AgentContextWriterPort {
             meetings,
             vocalAi,
             files,
+            presentations,
             portal,
             siteMonitor,
             recruiting,
@@ -109,6 +112,7 @@ export class AgentProfileFactory implements AgentContextWriterPort {
             meetings,
             vocalAi,
             files,
+            presentations,
             portal,
             siteMonitor,
             recruiting,

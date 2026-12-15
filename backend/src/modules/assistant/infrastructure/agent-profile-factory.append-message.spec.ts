@@ -61,6 +61,7 @@ describe.skipIf(adminUrl === undefined)('AgentProfileFactory.appendAssistantMess
             meetings: capability('meetings'),
             vocalAi: capability('vocal-ai'),
             files: capability('files'),
+            presentations: capability('presentations'),
             portal: capability('portal'),
             siteMonitor: capability('site-monitor'),
             recruiting: capability('recruiting'),

@@ -66,6 +66,7 @@ describe('AgentProfileFactory', () => {
     const meetings = capability('meetings', 'fork');
     const vocalAi = capability('vocal-ai', 'fork');
     const files = capability('files', 'fork');
+    const presentations = capability('presentations', 'fork');
     const portal = capability('portal', 'fork');
     const siteMonitor = capability('site-monitor', 'fork');
     const recruiting = capability('recruiting', 'fork');
@@ -83,6 +84,7 @@ describe('AgentProfileFactory', () => {
             meetings,
             vocalAi,
             files,
+            presentations,
             portal,
             siteMonitor,
             recruiting,
@@ -101,6 +103,7 @@ describe('AgentProfileFactory', () => {
         meetings.buildAgent.mockClear();
         vocalAi.buildAgent.mockClear();
         files.buildAgent.mockClear();
+        presentations.buildAgent.mockClear();
         portal.buildAgent.mockClear();
         siteMonitor.buildAgent.mockClear();
         recruiting.buildAgent.mockClear();
@@ -124,6 +127,7 @@ describe('AgentProfileFactory', () => {
                         meetings,
                         vocalAi,
                         files,
+                        presentations,
                         portal,
                         siteMonitor,
                         recruiting,
@@ -168,6 +172,12 @@ describe('AgentProfileFactory', () => {
                         mode: 'fork',
                     },
                     {
+                        name: 'presentations',
+                        description: presentations.description,
+                        runnable: presentations.built,
+                        mode: 'fork',
+                    },
+                    {
                         name: 'portal',
                         description: portal.description,
                         runnable: portal.built,
@@ -198,6 +208,7 @@ describe('AgentProfileFactory', () => {
                     'meetings',
                     'vocal-ai',
                     'files',
+                    'presentations',
                     'portal',
                     'site-monitor',
                     'recruiting',
@@ -213,6 +224,7 @@ describe('AgentProfileFactory', () => {
                 expect(meetings.buildAgent).toHaveBeenCalledWith(ctx);
                 expect(vocalAi.buildAgent).toHaveBeenCalledWith(ctx);
                 expect(files.buildAgent).toHaveBeenCalledWith(ctx);
+                expect(presentations.buildAgent).toHaveBeenCalledWith(ctx);
                 expect(portal.buildAgent).toHaveBeenCalledWith(ctx);
                 expect(siteMonitor.buildAgent).toHaveBeenCalledWith(ctx);
                 expect(recruiting.buildAgent).toHaveBeenCalledWith(ctx);
@@ -243,6 +255,7 @@ describe('AgentProfileFactory', () => {
                     meetings,
                     vocalAi,
                     files,
+                    presentations,
                     portal,
                     siteMonitor,
                     recruiting,
@@ -278,6 +291,7 @@ describe('AgentProfileFactory', () => {
             expect(meetings.buildAgent).not.toHaveBeenCalled();
             expect(vocalAi.buildAgent).not.toHaveBeenCalled();
             expect(files.buildAgent).not.toHaveBeenCalled();
+            expect(presentations.buildAgent).not.toHaveBeenCalled();
             expect(portal.buildAgent).not.toHaveBeenCalled();
         });
     });
