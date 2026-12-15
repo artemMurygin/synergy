@@ -1,0 +1,18 @@
+import type { WorkspaceSnapshot } from '../workspace-snapshot';
+
+/** Непрозрачный дескриптор резервных копий файлов папки. */
+export interface WorkspaceBackupHandle {
+    readonly id: string;
+}
+
+/** Низкоуровневый осмотр папки на диске: то, что мог оставить скрипт. */
+export abstract class WorkspaceInspectorPort {
+    /** Включая ссылки, каталоги и недопустимые имена; ссылки не разыменовываются. */
+    abstract snapshot(dir: string): Promise<WorkspaceSnapshot>;
+    /** Копии указанных файлов для отката. */
+    abstract backup(dir: string, names: string[]): Promise<WorkspaceBackupHandle>;
+    abstract restore(handle: WorkspaceBackupHandle, names: string[]): Promise<void>;
+    /** Удаляет без перехода по ссылкам. */
+    abstract remove(dir: string, names: string[]): Promise<void>;
+    abstract dispose(handle: WorkspaceBackupHandle): Promise<void>;
+}

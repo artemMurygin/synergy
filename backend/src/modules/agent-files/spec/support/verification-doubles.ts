@@ -2,6 +2,7 @@ import {
     DocumentRendererPort,
     type RenderedDocument,
 } from '../../domain/ports/document-renderer.port';
+import { DesignAssessment } from '../../domain/verification/design-assessment';
 import { DocumentReviewPort } from '../../domain/ports/document-review.port';
 import { ImageResizerPort, type ImageMetadata } from '../../domain/ports/image-resizer.port';
 import {
@@ -67,18 +68,27 @@ export class FakePageRasterizer extends PageRasterizerPort {
 export class FakeDocumentReview extends DocumentReviewPort {
     readonly calls: { kind: OfficeFileKind; pages: number[] }[] = [];
     issues: DocumentIssue[] = [];
+    design: DesignAssessment = DesignAssessment.of({
+        scores: {
+            hierarchy: 5,
+            readability: 5,
+            spacing: 5,
+            consistency: 5,
+            expressiveness: 5,
+            fitness: 5,
+        },
+        recommendations: [],
+    });
     error: Error | null = null;
 
     review(input: {
         kind: OfficeFileKind;
         images: { page: number; jpeg: Buffer }[];
-    }): Promise<{ status: 'accepted' | 'issues'; issues: DocumentIssue[] }> {
+        rubric: string;
+    }): Promise<{ defects: DocumentIssue[]; design: DesignAssessment }> {
         this.calls.push({ kind: input.kind, pages: input.images.map((i) => i.page) });
         if (this.error !== null) return Promise.reject(this.error);
-        return Promise.resolve({
-            status: this.issues.length > 0 ? 'issues' : 'accepted',
-            issues: this.issues,
-        });
+        return Promise.resolve({ defects: this.issues, design: this.design });
     }
 }
 

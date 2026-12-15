@@ -7,6 +7,7 @@ export const WorkspaceErrorCode = {
     Closed: 'AGENT_FILES.WORKSPACE_CLOSED',
     InvalidLimits: 'AGENT_FILES.INVALID_LIMITS',
     InvalidSpec: 'AGENT_FILES.INVALID_SPEC',
+    InvalidScript: 'AGENT_FILES.INVALID_SCRIPT',
     FileCountLimit: 'AGENT_FILES.FILE_COUNT_LIMIT',
     TotalSizeLimit: 'AGENT_FILES.TOTAL_SIZE_LIMIT',
     PathOutside: 'AGENT_FILES.PATH_OUTSIDE',

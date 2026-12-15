@@ -129,7 +129,7 @@ export class VerifyOfficeFileUseCase {
         try {
             if (selected.length > 0) {
                 const images = await this.pageImages(rendered.pdf, selected);
-                reviewed = (await this.review.review({ kind, images })).issues;
+                reviewed = (await this.review.review({ kind, images, rubric: '' })).defects;
             }
         } catch (error) {
             return this.skipped(
