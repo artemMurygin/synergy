@@ -278,6 +278,33 @@ describe('Presentation.edit: слайды', () => {
         );
     });
 
+    it('move_slide на первую позицию: записи разделов следуют порядку слайдов', async () => {
+        const file = await threeSlides();
+        const zip = await JSZip.loadAsync(file);
+        const xml = await partText(zip, 'ppt/presentation.xml');
+        const ids = [...xml.matchAll(/<p:sldId [^>]*\bid="(\d+)"/g)].map((m) => m[1]);
+        const sections =
+            '<p:extLst><p:ext uri="{521415D9-36F7-43E2-AB2F-B90AF26B5E84}">' +
+            '<p14:sectionLst xmlns:p14="http://schemas.microsoft.com/office/powerpoint/2010/main">' +
+            '<p14:section name="A" id="{00000000-0000-0000-0000-000000000001}"><p14:sldIdLst>' +
+            `<p14:sldId id="${ids[0]}"/><p14:sldId id="${ids[1]}"/></p14:sldIdLst></p14:section>` +
+            '<p14:section name="B" id="{00000000-0000-0000-0000-000000000002}"><p14:sldIdLst>' +
+            `<p14:sldId id="${ids[2]}"/></p14:sldIdLst></p14:section>` +
+            '</p14:sectionLst></p:ext></p:extLst>';
+        zip.file(
+            'ppt/presentation.xml',
+            xml.replace('</p:presentation>', `${sections}</p:presentation>`),
+        );
+        const withSections = await zip.generateAsync({ type: 'nodebuffer' });
+
+        const { file: after } = await edit(withSections, [{ type: 'move_slide', slide: 3, to: 1 }]);
+        const result = await partText(await JSZip.loadAsync(after), 'ppt/presentation.xml');
+        const order = [...result.matchAll(/<p:sldId [^>]*\bid="(\d+)"/g)].map((m) => m[1]);
+        const sectionOrder = [...result.matchAll(/<p14:sldId id="(\d+)"/g)].map((m) => m[1]);
+        expect(order).toEqual([ids[2], ids[0], ids[1]]);
+        expect(sectionOrder).toEqual(order);
+    });
+
     it('пачка слайдовых операций применяется последовательно', async () => {
         const file = await threeSlides();
         const { file: after, outcome } = await edit(file, [

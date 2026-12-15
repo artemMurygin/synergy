@@ -1,12 +1,7 @@
 import { Injectable } from '@nestjs/common';
-import ExcelJS from 'exceljs';
 import type { PinoLogger } from 'nestjs-pino';
 import type { AgentRunContext } from '../../../shared/agent-capability';
-import {
-    DocumentReviewUnavailableError,
-    WorkspaceError,
-    WorkspaceErrorCode,
-} from '../domain/errors';
+import { WorkspaceError, WorkspaceErrorCode } from '../domain/errors';
 import {
     DocumentRendererPort,
     RenderTimeoutError,
@@ -15,9 +10,10 @@ import {
 import { DocumentReviewPort } from '../domain/ports/document-review.port';
 import { ImageResizerPort } from '../domain/ports/image-resizer.port';
 import { PageRasterizerPort } from '../domain/ports/page-rasterizer.port';
+import { SpreadsheetPort } from '../domain/ports/spreadsheet.port';
 import { WorkspaceStoragePort } from '../domain/ports/workspace-storage.port';
 import { ContentHash } from '../domain/verification/content-hash';
-import { DeterministicChecks, type CellValue } from '../domain/verification/deterministic-checks';
+import { DeterministicChecks } from '../domain/verification/deterministic-checks';
 import type { DocumentIssue } from '../domain/verification/document-issue';
 import { OfficeFileKind } from '../domain/verification/office-file-kind';
 import { PageSelection } from '../domain/verification/page-selection';
@@ -49,6 +45,7 @@ export class VerifyOfficeFileUseCase {
         private readonly review: DocumentReviewPort,
         private readonly resizer: ImageResizerPort,
         private readonly ledgers: VerificationLedgers,
+        private readonly spreadsheet: SpreadsheetPort,
         private readonly settings: VerifyOfficeFileSettings,
         private readonly logger?: PinoLogger,
     ) {}
@@ -104,14 +101,21 @@ export class VerifyOfficeFileUseCase {
             return this.skipped(error, [], 0, input.fileName, kind);
         }
 
-        const analysis = await this.rasterizer.analyze({
-            pdf: rendered.pdf,
-            maxSidePx: this.settings.reviewImageMaxSidePx,
-        });
-        const cells =
-            kind === 'spreadsheet' && rendered.recalculatedXlsx !== undefined
-                ? await readCells(rendered.recalculatedXlsx)
-                : undefined;
+        // Разбор PDF и пересчитанной книги не должен блокировать публикацию: сбой даёт «оценка не выполнена».
+        let analysis;
+        let cells;
+        try {
+            analysis = await this.rasterizer.analyze({
+                pdf: rendered.pdf,
+                maxSidePx: this.settings.reviewImageMaxSidePx,
+            });
+            cells =
+                kind === 'spreadsheet' && rendered.recalculatedXlsx !== undefined
+                    ? await this.spreadsheet.cellValues(rendered.recalculatedXlsx)
+                    : undefined;
+        } catch (error) {
+            return this.skipped(asError(error), [], 0, input.fileName, kind);
+        }
         const deterministic = DeterministicChecks.run({ kind, pages: analysis, cells });
         const pageTexts = analysis.map((p) => p.text);
         const totalPages = analysis.length;
@@ -124,24 +128,18 @@ export class VerifyOfficeFileUseCase {
         let reviewed: DocumentIssue[] = [];
         try {
             if (selected.length > 0) {
-                const pages = await this.rasterizer.render({
-                    pdf: rendered.pdf,
-                    pages: selected,
-                    maxSidePx: this.settings.reviewImageMaxSidePx,
-                });
-                const images = await Promise.all(
-                    pages.map(async (p) => ({
-                        page: p.page,
-                        jpeg: await this.resizer.toJpeg(p.png, this.settings.reviewImageMaxSidePx),
-                    })),
-                );
+                const images = await this.pageImages(rendered.pdf, selected);
                 reviewed = (await this.review.review({ kind, images })).issues;
             }
         } catch (error) {
-            if (!isRenderFailure(error) && !(error instanceof DocumentReviewUnavailableError)) {
-                throw error;
-            }
-            return this.skipped(error, deterministic, totalPages, input.fileName, kind, pageTexts);
+            return this.skipped(
+                asError(error),
+                deterministic,
+                totalPages,
+                input.fileName,
+                kind,
+                pageTexts,
+            );
         }
 
         const issues = [...deterministic, ...reviewed];
@@ -153,6 +151,23 @@ export class VerifyOfficeFileUseCase {
                     : VerificationReport.withIssues({ issues, ...base }),
             pageTexts,
         };
+    }
+
+    private async pageImages(
+        pdf: Buffer,
+        pages: number[],
+    ): Promise<{ page: number; jpeg: Buffer }[]> {
+        const rendered = await this.rasterizer.render({
+            pdf,
+            pages,
+            maxSidePx: this.settings.reviewImageMaxSidePx,
+        });
+        return Promise.all(
+            rendered.map(async (p) => ({
+                page: p.page,
+                jpeg: await this.resizer.toJpeg(p.png, this.settings.reviewImageMaxSidePx),
+            })),
+        );
     }
 
     private skipped(
@@ -175,34 +190,10 @@ export class VerifyOfficeFileUseCase {
     }
 }
 
+function asError(error: unknown): Error {
+    return error instanceof Error ? error : new Error(String(error));
+}
+
 function isRenderFailure(error: unknown): error is RenderUnavailableError | RenderTimeoutError {
     return error instanceof RenderUnavailableError || error instanceof RenderTimeoutError;
-}
-
-/** Значения ячеек пересчитанной книги; ошибки формул приходят как `{ error }`. */
-async function readCells(xlsx: Buffer): Promise<CellValue[]> {
-    const wb = new ExcelJS.Workbook();
-    await wb.xlsx.load(xlsx as unknown as ArrayBuffer);
-    const cells: CellValue[] = [];
-    wb.eachSheet((ws) => {
-        ws.eachRow((row) => {
-            row.eachCell((cell) => {
-                cells.push({ sheet: ws.name, address: cell.address, value: cellText(cell.value) });
-            });
-        });
-    });
-    return cells;
-}
-
-function cellText(value: ExcelJS.CellValue): string {
-    if (value === null || value === undefined) return '';
-    if (typeof value === 'object') {
-        if ('error' in value) return value.error;
-        if ('result' in value) return value.result === undefined ? '' : cellText(value.result);
-        if ('richText' in value) return value.richText.map((r) => r.text).join('');
-        if ('text' in value) return value.text;
-        if (value instanceof Date) return value.toISOString();
-        return '';
-    }
-    return String(value);
 }

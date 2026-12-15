@@ -192,6 +192,7 @@ const VISION_USE_CASE = Symbol('AGENT_FILES_VISION_USE_CASE');
                 DocumentReviewPort,
                 ImageResizerPort,
                 VerificationLedgers,
+                SpreadsheetPort,
                 VERIFY_OFFICE_FILE_SETTINGS,
                 PinoLogger,
             ],
@@ -203,6 +204,7 @@ const VISION_USE_CASE = Symbol('AGENT_FILES_VISION_USE_CASE');
                 review: DocumentReviewPort,
                 resizer: ImageResizerPort,
                 ledgers: VerificationLedgers,
+                spreadsheet: SpreadsheetPort,
                 settings: VerifyOfficeFileSettings,
                 logger: PinoLogger,
             ): VerifyOfficeFileUseCase =>
@@ -214,6 +216,7 @@ const VISION_USE_CASE = Symbol('AGENT_FILES_VISION_USE_CASE');
                     review,
                     resizer,
                     ledgers,
+                    spreadsheet,
                     settings,
                     logger,
                 ),

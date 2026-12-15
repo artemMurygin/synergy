@@ -109,6 +109,22 @@ describe('Presentation.create', () => {
         expect(xml).toContain('sz="4800"');
     });
 
+    it('подпись показателя: берётся размер из плана, а не половина размера значения', async () => {
+        const xml = await slideXml(
+            await build(
+                plan([
+                    [
+                        placed({ kind: 'metric', value: '42%', label: 'Рост' }, 48, {
+                            labelFontSizePt: 11,
+                        }),
+                    ],
+                ]),
+            ),
+            1,
+        );
+        expect(xml).toContain('sz="1100"');
+    });
+
     it('таблица: заголовок выделен, ширины столбцов из плана', async () => {
         const xml = await slideXml(
             await build(

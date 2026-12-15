@@ -435,7 +435,7 @@ class PptxEditor {
         const before = rest.at(to - 1);
         list.removeChild(ref.entry);
         list.insertBefore(ref.entry, before === undefined ? null : before.entry);
-        const previous = rest.at(to - 2);
+        const previous = to > 1 ? rest.at(to - 2) : undefined;
         moveSectionEntry(
             docOf(list),
             ref.entry.getAttribute('id'),

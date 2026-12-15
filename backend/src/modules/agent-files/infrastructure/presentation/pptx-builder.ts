@@ -166,10 +166,9 @@ function addElement(ctx: Context, slide: Slide, placed: PlacedElement): void {
         case 'metric': {
             const valueHeight = placed.box.h * METRIC_VALUE_SHARE;
             const range = theme.fontSizes.caption;
-            const labelSize = Math.max(
-                range.minPt,
-                Math.min(range.maxPt, Math.floor(placed.fontSizePt / 2)),
-            );
+            const labelSize =
+                placed.labelFontSizePt ??
+                Math.max(range.minPt, Math.min(range.maxPt, Math.floor(placed.fontSizePt / 2)));
             slide.addText(element.value, {
                 ...base,
                 h: valueHeight,

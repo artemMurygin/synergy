@@ -140,6 +140,18 @@ describe('VerificationLedger', () => {
         expect(l.previousPageTexts('g.docx')).toBeNull();
     });
 
+    it('forget не возвращает потраченные круги', () => {
+        const l = new VerificationLedger(1);
+        check(l, h('1'), bad);
+        l.forget('f.docx');
+        expect(() => {
+            l.assertEditable('f.docx');
+        }).toThrow(VerificationRoundsExhaustedError);
+        expect(() => {
+            check(l, h('2'));
+        }).toThrow(VerificationRoundsExhaustedError);
+    });
+
     it('previousPageTexts отдаёт тексты прошлой проверки', () => {
         const l = new VerificationLedger(3);
         expect(l.previousPageTexts('f.docx')).toBeNull();

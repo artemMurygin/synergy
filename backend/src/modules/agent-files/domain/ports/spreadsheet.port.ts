@@ -1,5 +1,6 @@
 import type { CellValue } from '../cell-value';
 import type { SheetSpec } from '../sheet-spec';
+import type { CellValue as RecalculatedCell } from '../verification/deterministic-checks';
 
 export interface SheetInfo {
     name: string;
@@ -27,6 +28,8 @@ export abstract class SpreadsheetPort {
         range?: string,
         maxCells?: number,
     ): Promise<ReadRangeResult>;
+    /** Значения всех ячеек книги: ошибки формул приходят текстом (`#DIV/0!`). Для детерминированных проверок. */
+    abstract cellValues(workbook: Buffer): Promise<RecalculatedCell[]>;
     abstract create(sheets: readonly SheetSpec[]): Promise<Buffer>;
     abstract write(
         workbook: Buffer,

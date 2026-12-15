@@ -32,6 +32,8 @@ export class FakeDocumentRenderer extends DocumentRendererPort {
 /** Растеризатор-двойник: страницы задаются текстами, render возвращает по PNG на страницу. */
 export class FakePageRasterizer extends PageRasterizerPort {
     pages: PageAnalysis[] = [];
+    analyzeError: Error | null = null;
+    renderError: Error | null = null;
     readonly rendered: number[][] = [];
 
     setTexts(texts: readonly string[], blank: readonly number[] = []): void {
@@ -39,11 +41,13 @@ export class FakePageRasterizer extends PageRasterizerPort {
     }
 
     analyze(): Promise<PageAnalysis[]> {
+        if (this.analyzeError !== null) return Promise.reject(this.analyzeError);
         return Promise.resolve(this.pages);
     }
 
     render(input: { pages: number[] }): Promise<RenderedPage[]> {
         this.rendered.push(input.pages);
+        if (this.renderError !== null) return Promise.reject(this.renderError);
         return Promise.resolve(
             input.pages.map((page) => ({
                 page,
@@ -81,8 +85,10 @@ export class FakeDocumentReview extends DocumentReviewPort {
 /** Уменьшитель-двойник: запоминает максимальную сторону, возвращает вход как есть. */
 export class FakeImageResizer extends ImageResizerPort {
     readonly sides: number[] = [];
+    error: Error | null = null;
 
     toJpeg(data: Buffer, maxSidePx: number): Promise<Buffer> {
+        if (this.error !== null) return Promise.reject(this.error);
         this.sides.push(maxSidePx);
         return Promise.resolve(data);
     }

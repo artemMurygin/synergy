@@ -1,6 +1,7 @@
 import ExcelJS from 'exceljs';
 import { describe, expect, it } from 'vitest';
 import { AgentRunContext } from '../../../../shared/agent-capability';
+import { ExcelJsSpreadsheet } from '../../infrastructure/exceljs-spreadsheet';
 import { InMemoryWorkspaceStorage } from '../../application/test-doubles';
 import { VerificationLedgers } from '../../application/verification-ledgers';
 import { VerifyOfficeFileUseCase } from '../../application/verify-office-file.use-case';
@@ -53,6 +54,7 @@ async function setup(
         review,
         resizer,
         ledgers,
+        new ExcelJsSpreadsheet(),
         { reviewMaxPages: options.maxPages ?? 12, reviewImageMaxSidePx: 800, workDir: '/tmp/work' },
     );
     return {
@@ -178,6 +180,39 @@ describe('VerifyOfficeFileUseCase', () => {
             expect(text).toContain('Визуальная оценка не выполнена');
             expect(text).toContain(error.message);
             expect(s.review.calls).toHaveLength(0);
+            expect(
+                s.ledgers
+                    .for(s.ctx)
+                    .assertPublishable({ fileName: s.fileName, hash: ContentHash.of(s.data) }),
+            ).not.toBeNull();
+        },
+    );
+
+    it.each([
+        [
+            'разбор PDF',
+            (s: Awaited<ReturnType<typeof setup>>) =>
+                (s.rasterizer.analyzeError = new Error('InvalidPDFException')),
+        ],
+        [
+            'растеризация страниц',
+            (s: Awaited<ReturnType<typeof setup>>) =>
+                (s.rasterizer.renderError = new Error('render failed')),
+        ],
+        [
+            'сжатие изображения',
+            (s: Awaited<ReturnType<typeof setup>>) => (s.resizer.error = new Error('sharp failed')),
+        ],
+    ])(
+        'сбой получения изображений (%s): визуальная оценка не выполнена, публикация разрешена',
+        async (_n, fail) => {
+            const s = await setup();
+            s.rasterizer.setTexts(['a']);
+            fail(s);
+
+            const text = await s.useCase.execute(s.ctx, s.fileName);
+
+            expect(text).toContain('Визуальная оценка не выполнена');
             expect(
                 s.ledgers
                     .for(s.ctx)

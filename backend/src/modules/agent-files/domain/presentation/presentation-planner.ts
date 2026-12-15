@@ -164,10 +164,11 @@ export class PresentationPlanner {
                     y: box.y + valueBox.h,
                     h: box.h * (1 - METRIC_VALUE_SHARE),
                 };
-                fitText([element.label], labelBox, fontSizes.caption);
+                const labelFontSizePt = fitText([element.label], labelBox, fontSizes.caption);
                 return {
                     element,
                     box,
+                    labelFontSizePt,
                     fontSizePt: fitText([element.value], valueBox, fontSizes.metricValue, true),
                 };
             }

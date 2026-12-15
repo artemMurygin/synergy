@@ -148,6 +148,9 @@ describe('DocumentRenderer', () => {
         await renderer.render(input('presentation', 'a.pptx'));
         expect(copied).toContain('MacroSecurityLevel');
         expect(copied).toContain('OOXMLRecalcMode');
+        expect(copied).toContain('Office.Calc/Content/Update"><prop oor:name="Link"');
+        expect(copied).toContain('Office.Writer/Content/Update"><prop oor:name="Link"');
+        expect(copied).toContain('BlockUntrustedRefererLinks');
     });
 
     it('xlsx: второй запуск конвертирует в xlsx и возвращает пересчитанную копию', async () => {

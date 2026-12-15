@@ -212,4 +212,25 @@ describe('PresentationPlanner', () => {
         });
         expect(result.slides[0].elements[1].fontSizePt).toBe(44);
     });
+
+    it('подпись показателя получает размер шрифта, подобранный под её область', () => {
+        const label = 'Средняя длительность разговора';
+        const result = plan([
+            {
+                elements: [
+                    el({
+                        kind: 'metric',
+                        value: '48,9%',
+                        label,
+                        area: { col: 1, row: 2, colSpan: 3, rowSpan: 1 },
+                    }),
+                ],
+            },
+        ]);
+        const [metric] = result.slides[0].elements;
+        const size = metric.labelFontSizePt;
+        expect(size).toBeDefined();
+        expect(size).toBeGreaterThanOrEqual(10);
+        expect(size).toBeLessThanOrEqual(12);
+    });
 });

@@ -324,6 +324,30 @@ describe('WorkspaceFilesUseCases', () => {
             expect(publishable(ledgers, ctx, 'a.docx', 'abc')).toBeInstanceOf(Error);
         });
 
+        it('rename не позволяет сменить тип офисного файла (обход шлюза проверки)', async () => {
+            const { files, ctx } = setup();
+            await files.writeText({ ctx, name: 'a.docx', content: 'abc' });
+
+            expect(await codeOf(files.rename({ ctx, name: 'a.docx', newName: 'a.doc' }))).toBe(
+                WorkspaceErrorCode.InvalidSpec,
+            );
+            expect(await files.readText({ ctx, name: 'a.docx' })).toEqual({ text: 'abc' });
+        });
+
+        it('delete не обнуляет лимит кругов: пересозданный файл править нельзя', async () => {
+            const { files, ctx, check } = setup();
+            await files.writeText({ ctx, name: 'a.docx', content: 'abc' });
+            check('a.docx', 'abc');
+
+            await files.delete({ ctx, name: 'a.docx' });
+            await files.writeText({ ctx, name: 'a.docx', content: 'abc' }).catch(() => undefined);
+
+            const error = await files
+                .writeText({ ctx, name: 'a.docx', content: 'new' })
+                .catch((e: unknown) => e);
+            expect(error).toBeInstanceOf(VerificationRoundsExhaustedError);
+        });
+
         it('write_text запрещён после исчерпания кругов проверки', async () => {
             const { files, ctx, check } = setup();
             await files.writeText({ ctx, name: 'a.docx', content: 'abc' });

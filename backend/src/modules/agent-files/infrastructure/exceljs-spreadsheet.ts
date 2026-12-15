@@ -8,6 +8,7 @@ import {
     type WorkbookInfo,
 } from '../domain/ports/spreadsheet.port';
 import type { SheetSpec } from '../domain/sheet-spec';
+import type { CellValue as RecalculatedCell } from '../domain/verification/deterministic-checks';
 import { assertZipWithinLimits } from './zip-guard';
 
 /** Предел числа ячеек в одном ответе чтения по умолчанию. */
@@ -31,6 +32,23 @@ interface Range {
 /** Реализация SpreadsheetPort на exceljs: читаем значения, не оформление. */
 @Injectable()
 export class ExcelJsSpreadsheet extends SpreadsheetPort {
+    async cellValues(workbook: Buffer): Promise<RecalculatedCell[]> {
+        const wb = await load(workbook);
+        const cells: RecalculatedCell[] = [];
+        wb.eachSheet((ws) => {
+            ws.eachRow((row) => {
+                row.eachCell((cell) => {
+                    cells.push({
+                        sheet: ws.name,
+                        address: cell.address,
+                        value: cellText(cell.value),
+                    });
+                });
+            });
+        });
+        return cells;
+    }
+
     async inspect(workbook: Buffer): Promise<WorkbookInfo> {
         const wb = await load(workbook);
         return {
@@ -299,4 +317,17 @@ function columnName(n: number): string {
 /** exceljs объявляет свой тип Buffer, несовместимый с Node Buffer: передаём чистый ArrayBuffer. */
 function toArrayBuffer(data: Buffer): ArrayBuffer {
     return Uint8Array.from(data).buffer;
+}
+
+function cellText(value: ExcelJS.CellValue): string {
+    if (value === null || value === undefined) return '';
+    if (typeof value === 'object') {
+        if ('error' in value) return value.error;
+        if ('result' in value) return value.result === undefined ? '' : cellText(value.result);
+        if ('richText' in value) return value.richText.map((r) => r.text).join('');
+        if ('text' in value) return value.text;
+        if (value instanceof Date) return value.toISOString();
+        return '';
+    }
+    return String(value);
 }

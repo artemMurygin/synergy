@@ -6,4 +6,9 @@
 <!-- Пересчёт формул при загрузке OOXML: всегда (0) -->
 <item oor:path="/org.openoffice.Office.Calc/Formula/Load"><prop oor:name="OOXMLRecalcMode" oor:op="fuse"><value>0</value></prop></item>
 <item oor:path="/org.openoffice.Office.Calc/Formula/Load"><prop oor:name="ODFRecalcMode" oor:op="fuse"><value>0</value></prop></item>
+<!-- Внешние ссылки и связанное содержимое: не обновлять при загрузке (2 = никогда) и блокировать недоверенные ссылки -->
+<item oor:path="/org.openoffice.Office.Calc/Content/Update"><prop oor:name="Link" oor:op="fuse"><value>2</value></prop></item>
+<item oor:path="/org.openoffice.Office.Writer/Content/Update"><prop oor:name="Link" oor:op="fuse"><value>2</value></prop></item>
+<item oor:path="/org.openoffice.Office.Common/Security/Scripting"><prop oor:name="BlockUntrustedRefererLinks" oor:op="fuse"><value>true</value></prop></item>
+<!-- WEBSERVICE() настройкой профиля не отключается: сетевой доступ контейнера backend ограничивается на уровне окружения -->
 </oor:items>

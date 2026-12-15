@@ -8,6 +8,8 @@ export interface PlacedElement {
     readonly box: Box;
     readonly fontSizePt: number;
     readonly columnWidths?: readonly number[];
+    /** Размер шрифта подписи показателя (metric): подобран под область подписи. */
+    readonly labelFontSizePt?: number;
 }
 
 export interface PlannedSlide {

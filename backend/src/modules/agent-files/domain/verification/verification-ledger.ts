@@ -15,6 +15,8 @@ export interface VerificationEntry {
 export class VerificationLedger {
     private readonly entries = new Map<string, VerificationEntry>();
     private readonly importedHashes = new Map<string, ContentHash>();
+    /** Круги удалённых файлов: удаление и пересоздание под тем же именем не обнуляет лимит. */
+    private readonly retiredRounds = new Map<string, number>();
 
     constructor(readonly maxRounds: number) {}
 
@@ -24,7 +26,7 @@ export class VerificationLedger {
         report: VerificationReport;
         pageTexts: readonly string[];
     }): void {
-        const rounds = this.entries.get(input.fileName)?.rounds ?? 0;
+        const rounds = this.roundsOf(input.fileName);
         if (rounds >= this.maxRounds) {
             throw new VerificationRoundsExhaustedError(
                 `Лимит кругов проверки (${String(this.maxRounds)}) исчерпан: файл можно публиковать с оставшимися замечаниями`,
@@ -61,8 +63,7 @@ export class VerificationLedger {
     }
 
     assertEditable(fileName: string): void {
-        const entry = this.entries.get(fileName);
-        if (entry !== undefined && entry.rounds >= this.maxRounds) {
+        if (this.roundsOf(fileName) >= this.maxRounds) {
             throw new VerificationRoundsExhaustedError(
                 `Лимит кругов проверки (${String(this.maxRounds)}) исчерпан: править файл в этом запуске нельзя, опубликуйте его с оставшимися замечаниями`,
             );
@@ -82,9 +83,19 @@ export class VerificationLedger {
         }
     }
 
+    /** Удаление файла: проверка и вложение забываются, потраченные круги сохраняются. */
     forget(fileName: string): void {
+        const rounds = this.roundsOf(fileName);
+        if (rounds > 0) this.retiredRounds.set(fileName, rounds);
         this.entries.delete(fileName);
         this.importedHashes.delete(fileName);
+    }
+
+    private roundsOf(fileName: string): number {
+        return Math.max(
+            this.entries.get(fileName)?.rounds ?? 0,
+            this.retiredRounds.get(fileName) ?? 0,
+        );
     }
 
     previousPageTexts(fileName: string): readonly string[] | null {

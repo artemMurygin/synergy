@@ -4,6 +4,7 @@ import { ChunkRequest, type Chunk } from '../domain/chunk';
 import { WorkspaceError, WorkspaceErrorCode } from '../domain/errors';
 import { WorkspaceStoragePort } from '../domain/ports/workspace-storage.port';
 import type { WorkspaceFileEntry } from '../domain/run-workspace';
+import { OfficeFileKind } from '../domain/verification/office-file-kind';
 import { WorkspaceFileName } from '../domain/workspace-file-name';
 import { VerificationLedgers } from './verification-ledgers';
 import { WorkspaceFactory } from './workspace-factory';
@@ -92,6 +93,13 @@ export class WorkspaceFilesUseCases {
     }): Promise<WorkspaceFileEntry> {
         const from = WorkspaceFileName.of(input.name);
         const to = WorkspaceFileName.of(input.newName);
+        // Смена расширения офисного файла увела бы его из-под шлюза проверки при публикации.
+        if (OfficeFileKind.fromFileName(from.value) !== OfficeFileKind.fromFileName(to.value)) {
+            throw new WorkspaceError(
+                WorkspaceErrorCode.InvalidSpec,
+                'Нельзя менять тип файла xlsx/docx/pptx при переименовании: расширение должно остаться прежним',
+            );
+        }
         const workspace = this.factory.forRun(input.ctx);
 
         workspace.rename(from, to);
