@@ -14,3 +14,5 @@ export const PORTAL_AGENT_CAPABILITY = Symbol('PORTAL_AGENT_CAPABILITY');
 export const SITE_MONITOR_AGENT_CAPABILITY = Symbol('SITE_MONITOR_AGENT_CAPABILITY');
 /** DI token of the resume screening (recruiting) capability; provided by the recruiting module. */
 export const RECRUITING_AGENT_CAPABILITY = Symbol('RECRUITING_AGENT_CAPABILITY');
+/** DI token of the presentations capability (pptx build and edit); provided by the agent-files module. */
+export const PRESENTATIONS_AGENT_CAPABILITY = Symbol('PRESENTATIONS_AGENT_CAPABILITY');

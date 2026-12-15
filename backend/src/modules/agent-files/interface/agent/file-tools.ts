@@ -230,7 +230,7 @@ export function validationText(error: z.ZodError): string {
     return `Ошибка входных данных: ${parts.join('; ')}`;
 }
 
-function errorText(
+export function errorText(
     error: unknown,
     tool: string,
     ctx: AgentRunContext,

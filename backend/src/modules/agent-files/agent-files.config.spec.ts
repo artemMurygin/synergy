@@ -6,6 +6,7 @@ import type { Env } from '../../shared/config/env.schema';
 import {
     AGENT_FILES_CONFIG,
     DEFAULT_WORKSPACE_DIR_NAME,
+    PRESENTATIONS_AGENT_CONFIG,
     resolveAgentFilesSettings,
 } from './agent-files.config';
 
@@ -22,6 +23,29 @@ describe('AGENT_FILES_CONFIG', () => {
             reviewMaxPages: 12,
             reviewMaxRounds: 3,
             reviewImageMaxSidePx: 1600,
+            renderMaxConcurrent: 2,
+            renderTimeoutMs: 60_000,
+            presentationReadMaxChars: 20_000,
+            presentationTheme: expect.objectContaining({
+                fontFace: 'Arial',
+                palette: expect.any(Array),
+                fontSizes: expect.any(Object),
+            }),
+        });
+    });
+
+    it('presentation theme is a valid theme with Arial and font ranges', () => {
+        const theme = resolveAgentFilesSettings(configOf({})).presentationTheme;
+
+        expect(theme.fontFace).toBe('Arial');
+        expect(theme.palette.length).toBeGreaterThanOrEqual(3);
+        expect(theme.fontSizes.heading.minPt).toBeLessThanOrEqual(theme.fontSizes.heading.maxPt);
+    });
+
+    it('presentations model defaults to claude-sonnet-5.5 via OpenRouter', () => {
+        expect(PRESENTATIONS_AGENT_CONFIG.model).toEqual({
+            name: 'anthropic/claude-sonnet-5.5',
+            provider: 'openrouter',
         });
     });
 
@@ -50,6 +74,18 @@ describe('resolveAgentFilesSettings', () => {
 
         expect(settings.workspaceRoot).toBe(join(tmpdir(), DEFAULT_WORKSPACE_DIR_NAME));
         expect(settings.workspaceRoot).not.toBe(tmpdir());
+    });
+
+    it('takes render settings from the module config and LIBREOFFICE_PATH from env', () => {
+        const defaults = resolveAgentFilesSettings(configOf(base));
+        expect(defaults.renderMaxConcurrent).toBe(2);
+        expect(defaults.renderTimeoutMs).toBe(60_000);
+        expect(defaults.libreOfficePath).toBe('soffice');
+
+        const custom = resolveAgentFilesSettings(
+            configOf({ LIBREOFFICE_PATH: '/opt/lo/soffice' }),
+        );
+        expect(custom.libreOfficePath).toBe('/opt/lo/soffice');
     });
 
     it('uses AGENT_WORKSPACE_ROOT when set', () => {

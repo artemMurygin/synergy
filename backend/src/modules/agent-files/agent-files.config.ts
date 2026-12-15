@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import type { ConfigService } from '@nestjs/config';
 import type { Env } from '../../shared/config/env.schema';
 import type { ChatModelSetting } from '../../shared/llm';
+import { PresentationTheme } from './domain/presentation/presentation-theme';
 import { WorkspaceLimits } from './domain/workspace-limits';
 import { TASKS_AGENT_CONFIG } from '../tasks/tasks.config';
 import { defineModuleConfig } from '../../shared/config/define-module-config';
@@ -16,6 +17,17 @@ export const DEFAULT_WORKSPACE_DIR_NAME = 'synergy-agent-workspaces';
 export const FILES_AGENT_CONFIG: { readonly model: ChatModelSetting } = {
     model: TASKS_AGENT_CONFIG.model,
 };
+
+/** Модель специалиста по презентациям. */
+export const PRESENTATIONS_AGENT_CONFIG: { readonly model: ChatModelSetting } = {
+    model: { name: 'anthropic/claude-sonnet-5.5', provider: 'openrouter' },
+};
+
+/** Папка временных файлов рендера LibreOffice: отдельно от рабочих папок запусков. */
+export const RENDER_DIR_NAME = 'synergy-agent-render';
+
+/** Имя исполняемого файла LibreOffice по умолчанию (из PATH). */
+export const DEFAULT_LIBREOFFICE_PATH = 'soffice';
 
 /**
  * Настройки модуля. В env остаётся только `AGENT_WORKSPACE_ROOT` (путь развёртывания).
@@ -45,6 +57,27 @@ export const AGENT_FILES_CONFIG = defineModuleConfig({
         reviewMaxRounds: 3,
         /** Длинная сторона изображения страницы для оценки, px. */
         reviewImageMaxSidePx: 1600,
+        /** Сколько конвертаций LibreOffice идут одновременно. */
+        renderMaxConcurrent: 2,
+        /** Общий срок одной конвертации с ожиданием слота, мс. */
+        renderTimeoutMs: 60_000,
+        /** Лимит текста в одном ответе `pptx_read`. */
+        presentationReadMaxChars: 20_000,
+        /** Тема оформления презентаций: агент цвета и шрифты не задаёт. */
+        presentationTheme: {
+            fontFace: 'Arial',
+            text: '1F2933',
+            background: 'FFFFFF',
+            accent: '1F6FEB',
+            palette: ['1F6FEB', 'F59E0B', '10B981', 'EF4444', '8B5CF6', '64748B'],
+            fontSizes: {
+                heading: { minPt: 24, maxPt: 40 },
+                body: { minPt: 14, maxPt: 24 },
+                table: { minPt: 10, maxPt: 16 },
+                metricValue: { minPt: 32, maxPt: 60 },
+                caption: { minPt: 10, maxPt: 14 },
+            },
+        },
     },
     development: {},
     production: {},
@@ -59,13 +92,27 @@ export interface AgentFilesSettings {
     /** null — модель не выбрана, `view_image` не регистрируется. */
     readonly visionModel: ChatModelSetting | null;
     readonly visionMaxSidePx: number;
+    readonly presentationTheme: PresentationTheme;
+    readonly presentationReadMaxChars: number;
+    /** Модель визуальной оценки файлов. */
+    readonly reviewModel: ChatModelSetting;
+    readonly reviewMaxPages: number;
+    readonly reviewMaxRounds: number;
+    readonly reviewImageMaxSidePx: number;
+    /** `LIBREOFFICE_PATH` или `soffice` из PATH. */
+    readonly libreOfficePath: string;
+    readonly renderMaxConcurrent: number;
+    readonly renderTimeoutMs: number;
+    /** Папка временных файлов рендера. */
+    readonly renderWorkDir: string;
 }
 
 /** Настройки модуля: значения из `AGENT_FILES_CONFIG`, корень папок запусков из env. */
 export function resolveAgentFilesSettings(config: ConfigService<Env, true>): AgentFilesSettings {
-    const { visionModel, visionMaxSidePx, workspaceMaxMb, workspaceMaxFiles } =
-        AGENT_FILES_CONFIG.base;
+    const base = AGENT_FILES_CONFIG.base;
+    const { visionModel, visionMaxSidePx, workspaceMaxMb, workspaceMaxFiles } = base;
     const root: string | undefined = config.get('AGENT_WORKSPACE_ROOT', { infer: true });
+    const libreOffice: string | undefined = config.get('LIBREOFFICE_PATH', { infer: true });
     return {
         workspaceRoot: root ?? join(tmpdir(), DEFAULT_WORKSPACE_DIR_NAME),
         limits: WorkspaceLimits.of({
@@ -74,5 +121,15 @@ export function resolveAgentFilesSettings(config: ConfigService<Env, true>): Age
         }),
         visionModel,
         visionMaxSidePx,
+        presentationTheme: PresentationTheme.of(base.presentationTheme),
+        presentationReadMaxChars: base.presentationReadMaxChars,
+        reviewModel: base.reviewModel,
+        reviewMaxPages: base.reviewMaxPages,
+        reviewMaxRounds: base.reviewMaxRounds,
+        reviewImageMaxSidePx: base.reviewImageMaxSidePx,
+        libreOfficePath: libreOffice ?? DEFAULT_LIBREOFFICE_PATH,
+        renderMaxConcurrent: base.renderMaxConcurrent,
+        renderTimeoutMs: base.renderTimeoutMs,
+        renderWorkDir: join(tmpdir(), RENDER_DIR_NAME),
     };
 }
