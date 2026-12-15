@@ -1,7 +1,12 @@
 import { Injectable } from '@nestjs/common';
 import type { PinoLogger } from 'nestjs-pino';
 import type { AgentRunContext } from '../../../shared/agent-capability';
-import { WorkspaceError, WorkspaceErrorCode } from '../domain/errors';
+import {
+    DocumentReviewUnavailableError,
+    VerificationInternalError,
+    WorkspaceError,
+    WorkspaceErrorCode,
+} from '../domain/errors';
 import {
     DocumentRendererPort,
     RenderTimeoutError,
@@ -9,11 +14,13 @@ import {
 } from '../domain/ports/document-renderer.port';
 import { DocumentReviewPort } from '../domain/ports/document-review.port';
 import { ImageResizerPort } from '../domain/ports/image-resizer.port';
-import { PageRasterizerPort } from '../domain/ports/page-rasterizer.port';
+import { OoxmlValidatorPort } from '../domain/ports/ooxml-validator.port';
+import { PageRasterizerPort, type PageAnalysis } from '../domain/ports/page-rasterizer.port';
 import { SpreadsheetPort } from '../domain/ports/spreadsheet.port';
 import { WorkspaceStoragePort } from '../domain/ports/workspace-storage.port';
 import { ContentHash } from '../domain/verification/content-hash';
-import { DeterministicChecks } from '../domain/verification/deterministic-checks';
+import type { DesignAssessment } from '../domain/verification/design-assessment';
+import { DeterministicChecks, type CellValue } from '../domain/verification/deterministic-checks';
 import type { DocumentIssue } from '../domain/verification/document-issue';
 import { OfficeFileKind } from '../domain/verification/office-file-kind';
 import { PageSelection } from '../domain/verification/page-selection';
@@ -25,6 +32,10 @@ import { WorkspaceFactory } from './workspace-factory';
 export interface VerifyOfficeFileSettings {
     readonly reviewMaxPages: number;
     readonly reviewImageMaxSidePx: number;
+    /** Порог итоговой оценки оформления: ниже — «есть замечания по оформлению». */
+    readonly reviewDesignMinScore: number;
+    /** Текст критериев оценки оформления (design-rubric.md). */
+    readonly rubric: string;
     /** Папка для временных файлов рендера (профиль и промежуточные файлы создаются внутри). */
     readonly workDir: string;
 }
@@ -46,6 +57,7 @@ export class VerifyOfficeFileUseCase {
         private readonly resizer: ImageResizerPort,
         private readonly ledgers: VerificationLedgers,
         private readonly spreadsheet: SpreadsheetPort,
+        private readonly validator: OoxmlValidatorPort,
         private readonly settings: VerifyOfficeFileSettings,
         private readonly logger?: PinoLogger,
     ) {}
@@ -71,12 +83,23 @@ export class VerifyOfficeFileUseCase {
         const hash = ContentHash.of(data);
         const ledger = this.ledgers.for(ctx);
 
-        const { report, pageTexts } = await this.buildReport({
-            data,
-            fileName: name.value,
-            kind,
-            previous: ledger.previousPageTexts(name.value),
-        });
+        let built;
+        try {
+            built = await this.buildReport({
+                data,
+                fileName: name.value,
+                kind,
+                previous: ledger.previousPageTexts(name.value),
+            });
+        } catch (error) {
+            // Непредвиденная ошибка: файл остаётся непроверенным, подробности только в логе.
+            this.logger?.error(
+                { err: error, fileName: name.value },
+                'Office file verification failed',
+            );
+            throw new VerificationInternalError(asError(error));
+        }
+        const { report, pageTexts } = built;
         ledger.recordCheck({ fileName: name.value, hash, report, pageTexts });
         return report.toText();
     }
@@ -88,6 +111,19 @@ export class VerifyOfficeFileUseCase {
         previous: readonly string[] | null;
     }): Promise<{ report: VerificationReport; pageTexts: string[] }> {
         const { kind } = input;
+        // Структура проверяется до рендера: повреждённый файл не конвертируется.
+        const structure = await this.validator.validate({ file: input.data, kind });
+        if (structure.length > 0) {
+            return {
+                report: VerificationReport.withIssues({
+                    issues: structure,
+                    reviewedPages: [],
+                    totalPages: 0,
+                }),
+                pageTexts: [],
+            };
+        }
+
         let rendered;
         try {
             rendered = await this.renderer.render({
@@ -101,22 +137,44 @@ export class VerifyOfficeFileUseCase {
             return this.skipped(error, [], 0, input.fileName, kind);
         }
 
-        // Разбор PDF и пересчитанной книги не должен блокировать публикацию: сбой даёт «оценка не выполнена».
-        let analysis;
-        let cells;
+        // Разбор PDF и чтение ячеек — раздельно: сбой одной части не отменяет проверки по другой.
+        let analysis: PageAnalysis[] | undefined;
+        let analysisError: Error | undefined;
         try {
             analysis = await this.rasterizer.analyze({
                 pdf: rendered.pdf,
                 maxSidePx: this.settings.reviewImageMaxSidePx,
             });
-            cells =
-                kind === 'spreadsheet' && rendered.recalculatedXlsx !== undefined
-                    ? await this.spreadsheet.cellValues(rendered.recalculatedXlsx)
-                    : undefined;
         } catch (error) {
-            return this.skipped(asError(error), [], 0, input.fileName, kind);
+            analysisError = asError(error);
         }
-        const deterministic = DeterministicChecks.run({ kind, pages: analysis, cells });
+        let cells: CellValue[] | undefined;
+        let cellsError: Error | undefined;
+        if (kind === 'spreadsheet' && rendered.recalculatedXlsx !== undefined) {
+            try {
+                cells = await this.spreadsheet.cellValues(rendered.recalculatedXlsx);
+            } catch (error) {
+                cellsError = asError(error);
+            }
+        }
+        const deterministic = DeterministicChecks.run({ kind, pages: analysis ?? [], cells });
+        const partialError = analysisError ?? cellsError;
+        if (analysis === undefined || partialError !== undefined) {
+            const reason = partialError ?? new Error('причина не указана');
+            const prefix =
+                analysisError !== undefined
+                    ? 'не удалось разобрать PDF'
+                    : 'не удалось прочитать ячейки пересчитанной книги';
+            return this.skipped(
+                new Error(`${prefix}: ${reason.message}`),
+                deterministic,
+                analysis?.length ?? 0,
+                input.fileName,
+                kind,
+                (analysis ?? []).map((p) => p.text),
+                reason,
+            );
+        }
         const pageTexts = analysis.map((p) => p.text);
         const totalPages = analysis.length;
         const selected = PageSelection.pick(
@@ -126,29 +184,38 @@ export class VerifyOfficeFileUseCase {
         );
 
         let reviewed: DocumentIssue[] = [];
-        try {
-            if (selected.length > 0) {
-                const images = await this.pageImages(rendered.pdf, selected);
-                reviewed = (await this.review.review({ kind, images, rubric: '' })).defects;
+        let design: DesignAssessment | undefined;
+        if (selected.length > 0) {
+            const images = await this.pageImages(rendered.pdf, selected);
+            try {
+                const result = await this.review.review({
+                    kind,
+                    images,
+                    rubric: this.settings.rubric,
+                });
+                reviewed = result.defects;
+                design = result.design;
+            } catch (error) {
+                if (!(error instanceof DocumentReviewUnavailableError)) throw error;
+                return this.skipped(
+                    error,
+                    deterministic,
+                    totalPages,
+                    input.fileName,
+                    kind,
+                    pageTexts,
+                );
             }
-        } catch (error) {
-            return this.skipped(
-                asError(error),
-                deterministic,
-                totalPages,
-                input.fileName,
-                kind,
-                pageTexts,
-            );
         }
 
-        const issues = [...deterministic, ...reviewed];
-        const base = { reviewedPages: selected, totalPages };
         return {
-            report:
-                issues.length === 0
-                    ? VerificationReport.accepted(base)
-                    : VerificationReport.withIssues({ issues, ...base }),
+            report: VerificationReport.evaluate({
+                issues: [...deterministic, ...reviewed],
+                design,
+                threshold: this.settings.reviewDesignMinScore,
+                reviewedPages: selected,
+                totalPages,
+            }),
             pageTexts,
         };
     }
@@ -177,8 +244,9 @@ export class VerifyOfficeFileUseCase {
         fileName: string,
         kind: OfficeFileKind,
         pageTexts: string[] = [],
+        logged: Error = error,
     ): { report: VerificationReport; pageTexts: string[] } {
-        this.logger?.warn({ err: error, fileName, kind }, 'Visual review of office file skipped');
+        this.logger?.warn({ err: logged, fileName, kind }, 'Visual review of office file skipped');
         return {
             report: VerificationReport.visualSkipped({
                 reason: error.message.trim() === '' ? 'причина не указана' : error.message,

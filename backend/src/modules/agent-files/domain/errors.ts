@@ -53,6 +53,7 @@ export const DocumentErrorCode = {
     EditOperation: 'AGENT_FILES.DOCUMENT.EDIT_OPERATION',
     RenderUnavailable: 'AGENT_FILES.DOCUMENT.RENDER_UNAVAILABLE',
     RenderTimeout: 'AGENT_FILES.DOCUMENT.RENDER_TIMEOUT',
+    VerificationInternal: 'AGENT_FILES.DOCUMENT.VERIFICATION_INTERNAL',
 } as const;
 
 export type DocumentErrorCode = (typeof DocumentErrorCode)[keyof typeof DocumentErrorCode];
@@ -78,6 +79,15 @@ export class VerificationRoundsExhaustedError extends DocumentError {
 /** Визуальная оценка недоступна: модель не ответила или вернула невалидный ответ. */
 export class DocumentReviewUnavailableError extends DocumentError {
     readonly code = DocumentErrorCode.ReviewUnavailable;
+}
+
+/** Непредвиденная ошибка проверки: файл остаётся непроверенным; подробности только в логе. */
+export class VerificationInternalError extends DocumentError {
+    readonly code = DocumentErrorCode.VerificationInternal;
+
+    constructor(cause?: Error) {
+        super('проверка не выполнена из-за внутренней ошибки, повторите позже', cause);
+    }
 }
 
 /** Неприменимая операция точечной правки: номер операции (с 1) и причина; файл при этом не меняется. */

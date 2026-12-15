@@ -3,6 +3,7 @@ import {
     type RenderedDocument,
 } from '../../domain/ports/document-renderer.port';
 import { DesignAssessment } from '../../domain/verification/design-assessment';
+import { OoxmlValidatorPort } from '../../domain/ports/ooxml-validator.port';
 import { DocumentReviewPort } from '../../domain/ports/document-review.port';
 import { ImageResizerPort, type ImageMetadata } from '../../domain/ports/image-resizer.port';
 import {
@@ -67,6 +68,7 @@ export class FakePageRasterizer extends PageRasterizerPort {
 /** Модель-двойник: запоминает вызовы, возвращает заданный ответ или бросает ошибку. */
 export class FakeDocumentReview extends DocumentReviewPort {
     readonly calls: { kind: OfficeFileKind; pages: number[] }[] = [];
+    readonly rubrics: string[] = [];
     issues: DocumentIssue[] = [];
     design: DesignAssessment = DesignAssessment.of({
         scores: {
@@ -87,6 +89,7 @@ export class FakeDocumentReview extends DocumentReviewPort {
         rubric: string;
     }): Promise<{ defects: DocumentIssue[]; design: DesignAssessment }> {
         this.calls.push({ kind: input.kind, pages: input.images.map((i) => i.page) });
+        this.rubrics.push(input.rubric);
         if (this.error !== null) return Promise.reject(this.error);
         return Promise.resolve({ defects: this.issues, design: this.design });
     }
@@ -105,5 +108,17 @@ export class FakeImageResizer extends ImageResizerPort {
 
     metadata(): Promise<ImageMetadata> {
         return Promise.resolve({ format: 'png', widthPx: 100, heightPx: 100 });
+    }
+}
+
+/** Проверка структуры: возвращает заданные дефекты, запоминает вызовы. */
+export class FakeOoxmlValidator extends OoxmlValidatorPort {
+    readonly calls: OfficeFileKind[] = [];
+    issues: DocumentIssue[] = [];
+    error: Error | null = null;
+
+    validate(input: { file: Buffer; kind: OfficeFileKind }): Promise<DocumentIssue[]> {
+        this.calls.push(input.kind);
+        return this.error === null ? Promise.resolve(this.issues) : Promise.reject(this.error);
     }
 }

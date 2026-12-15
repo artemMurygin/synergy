@@ -1,5 +1,6 @@
 import ExcelJS from 'exceljs';
 import { describe, expect, it } from 'vitest';
+import type { PinoLogger } from 'nestjs-pino';
 import { AgentRunContext } from '../../../../shared/agent-capability';
 import { ExcelJsSpreadsheet } from '../../infrastructure/exceljs-spreadsheet';
 import { InMemoryWorkspaceStorage } from '../../application/test-doubles';
@@ -8,6 +9,7 @@ import { VerifyOfficeFileUseCase } from '../../application/verify-office-file.us
 import { WorkspaceFactory } from '../../application/workspace-factory';
 import {
     DocumentReviewUnavailableError,
+    VerificationInternalError,
     WorkspaceError,
     WorkspaceErrorCode,
 } from '../../domain/errors';
@@ -16,13 +18,15 @@ import {
     RenderUnavailableError,
 } from '../../domain/ports/document-renderer.port';
 import { ContentHash } from '../../domain/verification/content-hash';
-import { DocumentIssue } from '../../domain/verification/document-issue';
+import { DesignAssessment } from '../../domain/verification/design-assessment';
+import { OoxmlStructureIssue, DocumentIssue } from '../../domain/verification/document-issue';
 import { WorkspaceFileName } from '../../domain/workspace-file-name';
 import { WorkspaceLimits } from '../../domain/workspace-limits';
 import {
     FakeDocumentRenderer,
     FakeDocumentReview,
     FakeImageResizer,
+    FakeOoxmlValidator,
     FakePageRasterizer,
 } from '../support/verification-doubles';
 
@@ -45,6 +49,12 @@ async function setup(
     const rasterizer = new FakePageRasterizer();
     const review = new FakeDocumentReview();
     const resizer = new FakeImageResizer();
+    const validator = new FakeOoxmlValidator();
+    const logged: { obj: unknown; msg: unknown }[] = [];
+    const logger = {
+        warn: (obj: unknown, msg: unknown): void => void logged.push({ obj, msg }),
+        error: (obj: unknown, msg: unknown): void => void logged.push({ obj, msg }),
+    } as unknown as PinoLogger;
     const ledgers = new VerificationLedgers(options.maxRounds ?? 3);
     const useCase = new VerifyOfficeFileUseCase(
         factory,
@@ -55,7 +65,15 @@ async function setup(
         resizer,
         ledgers,
         new ExcelJsSpreadsheet(),
-        { reviewMaxPages: options.maxPages ?? 12, reviewImageMaxSidePx: 800, workDir: '/tmp/work' },
+        validator,
+        {
+            reviewMaxPages: options.maxPages ?? 12,
+            reviewImageMaxSidePx: 800,
+            workDir: '/tmp/work',
+            reviewDesignMinScore: 4,
+            rubric: 'КРИТЕРИИ',
+        },
+        logger,
     );
     return {
         useCase,
@@ -67,6 +85,8 @@ async function setup(
         review,
         resizer,
         ledgers,
+        validator,
+        logged,
         data,
         fileName,
     };
@@ -188,38 +208,181 @@ describe('VerifyOfficeFileUseCase', () => {
         },
     );
 
+    it('сбой разбора PDF: оценка не выполнена, публикация разрешена', async () => {
+        const s = await setup();
+        s.rasterizer.analyzeError = new Error('InvalidPDFException');
+
+        const text = await s.useCase.execute(s.ctx, s.fileName);
+
+        expect(text).toContain('Визуальная оценка не выполнена');
+        expect(
+            s.ledgers
+                .for(s.ctx)
+                .assertPublishable({ fileName: s.fileName, hash: ContentHash.of(s.data) }),
+        ).not.toBeNull();
+    });
+
+    it('сбой разбора PDF не теряет проверки ячеек пересчитанной книги', async () => {
+        const s = await setup({ fileName: 'book.xlsx' });
+        s.renderer.result = { pdf: Buffer.from('PDF'), recalculatedXlsx: await xlsxWithError() };
+        s.rasterizer.analyzeError = new Error('InvalidPDFException');
+
+        const text = await s.useCase.execute(s.ctx, 'book.xlsx');
+
+        expect(text).toContain('Визуальная оценка не выполнена');
+        expect(text).toContain('Итог!B2');
+    });
+
+    it('сбой чтения ячеек не теряет проверки страниц PDF', async () => {
+        const s = await setup({ fileName: 'book.xlsx' });
+        s.renderer.result = {
+            pdf: Buffer.from('PDF'),
+            recalculatedXlsx: Buffer.from('не книга'),
+        };
+        s.rasterizer.setTexts(['остался {{name}}']);
+
+        const text = await s.useCase.execute(s.ctx, 'book.xlsx');
+
+        expect(text).toContain('{{name}}');
+        expect(text).toContain('ячейки');
+    });
+
     it.each([
-        [
-            'разбор PDF',
-            (s: Awaited<ReturnType<typeof setup>>) =>
-                (s.rasterizer.analyzeError = new Error('InvalidPDFException')),
-        ],
         [
             'растеризация страниц',
             (s: Awaited<ReturnType<typeof setup>>) =>
-                (s.rasterizer.renderError = new Error('render failed')),
+                (s.rasterizer.renderError = new Error('render failed secret')),
         ],
         [
             'сжатие изображения',
-            (s: Awaited<ReturnType<typeof setup>>) => (s.resizer.error = new Error('sharp failed')),
+            (s: Awaited<ReturnType<typeof setup>>) =>
+                (s.resizer.error = new Error('sharp failed secret')),
+        ],
+        [
+            'программная ошибка модели',
+            (s: Awaited<ReturnType<typeof setup>>) =>
+                (s.review.error = new TypeError('secret is undefined')),
+        ],
+        [
+            'ошибка проверки структуры',
+            (s: Awaited<ReturnType<typeof setup>>) =>
+                (s.validator.error = new Error('validator bug secret')),
         ],
     ])(
-        'сбой получения изображений (%s): визуальная оценка не выполнена, публикация разрешена',
+        'непредвиденная ошибка (%s): VerificationInternalError, лог, журнал не записан',
         async (_n, fail) => {
             const s = await setup();
             s.rasterizer.setTexts(['a']);
             fail(s);
 
-            const text = await s.useCase.execute(s.ctx, s.fileName);
+            const error = await s.useCase.execute(s.ctx, s.fileName).catch((e: unknown) => e);
 
-            expect(text).toContain('Визуальная оценка не выполнена');
-            expect(
+            expect(error).toBeInstanceOf(VerificationInternalError);
+            expect((error as Error).message).toBe(
+                'проверка не выполнена из-за внутренней ошибки, повторите позже',
+            );
+            expect((error as Error).message).not.toContain('secret');
+            expect(s.logged).toHaveLength(1);
+            expect(s.logged[0]?.obj).toMatchObject({ fileName: s.fileName });
+            expect((s.logged[0]?.obj as { err: Error }).err.message).toContain('secret');
+            expect(() =>
                 s.ledgers
                     .for(s.ctx)
                     .assertPublishable({ fileName: s.fileName, hash: ContentHash.of(s.data) }),
-            ).not.toBeNull();
+            ).toThrow(/требует проверки/);
         },
     );
+
+    it('дефект структуры: «файл повреждён», рендер не выполняется, проверка записана', async () => {
+        const s = await setup();
+        s.validator.issues = [OoxmlStructureIssue.of('нет части word/document.xml')];
+
+        const text = await s.useCase.execute(s.ctx, s.fileName);
+
+        expect(text).toContain('Найдены замечания');
+        expect(text).toContain('файл повреждён: нет части word/document.xml');
+        expect(s.renderer.calls).toHaveLength(0);
+        expect(s.review.calls).toHaveLength(0);
+        expect(s.validator.calls).toEqual(['document']);
+        expect(
+            s.ledgers
+                .for(s.ctx)
+                .assertPublishable({ fileName: s.fileName, hash: ContentHash.of(s.data) }),
+        ).not.toBeNull();
+    });
+
+    it('оценка ниже порога без дефектов: «есть замечания по оформлению» с оценками и рекомендациями', async () => {
+        const s = await setup();
+        s.rasterizer.setTexts(['a']);
+        s.review.design = DesignAssessment.of({
+            scores: {
+                hierarchy: 5,
+                readability: 3,
+                spacing: 5,
+                consistency: 5,
+                expressiveness: 5,
+                fitness: 5,
+            },
+            recommendations: [
+                DocumentIssue.of({
+                    source: 'visual',
+                    kind: 'design',
+                    page: 1,
+                    location: null,
+                    description: 'увеличь кегль',
+                }),
+            ],
+        });
+
+        const text = await s.useCase.execute(s.ctx, s.fileName);
+
+        expect(text).toContain('Есть замечания по оформлению');
+        expect(text).toContain('readability');
+        expect(text).toContain('увеличь кегль');
+    });
+
+    it('оценка равна порогу: принято; критерии передаются модели', async () => {
+        const s = await setup();
+        s.rasterizer.setTexts(['a']);
+        s.review.design = DesignAssessment.of({
+            scores: {
+                hierarchy: 4,
+                readability: 5,
+                spacing: 5,
+                consistency: 5,
+                expressiveness: 5,
+                fitness: 5,
+            },
+            recommendations: [],
+        });
+
+        const text = await s.useCase.execute(s.ctx, s.fileName);
+
+        expect(text).toContain('Проверка пройдена');
+        expect(s.review.rubrics).toEqual(['КРИТЕРИИ']);
+    });
+
+    it('дефекты и низкая оценка вместе: статус «замечания» (дефекты важнее)', async () => {
+        const s = await setup();
+        s.rasterizer.setTexts(['a']);
+        s.review.issues = [visualIssue];
+        s.review.design = DesignAssessment.of({
+            scores: {
+                hierarchy: 1,
+                readability: 1,
+                spacing: 1,
+                consistency: 1,
+                expressiveness: 1,
+                fitness: 1,
+            },
+            recommendations: [],
+        });
+
+        const text = await s.useCase.execute(s.ctx, s.fileName);
+
+        expect(text).toContain('Найдены замечания');
+        expect(text).not.toContain('Есть замечания по оформлению');
+    });
 
     it('ошибка модели: визуальная оценка не выполнена, детерминированные замечания сохраняются', async () => {
         const s = await setup();

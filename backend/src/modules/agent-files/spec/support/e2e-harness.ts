@@ -26,6 +26,7 @@ import {
     FakeDocumentRenderer,
     FakeDocumentReview,
     FakeImageResizer,
+    FakeOoxmlValidator,
     FakePageRasterizer,
 } from './verification-doubles';
 
@@ -105,7 +106,14 @@ export function buildE2e(maxRounds = 3) {
             new FakeImageResizer(),
             ledgers,
             new ExcelJsSpreadsheet(),
-            { reviewMaxPages: 12, reviewImageMaxSidePx: 800, workDir: '/tmp/e2e-work' },
+            new FakeOoxmlValidator(),
+            {
+                reviewMaxPages: 12,
+                reviewImageMaxSidePx: 800,
+                workDir: '/tmp/e2e-work',
+                reviewDesignMinScore: 4,
+                rubric: '',
+            },
         ),
         publish: new PublishFileUseCase(
             factory,

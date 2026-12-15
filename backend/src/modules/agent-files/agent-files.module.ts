@@ -30,6 +30,8 @@ import {
     VerifyOfficeFileUseCase,
     type VerifyOfficeFileSettings,
 } from './application/verify-office-file.use-case';
+import { OoxmlValidatorPort } from './domain/ports/ooxml-validator.port';
+import { OoxmlPackageValidator } from './infrastructure/ooxml-package-validator';
 import { ViewImageUseCase } from './application/view-image.use-case';
 import { WorkspaceFactory } from './application/workspace-factory';
 import { WorkspaceFilesUseCases } from './application/workspace-files.use-cases';
@@ -139,6 +141,9 @@ const VISION_USE_CASE = Symbol('AGENT_FILES_VISION_USE_CASE');
                 reviewMaxPages: settings.reviewMaxPages,
                 reviewImageMaxSidePx: settings.reviewImageMaxSidePx,
                 workDir: settings.renderWorkDir,
+                // Временно до задачи 9.4: порог и текст критериев придут из AGENT_FILES_CONFIG.
+                reviewDesignMinScore: 4,
+                rubric: '',
             }),
         },
         {
@@ -181,6 +186,7 @@ const VISION_USE_CASE = Symbol('AGENT_FILES_VISION_USE_CASE');
                 ImageResizerPort,
                 VerificationLedgers,
                 SpreadsheetPort,
+                OoxmlValidatorPort,
                 VERIFY_OFFICE_FILE_SETTINGS,
                 PinoLogger,
             ],
@@ -193,6 +199,7 @@ const VISION_USE_CASE = Symbol('AGENT_FILES_VISION_USE_CASE');
                 resizer: ImageResizerPort,
                 ledgers: VerificationLedgers,
                 spreadsheet: SpreadsheetPort,
+                validator: OoxmlValidatorPort,
                 settings: VerifyOfficeFileSettings,
                 logger: PinoLogger,
             ): VerifyOfficeFileUseCase =>
@@ -205,11 +212,13 @@ const VISION_USE_CASE = Symbol('AGENT_FILES_VISION_USE_CASE');
                     resizer,
                     ledgers,
                     spreadsheet,
+                    validator,
                     settings,
                     logger,
                 ),
         },
         PublishFileUseCase,
+        { provide: OoxmlValidatorPort, useClass: OoxmlPackageValidator },
         {
             provide: VISION_USE_CASE,
             inject: [UserFilesPort, ImageResizerPort, VisionPort, SETTINGS, PinoLogger],
