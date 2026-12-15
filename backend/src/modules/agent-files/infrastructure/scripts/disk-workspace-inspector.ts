@@ -1,6 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { createReadStream } from 'node:fs';
-import { copyFile, lstat, mkdtemp, readdir, rm } from 'node:fs/promises';
+import { copyFile, lstat, mkdir, mkdtemp, readdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pipeline } from 'node:stream/promises';
@@ -89,6 +89,13 @@ export class DiskWorkspaceInspector extends WorkspaceInspectorPort {
             // rm не переходит по символической ссылке: удаляется сама ссылка.
             await rm(join(dir, name), { recursive: true, force: true });
         }
+    }
+
+    async writeScript(dir: string, name: string, code: string): Promise<void> {
+        assertPlainEntryName(name);
+        await mkdir(dir, { recursive: true });
+        await assertPlainDirectory(dir);
+        await writeFile(join(dir, name), code, { flag: 'wx' });
     }
 
     async dispose(handle: WorkspaceBackupHandle): Promise<void> {

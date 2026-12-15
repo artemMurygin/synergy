@@ -14,5 +14,7 @@ export abstract class WorkspaceInspectorPort {
     abstract restore(handle: WorkspaceBackupHandle, names: string[]): Promise<void>;
     /** Удаляет без перехода по ссылкам. */
     abstract remove(dir: string, names: string[]): Promise<void>;
+    /** Записывает служебный файл скрипта (папка создаётся при отсутствии); существующий не перезаписывает. */
+    abstract writeScript(dir: string, name: string, code: string): Promise<void>;
     abstract dispose(handle: WorkspaceBackupHandle): Promise<void>;
 }

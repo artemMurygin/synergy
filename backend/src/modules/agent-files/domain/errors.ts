@@ -8,6 +8,7 @@ export const WorkspaceErrorCode = {
     InvalidLimits: 'AGENT_FILES.INVALID_LIMITS',
     InvalidSpec: 'AGENT_FILES.INVALID_SPEC',
     InvalidScript: 'AGENT_FILES.INVALID_SCRIPT',
+    ScriptBusy: 'AGENT_FILES.SCRIPT_BUSY',
     FileCountLimit: 'AGENT_FILES.FILE_COUNT_LIMIT',
     TotalSizeLimit: 'AGENT_FILES.TOTAL_SIZE_LIMIT',
     PathOutside: 'AGENT_FILES.PATH_OUTSIDE',
