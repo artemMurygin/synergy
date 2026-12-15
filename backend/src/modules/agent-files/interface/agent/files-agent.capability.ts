@@ -11,7 +11,7 @@ import type { PinoLogger } from 'nestjs-pino';
 import { createFileTools, type FileToolsDeps } from './file-tools';
 import { FILES_AGENT_DESCRIPTION, buildFilesAgentPrompt } from './files-agent-prompt';
 
-/** Capability `files`: специалист по файлам (изображения, xlsx, docx) с историей чата (fork). */
+/** Capability `files`: специалист по файлам (изображения, xlsx, docx, проверка и публикация) с историей чата (fork). */
 export class FilesAgentCapability implements AgentCapability {
     readonly name = 'files';
 

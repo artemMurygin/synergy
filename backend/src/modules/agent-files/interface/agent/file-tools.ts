@@ -4,11 +4,13 @@ import { z } from 'zod';
 import type { AgentRunContext } from '../../../../shared/agent-capability';
 import type { DocxUseCases } from '../../application/docx.use-cases';
 import type { ImportFileUseCase } from '../../application/import-file.use-case';
+import type { PresentationUseCases } from '../../application/presentation.use-cases';
 import type { PublishFileUseCase } from '../../application/publish-file.use-case';
+import type { VerifyOfficeFileUseCase } from '../../application/verify-office-file.use-case';
 import type { ViewImageUseCase } from '../../application/view-image.use-case';
 import type { WorkspaceFilesUseCases } from '../../application/workspace-files.use-cases';
 import type { XlsxUseCases } from '../../application/xlsx.use-cases';
-import { WorkspaceError } from '../../domain/errors';
+import { DocumentError, WorkspaceError } from '../../domain/errors';
 import { SheetSpec } from '../../domain/sheet-spec';
 
 /** Зависимости инструментов файлов: только use cases; `viewImage` = null, если нет VISION_MODEL. */
@@ -18,6 +20,8 @@ export interface FileToolsDeps {
     readonly files: WorkspaceFilesUseCases;
     readonly xlsx: XlsxUseCases;
     readonly docx: DocxUseCases;
+    readonly presentation: PresentationUseCases;
+    readonly verify: VerifyOfficeFileUseCase;
     readonly publish: PublishFileUseCase;
 }
 
@@ -58,6 +62,34 @@ const docBlock = z.discriminatedUnion('type', [
     }),
 ]);
 
+const docxEditOperation = z.discriminatedUnion('type', [
+    z.strictObject({
+        type: z.literal('set_paragraph_text'),
+        paragraph: z.number().int().min(1),
+        text: z.string(),
+    }),
+    z.strictObject({
+        type: z.literal('set_table_cell'),
+        table: z.number().int().min(1),
+        row: z.number().int().min(1),
+        column: z.number().int().min(1),
+        text: z.string(),
+    }),
+    z.strictObject({
+        type: z.literal('replace_text'),
+        find: z.string(),
+        replace: z.string(),
+        scope: z.enum(['all', 'paragraph']).optional(),
+        paragraph: z.number().int().min(1).optional(),
+    }),
+    z.strictObject({ type: z.literal('delete_paragraph'), paragraph: z.number().int().min(1) }),
+    z.strictObject({
+        type: z.literal('insert_paragraph_after'),
+        paragraph: z.number().int().min(1),
+        text: z.string(),
+    }),
+]);
+
 const Schemas = {
     view_image: z.strictObject({
         fileId: z.string().min(1),
@@ -90,6 +122,15 @@ const Schemas = {
     xlsx_sheet_remove: z.strictObject({ name: FILE_NAME, sheet: z.string().min(1) }),
     docx_read: z.strictObject({ name: FILE_NAME, offset: z.number().int().min(0).optional() }),
     docx_create: z.strictObject({ name: FILE_NAME, blocks: z.array(docBlock).min(1).max(500) }),
+    docx_edit: z.strictObject({
+        name: FILE_NAME,
+        operations: z.array(docxEditOperation).min(1).max(200),
+    }),
+    pptx_read: z.strictObject({
+        name: FILE_NAME,
+        fromSlide: z.number().int().min(1).optional(),
+    }),
+    file_verify: z.strictObject({ name: FILE_NAME }),
     publish_file: z.strictObject({ name: FILE_NAME }),
 } as const;
 
@@ -114,11 +155,17 @@ const DESCRIPTIONS: Record<keyof typeof Schemas, string> = {
     xlsx_sheet_add: 'Добавляет лист в xlsx. Вход: name, sheet {name, header, rows, ...}.',
     xlsx_sheet_remove: 'Удаляет лист из xlsx. Вход: name, sheet.',
     docx_read:
-        'Читает docx: заголовки, абзацы, списки и таблицы; рисунки только отмечаются. Вход: name, offset (индекс блока из nextOffset).',
+        'Читает docx: заголовки, абзацы, списки и таблицы с номерами (абзацы и таблицы нумеруются с 1, их используют операции docx_edit) и признаком editable; рисунки только отмечаются. Вход: name, offset (индекс блока из nextOffset).',
     docx_create:
         'Создаёт новый docx. Вход: name (*.docx), blocks: heading {level 1-3, text}, paragraph {runs:[{text,bold?,italic?}]}, list {ordered?, items}, table {header, rows}.',
+    docx_edit:
+        'Точечная правка docx на месте с сохранением оформления; номера абзацев и таблиц из docx_read. Вход: name, operations (пачка атомарна: при ошибке файл не меняется): set_paragraph_text {paragraph, text}, set_table_cell {table, row, column, text}, replace_text {find, replace, scope?: all|paragraph, paragraph?}, delete_paragraph {paragraph}, insert_paragraph_after {paragraph, text}. Ответ: applied, replacements, warnings (например, смешанное оформление).',
+    pptx_read:
+        'Читает pptx: слайды, фигуры {id, kind, paragraphs, editable}, таблицы, заметки; рисунки только отмечаются. Вход: name, fromSlide (с 1, из nextSlide, если ответ усечён).',
+    file_verify:
+        'Проверяет xlsx, docx или pptx рабочей папки: ошибки формул, пустые страницы, незаполненные {{...}} и визуальная оценка. Вход: name. Возвращает текст отчёта: принято или перечень замечаний. Проверка обязательна перед publish_file.',
     publish_file:
-        'Публикует файл рабочей папки (xlsx, docx и др. документы) пользователю. Вход: name. Возвращает вложение с fileId.',
+        'Публикует файл рабочей папки (xlsx, docx, pptx и др. документы) пользователю. Вход: name. Новый или изменённый xlsx, docx, pptx публикуется только после file_verify этой версии. Возвращает вложение с fileId и remainingIssues (замечания, оставшиеся в файле).',
 };
 
 const DROPPED_KEYWORDS = new Set([
@@ -189,7 +236,9 @@ function errorText(
     ctx: AgentRunContext,
     logger?: PinoLogger,
 ): string {
-    if (error instanceof WorkspaceError) return `Ошибка: ${error.message}`;
+    if (error instanceof WorkspaceError || error instanceof DocumentError) {
+        return `Ошибка: ${error.message}`;
+    }
     // Не доменная ошибка: агенту общий текст, причину пишем в лог слоем, который её обработал.
     logger?.error(
         { err: error, tool, userId: ctx.userId, threadId: ctx.threadId },
@@ -200,60 +249,165 @@ function errorText(
 
 const json = (value: unknown): string => JSON.stringify(value);
 
-/** Инструменты специалиста по файлам. Пользователь берётся только из ctx; ошибки уходят агенту текстом. */
+type ToolName = keyof typeof Schemas;
+
 // eslint-disable-next-line @typescript-eslint/explicit-function-return-type -- tool() generics are inferred per tool
+function make<S extends z.ZodType>(
+    name: ToolName,
+    schema: S,
+    handler: (input: z.output<S>) => Promise<string>,
+    ctx: AgentRunContext,
+    logger?: PinoLogger,
+) {
+    return tool(
+        async (raw: unknown): Promise<string> => {
+            const parsed = schema.safeParse(raw);
+            if (!parsed.success) return validationText(parsed.error);
+            try {
+                return await handler(parsed.data);
+            } catch (error) {
+                return errorText(error, name, ctx, logger);
+            }
+        },
+        {
+            name,
+            description: DESCRIPTIONS[name],
+            schema: toJsonSchema(Schemas[name]),
+        },
+    );
+}
+
+/*
+ * Инструменты, общие со специалистом по презентациям, экспортируются по отдельности:
+ * каждая фабрика берёт пользователя только из ctx, ошибки уходят агенту текстом.
+ */
+/* eslint-disable @typescript-eslint/explicit-function-return-type -- tool() generics are inferred per tool */
+export const createImportFileTool = (
+    deps: FileToolsDeps,
+    ctx: AgentRunContext,
+    logger?: PinoLogger,
+) =>
+    make(
+        'import_file',
+        Schemas.import_file,
+        async ({ fileId }) => json(await deps.importFile.execute({ ctx, fileId })),
+        ctx,
+        logger,
+    );
+
+export const createListWorkspaceTool = (
+    deps: FileToolsDeps,
+    ctx: AgentRunContext,
+    logger?: PinoLogger,
+) =>
+    make(
+        'list_workspace',
+        Schemas.list_workspace,
+        async () => json({ files: await deps.files.list({ ctx }) }),
+        ctx,
+        logger,
+    );
+
+export const createXlsxReadTool = (
+    deps: FileToolsDeps,
+    ctx: AgentRunContext,
+    logger?: PinoLogger,
+) =>
+    make(
+        'xlsx_read',
+        Schemas.xlsx_read,
+        async (i) => json(await deps.xlsx.read({ ctx, ...i })),
+        ctx,
+        logger,
+    );
+
+export const createDocxReadTool = (
+    deps: FileToolsDeps,
+    ctx: AgentRunContext,
+    logger?: PinoLogger,
+) =>
+    make(
+        'docx_read',
+        Schemas.docx_read,
+        async (i) => json(await deps.docx.read({ ctx, ...i })),
+        ctx,
+        logger,
+    );
+
+export const createPptxReadTool = (
+    deps: FileToolsDeps,
+    ctx: AgentRunContext,
+    logger?: PinoLogger,
+) =>
+    make(
+        'pptx_read',
+        Schemas.pptx_read,
+        async ({ name, fromSlide }) =>
+            json(
+                await deps.presentation.read(ctx, {
+                    name,
+                    ...(fromSlide === undefined ? {} : { fromSlide }),
+                }),
+            ),
+        ctx,
+        logger,
+    );
+
+export const createFileVerifyTool = (
+    deps: FileToolsDeps,
+    ctx: AgentRunContext,
+    logger?: PinoLogger,
+) =>
+    make(
+        'file_verify',
+        Schemas.file_verify,
+        ({ name }) => deps.verify.execute(ctx, name),
+        ctx,
+        logger,
+    );
+
+export const createPublishFileTool = (
+    deps: FileToolsDeps,
+    ctx: AgentRunContext,
+    logger?: PinoLogger,
+) =>
+    make(
+        'publish_file',
+        Schemas.publish_file,
+        async ({ name }) => json(await deps.publish.execute({ ctx, name })),
+        ctx,
+        logger,
+    );
+
+/** Инструменты специалиста по файлам. Пользователь берётся только из ctx; ошибки уходят агенту текстом. */
 export function createFileTools(deps: FileToolsDeps, ctx: AgentRunContext, logger?: PinoLogger) {
-    type Name = keyof typeof Schemas;
-    const make = <S extends z.ZodType>(
-        name: Name,
+    const m = <S extends z.ZodType>(
+        name: ToolName,
         schema: S,
         handler: (input: z.output<S>) => Promise<string>,
-        // eslint-disable-next-line @typescript-eslint/explicit-function-return-type -- tool() generics are inferred
-    ) =>
-        tool(
-            async (raw: unknown): Promise<string> => {
-                const parsed = schema.safeParse(raw);
-                if (!parsed.success) return validationText(parsed.error);
-                try {
-                    return await handler(parsed.data);
-                } catch (error) {
-                    return errorText(error, name, ctx, logger);
-                }
-            },
-            {
-                name,
-                description: DESCRIPTIONS[name],
-                schema: toJsonSchema(Schemas[name]),
-            },
-        );
+    ) => make(name, schema, handler, ctx, logger);
 
     const base = {
-        import_file: make('import_file', Schemas.import_file, async ({ fileId }) =>
-            json(await deps.importFile.execute({ ctx, fileId })),
-        ),
-        list_workspace: make('list_workspace', Schemas.list_workspace, async () =>
-            json({ files: await deps.files.list({ ctx }) }),
-        ),
-        read_text: make('read_text', Schemas.read_text, async (i) =>
+        import_file: createImportFileTool(deps, ctx, logger),
+        list_workspace: createListWorkspaceTool(deps, ctx, logger),
+        read_text: m('read_text', Schemas.read_text, async (i) =>
             json(await deps.files.readText({ ctx, ...i })),
         ),
-        write_text: make('write_text', Schemas.write_text, async (i) =>
+        write_text: m('write_text', Schemas.write_text, async (i) =>
             json(await deps.files.writeText({ ctx, ...i })),
         ),
-        delete_file: make('delete_file', Schemas.delete_file, async ({ name }) => {
+        delete_file: m('delete_file', Schemas.delete_file, async ({ name }) => {
             await deps.files.delete({ ctx, name });
             return json({ deleted: name });
         }),
-        rename_file: make('rename_file', Schemas.rename_file, async (i) =>
+        rename_file: m('rename_file', Schemas.rename_file, async (i) =>
             json(await deps.files.rename({ ctx, ...i })),
         ),
-        xlsx_inspect: make('xlsx_inspect', Schemas.xlsx_inspect, async (i) =>
+        xlsx_inspect: m('xlsx_inspect', Schemas.xlsx_inspect, async (i) =>
             json(await deps.xlsx.inspect({ ctx, ...i })),
         ),
-        xlsx_read: make('xlsx_read', Schemas.xlsx_read, async (i) =>
-            json(await deps.xlsx.read({ ctx, ...i })),
-        ),
-        xlsx_create: make('xlsx_create', Schemas.xlsx_create, async ({ name, sheets }) =>
+        xlsx_read: createXlsxReadTool(deps, ctx, logger),
+        xlsx_create: m('xlsx_create', Schemas.xlsx_create, async ({ name, sheets }) =>
             json(
                 await deps.xlsx.create({
                     ctx,
@@ -262,24 +416,25 @@ export function createFileTools(deps: FileToolsDeps, ctx: AgentRunContext, logge
                 }),
             ),
         ),
-        xlsx_write: make('xlsx_write', Schemas.xlsx_write, async (i) =>
+        xlsx_write: m('xlsx_write', Schemas.xlsx_write, async (i) =>
             json(await deps.xlsx.write({ ctx, ...i })),
         ),
-        xlsx_sheet_add: make('xlsx_sheet_add', Schemas.xlsx_sheet_add, async ({ name, sheet }) =>
+        xlsx_sheet_add: m('xlsx_sheet_add', Schemas.xlsx_sheet_add, async ({ name, sheet }) =>
             json(await deps.xlsx.addSheet({ ctx, name, sheet: SheetSpec.of(sheet) })),
         ),
-        xlsx_sheet_remove: make('xlsx_sheet_remove', Schemas.xlsx_sheet_remove, async (i) =>
+        xlsx_sheet_remove: m('xlsx_sheet_remove', Schemas.xlsx_sheet_remove, async (i) =>
             json(await deps.xlsx.removeSheet({ ctx, ...i })),
         ),
-        docx_read: make('docx_read', Schemas.docx_read, async (i) =>
-            json(await deps.docx.read({ ctx, ...i })),
-        ),
-        docx_create: make('docx_create', Schemas.docx_create, async (i) =>
+        docx_read: createDocxReadTool(deps, ctx, logger),
+        docx_create: m('docx_create', Schemas.docx_create, async (i) =>
             json(await deps.docx.create({ ctx, ...i })),
         ),
-        publish_file: make('publish_file', Schemas.publish_file, async ({ name }) =>
-            json(await deps.publish.execute({ ctx, name })),
+        docx_edit: m('docx_edit', Schemas.docx_edit, async (i) =>
+            json(await deps.docx.edit({ ctx, ...i })),
         ),
+        pptx_read: createPptxReadTool(deps, ctx, logger),
+        file_verify: createFileVerifyTool(deps, ctx, logger),
+        publish_file: createPublishFileTool(deps, ctx, logger),
     };
 
     const viewer = deps.viewImage;
@@ -287,18 +442,14 @@ export function createFileTools(deps: FileToolsDeps, ctx: AgentRunContext, logge
         ...(viewer === null
             ? {}
             : {
-                  view_image: make(
-                      'view_image',
-                      Schemas.view_image,
-                      async ({ fileId, question }) => {
-                          const result = await viewer.execute({
-                              ctx,
-                              fileId,
-                              ...(question === undefined ? {} : { question }),
-                          });
-                          return result.text;
-                      },
-                  ),
+                  view_image: m('view_image', Schemas.view_image, async ({ fileId, question }) => {
+                      const result = await viewer.execute({
+                          ctx,
+                          fileId,
+                          ...(question === undefined ? {} : { question }),
+                      });
+                      return result.text;
+                  }),
               }),
         ...base,
     };

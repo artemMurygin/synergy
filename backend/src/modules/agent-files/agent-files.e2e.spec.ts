@@ -6,6 +6,8 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { AgentRunContext, type AttachmentRef } from '../../shared/agent-capability';
 import { DocxUseCases } from './application/docx.use-cases';
 import { ImportFileUseCase } from './application/import-file.use-case';
+import type { PresentationUseCases } from './application/presentation.use-cases';
+import type { VerifyOfficeFileUseCase } from './application/verify-office-file.use-case';
 import { PublishedFileRegistries } from './application/published-file-registry';
 import { PublishFileUseCase } from './application/publish-file.use-case';
 import { VerificationLedgers } from './application/verification-ledgers';
@@ -160,6 +162,9 @@ describe('agent-files: сквозной сценарий', () => {
                 files: new WorkspaceFilesUseCases(factory, storage, ledgers),
                 xlsx: new XlsxUseCases(factory, storage, spreadsheet, ledgers),
                 docx: new DocxUseCases(factory, storage, new DocxWordDocument(), ledgers),
+                // Презентации и проверка в этом сценарии не участвуют (сквозные сценарии: группа 15).
+                presentation: {} as unknown as PresentationUseCases,
+                verify: {} as unknown as VerifyOfficeFileUseCase,
                 publish: new PublishFileUseCase(
                     factory,
                     storage,

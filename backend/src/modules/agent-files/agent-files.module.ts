@@ -14,9 +14,11 @@ import {
 } from './agent-files.config';
 import { DocxUseCases } from './application/docx.use-cases';
 import { ImportFileUseCase } from './application/import-file.use-case';
+import { PresentationUseCases } from './application/presentation.use-cases';
 import { PublishFileUseCase } from './application/publish-file.use-case';
 import { PublishedFileRegistries } from './application/published-file-registry';
 import { VerificationLedgers } from './application/verification-ledgers';
+import { VerifyOfficeFileUseCase } from './application/verify-office-file.use-case';
 import { ViewImageUseCase } from './application/view-image.use-case';
 import { WorkspaceFactory } from './application/workspace-factory';
 import { WorkspaceFilesUseCases } from './application/workspace-files.use-cases';
@@ -143,6 +145,8 @@ const VISION_USE_CASE = Symbol('AGENT_FILES_VISION_USE_CASE');
                 WorkspaceFilesUseCases,
                 XlsxUseCases,
                 DocxUseCases,
+                PresentationUseCases,
+                VerifyOfficeFileUseCase,
                 PublishFileUseCase,
                 PinoLogger,
             ],
@@ -153,11 +157,13 @@ const VISION_USE_CASE = Symbol('AGENT_FILES_VISION_USE_CASE');
                 files: WorkspaceFilesUseCases,
                 xlsx: XlsxUseCases,
                 docx: DocxUseCases,
+                presentation: PresentationUseCases,
+                verify: VerifyOfficeFileUseCase,
                 publish: PublishFileUseCase,
                 logger: PinoLogger,
             ): FilesAgentCapability =>
                 new FilesAgentCapability(
-                    { viewImage, importFile, files, xlsx, docx, publish },
+                    { viewImage, importFile, files, xlsx, docx, presentation, verify, publish },
                     createChatModel(config, FILES_AGENT_CONFIG.model),
                     logger,
                 ),
