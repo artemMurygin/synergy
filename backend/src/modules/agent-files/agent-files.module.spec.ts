@@ -2,7 +2,21 @@ import { Global, Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { Test, type TestingModule } from '@nestjs/testing';
 import { PinoLogger } from 'nestjs-pino';
-import { afterEach, describe, expect, it } from 'vitest';
+import type * as SkillsModule from '../../shared/agent-skills';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+const skillsCheck = vi.hoisted(() => ({ fail: false }));
+
+vi.mock('../../shared/agent-skills', async (importOriginal) => {
+    const actual = await importOriginal<typeof SkillsModule>();
+    return {
+        ...actual,
+        assertSkillsPresent: (rootDir: string, required: readonly string[]): void => {
+            if (skillsCheck.fail) throw new Error('Agent skills are missing');
+            actual.assertSkillsPresent(rootDir, required);
+        },
+    };
+});
 import {
     FILES_AGENT_CAPABILITY,
     PRESENTATIONS_AGENT_CAPABILITY,
@@ -15,6 +29,17 @@ import { AgentFilesModule } from './agent-files.module';
 import { PresentationUseCases } from './application/presentation.use-cases';
 import { VerificationLedgers } from './application/verification-ledgers';
 import { VerifyOfficeFileUseCase } from './application/verify-office-file.use-case';
+import { RunScriptUseCase } from './application/run-script.use-case';
+import {
+    VERIFY_OFFICE_FILE_SETTINGS,
+    type VerifyOfficeFileSettings,
+} from './application/verify-office-file.use-case';
+import { OoxmlValidatorPort } from './domain/ports/ooxml-validator.port';
+import { ScriptRunnerPort } from './domain/ports/script-runner.port';
+import { WorkspaceInspectorPort } from './domain/ports/workspace-inspector.port';
+import { OoxmlPackageValidator } from './infrastructure/ooxml-package-validator';
+import { DiskWorkspaceInspector } from './infrastructure/scripts/disk-workspace-inspector';
+import { NodeScriptRunner } from './infrastructure/scripts/node-script-runner';
 import { DocumentRendererPort } from './domain/ports/document-renderer.port';
 import { PresentationPort } from './domain/ports/presentation.port';
 import { WordDocumentPort } from './domain/ports/word-document.port';
@@ -76,6 +101,7 @@ async function resolve(env: Record<string, string>): Promise<FilesAgentCapabilit
 }
 
 afterEach(() => {
+    skillsCheck.fail = false;
     process.env = { ...original };
 });
 
@@ -112,5 +138,28 @@ describe('AgentFilesModule', () => {
         expect(module.get(PresentationUseCases)).toBeInstanceOf(PresentationUseCases);
         expect(module.get(VerifyOfficeFileUseCase)).toBeInstanceOf(VerifyOfficeFileUseCase);
         expect(module.get(VerificationLedgers)).toBeInstanceOf(VerificationLedgers);
+    });
+
+    it('связывает порты запуска скриптов, проверки пакета и RunScriptUseCase', async () => {
+        const module = await compile({});
+
+        expect(module.get(ScriptRunnerPort)).toBeInstanceOf(NodeScriptRunner);
+        expect(module.get(WorkspaceInspectorPort)).toBeInstanceOf(DiskWorkspaceInspector);
+        expect(module.get(OoxmlValidatorPort)).toBeInstanceOf(OoxmlPackageValidator);
+        expect(module.get(RunScriptUseCase)).toBeInstanceOf(RunScriptUseCase);
+    });
+
+    it('читает критерии один раз при старте и берёт порог из конфига', async () => {
+        const module = await compile({});
+        const settings = module.get<VerifyOfficeFileSettings>(VERIFY_OFFICE_FILE_SETTINGS);
+
+        expect(settings.reviewDesignMinScore).toBe(4);
+        expect(settings.rubric.length).toBeGreaterThan(0);
+    });
+
+    it('не стартует без обязательного SKILL.md', async () => {
+        skillsCheck.fail = true;
+
+        await expect(compile({})).rejects.toThrow(/skills are missing/i);
     });
 });

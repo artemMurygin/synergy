@@ -2,6 +2,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { ConfigService } from '@nestjs/config';
 import { describe, expect, it } from 'vitest';
+import { DocumentSkills } from './interface/agent/document-skills';
 import type { Env } from '../../shared/config/env.schema';
 import {
     AGENT_FILES_CONFIG,
@@ -26,7 +27,28 @@ describe('AGENT_FILES_CONFIG', () => {
             renderMaxConcurrent: 2,
             renderTimeoutMs: 60_000,
             presentationReadMaxChars: 20_000,
+            reviewDesignMinScore: 4,
+            designRubricPath: DocumentSkills.RUBRIC_FILE,
         });
+    });
+
+    it.each(['development', 'production'] as const)(
+        'enables script execution with the agreed limits in %s',
+        (profile) => {
+            expect(AGENT_FILES_CONFIG.forProfile(profile).scriptExecution).toEqual({
+                enabled: true,
+                timeoutSec: 60,
+                timeoutMaxSec: 180,
+                memoryMb: 512,
+                outputMaxChars: 20_000,
+                maxConcurrent: 2,
+                queueWaitSec: 30,
+            });
+        },
+    );
+
+    it('has no presentationTheme', () => {
+        expect(AGENT_FILES_CONFIG.base).not.toHaveProperty('presentationTheme');
     });
 
     it('presentations model defaults to claude-sonnet-5.5 via OpenRouter', () => {
@@ -79,5 +101,22 @@ describe('resolveAgentFilesSettings', () => {
         );
 
         expect(settings.workspaceRoot).toBe('/data/ws');
+    });
+
+    it('exposes script execution limits, design threshold and rubric path', () => {
+        const settings = resolveAgentFilesSettings(configOf(base));
+
+        expect(settings.scriptExecution.enabled).toBe(true);
+        expect(settings.scriptExecution.limits.timeoutSec).toBe(60);
+        expect(settings.scriptExecution.limits.timeoutMaxSec).toBe(180);
+        expect(settings.scriptExecution.limits.maxConcurrent).toBe(2);
+        expect(settings.reviewDesignMinScore).toBe(4);
+        expect(settings.designRubricPath).toBe(DocumentSkills.RUBRIC_FILE);
+    });
+
+    it('uses the production profile when NODE_ENV is production', () => {
+        const settings = resolveAgentFilesSettings(configOf({ NODE_ENV: 'production' }));
+
+        expect(settings.scriptExecution.enabled).toBe(true);
     });
 });

@@ -5,9 +5,12 @@ import { ImageDescription } from '../../../domain/image-description';
 import {
     DocumentVerificationRequiredError,
     EditOperationError,
+    VerificationInternalError,
     WorkspaceError,
     WorkspaceErrorCode,
 } from '../../../domain/errors';
+import { ScriptExecutionLimits } from '../../../domain/script-execution-limits';
+import { ScriptResult } from '../../../domain/script-result';
 import * as fileTools from '../../../interface/agent/file-tools';
 import { createFileTools, type FileToolsDeps } from '../../../interface/agent/file-tools';
 
@@ -312,5 +315,96 @@ describe('createFileTools', () => {
             'docx_read',
             'pptx_read',
         ]);
+    });
+
+    describe('run_script', () => {
+        const limits = ScriptExecutionLimits.of({
+            timeoutSec: 60,
+            timeoutMaxSec: 180,
+            memoryMb: 512,
+            outputMaxChars: 20000,
+            maxConcurrent: 2,
+            queueWaitSec: 30,
+        });
+        const result = ScriptResult.of({
+            exitCode: 0,
+            output: 'готово',
+            timedOut: false,
+            durationMs: 120,
+            changes: { created: ['a.xlsx'], modified: [], deleted: [], rejected: [] },
+            outputMaxChars: 20000,
+        });
+        const withScript = (
+            execute: Mock = vi.fn().mockResolvedValue(result),
+        ): { execute: Mock; overrides: Record<string, unknown> } => ({
+            execute,
+            overrides: { script: { run: { execute }, limits } },
+        });
+        const runScriptOf = (tools: object): { invoke(i: unknown): Promise<string> } => {
+            const tool = (
+                tools as Record<string, { invoke(i: unknown): Promise<string> } | undefined>
+            ).run_script;
+            if (tool === undefined) throw new Error('run_script is not registered');
+            return tool;
+        };
+
+        it('не регистрируется без scriptExecution', () => {
+            expect(Object.keys(build().tools)).not.toContain('run_script');
+            expect(Object.keys(build({ script: null }).tools)).not.toContain('run_script');
+        });
+
+        it('регистрируется при включённом запуске и возвращает ScriptResult.toText()', async () => {
+            const { execute, overrides } = withScript();
+            const { tools } = build(overrides);
+            const runScript = runScriptOf(tools);
+            const out = await runScript.invoke({ code: 'console.log(1)', timeoutSec: 90 });
+            expect(out).toBe(result.toText());
+            const request = execute.mock.calls[0]?.[1] as { code: string; timeoutSec: number };
+            expect(execute.mock.calls[0]?.[0]).toBe(ctx);
+            expect(request.code).toBe('console.log(1)');
+            expect(request.timeoutSec).toBe(90);
+        });
+
+        it.each([
+            ['оба поля', { code: 'x', fileName: 'a.js' }],
+            ['ни одного поля', {}],
+            ['таймаут выше максимума', { code: 'x', timeoutSec: 181 }],
+        ])('ошибка запроса текстом, запуска нет: %s', async (_name, input) => {
+            const { execute, overrides } = withScript();
+            const { tools } = build(overrides);
+            const runScript = runScriptOf(tools);
+            const out = await runScript.invoke(input);
+            expect(out).toMatch(/^Ошибка/);
+            expect(execute).not.toHaveBeenCalled();
+        });
+
+        it('занятые слоты и откат уходят агенту текстом', async () => {
+            const execute = vi
+                .fn()
+                .mockRejectedValueOnce(
+                    new WorkspaceError(
+                        WorkspaceErrorCode.ScriptBusy,
+                        'Все слоты запуска скриптов заняты, повторите позже',
+                    ),
+                )
+                .mockRejectedValueOnce(
+                    new DocumentVerificationRequiredError('лимит кругов исчерпан'),
+                );
+            const { tools } = build(withScript(execute).overrides);
+            const runScript = runScriptOf(tools);
+            expect(await runScript.invoke({ code: 'x' })).toContain('слоты');
+            expect(await runScript.invoke({ code: 'x' })).toMatch(/^Ошибка/);
+        });
+    });
+
+    it('file_verify: внутренняя ошибка проверки — общий текст без подробностей причины', async () => {
+        const { deps, tools } = build();
+        deps.verify.execute.mockRejectedValue(
+            new VerificationInternalError(new Error('secret stack /srv/x')),
+        );
+        const out = await tools.file_verify.invoke({ name: 'a.xlsx' });
+        expect(out).toContain('внутренней ошибки');
+        expect(out).not.toContain('secret');
+        expect(out).not.toContain('/srv');
     });
 });

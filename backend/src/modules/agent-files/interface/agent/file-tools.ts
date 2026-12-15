@@ -5,12 +5,15 @@ import type { AgentRunContext } from '../../../../shared/agent-capability';
 import type { DocxUseCases } from '../../application/docx.use-cases';
 import type { ImportFileUseCase } from '../../application/import-file.use-case';
 import type { PresentationUseCases } from '../../application/presentation.use-cases';
+import type { RunScriptUseCase } from '../../application/run-script.use-case';
 import type { PublishFileUseCase } from '../../application/publish-file.use-case';
 import type { VerifyOfficeFileUseCase } from '../../application/verify-office-file.use-case';
 import type { ViewImageUseCase } from '../../application/view-image.use-case';
 import type { WorkspaceFilesUseCases } from '../../application/workspace-files.use-cases';
 import type { XlsxUseCases } from '../../application/xlsx.use-cases';
 import { DocumentError, WorkspaceError } from '../../domain/errors';
+import type { ScriptExecutionLimits } from '../../domain/script-execution-limits';
+import { ScriptRequest } from '../../domain/script-request';
 
 /** Зависимости инструментов файлов: только use cases; `viewImage` = null, если нет VISION_MODEL. */
 export interface FileToolsDeps {
@@ -22,6 +25,13 @@ export interface FileToolsDeps {
     readonly presentation: PresentationUseCases;
     readonly verify: VerifyOfficeFileUseCase;
     readonly publish: PublishFileUseCase;
+    /** Запуск скриптов; null или не задан — `scriptExecution.enabled` выключен, `run_script` не регистрируется. */
+    readonly script?: ScriptToolDeps | null;
+}
+
+export interface ScriptToolDeps {
+    readonly run: Pick<RunScriptUseCase, 'execute'>;
+    readonly limits: ScriptExecutionLimits;
 }
 
 const FILE_NAME = z.string().min(1).max(255);
@@ -85,6 +95,11 @@ const Schemas = {
         fromSlide: z.number().int().min(1).optional(),
     }),
     file_verify: z.strictObject({ name: FILE_NAME }),
+    run_script: z.strictObject({
+        code: z.string().optional(),
+        fileName: z.string().min(1).max(255).optional(),
+        timeoutSec: z.number().int().optional(),
+    }),
     publish_file: z.strictObject({ name: FILE_NAME }),
 } as const;
 
@@ -110,6 +125,8 @@ const DESCRIPTIONS: Record<keyof typeof Schemas, string> = {
         'Читает pptx: слайды, фигуры {id, kind, paragraphs, editable}, таблицы, заметки; рисунки только отмечаются. Вход: name, fromSlide (с 1, из nextSlide, если ответ усечён).',
     file_verify:
         'Проверяет xlsx, docx или pptx рабочей папки: ошибки формул, пустые страницы, незаполненные {{...}} и визуальная оценка. Вход: name. Возвращает текст отчёта: принято или перечень замечаний. Проверка обязательна перед publish_file.',
+    run_script:
+        'Запускает JavaScript (Node.js) в рабочей папке: так создаются и собираются xlsx, docx и pptx. Вход: ровно одно из code (текст скрипта) или fileName (скрипт .js/.cjs/.mjs из папки), timeoutSec (необязателен). Перед написанием прочитай скилл office-scripts и скилл вида документа. Ответ: код выхода, вывод, изменения папки (created, modified, deleted, rejected), признак отката.',
     publish_file:
         'Публикует файл рабочей папки (xlsx, docx, pptx и др. документы) пользователю. Вход: name. Новый или изменённый xlsx, docx, pptx публикуется только после file_verify этой версии. Возвращает вложение с fileId и remainingIssues (замечания, оставшиеся в файле).',
 };
@@ -312,6 +329,22 @@ export const createFileVerifyTool = (
         logger,
     );
 
+export const createRunScriptTool = (
+    script: ScriptToolDeps,
+    ctx: AgentRunContext,
+    logger?: PinoLogger,
+) =>
+    make(
+        'run_script',
+        Schemas.run_script,
+        async (input) => {
+            const request = ScriptRequest.of(input, script.limits);
+            return (await script.run.execute(ctx, request)).toText();
+        },
+        ctx,
+        logger,
+    );
+
 export const createPublishFileTool = (
     deps: FileToolsDeps,
     ctx: AgentRunContext,
@@ -324,6 +357,11 @@ export const createPublishFileTool = (
         ctx,
         logger,
     );
+
+/** `run_script` только при включённом запуске скриптов. */
+export function scriptTools(deps: FileToolsDeps, ctx: AgentRunContext, logger?: PinoLogger) {
+    return deps.script == null ? {} : { run_script: createRunScriptTool(deps.script, ctx, logger) };
+}
 
 /** Инструменты специалиста по файлам. Пользователь берётся только из ctx; ошибки уходят агенту текстом. */
 export function createFileTools(deps: FileToolsDeps, ctx: AgentRunContext, logger?: PinoLogger) {
@@ -360,6 +398,7 @@ export function createFileTools(deps: FileToolsDeps, ctx: AgentRunContext, logge
         pptx_read: createPptxReadTool(deps, ctx, logger),
         file_verify: createFileVerifyTool(deps, ctx, logger),
         publish_file: createPublishFileTool(deps, ctx, logger),
+        ...scriptTools(deps, ctx, logger),
     };
 
     const viewer = deps.viewImage;

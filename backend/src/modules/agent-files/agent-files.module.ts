@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { Module } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { PinoLogger } from 'nestjs-pino';
@@ -6,6 +8,7 @@ import {
     FILES_AGENT_CAPABILITY,
     PRESENTATIONS_AGENT_CAPABILITY,
 } from '../../shared/agent-capability';
+import { assertSkillsPresent } from '../../shared/agent-skills';
 import { createChatModel, type ChatModelSetting } from '../../shared/llm';
 import { FilesModule } from '../files/files.module';
 import {
@@ -22,6 +25,7 @@ import {
     PresentationUseCases,
     type PresentationSettings,
 } from './application/presentation.use-cases';
+import { RunScriptUseCase } from './application/run-script.use-case';
 import { PublishFileUseCase } from './application/publish-file.use-case';
 import { PublishedFileRegistries } from './application/published-file-registry';
 import { VerificationLedgers } from './application/verification-ledgers';
@@ -32,6 +36,12 @@ import {
 } from './application/verify-office-file.use-case';
 import { OoxmlValidatorPort } from './domain/ports/ooxml-validator.port';
 import { OoxmlPackageValidator } from './infrastructure/ooxml-package-validator';
+import { ScriptRunnerPort } from './domain/ports/script-runner.port';
+import { WorkspaceInspectorPort } from './domain/ports/workspace-inspector.port';
+import { DiskWorkspaceInspector } from './infrastructure/scripts/disk-workspace-inspector';
+import { NodeScriptRunner } from './infrastructure/scripts/node-script-runner';
+import { DocumentSkills } from './interface/agent/document-skills';
+import type { ScriptToolDeps } from './interface/agent/file-tools';
 import { ViewImageUseCase } from './application/view-image.use-case';
 import { WorkspaceFactory } from './application/workspace-factory';
 import { WorkspaceFilesUseCases } from './application/workspace-files.use-cases';
@@ -74,6 +84,8 @@ function visionChatModel(
 }
 
 const SETTINGS = Symbol('AGENT_FILES_SETTINGS');
+/** null при выключенном `scriptExecution.enabled`: `run_script` и `/scripts` не подключаются. */
+const SCRIPT_TOOL_DEPS = Symbol('AGENT_FILES_SCRIPT_TOOL_DEPS');
 /** null, если vision-модель не выбрана. */
 const VISION_USE_CASE = Symbol('AGENT_FILES_VISION_USE_CASE');
 
@@ -141,9 +153,9 @@ const VISION_USE_CASE = Symbol('AGENT_FILES_VISION_USE_CASE');
                 reviewMaxPages: settings.reviewMaxPages,
                 reviewImageMaxSidePx: settings.reviewImageMaxSidePx,
                 workDir: settings.renderWorkDir,
-                // Временно до задачи 9.4: порог и текст критериев придут из AGENT_FILES_CONFIG.
-                reviewDesignMinScore: 4,
-                rubric: '',
+                reviewDesignMinScore: settings.reviewDesignMinScore,
+                // Критерии читаются один раз при старте: нет файла — backend не стартует.
+                rubric: readFileSync(settings.designRubricPath, 'utf8'),
             }),
         },
         {
@@ -220,6 +232,57 @@ const VISION_USE_CASE = Symbol('AGENT_FILES_VISION_USE_CASE');
         PublishFileUseCase,
         { provide: OoxmlValidatorPort, useClass: OoxmlPackageValidator },
         {
+            provide: ScriptRunnerPort,
+            inject: [SETTINGS],
+            useFactory: (settings: AgentFilesSettings): NodeScriptRunner =>
+                new NodeScriptRunner({
+                    memoryMb: settings.scriptExecution.limits.memoryMb,
+                    outputMaxChars: settings.scriptExecution.limits.outputMaxChars,
+                }),
+        },
+        { provide: WorkspaceInspectorPort, useClass: DiskWorkspaceInspector },
+        {
+            provide: RunScriptUseCase,
+            inject: [
+                WorkspaceFactory,
+                VerificationLedgers,
+                WorkspaceInspectorPort,
+                ScriptRunnerPort,
+                SETTINGS,
+                PinoLogger,
+            ],
+            useFactory: (
+                factory: WorkspaceFactory,
+                ledgers: VerificationLedgers,
+                inspector: WorkspaceInspectorPort,
+                runner: ScriptRunnerPort,
+                settings: AgentFilesSettings,
+                logger: PinoLogger,
+            ): RunScriptUseCase =>
+                new RunScriptUseCase(
+                    factory,
+                    ledgers,
+                    // Отдельный от рендера семафор: скрипты и LibreOffice не делят слоты.
+                    new RenderSemaphore(settings.scriptExecution.limits.maxConcurrent),
+                    inspector,
+                    runner,
+                    settings.scriptExecution.limits,
+                    (workspaceId) => join(settings.workspaceRoot, workspaceId),
+                    logger,
+                ),
+        },
+        {
+            provide: SCRIPT_TOOL_DEPS,
+            inject: [RunScriptUseCase, SETTINGS],
+            useFactory: (
+                run: RunScriptUseCase,
+                settings: AgentFilesSettings,
+            ): ScriptToolDeps | null =>
+                settings.scriptExecution.enabled
+                    ? { run, limits: settings.scriptExecution.limits }
+                    : null,
+        },
+        {
             provide: VISION_USE_CASE,
             inject: [UserFilesPort, ImageResizerPort, VisionPort, SETTINGS, PinoLogger],
             useFactory: (
@@ -257,6 +320,7 @@ const VISION_USE_CASE = Symbol('AGENT_FILES_VISION_USE_CASE');
                 PresentationUseCases,
                 VerifyOfficeFileUseCase,
                 PublishFileUseCase,
+                SCRIPT_TOOL_DEPS,
                 PinoLogger,
             ],
             useFactory: (
@@ -269,13 +333,29 @@ const VISION_USE_CASE = Symbol('AGENT_FILES_VISION_USE_CASE');
                 presentation: PresentationUseCases,
                 verify: VerifyOfficeFileUseCase,
                 publish: PublishFileUseCase,
+                script: ScriptToolDeps | null,
                 logger: PinoLogger,
-            ): FilesAgentCapability =>
-                new FilesAgentCapability(
-                    { viewImage, importFile, files, xlsx, docx, presentation, verify, publish },
+            ): FilesAgentCapability => {
+                assertSkillsPresent(
+                    DocumentSkills.ROOT_DIR,
+                    DocumentSkills.requiredSkills(script !== null),
+                );
+                return new FilesAgentCapability(
+                    {
+                        viewImage,
+                        importFile,
+                        files,
+                        xlsx,
+                        docx,
+                        presentation,
+                        verify,
+                        publish,
+                        script,
+                    },
                     createChatModel(config, FILES_AGENT_CONFIG.model),
                     logger,
-                ),
+                );
+            },
         },
         {
             provide: PRESENTATIONS_AGENT_CAPABILITY,
@@ -288,6 +368,7 @@ const VISION_USE_CASE = Symbol('AGENT_FILES_VISION_USE_CASE');
                 PresentationUseCases,
                 VerifyOfficeFileUseCase,
                 PublishFileUseCase,
+                SCRIPT_TOOL_DEPS,
                 PinoLogger,
             ],
             useFactory: (
@@ -299,9 +380,14 @@ const VISION_USE_CASE = Symbol('AGENT_FILES_VISION_USE_CASE');
                 presentation: PresentationUseCases,
                 verify: VerifyOfficeFileUseCase,
                 publish: PublishFileUseCase,
+                script: ScriptToolDeps | null,
                 logger: PinoLogger,
-            ): PresentationsAgentCapability =>
-                new PresentationsAgentCapability(
+            ): PresentationsAgentCapability => {
+                assertSkillsPresent(
+                    DocumentSkills.ROOT_DIR,
+                    DocumentSkills.requiredSkills(script !== null),
+                );
+                return new PresentationsAgentCapability(
                     {
                         viewImage: null,
                         importFile,
@@ -311,10 +397,12 @@ const VISION_USE_CASE = Symbol('AGENT_FILES_VISION_USE_CASE');
                         presentation,
                         verify,
                         publish,
+                        script,
                     },
                     createChatModel(config, PRESENTATIONS_AGENT_CONFIG.model),
                     logger,
-                ),
+                );
+            },
         },
     ],
     exports: [FILES_AGENT_CAPABILITY, PRESENTATIONS_AGENT_CAPABILITY, ReadAttachedImagePort],

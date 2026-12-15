@@ -1,6 +1,8 @@
 import { describe, expect, it, vi, type Mock } from 'vitest';
 import { AgentRunContext } from '../../../../../shared/agent-capability';
-import { EditOperationError } from '../../../domain/errors';
+import { EditOperationError, WorkspaceError, WorkspaceErrorCode } from '../../../domain/errors';
+import { ScriptExecutionLimits } from '../../../domain/script-execution-limits';
+import { ScriptResult } from '../../../domain/script-result';
 import type { FileToolsDeps } from '../../../interface/agent/file-tools';
 import { createPresentationTools } from '../../../interface/agent/presentation-tools';
 
@@ -100,5 +102,51 @@ describe('createPresentationTools', () => {
         expect(deps.files.list).toHaveBeenCalledWith({ ctx });
         await tools.import_file.invoke({ fileId: 'f1' });
         expect(deps.importFile.execute).toHaveBeenCalledWith({ ctx, fileId: 'f1' });
+    });
+
+    describe('run_script', () => {
+        const limits = ScriptExecutionLimits.of({
+            timeoutSec: 60,
+            timeoutMaxSec: 180,
+            memoryMb: 512,
+            outputMaxChars: 20000,
+            maxConcurrent: 2,
+            queueWaitSec: 30,
+        });
+        const result = ScriptResult.of({
+            exitCode: 0,
+            output: 'готово',
+            timedOut: false,
+            durationMs: 5,
+            changes: { created: ['p.pptx'], modified: [], deleted: [], rejected: [] },
+            outputMaxChars: 20000,
+        });
+
+        it('регистрируется только при включённом запуске', () => {
+            expect(Object.keys(build().tools)).not.toContain('run_script');
+            const execute = vi.fn();
+            const deps = { script: { run: { execute }, limits } } as unknown as FileToolsDeps;
+            expect(Object.keys(createPresentationTools(deps, ctx))).toContain('run_script');
+        });
+
+        it('возвращает ScriptResult.toText(), ошибки запроса и слотов текстом', async () => {
+            const execute = vi
+                .fn()
+                .mockResolvedValueOnce(result)
+                .mockRejectedValueOnce(
+                    new WorkspaceError(
+                        WorkspaceErrorCode.ScriptBusy,
+                        'Все слоты запуска скриптов заняты, повторите позже',
+                    ),
+                );
+            const deps = { script: { run: { execute }, limits } } as unknown as FileToolsDeps;
+            const { run_script: runScript } = createPresentationTools(deps, ctx) as unknown as {
+                run_script: { invoke(i: unknown): Promise<string> };
+            };
+            expect(await runScript.invoke({ fileName: 'build.js' })).toBe(result.toText());
+            expect(await runScript.invoke({ code: 'x' })).toContain('слоты');
+            expect(await runScript.invoke({ code: 'x', fileName: 'a.js' })).toMatch(/^Ошибка/);
+            expect(execute).toHaveBeenCalledTimes(2);
+        });
     });
 });

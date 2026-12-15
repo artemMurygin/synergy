@@ -5,7 +5,10 @@ import type { Env } from '../../shared/config/env.schema';
 import type { ChatModelSetting } from '../../shared/llm';
 import { WorkspaceLimits } from './domain/workspace-limits';
 import { TASKS_AGENT_CONFIG } from '../tasks/tasks.config';
+import { configProfile } from '../../shared/config/config-profile';
 import { defineModuleConfig } from '../../shared/config/define-module-config';
+import { ScriptExecutionLimits } from './domain/script-execution-limits';
+import { DocumentSkills } from './interface/agent/document-skills';
 
 const BYTES_IN_MB = 1024 * 1024;
 
@@ -27,6 +30,17 @@ export const RENDER_DIR_NAME = 'synergy-agent-render';
 
 /** Имя исполняемого файла LibreOffice по умолчанию (из PATH). */
 export const DEFAULT_LIBREOFFICE_PATH = 'soffice';
+
+/** Запуск скриптов агента; `enabled: false` — нет `run_script` и `/scripts`, создание документов недоступно. */
+const SCRIPT_EXECUTION = {
+    enabled: true,
+    timeoutSec: 60,
+    timeoutMaxSec: 180,
+    memoryMb: 512,
+    outputMaxChars: 20_000,
+    maxConcurrent: 2,
+    queueWaitSec: 30,
+} as const;
 
 /**
  * Настройки модуля. В env остаётся только `AGENT_WORKSPACE_ROOT` (путь развёртывания).
@@ -62,9 +76,13 @@ export const AGENT_FILES_CONFIG = defineModuleConfig({
         renderTimeoutMs: 60_000,
         /** Лимит текста в одном ответе `pptx_read`. */
         presentationReadMaxChars: 20_000,
+        /** Итог оценки оформления ниже порога: статус «есть замечания по оформлению». */
+        reviewDesignMinScore: 4,
+        /** Критерии оценки оформления; текст читается один раз при старте. */
+        designRubricPath: DocumentSkills.RUBRIC_FILE,
     },
-    development: {},
-    production: {},
+    development: { scriptExecution: SCRIPT_EXECUTION },
+    production: { scriptExecution: SCRIPT_EXECUTION },
 });
 
 /** Лимит токенов ответа vision-модели. */
@@ -77,6 +95,10 @@ export interface AgentFilesSettings {
     readonly visionModel: ChatModelSetting | null;
     readonly visionMaxSidePx: number;
     readonly presentationReadMaxChars: number;
+    readonly scriptExecution: { readonly enabled: boolean; readonly limits: ScriptExecutionLimits };
+    readonly reviewDesignMinScore: number;
+    /** Путь к `design-rubric.md`. */
+    readonly designRubricPath: string;
     /** Модель визуальной оценки файлов. */
     readonly reviewModel: ChatModelSetting;
     readonly reviewMaxPages: number;
@@ -93,6 +115,9 @@ export interface AgentFilesSettings {
 /** Настройки модуля: значения из `AGENT_FILES_CONFIG`, корень папок запусков из env. */
 export function resolveAgentFilesSettings(config: ConfigService<Env, true>): AgentFilesSettings {
     const base = AGENT_FILES_CONFIG.base;
+    const { enabled, ...limits } = AGENT_FILES_CONFIG.forProfile(
+        configProfile(config),
+    ).scriptExecution;
     const { visionModel, visionMaxSidePx, workspaceMaxMb, workspaceMaxFiles } = base;
     const root: string | undefined = config.get('AGENT_WORKSPACE_ROOT', { infer: true });
     const libreOffice: string | undefined = config.get('LIBREOFFICE_PATH', { infer: true });
@@ -105,6 +130,9 @@ export function resolveAgentFilesSettings(config: ConfigService<Env, true>): Age
         visionModel,
         visionMaxSidePx,
         presentationReadMaxChars: base.presentationReadMaxChars,
+        scriptExecution: { enabled, limits: ScriptExecutionLimits.of(limits) },
+        reviewDesignMinScore: base.reviewDesignMinScore,
+        designRubricPath: base.designRubricPath,
         reviewModel: base.reviewModel,
         reviewMaxPages: base.reviewMaxPages,
         reviewMaxRounds: base.reviewMaxRounds,

@@ -9,6 +9,7 @@ import {
     createListWorkspaceTool,
     createPptxReadTool,
     createPublishFileTool,
+    scriptTools,
     createXlsxReadTool,
     errorText,
     toJsonSchema,
@@ -113,5 +114,6 @@ export function createPresentationTools(
         ),
         file_verify: createFileVerifyTool(deps, ctx, logger),
         publish_file: createPublishFileTool(deps, ctx, logger),
+        ...scriptTools(deps, ctx, logger),
     };
 }
