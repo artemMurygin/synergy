@@ -42573,6 +42573,2874 @@
           ]
         }
       ]
+    },
+    {
+      "type": "frame",
+      "id": "yeLol",
+      "x": -251.5,
+      "y": 30801.395833333332,
+      "name": "Мастер-слайды",
+      "fill": "$surface-sunken",
+      "layout": "vertical",
+      "gap": 64,
+      "padding": 96,
+      "children": [
+        {
+          "type": "frame",
+          "id": "XCLjC",
+          "name": "Board Header",
+          "layout": "vertical",
+          "gap": 12,
+          "children": [
+            {
+              "type": "text",
+              "id": "F2Rreb",
+              "name": "Board Title",
+              "fill": "$ink",
+              "content": "Мастер-слайды",
+              "fontFamily": "$font-display",
+              "fontSize": 64,
+              "fontWeight": "600",
+              "letterSpacing": -1.5
+            },
+            {
+              "type": "text",
+              "id": "SOicY",
+              "name": "Board Note",
+              "fill": "$ink-60",
+              "content": "Источник координат для synergy-brand/masters.js. 16:9 — 1920×1080 (144 px = 1 in, 2 px = 1 pt), A4 — 794×1123 (96 px = 1 in). Узлы ph:* — плейсхолдеры.",
+              "fontFamily": "$font-ui",
+              "fontSize": 22,
+              "fontWeight": "normal"
+            }
+          ]
+        },
+        {
+          "type": "frame",
+          "id": "npbMo",
+          "name": "Row 16:9 A",
+          "gap": 64,
+          "children": [
+            {
+              "type": "frame",
+              "id": "weOvW",
+              "name": "Cell TITLE",
+              "layout": "vertical",
+              "gap": 16,
+              "children": [
+                {
+                  "type": "text",
+                  "id": "rCyCK",
+                  "name": "Caption",
+                  "fill": "$ink-80",
+                  "content": "TITLE  ·  title, subtitle, meta",
+                  "fontFamily": "$font-ui",
+                  "fontSize": 24,
+                  "fontWeight": "600"
+                },
+                {
+                  "type": "frame",
+                  "id": "LiCeM",
+                  "name": "Master / TITLE",
+                  "reusable": true,
+                  "clip": true,
+                  "width": 1920,
+                  "height": 1080,
+                  "fill": "$ink",
+                  "layout": "none",
+                  "children": [
+                    {
+                      "type": "path",
+                      "id": "y6E6o",
+                      "x": 1240,
+                      "y": -140,
+                      "name": "Sign Motif",
+                      "geometry": "M0 0v270h269.9v-270h-269.9z m44.9 225v-180h180v180h-180z m116.7-9.1v-56.7l-24.3-24.3 24.3-24.3v-56.6l-80.9999 81 80.9999 80.9z",
+                      "fillRule": "evenodd",
+                      "viewBox": [
+                        0,
+                        0,
+                        270,
+                        270
+                      ],
+                      "fill": "$brand-red",
+                      "width": 860,
+                      "height": 860
+                    },
+                    {
+                      "type": "frame",
+                      "id": "HQrZr",
+                      "x": 108,
+                      "y": 96,
+                      "name": "Logo",
+                      "width": 320,
+                      "height": 40,
+                      "layout": "none",
+                      "children": [
+                        {
+                          "type": "path",
+                          "id": "MnYw8",
+                          "x": 0,
+                          "y": 0,
+                          "name": "Sign",
+                          "geometry": "M0 0v270h269.9v-270h-269.9z m44.9 225v-180h180v180h-180z m116.7-9.1v-56.7l-24.3-24.3 24.3-24.3v-56.6l-80.9999 81 80.9999 80.9z",
+                          "fillRule": "evenodd",
+                          "viewBox": [
+                            0,
+                            0,
+                            2164,
+                            270
+                          ],
+                          "fill": "$brand-red",
+                          "width": 320,
+                          "height": 40
+                        },
+                        {
+                          "type": "path",
+                          "id": "S52W9",
+                          "x": 0,
+                          "y": 0,
+                          "name": "Wordmark",
+                          "geometry": "M410.5 87.7c-12.7 12.6-19 28.5-19 47.6 0 19.1 6.3 35 19 47.6 12.7 12.6 28.6 19 47.6 19 11.8 0 23-2.5 33.5-7.5 10.5-5 18.1-10 22.8-15.1l7-7.5 36.6 40c-0.9 1.3-2.1 3-3.8 5.1-1.7 2.1-5.6 5.9-11.7 11.2-6.1 5.4-12.7 10.1-19.8 14.2-7.1 4.1-16.5 7.8-28.1 11.1-11.7 3.3-23.8 5-36.3 5-36.2 0-66.9-12.1-92.1-36.3-25.4-24.2-38-53.1-38-86.9 0-33.7 12.6-62.7 37.8-86.9 25.2-24.2 55.9-36.3 92.1-36.3 12.5 0 24.3 1.6 35.6 4.9 11.3 3.3 20.6 7.2 27.9 11.7 7.3 4.6 13.7 9.1 19.2 13.7 5.5 4.6 9.4 8.5 11.8 11.7l3.7 4.7-38.4 40c-0.7-0.9-1.5-2-2.6-3.3-1.1-1.4-3.6-3.7-7.5-7.2-3.9-3.5-8-6.4-12.2-9.1-4.2-2.7-9.8-5-16.7-7.2-6.9-2.1-13.8-3.2-20.9-3.2-18.9 0-34.8 6.4-47.5 19z m170.5-68.9998h63.2v129.8998l99.8-129.8998h55v233.1998h-63.2v-130l-100.2 129.9h-54.6v-233.0998z m472.4 0v233.1998h-63.2v-89.9h-84.9v89.9h-63.2v-233.1998h63.2v86.6998h84.9v-86.6998h63.2z m106.3 179.7998h119.8v53.3h-183.1v-233.0998h179.8v53.3h-116.6v36.5998h89.9v50.1h-89.9v39.8h0.1z m149.5-179.7998h104.9c25.6 0 46.4 7.7 62.4 23.2 16 15.4 24.1 34.9 24.1 58.4998 0 23.5-8 43-24.1 58.5-16.1 15.4-36.9 23.2-62.4 23.2h-41.6v69.9h-63.3v-233.2998z m101.5 56.7h-38.2v49.8998h38.2c7.4 0 13.7-2.5 18.9-7.5 5.2-5 7.8-10.8 7.8-17.5 0-6.6998-2.6-12.4998-7.8-17.4998-5.3-4.9-11.6-7.4-18.9-7.4z m119.5 176.3998v-233.0998h166.5v56.7h-103.2v176.3998h-63.3z m186.1-233.0998h63.2v129.8998l99.8-129.8998h55v233.1998h-63.2v-130l-100.2 129.9h-54.6v-233.0998z m447.6 0v233.1998h-63.3v-73.3h-33.3l-40 73.3h-66.7l48.3-84.9c-1.1-0.4-2.5-1.2-4.3-2.2-1.8-1-5-3.5-9.5-7.5-4.6-4-8.6-8.3-12.1-13-3.5-4.7-6.7-11.2-9.6-19.3-2.9-8.2-4.3-16.9-4.3-26.2998 0-22.7 8-41.7 24-57 16-15.3 36.3-23 60.9-23h109.9z m-124.6 63.3c-4.6 4.4-6.9 9.9-6.9 16.6 0 6.6998 2.3 12.1998 7 16.6998 4.7 4.4 10.6 6.7 17.9 6.7h43.4v-46.5998h-43.5c-7.3 0-13.3 2.2-17.9 6.6z",
+                          "fillRule": "evenodd",
+                          "viewBox": [
+                            0,
+                            0,
+                            2164,
+                            270
+                          ],
+                          "fill": "#FFFFFF",
+                          "width": 320,
+                          "height": 40
+                        }
+                      ]
+                    },
+                    {
+                      "type": "rectangle",
+                      "id": "i84Bv1",
+                      "x": 108,
+                      "y": 430,
+                      "name": "Accent Marker",
+                      "fill": "$brand-red",
+                      "width": 64,
+                      "height": 8
+                    },
+                    {
+                      "type": "text",
+                      "id": "CpbaF",
+                      "x": 108,
+                      "y": 466,
+                      "name": "ph:title",
+                      "fill": "#FFFFFF",
+                      "textGrowth": "fixed-width",
+                      "width": 1100,
+                      "content": "Карьерная консультация: путь к позиции аналитика данных",
+                      "lineHeight": 1.05,
+                      "fontFamily": "$font-display",
+                      "fontSize": 84,
+                      "fontWeight": "600",
+                      "letterSpacing": -2
+                    },
+                    {
+                      "type": "text",
+                      "id": "A486hV",
+                      "x": 108,
+                      "y": 800,
+                      "name": "ph:subtitle",
+                      "fill": "$ink-40",
+                      "textGrowth": "fixed-width",
+                      "width": 1000,
+                      "content": "Разбор опыта, пробелы и программы обучения",
+                      "lineHeight": 1.3,
+                      "fontFamily": "$font-ui",
+                      "fontSize": 36,
+                      "fontWeight": "500"
+                    },
+                    {
+                      "type": "text",
+                      "id": "EEGE5",
+                      "x": 108,
+                      "y": 972,
+                      "name": "ph:meta",
+                      "fill": "$ink-60",
+                      "content": "Университет «Синергия»  ·  16 декабря 2026",
+                      "fontFamily": "$font-ui",
+                      "fontSize": 24,
+                      "fontWeight": "500"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "MbLYq",
+              "name": "Cell SECTION",
+              "layout": "vertical",
+              "gap": 16,
+              "children": [
+                {
+                  "type": "text",
+                  "id": "h5JvwG",
+                  "name": "Caption",
+                  "fill": "$ink-80",
+                  "content": "SECTION  ·  number, title, subtitle",
+                  "fontFamily": "$font-ui",
+                  "fontSize": 24,
+                  "fontWeight": "600"
+                },
+                {
+                  "type": "frame",
+                  "id": "CEuPH",
+                  "name": "Master / SECTION",
+                  "reusable": true,
+                  "clip": true,
+                  "width": 1920,
+                  "height": 1080,
+                  "fill": "$surface-alt",
+                  "layout": "none",
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "q1xlHl",
+                      "x": 108,
+                      "y": 300,
+                      "name": "ph:number",
+                      "fill": "$brand-red",
+                      "content": "02",
+                      "fontFamily": "$font-display",
+                      "fontSize": 200,
+                      "fontWeight": "500",
+                      "letterSpacing": -6
+                    },
+                    {
+                      "type": "text",
+                      "id": "XA8rV",
+                      "x": 108,
+                      "y": 560,
+                      "name": "ph:title",
+                      "fill": "$ink",
+                      "textGrowth": "fixed-width",
+                      "width": 1400,
+                      "content": "Чего не хватает до цели",
+                      "lineHeight": 1.05,
+                      "fontFamily": "$font-display",
+                      "fontSize": 80,
+                      "fontWeight": "600",
+                      "letterSpacing": -1.6
+                    },
+                    {
+                      "type": "text",
+                      "id": "ZgTXW",
+                      "x": 108,
+                      "y": 680,
+                      "name": "ph:subtitle",
+                      "fill": "$ink-60",
+                      "textGrowth": "fixed-width",
+                      "width": 1300,
+                      "content": "Навыки, которые нужны для позиции, и где их получить",
+                      "lineHeight": 1.35,
+                      "fontFamily": "$font-ui",
+                      "fontSize": 32,
+                      "fontWeight": "500"
+                    },
+                    {
+                      "type": "frame",
+                      "id": "d00ng",
+                      "x": 108,
+                      "y": 1000,
+                      "name": "Footer Logo",
+                      "width": 208,
+                      "height": 26,
+                      "layout": "none",
+                      "children": [
+                        {
+                          "type": "path",
+                          "id": "II57G",
+                          "x": 0,
+                          "y": 0,
+                          "name": "Sign",
+                          "geometry": "M0 0v270h269.9v-270h-269.9z m44.9 225v-180h180v180h-180z m116.7-9.1v-56.7l-24.3-24.3 24.3-24.3v-56.6l-80.9999 81 80.9999 80.9z",
+                          "fillRule": "evenodd",
+                          "viewBox": [
+                            0,
+                            0,
+                            2164,
+                            270
+                          ],
+                          "fill": "$brand-red",
+                          "width": 208,
+                          "height": 26
+                        },
+                        {
+                          "type": "path",
+                          "id": "oftLI",
+                          "x": 0,
+                          "y": 0,
+                          "name": "Wordmark",
+                          "geometry": "M410.5 87.7c-12.7 12.6-19 28.5-19 47.6 0 19.1 6.3 35 19 47.6 12.7 12.6 28.6 19 47.6 19 11.8 0 23-2.5 33.5-7.5 10.5-5 18.1-10 22.8-15.1l7-7.5 36.6 40c-0.9 1.3-2.1 3-3.8 5.1-1.7 2.1-5.6 5.9-11.7 11.2-6.1 5.4-12.7 10.1-19.8 14.2-7.1 4.1-16.5 7.8-28.1 11.1-11.7 3.3-23.8 5-36.3 5-36.2 0-66.9-12.1-92.1-36.3-25.4-24.2-38-53.1-38-86.9 0-33.7 12.6-62.7 37.8-86.9 25.2-24.2 55.9-36.3 92.1-36.3 12.5 0 24.3 1.6 35.6 4.9 11.3 3.3 20.6 7.2 27.9 11.7 7.3 4.6 13.7 9.1 19.2 13.7 5.5 4.6 9.4 8.5 11.8 11.7l3.7 4.7-38.4 40c-0.7-0.9-1.5-2-2.6-3.3-1.1-1.4-3.6-3.7-7.5-7.2-3.9-3.5-8-6.4-12.2-9.1-4.2-2.7-9.8-5-16.7-7.2-6.9-2.1-13.8-3.2-20.9-3.2-18.9 0-34.8 6.4-47.5 19z m170.5-68.9998h63.2v129.8998l99.8-129.8998h55v233.1998h-63.2v-130l-100.2 129.9h-54.6v-233.0998z m472.4 0v233.1998h-63.2v-89.9h-84.9v89.9h-63.2v-233.1998h63.2v86.6998h84.9v-86.6998h63.2z m106.3 179.7998h119.8v53.3h-183.1v-233.0998h179.8v53.3h-116.6v36.5998h89.9v50.1h-89.9v39.8h0.1z m149.5-179.7998h104.9c25.6 0 46.4 7.7 62.4 23.2 16 15.4 24.1 34.9 24.1 58.4998 0 23.5-8 43-24.1 58.5-16.1 15.4-36.9 23.2-62.4 23.2h-41.6v69.9h-63.3v-233.2998z m101.5 56.7h-38.2v49.8998h38.2c7.4 0 13.7-2.5 18.9-7.5 5.2-5 7.8-10.8 7.8-17.5 0-6.6998-2.6-12.4998-7.8-17.4998-5.3-4.9-11.6-7.4-18.9-7.4z m119.5 176.3998v-233.0998h166.5v56.7h-103.2v176.3998h-63.3z m186.1-233.0998h63.2v129.8998l99.8-129.8998h55v233.1998h-63.2v-130l-100.2 129.9h-54.6v-233.0998z m447.6 0v233.1998h-63.3v-73.3h-33.3l-40 73.3h-66.7l48.3-84.9c-1.1-0.4-2.5-1.2-4.3-2.2-1.8-1-5-3.5-9.5-7.5-4.6-4-8.6-8.3-12.1-13-3.5-4.7-6.7-11.2-9.6-19.3-2.9-8.2-4.3-16.9-4.3-26.2998 0-22.7 8-41.7 24-57 16-15.3 36.3-23 60.9-23h109.9z m-124.6 63.3c-4.6 4.4-6.9 9.9-6.9 16.6 0 6.6998 2.3 12.1998 7 16.6998 4.7 4.4 10.6 6.7 17.9 6.7h43.4v-46.5998h-43.5c-7.3 0-13.3 2.2-17.9 6.6z",
+                          "fillRule": "evenodd",
+                          "viewBox": [
+                            0,
+                            0,
+                            2164,
+                            270
+                          ],
+                          "fill": "$ink",
+                          "width": 208,
+                          "height": 26
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "id": "yF1Uh",
+                      "x": 1740,
+                      "y": 996,
+                      "name": "Slide Number",
+                      "fill": "$ink-40",
+                      "textGrowth": "fixed-width",
+                      "width": 72,
+                      "content": "7",
+                      "textAlign": "right",
+                      "fontFamily": "$font-ui",
+                      "fontSize": 24,
+                      "fontWeight": "500"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "Tuan1",
+              "name": "Cell CONTENT",
+              "layout": "vertical",
+              "gap": 16,
+              "children": [
+                {
+                  "type": "text",
+                  "id": "CEcMe",
+                  "name": "Caption",
+                  "fill": "$ink-80",
+                  "content": "CONTENT  ·  title, body",
+                  "fontFamily": "$font-ui",
+                  "fontSize": 24,
+                  "fontWeight": "600"
+                },
+                {
+                  "type": "frame",
+                  "id": "Xzjbj",
+                  "name": "Master / CONTENT",
+                  "reusable": true,
+                  "clip": true,
+                  "width": 1920,
+                  "height": 1080,
+                  "fill": "$surface",
+                  "layout": "none",
+                  "children": [
+                    {
+                      "type": "rectangle",
+                      "id": "C8MALg",
+                      "x": 108,
+                      "y": 108,
+                      "name": "Accent Marker",
+                      "fill": "$brand-red",
+                      "width": 48,
+                      "height": 6
+                    },
+                    {
+                      "type": "text",
+                      "id": "ixmkD",
+                      "x": 108,
+                      "y": 138,
+                      "name": "ph:title",
+                      "fill": "$ink",
+                      "textGrowth": "fixed-width",
+                      "width": 1704,
+                      "content": "Сильные стороны: SQL, Excel и опыт работы с отчётностью",
+                      "lineHeight": 1.1,
+                      "fontFamily": "$font-display",
+                      "fontSize": 64,
+                      "fontWeight": "600",
+                      "letterSpacing": -1.2
+                    },
+                    {
+                      "type": "frame",
+                      "id": "c3bXE",
+                      "x": 108,
+                      "y": 330,
+                      "name": "ph:body",
+                      "width": 1704,
+                      "height": 600,
+                      "layout": "vertical",
+                      "gap": 28,
+                      "children": [
+                        {
+                          "type": "frame",
+                          "id": "F93MSz",
+                          "name": "Bullet",
+                          "width": "fill_container",
+                          "gap": 24,
+                          "children": [
+                            {
+                              "type": "frame",
+                              "id": "Y7ATFH",
+                              "name": "Dot Wrap",
+                              "padding": [
+                                20,
+                                0,
+                                0,
+                                0
+                              ],
+                              "children": [
+                                {
+                                  "type": "rectangle",
+                                  "cornerRadius": 6,
+                                  "id": "K36hb",
+                                  "name": "Dot",
+                                  "fill": "$ink",
+                                  "width": 12,
+                                  "height": 12
+                                }
+                              ]
+                            },
+                            {
+                              "type": "text",
+                              "id": "BPbDj",
+                              "name": "Text",
+                              "fill": "$ink-80",
+                              "textGrowth": "fixed-width",
+                              "width": "fill_container",
+                              "content": "Пять лет в финансовой аналитике: отчёты для руководства и бюджетирование",
+                              "lineHeight": 1.4,
+                              "fontFamily": "$font-ui",
+                              "fontSize": 36,
+                              "fontWeight": "normal"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "IVWaf",
+                          "name": "Bullet",
+                          "width": "fill_container",
+                          "gap": 24,
+                          "children": [
+                            {
+                              "type": "frame",
+                              "id": "yNncP",
+                              "name": "Dot Wrap",
+                              "padding": [
+                                20,
+                                0,
+                                0,
+                                0
+                              ],
+                              "children": [
+                                {
+                                  "type": "rectangle",
+                                  "cornerRadius": 6,
+                                  "id": "w5YpJ",
+                                  "name": "Dot",
+                                  "fill": "$ink",
+                                  "width": 12,
+                                  "height": 12
+                                }
+                              ]
+                            },
+                            {
+                              "type": "text",
+                              "id": "RIqLF",
+                              "name": "Text",
+                              "fill": "$ink-80",
+                              "textGrowth": "fixed-width",
+                              "width": "fill_container",
+                              "content": "Уверенный SQL и сводные таблицы, базовый Python",
+                              "lineHeight": 1.4,
+                              "fontFamily": "$font-ui",
+                              "fontSize": 36,
+                              "fontWeight": "normal"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "gX2W0",
+                          "name": "Bullet",
+                          "width": "fill_container",
+                          "gap": 24,
+                          "children": [
+                            {
+                              "type": "frame",
+                              "id": "x3HmFZ",
+                              "name": "Dot Wrap",
+                              "padding": [
+                                20,
+                                0,
+                                0,
+                                0
+                              ],
+                              "children": [
+                                {
+                                  "type": "rectangle",
+                                  "cornerRadius": 6,
+                                  "id": "l2ItH",
+                                  "name": "Dot",
+                                  "fill": "$ink",
+                                  "width": 12,
+                                  "height": 12
+                                }
+                              ]
+                            },
+                            {
+                              "type": "text",
+                              "id": "g77DI",
+                              "name": "Text",
+                              "fill": "$ink-80",
+                              "textGrowth": "fixed-width",
+                              "width": "fill_container",
+                              "content": "Не хватает: статистика, A/B-тесты, визуализация в BI-системах",
+                              "lineHeight": 1.4,
+                              "fontFamily": "$font-ui",
+                              "fontSize": 36,
+                              "fontWeight": "normal"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "y6Ig9J",
+                      "x": 108,
+                      "y": 1000,
+                      "name": "Footer Logo",
+                      "width": 208,
+                      "height": 26,
+                      "layout": "none",
+                      "children": [
+                        {
+                          "type": "path",
+                          "id": "V5Tfp",
+                          "x": 0,
+                          "y": 0,
+                          "name": "Sign",
+                          "geometry": "M0 0v270h269.9v-270h-269.9z m44.9 225v-180h180v180h-180z m116.7-9.1v-56.7l-24.3-24.3 24.3-24.3v-56.6l-80.9999 81 80.9999 80.9z",
+                          "fillRule": "evenodd",
+                          "viewBox": [
+                            0,
+                            0,
+                            2164,
+                            270
+                          ],
+                          "fill": "$brand-red",
+                          "width": 208,
+                          "height": 26
+                        },
+                        {
+                          "type": "path",
+                          "id": "jdNuV",
+                          "x": 0,
+                          "y": 0,
+                          "name": "Wordmark",
+                          "geometry": "M410.5 87.7c-12.7 12.6-19 28.5-19 47.6 0 19.1 6.3 35 19 47.6 12.7 12.6 28.6 19 47.6 19 11.8 0 23-2.5 33.5-7.5 10.5-5 18.1-10 22.8-15.1l7-7.5 36.6 40c-0.9 1.3-2.1 3-3.8 5.1-1.7 2.1-5.6 5.9-11.7 11.2-6.1 5.4-12.7 10.1-19.8 14.2-7.1 4.1-16.5 7.8-28.1 11.1-11.7 3.3-23.8 5-36.3 5-36.2 0-66.9-12.1-92.1-36.3-25.4-24.2-38-53.1-38-86.9 0-33.7 12.6-62.7 37.8-86.9 25.2-24.2 55.9-36.3 92.1-36.3 12.5 0 24.3 1.6 35.6 4.9 11.3 3.3 20.6 7.2 27.9 11.7 7.3 4.6 13.7 9.1 19.2 13.7 5.5 4.6 9.4 8.5 11.8 11.7l3.7 4.7-38.4 40c-0.7-0.9-1.5-2-2.6-3.3-1.1-1.4-3.6-3.7-7.5-7.2-3.9-3.5-8-6.4-12.2-9.1-4.2-2.7-9.8-5-16.7-7.2-6.9-2.1-13.8-3.2-20.9-3.2-18.9 0-34.8 6.4-47.5 19z m170.5-68.9998h63.2v129.8998l99.8-129.8998h55v233.1998h-63.2v-130l-100.2 129.9h-54.6v-233.0998z m472.4 0v233.1998h-63.2v-89.9h-84.9v89.9h-63.2v-233.1998h63.2v86.6998h84.9v-86.6998h63.2z m106.3 179.7998h119.8v53.3h-183.1v-233.0998h179.8v53.3h-116.6v36.5998h89.9v50.1h-89.9v39.8h0.1z m149.5-179.7998h104.9c25.6 0 46.4 7.7 62.4 23.2 16 15.4 24.1 34.9 24.1 58.4998 0 23.5-8 43-24.1 58.5-16.1 15.4-36.9 23.2-62.4 23.2h-41.6v69.9h-63.3v-233.2998z m101.5 56.7h-38.2v49.8998h38.2c7.4 0 13.7-2.5 18.9-7.5 5.2-5 7.8-10.8 7.8-17.5 0-6.6998-2.6-12.4998-7.8-17.4998-5.3-4.9-11.6-7.4-18.9-7.4z m119.5 176.3998v-233.0998h166.5v56.7h-103.2v176.3998h-63.3z m186.1-233.0998h63.2v129.8998l99.8-129.8998h55v233.1998h-63.2v-130l-100.2 129.9h-54.6v-233.0998z m447.6 0v233.1998h-63.3v-73.3h-33.3l-40 73.3h-66.7l48.3-84.9c-1.1-0.4-2.5-1.2-4.3-2.2-1.8-1-5-3.5-9.5-7.5-4.6-4-8.6-8.3-12.1-13-3.5-4.7-6.7-11.2-9.6-19.3-2.9-8.2-4.3-16.9-4.3-26.2998 0-22.7 8-41.7 24-57 16-15.3 36.3-23 60.9-23h109.9z m-124.6 63.3c-4.6 4.4-6.9 9.9-6.9 16.6 0 6.6998 2.3 12.1998 7 16.6998 4.7 4.4 10.6 6.7 17.9 6.7h43.4v-46.5998h-43.5c-7.3 0-13.3 2.2-17.9 6.6z",
+                          "fillRule": "evenodd",
+                          "viewBox": [
+                            0,
+                            0,
+                            2164,
+                            270
+                          ],
+                          "fill": "$ink",
+                          "width": 208,
+                          "height": 26
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "id": "PnEBk",
+                      "x": 1740,
+                      "y": 996,
+                      "name": "Slide Number",
+                      "fill": "$ink-40",
+                      "textGrowth": "fixed-width",
+                      "width": 72,
+                      "content": "7",
+                      "textAlign": "right",
+                      "fontFamily": "$font-ui",
+                      "fontSize": 24,
+                      "fontWeight": "500"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "frame",
+          "id": "I74wj",
+          "name": "Row 16:9 B",
+          "gap": 64,
+          "children": [
+            {
+              "type": "frame",
+              "id": "tjHiI",
+              "name": "Cell TWO_COLUMNS",
+              "layout": "vertical",
+              "gap": 16,
+              "children": [
+                {
+                  "type": "text",
+                  "id": "rO0sj",
+                  "name": "Caption",
+                  "fill": "$ink-80",
+                  "content": "TWO_COLUMNS  ·  title, left, right",
+                  "fontFamily": "$font-ui",
+                  "fontSize": 24,
+                  "fontWeight": "600"
+                },
+                {
+                  "type": "frame",
+                  "id": "MzLGn",
+                  "name": "Master / TWO_COLUMNS",
+                  "reusable": true,
+                  "clip": true,
+                  "width": 1920,
+                  "height": 1080,
+                  "fill": "$surface",
+                  "layout": "none",
+                  "children": [
+                    {
+                      "type": "rectangle",
+                      "id": "MBR4Z",
+                      "x": 108,
+                      "y": 108,
+                      "name": "Accent Marker",
+                      "fill": "$brand-red",
+                      "width": 48,
+                      "height": 6
+                    },
+                    {
+                      "type": "text",
+                      "id": "dZjBX",
+                      "x": 108,
+                      "y": 138,
+                      "name": "ph:title",
+                      "fill": "$ink",
+                      "textGrowth": "fixed-width",
+                      "width": 1704,
+                      "content": "Две программы под вашу цель",
+                      "lineHeight": 1.1,
+                      "fontFamily": "$font-display",
+                      "fontSize": 64,
+                      "fontWeight": "600",
+                      "letterSpacing": -1.2
+                    },
+                    {
+                      "type": "frame",
+                      "id": "jNEEs",
+                      "x": 108,
+                      "y": 300,
+                      "name": "Columns",
+                      "width": 1704,
+                      "height": 620,
+                      "gap": 64,
+                      "children": [
+                        {
+                          "type": "frame",
+                          "id": "lkOD3",
+                          "name": "ph:left",
+                          "width": "fill_container",
+                          "height": "fill_container",
+                          "layout": "vertical",
+                          "gap": 20,
+                          "children": [
+                            {
+                              "type": "rectangle",
+                              "id": "i7SR7e",
+                              "name": "Rule",
+                              "fill": "$border",
+                              "width": "fill_container",
+                              "height": 2
+                            },
+                            {
+                              "type": "text",
+                              "id": "LNl8E",
+                              "name": "Heading",
+                              "fill": "$ink",
+                              "textGrowth": "fixed-width",
+                              "width": "fill_container",
+                              "content": "Бакалавриат «Бизнес-информатика»",
+                              "lineHeight": 1.15,
+                              "fontFamily": "$font-display",
+                              "fontSize": 44,
+                              "fontWeight": "600",
+                              "letterSpacing": -0.6
+                            },
+                            {
+                              "type": "text",
+                              "id": "zaIvn",
+                              "name": "Body",
+                              "fill": "$ink-80",
+                              "textGrowth": "fixed-width",
+                              "width": "fill_container",
+                              "content": "Системный путь: статистика, базы данных, анализ процессов. Подходит, если нужен диплом и смена профессии.",
+                              "lineHeight": 1.45,
+                              "fontFamily": "$font-ui",
+                              "fontSize": 32,
+                              "fontWeight": "normal"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "d4FPF",
+                          "name": "ph:right",
+                          "width": "fill_container",
+                          "height": "fill_container",
+                          "layout": "vertical",
+                          "gap": 20,
+                          "children": [
+                            {
+                              "type": "rectangle",
+                              "id": "dD59U",
+                              "name": "Rule",
+                              "fill": "$border",
+                              "width": "fill_container",
+                              "height": 2
+                            },
+                            {
+                              "type": "text",
+                              "id": "Q4ZAg",
+                              "name": "Heading",
+                              "fill": "$ink",
+                              "textGrowth": "fixed-width",
+                              "width": "fill_container",
+                              "content": "Курс «Аналитик данных»",
+                              "lineHeight": 1.15,
+                              "fontFamily": "$font-display",
+                              "fontSize": 44,
+                              "fontWeight": "600",
+                              "letterSpacing": -0.6
+                            },
+                            {
+                              "type": "text",
+                              "id": "J25OX6",
+                              "name": "Body",
+                              "fill": "$ink-80",
+                              "textGrowth": "fixed-width",
+                              "width": "fill_container",
+                              "content": "10 месяцев практики: Python, SQL, BI, A/B-тесты. Подходит, если нужно быстро выйти на позицию.",
+                              "lineHeight": 1.45,
+                              "fontFamily": "$font-ui",
+                              "fontSize": 32,
+                              "fontWeight": "normal"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "wbZY3",
+                      "x": 108,
+                      "y": 1000,
+                      "name": "Footer Logo",
+                      "width": 208,
+                      "height": 26,
+                      "layout": "none",
+                      "children": [
+                        {
+                          "type": "path",
+                          "id": "nVTU6",
+                          "x": 0,
+                          "y": 0,
+                          "name": "Sign",
+                          "geometry": "M0 0v270h269.9v-270h-269.9z m44.9 225v-180h180v180h-180z m116.7-9.1v-56.7l-24.3-24.3 24.3-24.3v-56.6l-80.9999 81 80.9999 80.9z",
+                          "fillRule": "evenodd",
+                          "viewBox": [
+                            0,
+                            0,
+                            2164,
+                            270
+                          ],
+                          "fill": "$brand-red",
+                          "width": 208,
+                          "height": 26
+                        },
+                        {
+                          "type": "path",
+                          "id": "jllTM",
+                          "x": 0,
+                          "y": 0,
+                          "name": "Wordmark",
+                          "geometry": "M410.5 87.7c-12.7 12.6-19 28.5-19 47.6 0 19.1 6.3 35 19 47.6 12.7 12.6 28.6 19 47.6 19 11.8 0 23-2.5 33.5-7.5 10.5-5 18.1-10 22.8-15.1l7-7.5 36.6 40c-0.9 1.3-2.1 3-3.8 5.1-1.7 2.1-5.6 5.9-11.7 11.2-6.1 5.4-12.7 10.1-19.8 14.2-7.1 4.1-16.5 7.8-28.1 11.1-11.7 3.3-23.8 5-36.3 5-36.2 0-66.9-12.1-92.1-36.3-25.4-24.2-38-53.1-38-86.9 0-33.7 12.6-62.7 37.8-86.9 25.2-24.2 55.9-36.3 92.1-36.3 12.5 0 24.3 1.6 35.6 4.9 11.3 3.3 20.6 7.2 27.9 11.7 7.3 4.6 13.7 9.1 19.2 13.7 5.5 4.6 9.4 8.5 11.8 11.7l3.7 4.7-38.4 40c-0.7-0.9-1.5-2-2.6-3.3-1.1-1.4-3.6-3.7-7.5-7.2-3.9-3.5-8-6.4-12.2-9.1-4.2-2.7-9.8-5-16.7-7.2-6.9-2.1-13.8-3.2-20.9-3.2-18.9 0-34.8 6.4-47.5 19z m170.5-68.9998h63.2v129.8998l99.8-129.8998h55v233.1998h-63.2v-130l-100.2 129.9h-54.6v-233.0998z m472.4 0v233.1998h-63.2v-89.9h-84.9v89.9h-63.2v-233.1998h63.2v86.6998h84.9v-86.6998h63.2z m106.3 179.7998h119.8v53.3h-183.1v-233.0998h179.8v53.3h-116.6v36.5998h89.9v50.1h-89.9v39.8h0.1z m149.5-179.7998h104.9c25.6 0 46.4 7.7 62.4 23.2 16 15.4 24.1 34.9 24.1 58.4998 0 23.5-8 43-24.1 58.5-16.1 15.4-36.9 23.2-62.4 23.2h-41.6v69.9h-63.3v-233.2998z m101.5 56.7h-38.2v49.8998h38.2c7.4 0 13.7-2.5 18.9-7.5 5.2-5 7.8-10.8 7.8-17.5 0-6.6998-2.6-12.4998-7.8-17.4998-5.3-4.9-11.6-7.4-18.9-7.4z m119.5 176.3998v-233.0998h166.5v56.7h-103.2v176.3998h-63.3z m186.1-233.0998h63.2v129.8998l99.8-129.8998h55v233.1998h-63.2v-130l-100.2 129.9h-54.6v-233.0998z m447.6 0v233.1998h-63.3v-73.3h-33.3l-40 73.3h-66.7l48.3-84.9c-1.1-0.4-2.5-1.2-4.3-2.2-1.8-1-5-3.5-9.5-7.5-4.6-4-8.6-8.3-12.1-13-3.5-4.7-6.7-11.2-9.6-19.3-2.9-8.2-4.3-16.9-4.3-26.2998 0-22.7 8-41.7 24-57 16-15.3 36.3-23 60.9-23h109.9z m-124.6 63.3c-4.6 4.4-6.9 9.9-6.9 16.6 0 6.6998 2.3 12.1998 7 16.6998 4.7 4.4 10.6 6.7 17.9 6.7h43.4v-46.5998h-43.5c-7.3 0-13.3 2.2-17.9 6.6z",
+                          "fillRule": "evenodd",
+                          "viewBox": [
+                            0,
+                            0,
+                            2164,
+                            270
+                          ],
+                          "fill": "$ink",
+                          "width": 208,
+                          "height": 26
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "id": "DnHtY",
+                      "x": 1740,
+                      "y": 996,
+                      "name": "Slide Number",
+                      "fill": "$ink-40",
+                      "textGrowth": "fixed-width",
+                      "width": 72,
+                      "content": "7",
+                      "textAlign": "right",
+                      "fontFamily": "$font-ui",
+                      "fontSize": 24,
+                      "fontWeight": "500"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "teTa1",
+              "name": "Cell KEY_NUMBERS",
+              "layout": "vertical",
+              "gap": 16,
+              "children": [
+                {
+                  "type": "text",
+                  "id": "jiSzD",
+                  "name": "Caption",
+                  "fill": "$ink-80",
+                  "content": "KEY_NUMBERS  ·  title, numbers[1..3]",
+                  "fontFamily": "$font-ui",
+                  "fontSize": 24,
+                  "fontWeight": "600"
+                },
+                {
+                  "type": "frame",
+                  "id": "BaZkq",
+                  "name": "Master / KEY_NUMBERS",
+                  "reusable": true,
+                  "clip": true,
+                  "width": 1920,
+                  "height": 1080,
+                  "fill": "$surface",
+                  "layout": "none",
+                  "children": [
+                    {
+                      "type": "rectangle",
+                      "id": "BTb5n",
+                      "x": 108,
+                      "y": 108,
+                      "name": "Accent Marker",
+                      "fill": "$brand-red",
+                      "width": 48,
+                      "height": 6
+                    },
+                    {
+                      "type": "text",
+                      "id": "AxQ0d",
+                      "x": 108,
+                      "y": 138,
+                      "name": "ph:title",
+                      "fill": "$ink",
+                      "textGrowth": "fixed-width",
+                      "width": 1704,
+                      "content": "Что даёт обучение через 10 месяцев",
+                      "lineHeight": 1.1,
+                      "fontFamily": "$font-display",
+                      "fontSize": 64,
+                      "fontWeight": "600",
+                      "letterSpacing": -1.2
+                    },
+                    {
+                      "type": "frame",
+                      "id": "P2ll26",
+                      "x": 108,
+                      "y": 380,
+                      "name": "ph:numbers",
+                      "width": 1704,
+                      "gap": 64,
+                      "children": [
+                        {
+                          "type": "frame",
+                          "id": "rYflo",
+                          "name": "Number",
+                          "width": "fill_container",
+                          "layout": "vertical",
+                          "gap": 16,
+                          "children": [
+                            {
+                              "type": "rectangle",
+                              "id": "yO3T0",
+                              "name": "Rule",
+                              "fill": "$brand-red",
+                              "width": "fill_container",
+                              "height": 4
+                            },
+                            {
+                              "type": "text",
+                              "id": "oUtZq",
+                              "name": "Value",
+                              "fill": "$brand-red",
+                              "content": "185 000 ₽",
+                              "lineHeight": 1,
+                              "fontFamily": "$font-display",
+                              "fontSize": 96,
+                              "fontWeight": "500",
+                              "letterSpacing": -3
+                            },
+                            {
+                              "type": "text",
+                              "id": "SkQFG",
+                              "name": "Label",
+                              "fill": "$ink-60",
+                              "textGrowth": "fixed-width",
+                              "width": "fill_container",
+                              "content": "медиана зарплаты на руки, hh.ru, Москва",
+                              "lineHeight": 1.35,
+                              "fontFamily": "$font-ui",
+                              "fontSize": 30,
+                              "fontWeight": "500"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "Trlwj",
+                          "name": "Number",
+                          "width": "fill_container",
+                          "layout": "vertical",
+                          "gap": 16,
+                          "children": [
+                            {
+                              "type": "rectangle",
+                              "id": "ZuaRV",
+                              "name": "Rule",
+                              "fill": "$border",
+                              "width": "fill_container",
+                              "height": 2
+                            },
+                            {
+                              "type": "text",
+                              "id": "wTs51",
+                              "name": "Value",
+                              "fill": "$ink",
+                              "content": "312",
+                              "lineHeight": 1,
+                              "fontFamily": "$font-display",
+                              "fontSize": 96,
+                              "fontWeight": "500",
+                              "letterSpacing": -3
+                            },
+                            {
+                              "type": "text",
+                              "id": "u8br8",
+                              "name": "Label",
+                              "fill": "$ink-60",
+                              "textGrowth": "fixed-width",
+                              "width": "fill_container",
+                              "content": "вакансий за 30 дней",
+                              "lineHeight": 1.35,
+                              "fontFamily": "$font-ui",
+                              "fontSize": 30,
+                              "fontWeight": "500"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "t5Er5",
+                          "name": "Number",
+                          "width": "fill_container",
+                          "layout": "vertical",
+                          "gap": 16,
+                          "children": [
+                            {
+                              "type": "rectangle",
+                              "id": "X60D5n",
+                              "name": "Rule",
+                              "fill": "$border",
+                              "width": "fill_container",
+                              "height": 2
+                            },
+                            {
+                              "type": "text",
+                              "id": "IvkbJ",
+                              "name": "Value",
+                              "fill": "$ink",
+                              "content": "10 мес.",
+                              "lineHeight": 1,
+                              "fontFamily": "$font-display",
+                              "fontSize": 96,
+                              "fontWeight": "500",
+                              "letterSpacing": -3
+                            },
+                            {
+                              "type": "text",
+                              "id": "idOFi",
+                              "name": "Label",
+                              "fill": "$ink-60",
+                              "textGrowth": "fixed-width",
+                              "width": "fill_container",
+                              "content": "до выхода на позицию",
+                              "lineHeight": 1.35,
+                              "fontFamily": "$font-ui",
+                              "fontSize": 30,
+                              "fontWeight": "500"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "id": "r03XCs",
+                      "x": 108,
+                      "y": 900,
+                      "name": "ph:source",
+                      "fill": "$ink-40",
+                      "content": "Источник: hh.ru, выборка 16.12.2026",
+                      "fontFamily": "$font-ui",
+                      "fontSize": 22,
+                      "fontWeight": "normal"
+                    },
+                    {
+                      "type": "frame",
+                      "id": "bzcxu",
+                      "x": 108,
+                      "y": 1000,
+                      "name": "Footer Logo",
+                      "width": 208,
+                      "height": 26,
+                      "layout": "none",
+                      "children": [
+                        {
+                          "type": "path",
+                          "id": "Uwwrd",
+                          "x": 0,
+                          "y": 0,
+                          "name": "Sign",
+                          "geometry": "M0 0v270h269.9v-270h-269.9z m44.9 225v-180h180v180h-180z m116.7-9.1v-56.7l-24.3-24.3 24.3-24.3v-56.6l-80.9999 81 80.9999 80.9z",
+                          "fillRule": "evenodd",
+                          "viewBox": [
+                            0,
+                            0,
+                            2164,
+                            270
+                          ],
+                          "fill": "$brand-red",
+                          "width": 208,
+                          "height": 26
+                        },
+                        {
+                          "type": "path",
+                          "id": "oqD6f",
+                          "x": 0,
+                          "y": 0,
+                          "name": "Wordmark",
+                          "geometry": "M410.5 87.7c-12.7 12.6-19 28.5-19 47.6 0 19.1 6.3 35 19 47.6 12.7 12.6 28.6 19 47.6 19 11.8 0 23-2.5 33.5-7.5 10.5-5 18.1-10 22.8-15.1l7-7.5 36.6 40c-0.9 1.3-2.1 3-3.8 5.1-1.7 2.1-5.6 5.9-11.7 11.2-6.1 5.4-12.7 10.1-19.8 14.2-7.1 4.1-16.5 7.8-28.1 11.1-11.7 3.3-23.8 5-36.3 5-36.2 0-66.9-12.1-92.1-36.3-25.4-24.2-38-53.1-38-86.9 0-33.7 12.6-62.7 37.8-86.9 25.2-24.2 55.9-36.3 92.1-36.3 12.5 0 24.3 1.6 35.6 4.9 11.3 3.3 20.6 7.2 27.9 11.7 7.3 4.6 13.7 9.1 19.2 13.7 5.5 4.6 9.4 8.5 11.8 11.7l3.7 4.7-38.4 40c-0.7-0.9-1.5-2-2.6-3.3-1.1-1.4-3.6-3.7-7.5-7.2-3.9-3.5-8-6.4-12.2-9.1-4.2-2.7-9.8-5-16.7-7.2-6.9-2.1-13.8-3.2-20.9-3.2-18.9 0-34.8 6.4-47.5 19z m170.5-68.9998h63.2v129.8998l99.8-129.8998h55v233.1998h-63.2v-130l-100.2 129.9h-54.6v-233.0998z m472.4 0v233.1998h-63.2v-89.9h-84.9v89.9h-63.2v-233.1998h63.2v86.6998h84.9v-86.6998h63.2z m106.3 179.7998h119.8v53.3h-183.1v-233.0998h179.8v53.3h-116.6v36.5998h89.9v50.1h-89.9v39.8h0.1z m149.5-179.7998h104.9c25.6 0 46.4 7.7 62.4 23.2 16 15.4 24.1 34.9 24.1 58.4998 0 23.5-8 43-24.1 58.5-16.1 15.4-36.9 23.2-62.4 23.2h-41.6v69.9h-63.3v-233.2998z m101.5 56.7h-38.2v49.8998h38.2c7.4 0 13.7-2.5 18.9-7.5 5.2-5 7.8-10.8 7.8-17.5 0-6.6998-2.6-12.4998-7.8-17.4998-5.3-4.9-11.6-7.4-18.9-7.4z m119.5 176.3998v-233.0998h166.5v56.7h-103.2v176.3998h-63.3z m186.1-233.0998h63.2v129.8998l99.8-129.8998h55v233.1998h-63.2v-130l-100.2 129.9h-54.6v-233.0998z m447.6 0v233.1998h-63.3v-73.3h-33.3l-40 73.3h-66.7l48.3-84.9c-1.1-0.4-2.5-1.2-4.3-2.2-1.8-1-5-3.5-9.5-7.5-4.6-4-8.6-8.3-12.1-13-3.5-4.7-6.7-11.2-9.6-19.3-2.9-8.2-4.3-16.9-4.3-26.2998 0-22.7 8-41.7 24-57 16-15.3 36.3-23 60.9-23h109.9z m-124.6 63.3c-4.6 4.4-6.9 9.9-6.9 16.6 0 6.6998 2.3 12.1998 7 16.6998 4.7 4.4 10.6 6.7 17.9 6.7h43.4v-46.5998h-43.5c-7.3 0-13.3 2.2-17.9 6.6z",
+                          "fillRule": "evenodd",
+                          "viewBox": [
+                            0,
+                            0,
+                            2164,
+                            270
+                          ],
+                          "fill": "$ink",
+                          "width": 208,
+                          "height": 26
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "id": "InrZi",
+                      "x": 1740,
+                      "y": 996,
+                      "name": "Slide Number",
+                      "fill": "$ink-40",
+                      "textGrowth": "fixed-width",
+                      "width": 72,
+                      "content": "7",
+                      "textAlign": "right",
+                      "fontFamily": "$font-ui",
+                      "fontSize": 24,
+                      "fontWeight": "500"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "frame",
+          "id": "YU3pH",
+          "name": "Row Variants A",
+          "gap": 64,
+          "children": [
+            {
+              "type": "frame",
+              "id": "BAeoA",
+              "name": "Cell SECTION_RED",
+              "layout": "vertical",
+              "gap": 16,
+              "children": [
+                {
+                  "type": "text",
+                  "id": "Yj1FP",
+                  "name": "Caption",
+                  "fill": "$ink-80",
+                  "content": "SECTION_RED  ·  number, title — красная плоскость",
+                  "fontFamily": "$font-ui",
+                  "fontSize": 24,
+                  "fontWeight": "600"
+                },
+                {
+                  "type": "frame",
+                  "id": "HOL5X",
+                  "name": "Master / SECTION_RED",
+                  "reusable": true,
+                  "clip": true,
+                  "width": 1920,
+                  "height": 1080,
+                  "fill": "$brand-red",
+                  "layout": "none",
+                  "children": [
+                    {
+                      "type": "path",
+                      "id": "kMna1",
+                      "x": 1180,
+                      "y": 300,
+                      "name": "Sign Motif",
+                      "geometry": "M0 0v270h269.9v-270h-269.9z m44.9 225v-180h180v180h-180z m116.7-9.1v-56.7l-24.3-24.3 24.3-24.3v-56.6l-80.9999 81 80.9999 80.9z",
+                      "fillRule": "evenodd",
+                      "viewBox": [
+                        0,
+                        0,
+                        270,
+                        270
+                      ],
+                      "fill": "#FFFFFF1F",
+                      "width": 980,
+                      "height": 980
+                    },
+                    {
+                      "type": "text",
+                      "id": "tRzlt",
+                      "x": 108,
+                      "y": 300,
+                      "name": "ph:number",
+                      "fill": "#FFFFFF",
+                      "content": "03",
+                      "fontFamily": "$font-display",
+                      "fontSize": 200,
+                      "fontWeight": "500",
+                      "letterSpacing": -6
+                    },
+                    {
+                      "type": "text",
+                      "id": "v83Lc",
+                      "x": 108,
+                      "y": 560,
+                      "name": "ph:title",
+                      "fill": "#FFFFFF",
+                      "textGrowth": "fixed-width",
+                      "width": 1100,
+                      "content": "Программы, которые закрывают пробелы",
+                      "lineHeight": 1.05,
+                      "fontFamily": "$font-display",
+                      "fontSize": 80,
+                      "fontWeight": "600",
+                      "letterSpacing": -1.6
+                    },
+                    {
+                      "type": "frame",
+                      "id": "e3LFgD",
+                      "x": 108,
+                      "y": 1000,
+                      "name": "Footer Logo",
+                      "width": 208,
+                      "height": 26,
+                      "layout": "none",
+                      "children": [
+                        {
+                          "type": "path",
+                          "id": "rl5b9",
+                          "x": 0,
+                          "y": 0,
+                          "name": "Sign",
+                          "geometry": "M0 0v270h269.9v-270h-269.9z m44.9 225v-180h180v180h-180z m116.7-9.1v-56.7l-24.3-24.3 24.3-24.3v-56.6l-80.9999 81 80.9999 80.9z",
+                          "fillRule": "evenodd",
+                          "viewBox": [
+                            0,
+                            0,
+                            2164,
+                            270
+                          ],
+                          "fill": "#FFFFFF",
+                          "width": 208,
+                          "height": 26
+                        },
+                        {
+                          "type": "path",
+                          "id": "RJhRh",
+                          "x": 0,
+                          "y": 0,
+                          "name": "Wordmark",
+                          "geometry": "M410.5 87.7c-12.7 12.6-19 28.5-19 47.6 0 19.1 6.3 35 19 47.6 12.7 12.6 28.6 19 47.6 19 11.8 0 23-2.5 33.5-7.5 10.5-5 18.1-10 22.8-15.1l7-7.5 36.6 40c-0.9 1.3-2.1 3-3.8 5.1-1.7 2.1-5.6 5.9-11.7 11.2-6.1 5.4-12.7 10.1-19.8 14.2-7.1 4.1-16.5 7.8-28.1 11.1-11.7 3.3-23.8 5-36.3 5-36.2 0-66.9-12.1-92.1-36.3-25.4-24.2-38-53.1-38-86.9 0-33.7 12.6-62.7 37.8-86.9 25.2-24.2 55.9-36.3 92.1-36.3 12.5 0 24.3 1.6 35.6 4.9 11.3 3.3 20.6 7.2 27.9 11.7 7.3 4.6 13.7 9.1 19.2 13.7 5.5 4.6 9.4 8.5 11.8 11.7l3.7 4.7-38.4 40c-0.7-0.9-1.5-2-2.6-3.3-1.1-1.4-3.6-3.7-7.5-7.2-3.9-3.5-8-6.4-12.2-9.1-4.2-2.7-9.8-5-16.7-7.2-6.9-2.1-13.8-3.2-20.9-3.2-18.9 0-34.8 6.4-47.5 19z m170.5-68.9998h63.2v129.8998l99.8-129.8998h55v233.1998h-63.2v-130l-100.2 129.9h-54.6v-233.0998z m472.4 0v233.1998h-63.2v-89.9h-84.9v89.9h-63.2v-233.1998h63.2v86.6998h84.9v-86.6998h63.2z m106.3 179.7998h119.8v53.3h-183.1v-233.0998h179.8v53.3h-116.6v36.5998h89.9v50.1h-89.9v39.8h0.1z m149.5-179.7998h104.9c25.6 0 46.4 7.7 62.4 23.2 16 15.4 24.1 34.9 24.1 58.4998 0 23.5-8 43-24.1 58.5-16.1 15.4-36.9 23.2-62.4 23.2h-41.6v69.9h-63.3v-233.2998z m101.5 56.7h-38.2v49.8998h38.2c7.4 0 13.7-2.5 18.9-7.5 5.2-5 7.8-10.8 7.8-17.5 0-6.6998-2.6-12.4998-7.8-17.4998-5.3-4.9-11.6-7.4-18.9-7.4z m119.5 176.3998v-233.0998h166.5v56.7h-103.2v176.3998h-63.3z m186.1-233.0998h63.2v129.8998l99.8-129.8998h55v233.1998h-63.2v-130l-100.2 129.9h-54.6v-233.0998z m447.6 0v233.1998h-63.3v-73.3h-33.3l-40 73.3h-66.7l48.3-84.9c-1.1-0.4-2.5-1.2-4.3-2.2-1.8-1-5-3.5-9.5-7.5-4.6-4-8.6-8.3-12.1-13-3.5-4.7-6.7-11.2-9.6-19.3-2.9-8.2-4.3-16.9-4.3-26.2998 0-22.7 8-41.7 24-57 16-15.3 36.3-23 60.9-23h109.9z m-124.6 63.3c-4.6 4.4-6.9 9.9-6.9 16.6 0 6.6998 2.3 12.1998 7 16.6998 4.7 4.4 10.6 6.7 17.9 6.7h43.4v-46.5998h-43.5c-7.3 0-13.3 2.2-17.9 6.6z",
+                          "fillRule": "evenodd",
+                          "viewBox": [
+                            0,
+                            0,
+                            2164,
+                            270
+                          ],
+                          "fill": "#FFFFFF",
+                          "width": 208,
+                          "height": 26
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "id": "lMlo2",
+                      "x": 1740,
+                      "y": 996,
+                      "name": "Slide Number",
+                      "fill": "#FFFFFF99",
+                      "textGrowth": "fixed-width",
+                      "width": 72,
+                      "content": "7",
+                      "textAlign": "right",
+                      "fontFamily": "$font-ui",
+                      "fontSize": 24,
+                      "fontWeight": "500"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "bLSvx",
+              "name": "Cell STATEMENT",
+              "layout": "vertical",
+              "gap": 16,
+              "children": [
+                {
+                  "type": "text",
+                  "id": "FTphz",
+                  "name": "Caption",
+                  "fill": "$ink-80",
+                  "content": "STATEMENT  ·  quote, attribution — мягкий красный",
+                  "fontFamily": "$font-ui",
+                  "fontSize": 24,
+                  "fontWeight": "600"
+                },
+                {
+                  "type": "frame",
+                  "id": "EA51a",
+                  "name": "Master / STATEMENT",
+                  "reusable": true,
+                  "clip": true,
+                  "width": 1920,
+                  "height": 1080,
+                  "fill": "$brand-red-soft",
+                  "layout": "none",
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "a42skh",
+                      "x": 96,
+                      "y": 110,
+                      "name": "Quote Mark",
+                      "fill": "$brand-red",
+                      "content": "«",
+                      "lineHeight": 1,
+                      "fontFamily": "$font-display",
+                      "fontSize": 280,
+                      "fontWeight": "600"
+                    },
+                    {
+                      "type": "text",
+                      "id": "S0Hdw",
+                      "x": 108,
+                      "y": 380,
+                      "name": "ph:quote",
+                      "fill": "$ink",
+                      "textGrowth": "fixed-width",
+                      "width": 1500,
+                      "content": "Хочу через год перейти из финансов в аналитику данных и выйти на 180 тысяч",
+                      "lineHeight": 1.15,
+                      "fontFamily": "$font-display",
+                      "fontSize": 72,
+                      "fontWeight": "500",
+                      "letterSpacing": -1.4
+                    },
+                    {
+                      "type": "text",
+                      "id": "cgFsF",
+                      "x": 108,
+                      "y": 740,
+                      "name": "ph:attribution",
+                      "fill": "$ink-60",
+                      "content": "— цель клиента, из разговора 16 декабря",
+                      "fontFamily": "$font-ui",
+                      "fontSize": 30,
+                      "fontWeight": "500"
+                    },
+                    {
+                      "type": "frame",
+                      "id": "j8U5E",
+                      "x": 108,
+                      "y": 1000,
+                      "name": "Footer Logo",
+                      "width": 208,
+                      "height": 26,
+                      "layout": "none",
+                      "children": [
+                        {
+                          "type": "path",
+                          "id": "sjTlh",
+                          "x": 0,
+                          "y": 0,
+                          "name": "Sign",
+                          "geometry": "M0 0v270h269.9v-270h-269.9z m44.9 225v-180h180v180h-180z m116.7-9.1v-56.7l-24.3-24.3 24.3-24.3v-56.6l-80.9999 81 80.9999 80.9z",
+                          "fillRule": "evenodd",
+                          "viewBox": [
+                            0,
+                            0,
+                            2164,
+                            270
+                          ],
+                          "fill": "$brand-red",
+                          "width": 208,
+                          "height": 26
+                        },
+                        {
+                          "type": "path",
+                          "id": "jSiID",
+                          "x": 0,
+                          "y": 0,
+                          "name": "Wordmark",
+                          "geometry": "M410.5 87.7c-12.7 12.6-19 28.5-19 47.6 0 19.1 6.3 35 19 47.6 12.7 12.6 28.6 19 47.6 19 11.8 0 23-2.5 33.5-7.5 10.5-5 18.1-10 22.8-15.1l7-7.5 36.6 40c-0.9 1.3-2.1 3-3.8 5.1-1.7 2.1-5.6 5.9-11.7 11.2-6.1 5.4-12.7 10.1-19.8 14.2-7.1 4.1-16.5 7.8-28.1 11.1-11.7 3.3-23.8 5-36.3 5-36.2 0-66.9-12.1-92.1-36.3-25.4-24.2-38-53.1-38-86.9 0-33.7 12.6-62.7 37.8-86.9 25.2-24.2 55.9-36.3 92.1-36.3 12.5 0 24.3 1.6 35.6 4.9 11.3 3.3 20.6 7.2 27.9 11.7 7.3 4.6 13.7 9.1 19.2 13.7 5.5 4.6 9.4 8.5 11.8 11.7l3.7 4.7-38.4 40c-0.7-0.9-1.5-2-2.6-3.3-1.1-1.4-3.6-3.7-7.5-7.2-3.9-3.5-8-6.4-12.2-9.1-4.2-2.7-9.8-5-16.7-7.2-6.9-2.1-13.8-3.2-20.9-3.2-18.9 0-34.8 6.4-47.5 19z m170.5-68.9998h63.2v129.8998l99.8-129.8998h55v233.1998h-63.2v-130l-100.2 129.9h-54.6v-233.0998z m472.4 0v233.1998h-63.2v-89.9h-84.9v89.9h-63.2v-233.1998h63.2v86.6998h84.9v-86.6998h63.2z m106.3 179.7998h119.8v53.3h-183.1v-233.0998h179.8v53.3h-116.6v36.5998h89.9v50.1h-89.9v39.8h0.1z m149.5-179.7998h104.9c25.6 0 46.4 7.7 62.4 23.2 16 15.4 24.1 34.9 24.1 58.4998 0 23.5-8 43-24.1 58.5-16.1 15.4-36.9 23.2-62.4 23.2h-41.6v69.9h-63.3v-233.2998z m101.5 56.7h-38.2v49.8998h38.2c7.4 0 13.7-2.5 18.9-7.5 5.2-5 7.8-10.8 7.8-17.5 0-6.6998-2.6-12.4998-7.8-17.4998-5.3-4.9-11.6-7.4-18.9-7.4z m119.5 176.3998v-233.0998h166.5v56.7h-103.2v176.3998h-63.3z m186.1-233.0998h63.2v129.8998l99.8-129.8998h55v233.1998h-63.2v-130l-100.2 129.9h-54.6v-233.0998z m447.6 0v233.1998h-63.3v-73.3h-33.3l-40 73.3h-66.7l48.3-84.9c-1.1-0.4-2.5-1.2-4.3-2.2-1.8-1-5-3.5-9.5-7.5-4.6-4-8.6-8.3-12.1-13-3.5-4.7-6.7-11.2-9.6-19.3-2.9-8.2-4.3-16.9-4.3-26.2998 0-22.7 8-41.7 24-57 16-15.3 36.3-23 60.9-23h109.9z m-124.6 63.3c-4.6 4.4-6.9 9.9-6.9 16.6 0 6.6998 2.3 12.1998 7 16.6998 4.7 4.4 10.6 6.7 17.9 6.7h43.4v-46.5998h-43.5c-7.3 0-13.3 2.2-17.9 6.6z",
+                          "fillRule": "evenodd",
+                          "viewBox": [
+                            0,
+                            0,
+                            2164,
+                            270
+                          ],
+                          "fill": "$ink",
+                          "width": 208,
+                          "height": 26
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "id": "H4P16K",
+                      "x": 1740,
+                      "y": 996,
+                      "name": "Slide Number",
+                      "fill": "$ink-40",
+                      "textGrowth": "fixed-width",
+                      "width": 72,
+                      "content": "7",
+                      "textAlign": "right",
+                      "fontFamily": "$font-ui",
+                      "fontSize": 24,
+                      "fontWeight": "500"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "frame",
+          "id": "Q6xQPl",
+          "name": "Row Variants B",
+          "gap": 64,
+          "children": [
+            {
+              "type": "frame",
+              "id": "hn5mP",
+              "name": "Cell IMAGE_SPLIT",
+              "layout": "vertical",
+              "gap": 16,
+              "children": [
+                {
+                  "type": "text",
+                  "id": "k3y8gs",
+                  "name": "Caption",
+                  "fill": "$ink-80",
+                  "content": "IMAGE_SPLIT  ·  image, title, body",
+                  "fontFamily": "$font-ui",
+                  "fontSize": 24,
+                  "fontWeight": "600"
+                },
+                {
+                  "type": "frame",
+                  "id": "XDjjQ",
+                  "name": "Master / IMAGE_SPLIT",
+                  "reusable": true,
+                  "clip": true,
+                  "width": 1920,
+                  "height": 1080,
+                  "fill": "$surface",
+                  "layout": "none",
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "wKUfp",
+                      "x": 960,
+                      "y": 0,
+                      "name": "ph:image",
+                      "metadata": {
+                        "type": "unsplash",
+                        "username": "silverkblack",
+                        "link": "https://unsplash.com/@silverkblack",
+                        "author": "Vitaly Gariev"
+                      },
+                      "width": 960,
+                      "height": 1080,
+                      "fill": {
+                        "type": "image",
+                        "enabled": true,
+                        "url": "https://images.unsplash.com/photo-1758874384318-d5653079a0e3?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w4NDM0ODN8MHwxfHJhbmRvbXx8fHx8fHx8fDE3OTc0MjE5ODl8&ixlib=rb-4.1.0&q=80&w=1080",
+                        "mode": "cover"
+                      }
+                    },
+                    {
+                      "type": "rectangle",
+                      "id": "BHcgA",
+                      "x": 960,
+                      "y": 0,
+                      "name": "Image Accent",
+                      "fill": "$brand-red",
+                      "width": 16,
+                      "height": 1080
+                    },
+                    {
+                      "type": "rectangle",
+                      "id": "ZPOaj",
+                      "x": 108,
+                      "y": 220,
+                      "name": "Accent Marker",
+                      "fill": "$brand-red",
+                      "width": 48,
+                      "height": 6
+                    },
+                    {
+                      "type": "text",
+                      "id": "VWFyx",
+                      "x": 108,
+                      "y": 250,
+                      "name": "ph:title",
+                      "fill": "$ink",
+                      "textGrowth": "fixed-width",
+                      "width": 740,
+                      "content": "Аналитик данных — одна из самых быстрорастущих профессий",
+                      "lineHeight": 1.1,
+                      "fontFamily": "$font-display",
+                      "fontSize": 56,
+                      "fontWeight": "600",
+                      "letterSpacing": -1.2
+                    },
+                    {
+                      "type": "text",
+                      "id": "PEuXR",
+                      "x": 108,
+                      "y": 560,
+                      "name": "ph:body",
+                      "fill": "$ink-80",
+                      "textGrowth": "fixed-width",
+                      "width": 740,
+                      "content": "Компании ищут людей, которые умеют превращать данные в решения: от маркетинга до финансов.",
+                      "lineHeight": 1.45,
+                      "fontFamily": "$font-ui",
+                      "fontSize": 32,
+                      "fontWeight": "normal"
+                    },
+                    {
+                      "type": "frame",
+                      "id": "SzxgC",
+                      "x": 108,
+                      "y": 1000,
+                      "name": "Footer Logo",
+                      "width": 208,
+                      "height": 26,
+                      "layout": "none",
+                      "children": [
+                        {
+                          "type": "path",
+                          "id": "h9GqJ",
+                          "x": 0,
+                          "y": 0,
+                          "name": "Sign",
+                          "geometry": "M0 0v270h269.9v-270h-269.9z m44.9 225v-180h180v180h-180z m116.7-9.1v-56.7l-24.3-24.3 24.3-24.3v-56.6l-80.9999 81 80.9999 80.9z",
+                          "fillRule": "evenodd",
+                          "viewBox": [
+                            0,
+                            0,
+                            2164,
+                            270
+                          ],
+                          "fill": "$brand-red",
+                          "width": 208,
+                          "height": 26
+                        },
+                        {
+                          "type": "path",
+                          "id": "PfhDW",
+                          "x": 0,
+                          "y": 0,
+                          "name": "Wordmark",
+                          "geometry": "M410.5 87.7c-12.7 12.6-19 28.5-19 47.6 0 19.1 6.3 35 19 47.6 12.7 12.6 28.6 19 47.6 19 11.8 0 23-2.5 33.5-7.5 10.5-5 18.1-10 22.8-15.1l7-7.5 36.6 40c-0.9 1.3-2.1 3-3.8 5.1-1.7 2.1-5.6 5.9-11.7 11.2-6.1 5.4-12.7 10.1-19.8 14.2-7.1 4.1-16.5 7.8-28.1 11.1-11.7 3.3-23.8 5-36.3 5-36.2 0-66.9-12.1-92.1-36.3-25.4-24.2-38-53.1-38-86.9 0-33.7 12.6-62.7 37.8-86.9 25.2-24.2 55.9-36.3 92.1-36.3 12.5 0 24.3 1.6 35.6 4.9 11.3 3.3 20.6 7.2 27.9 11.7 7.3 4.6 13.7 9.1 19.2 13.7 5.5 4.6 9.4 8.5 11.8 11.7l3.7 4.7-38.4 40c-0.7-0.9-1.5-2-2.6-3.3-1.1-1.4-3.6-3.7-7.5-7.2-3.9-3.5-8-6.4-12.2-9.1-4.2-2.7-9.8-5-16.7-7.2-6.9-2.1-13.8-3.2-20.9-3.2-18.9 0-34.8 6.4-47.5 19z m170.5-68.9998h63.2v129.8998l99.8-129.8998h55v233.1998h-63.2v-130l-100.2 129.9h-54.6v-233.0998z m472.4 0v233.1998h-63.2v-89.9h-84.9v89.9h-63.2v-233.1998h63.2v86.6998h84.9v-86.6998h63.2z m106.3 179.7998h119.8v53.3h-183.1v-233.0998h179.8v53.3h-116.6v36.5998h89.9v50.1h-89.9v39.8h0.1z m149.5-179.7998h104.9c25.6 0 46.4 7.7 62.4 23.2 16 15.4 24.1 34.9 24.1 58.4998 0 23.5-8 43-24.1 58.5-16.1 15.4-36.9 23.2-62.4 23.2h-41.6v69.9h-63.3v-233.2998z m101.5 56.7h-38.2v49.8998h38.2c7.4 0 13.7-2.5 18.9-7.5 5.2-5 7.8-10.8 7.8-17.5 0-6.6998-2.6-12.4998-7.8-17.4998-5.3-4.9-11.6-7.4-18.9-7.4z m119.5 176.3998v-233.0998h166.5v56.7h-103.2v176.3998h-63.3z m186.1-233.0998h63.2v129.8998l99.8-129.8998h55v233.1998h-63.2v-130l-100.2 129.9h-54.6v-233.0998z m447.6 0v233.1998h-63.3v-73.3h-33.3l-40 73.3h-66.7l48.3-84.9c-1.1-0.4-2.5-1.2-4.3-2.2-1.8-1-5-3.5-9.5-7.5-4.6-4-8.6-8.3-12.1-13-3.5-4.7-6.7-11.2-9.6-19.3-2.9-8.2-4.3-16.9-4.3-26.2998 0-22.7 8-41.7 24-57 16-15.3 36.3-23 60.9-23h109.9z m-124.6 63.3c-4.6 4.4-6.9 9.9-6.9 16.6 0 6.6998 2.3 12.1998 7 16.6998 4.7 4.4 10.6 6.7 17.9 6.7h43.4v-46.5998h-43.5c-7.3 0-13.3 2.2-17.9 6.6z",
+                          "fillRule": "evenodd",
+                          "viewBox": [
+                            0,
+                            0,
+                            2164,
+                            270
+                          ],
+                          "fill": "$ink",
+                          "width": 208,
+                          "height": 26
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "id": "D2kQG",
+                      "x": 1740,
+                      "y": 996,
+                      "name": "Slide Number",
+                      "fill": "$ink-40",
+                      "textGrowth": "fixed-width",
+                      "width": 72,
+                      "content": "7",
+                      "textAlign": "right",
+                      "fontFamily": "$font-ui",
+                      "fontSize": 24,
+                      "fontWeight": "500"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "KRtBc",
+              "name": "Cell CONTENT_DARK",
+              "layout": "vertical",
+              "gap": 16,
+              "children": [
+                {
+                  "type": "text",
+                  "id": "QfBlu",
+                  "name": "Caption",
+                  "fill": "$ink-80",
+                  "content": "CONTENT_DARK  ·  title, body — тёмная плоскость",
+                  "fontFamily": "$font-ui",
+                  "fontSize": 24,
+                  "fontWeight": "600"
+                },
+                {
+                  "type": "frame",
+                  "id": "REmdU",
+                  "name": "Master / CONTENT_DARK",
+                  "reusable": true,
+                  "clip": true,
+                  "width": 1920,
+                  "height": 1080,
+                  "fill": "$ink",
+                  "layout": "none",
+                  "children": [
+                    {
+                      "type": "path",
+                      "id": "UJGnJ",
+                      "x": 1520,
+                      "y": 640,
+                      "name": "Sign Motif",
+                      "geometry": "M0 0v270h269.9v-270h-269.9z m44.9 225v-180h180v180h-180z m116.7-9.1v-56.7l-24.3-24.3 24.3-24.3v-56.6l-80.9999 81 80.9999 80.9z",
+                      "fillRule": "evenodd",
+                      "viewBox": [
+                        0,
+                        0,
+                        270,
+                        270
+                      ],
+                      "fill": "#FFFFFF0F",
+                      "width": 560,
+                      "height": 560
+                    },
+                    {
+                      "type": "rectangle",
+                      "id": "F31Mn",
+                      "x": 108,
+                      "y": 108,
+                      "name": "Accent Marker",
+                      "fill": "$brand-red",
+                      "width": 48,
+                      "height": 6
+                    },
+                    {
+                      "type": "text",
+                      "id": "RN0ai",
+                      "x": 108,
+                      "y": 138,
+                      "name": "ph:title",
+                      "fill": "#FFFFFF",
+                      "textGrowth": "fixed-width",
+                      "width": 1500,
+                      "content": "Три шага до новой позиции",
+                      "lineHeight": 1.1,
+                      "fontFamily": "$font-display",
+                      "fontSize": 64,
+                      "fontWeight": "600",
+                      "letterSpacing": -1.2
+                    },
+                    {
+                      "type": "frame",
+                      "id": "gZCp1",
+                      "x": 108,
+                      "y": 360,
+                      "name": "ph:body",
+                      "width": 1500,
+                      "gap": 48,
+                      "children": [
+                        {
+                          "type": "frame",
+                          "id": "r3zAUt",
+                          "name": "Step",
+                          "width": "fill_container",
+                          "layout": "vertical",
+                          "gap": 16,
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "jOVut",
+                              "name": "Num",
+                              "fill": "$brand-red",
+                              "content": "01",
+                              "fontFamily": "$font-display",
+                              "fontSize": 96,
+                              "fontWeight": "500",
+                              "letterSpacing": -3
+                            },
+                            {
+                              "type": "text",
+                              "id": "J06hAf",
+                              "name": "Label",
+                              "fill": "#FFFFFF",
+                              "content": "Учёба",
+                              "fontFamily": "$font-display",
+                              "fontSize": 44,
+                              "fontWeight": "600"
+                            },
+                            {
+                              "type": "text",
+                              "id": "r8vjS",
+                              "name": "Desc",
+                              "fill": "$ink-40",
+                              "textGrowth": "fixed-width",
+                              "width": "fill_container",
+                              "content": "10 месяцев курса",
+                              "lineHeight": 1.4,
+                              "fontFamily": "$font-ui",
+                              "fontSize": 30,
+                              "fontWeight": "normal"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "RjzBJ",
+                          "name": "Step",
+                          "width": "fill_container",
+                          "layout": "vertical",
+                          "gap": 16,
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "n3u0g",
+                              "name": "Num",
+                              "fill": "$brand-red",
+                              "content": "02",
+                              "fontFamily": "$font-display",
+                              "fontSize": 96,
+                              "fontWeight": "500",
+                              "letterSpacing": -3
+                            },
+                            {
+                              "type": "text",
+                              "id": "tn6Zd",
+                              "name": "Label",
+                              "fill": "#FFFFFF",
+                              "content": "Портфолио",
+                              "fontFamily": "$font-display",
+                              "fontSize": 44,
+                              "fontWeight": "600"
+                            },
+                            {
+                              "type": "text",
+                              "id": "LyZ8N",
+                              "name": "Desc",
+                              "fill": "$ink-40",
+                              "textGrowth": "fixed-width",
+                              "width": "fill_container",
+                              "content": "3 проекта на реальных данных",
+                              "lineHeight": 1.4,
+                              "fontFamily": "$font-ui",
+                              "fontSize": 30,
+                              "fontWeight": "normal"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "SLYap",
+                          "name": "Step",
+                          "width": "fill_container",
+                          "layout": "vertical",
+                          "gap": 16,
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "sOror",
+                              "name": "Num",
+                              "fill": "$brand-red",
+                              "content": "03",
+                              "fontFamily": "$font-display",
+                              "fontSize": 96,
+                              "fontWeight": "500",
+                              "letterSpacing": -3
+                            },
+                            {
+                              "type": "text",
+                              "id": "RS5gt",
+                              "name": "Label",
+                              "fill": "#FFFFFF",
+                              "content": "Работа",
+                              "fontFamily": "$font-display",
+                              "fontSize": 44,
+                              "fontWeight": "600"
+                            },
+                            {
+                              "type": "text",
+                              "id": "bSrzT",
+                              "name": "Desc",
+                              "fill": "$ink-40",
+                              "textGrowth": "fixed-width",
+                              "width": "fill_container",
+                              "content": "помощь центра карьеры",
+                              "lineHeight": 1.4,
+                              "fontFamily": "$font-ui",
+                              "fontSize": 30,
+                              "fontWeight": "normal"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "GjDHH",
+                      "x": 108,
+                      "y": 1000,
+                      "name": "Footer Logo",
+                      "width": 208,
+                      "height": 26,
+                      "layout": "none",
+                      "children": [
+                        {
+                          "type": "path",
+                          "id": "WGmXd",
+                          "x": 0,
+                          "y": 0,
+                          "name": "Sign",
+                          "geometry": "M0 0v270h269.9v-270h-269.9z m44.9 225v-180h180v180h-180z m116.7-9.1v-56.7l-24.3-24.3 24.3-24.3v-56.6l-80.9999 81 80.9999 80.9z",
+                          "fillRule": "evenodd",
+                          "viewBox": [
+                            0,
+                            0,
+                            2164,
+                            270
+                          ],
+                          "fill": "$brand-red",
+                          "width": 208,
+                          "height": 26
+                        },
+                        {
+                          "type": "path",
+                          "id": "rHpCz",
+                          "x": 0,
+                          "y": 0,
+                          "name": "Wordmark",
+                          "geometry": "M410.5 87.7c-12.7 12.6-19 28.5-19 47.6 0 19.1 6.3 35 19 47.6 12.7 12.6 28.6 19 47.6 19 11.8 0 23-2.5 33.5-7.5 10.5-5 18.1-10 22.8-15.1l7-7.5 36.6 40c-0.9 1.3-2.1 3-3.8 5.1-1.7 2.1-5.6 5.9-11.7 11.2-6.1 5.4-12.7 10.1-19.8 14.2-7.1 4.1-16.5 7.8-28.1 11.1-11.7 3.3-23.8 5-36.3 5-36.2 0-66.9-12.1-92.1-36.3-25.4-24.2-38-53.1-38-86.9 0-33.7 12.6-62.7 37.8-86.9 25.2-24.2 55.9-36.3 92.1-36.3 12.5 0 24.3 1.6 35.6 4.9 11.3 3.3 20.6 7.2 27.9 11.7 7.3 4.6 13.7 9.1 19.2 13.7 5.5 4.6 9.4 8.5 11.8 11.7l3.7 4.7-38.4 40c-0.7-0.9-1.5-2-2.6-3.3-1.1-1.4-3.6-3.7-7.5-7.2-3.9-3.5-8-6.4-12.2-9.1-4.2-2.7-9.8-5-16.7-7.2-6.9-2.1-13.8-3.2-20.9-3.2-18.9 0-34.8 6.4-47.5 19z m170.5-68.9998h63.2v129.8998l99.8-129.8998h55v233.1998h-63.2v-130l-100.2 129.9h-54.6v-233.0998z m472.4 0v233.1998h-63.2v-89.9h-84.9v89.9h-63.2v-233.1998h63.2v86.6998h84.9v-86.6998h63.2z m106.3 179.7998h119.8v53.3h-183.1v-233.0998h179.8v53.3h-116.6v36.5998h89.9v50.1h-89.9v39.8h0.1z m149.5-179.7998h104.9c25.6 0 46.4 7.7 62.4 23.2 16 15.4 24.1 34.9 24.1 58.4998 0 23.5-8 43-24.1 58.5-16.1 15.4-36.9 23.2-62.4 23.2h-41.6v69.9h-63.3v-233.2998z m101.5 56.7h-38.2v49.8998h38.2c7.4 0 13.7-2.5 18.9-7.5 5.2-5 7.8-10.8 7.8-17.5 0-6.6998-2.6-12.4998-7.8-17.4998-5.3-4.9-11.6-7.4-18.9-7.4z m119.5 176.3998v-233.0998h166.5v56.7h-103.2v176.3998h-63.3z m186.1-233.0998h63.2v129.8998l99.8-129.8998h55v233.1998h-63.2v-130l-100.2 129.9h-54.6v-233.0998z m447.6 0v233.1998h-63.3v-73.3h-33.3l-40 73.3h-66.7l48.3-84.9c-1.1-0.4-2.5-1.2-4.3-2.2-1.8-1-5-3.5-9.5-7.5-4.6-4-8.6-8.3-12.1-13-3.5-4.7-6.7-11.2-9.6-19.3-2.9-8.2-4.3-16.9-4.3-26.2998 0-22.7 8-41.7 24-57 16-15.3 36.3-23 60.9-23h109.9z m-124.6 63.3c-4.6 4.4-6.9 9.9-6.9 16.6 0 6.6998 2.3 12.1998 7 16.6998 4.7 4.4 10.6 6.7 17.9 6.7h43.4v-46.5998h-43.5c-7.3 0-13.3 2.2-17.9 6.6z",
+                          "fillRule": "evenodd",
+                          "viewBox": [
+                            0,
+                            0,
+                            2164,
+                            270
+                          ],
+                          "fill": "#FFFFFF",
+                          "width": 208,
+                          "height": 26
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "id": "vPPmX",
+                      "x": 1740,
+                      "y": 996,
+                      "name": "Slide Number",
+                      "fill": "#FFFFFF99",
+                      "textGrowth": "fixed-width",
+                      "width": 72,
+                      "content": "7",
+                      "textAlign": "right",
+                      "fontFamily": "$font-ui",
+                      "fontSize": 24,
+                      "fontWeight": "500"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "frame",
+          "id": "F3JBR",
+          "name": "Row Variants C",
+          "gap": 64,
+          "children": [
+            {
+              "type": "frame",
+              "id": "N9GR5w",
+              "name": "Cell KEY_NUMBERS_TILES",
+              "layout": "vertical",
+              "gap": 16,
+              "children": [
+                {
+                  "type": "text",
+                  "id": "V6EzZS",
+                  "name": "Caption",
+                  "fill": "$ink-80",
+                  "content": "KEY_NUMBERS_TILES  ·  title, tiles[1..3] — цветные плашки",
+                  "fontFamily": "$font-ui",
+                  "fontSize": 24,
+                  "fontWeight": "600"
+                },
+                {
+                  "type": "frame",
+                  "id": "jokWU",
+                  "name": "Master / KEY_NUMBERS_TILES",
+                  "reusable": true,
+                  "clip": true,
+                  "width": 1920,
+                  "height": 1080,
+                  "fill": "$surface",
+                  "layout": "none",
+                  "children": [
+                    {
+                      "type": "rectangle",
+                      "id": "QQzEN",
+                      "x": 108,
+                      "y": 108,
+                      "name": "Accent Marker",
+                      "fill": "$brand-red",
+                      "width": 48,
+                      "height": 6
+                    },
+                    {
+                      "type": "text",
+                      "id": "d7bDs",
+                      "x": 108,
+                      "y": 138,
+                      "name": "ph:title",
+                      "fill": "$ink",
+                      "textGrowth": "fixed-width",
+                      "width": 1704,
+                      "content": "Рынок по Москве за 30 дней",
+                      "fontFamily": "$font-display",
+                      "fontSize": 64,
+                      "fontWeight": "600",
+                      "letterSpacing": -1.2
+                    },
+                    {
+                      "type": "frame",
+                      "id": "SSVHk",
+                      "x": 108,
+                      "y": 320,
+                      "name": "ph:tiles",
+                      "width": 1704,
+                      "height": 560,
+                      "gap": 32,
+                      "children": [
+                        {
+                          "type": "frame",
+                          "id": "uQVTH",
+                          "name": "Tile",
+                          "width": "fill_container",
+                          "height": "fill_container",
+                          "fill": "$brand-red",
+                          "cornerRadius": 24,
+                          "layout": "vertical",
+                          "gap": 16,
+                          "padding": 48,
+                          "justifyContent": "end",
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "jeUEV",
+                              "name": "Value",
+                              "fill": "#FFFFFF",
+                              "content": "185 000 ₽",
+                              "fontFamily": "$font-display",
+                              "fontSize": 96,
+                              "fontWeight": "500",
+                              "letterSpacing": -3
+                            },
+                            {
+                              "type": "text",
+                              "id": "Q09fY",
+                              "name": "Label",
+                              "fill": "#FFFFFFCC",
+                              "textGrowth": "fixed-width",
+                              "width": "fill_container",
+                              "content": "медиана зарплаты на руки",
+                              "lineHeight": 1.35,
+                              "fontFamily": "$font-ui",
+                              "fontSize": 30,
+                              "fontWeight": "500"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "rBGcj",
+                          "name": "Tile",
+                          "width": "fill_container",
+                          "height": "fill_container",
+                          "fill": "$ink",
+                          "cornerRadius": 24,
+                          "layout": "vertical",
+                          "gap": 16,
+                          "padding": 48,
+                          "justifyContent": "end",
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "pdwCH",
+                              "name": "Value",
+                              "fill": "#FFFFFF",
+                              "content": "312",
+                              "fontFamily": "$font-display",
+                              "fontSize": 96,
+                              "fontWeight": "500",
+                              "letterSpacing": -3
+                            },
+                            {
+                              "type": "text",
+                              "id": "lPqhj",
+                              "name": "Label",
+                              "fill": "$ink-40",
+                              "textGrowth": "fixed-width",
+                              "width": "fill_container",
+                              "content": "вакансий с указанной зарплатой",
+                              "lineHeight": 1.35,
+                              "fontFamily": "$font-ui",
+                              "fontSize": 30,
+                              "fontWeight": "500"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "A6Uf7w",
+                          "name": "Tile",
+                          "width": "fill_container",
+                          "height": "fill_container",
+                          "fill": "$info-soft",
+                          "cornerRadius": 24,
+                          "layout": "vertical",
+                          "gap": 16,
+                          "padding": 48,
+                          "justifyContent": "end",
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "QaLID",
+                              "name": "Value",
+                              "fill": "$ink",
+                              "content": "74%",
+                              "fontFamily": "$font-display",
+                              "fontSize": 96,
+                              "fontWeight": "500",
+                              "letterSpacing": -3
+                            },
+                            {
+                              "type": "text",
+                              "id": "EYlZG",
+                              "name": "Label",
+                              "fill": "$ink-60",
+                              "textGrowth": "fixed-width",
+                              "width": "fill_container",
+                              "content": "вакансий требуют SQL и Python",
+                              "lineHeight": 1.35,
+                              "fontFamily": "$font-ui",
+                              "fontSize": 30,
+                              "fontWeight": "500"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "iWYYF",
+                      "x": 108,
+                      "y": 1000,
+                      "name": "Logo",
+                      "width": 208,
+                      "height": 26,
+                      "layout": "none",
+                      "children": [
+                        {
+                          "type": "path",
+                          "id": "vo74O",
+                          "x": 0,
+                          "y": 0,
+                          "name": "Sign",
+                          "geometry": "M0 0v270h269.9v-270h-269.9z m44.9 225v-180h180v180h-180z m116.7-9.1v-56.7l-24.3-24.3 24.3-24.3v-56.6l-80.9999 81 80.9999 80.9z",
+                          "fillRule": "evenodd",
+                          "viewBox": [
+                            0,
+                            0,
+                            2164,
+                            270
+                          ],
+                          "fill": "$brand-red",
+                          "width": 208,
+                          "height": 26
+                        },
+                        {
+                          "type": "path",
+                          "id": "XaFfB",
+                          "x": 0,
+                          "y": 0,
+                          "name": "Wordmark",
+                          "geometry": "M410.5 87.7c-12.7 12.6-19 28.5-19 47.6 0 19.1 6.3 35 19 47.6 12.7 12.6 28.6 19 47.6 19 11.8 0 23-2.5 33.5-7.5 10.5-5 18.1-10 22.8-15.1l7-7.5 36.6 40c-0.9 1.3-2.1 3-3.8 5.1-1.7 2.1-5.6 5.9-11.7 11.2-6.1 5.4-12.7 10.1-19.8 14.2-7.1 4.1-16.5 7.8-28.1 11.1-11.7 3.3-23.8 5-36.3 5-36.2 0-66.9-12.1-92.1-36.3-25.4-24.2-38-53.1-38-86.9 0-33.7 12.6-62.7 37.8-86.9 25.2-24.2 55.9-36.3 92.1-36.3 12.5 0 24.3 1.6 35.6 4.9 11.3 3.3 20.6 7.2 27.9 11.7 7.3 4.6 13.7 9.1 19.2 13.7 5.5 4.6 9.4 8.5 11.8 11.7l3.7 4.7-38.4 40c-0.7-0.9-1.5-2-2.6-3.3-1.1-1.4-3.6-3.7-7.5-7.2-3.9-3.5-8-6.4-12.2-9.1-4.2-2.7-9.8-5-16.7-7.2-6.9-2.1-13.8-3.2-20.9-3.2-18.9 0-34.8 6.4-47.5 19z m170.5-68.9998h63.2v129.8998l99.8-129.8998h55v233.1998h-63.2v-130l-100.2 129.9h-54.6v-233.0998z m472.4 0v233.1998h-63.2v-89.9h-84.9v89.9h-63.2v-233.1998h63.2v86.6998h84.9v-86.6998h63.2z m106.3 179.7998h119.8v53.3h-183.1v-233.0998h179.8v53.3h-116.6v36.5998h89.9v50.1h-89.9v39.8h0.1z m149.5-179.7998h104.9c25.6 0 46.4 7.7 62.4 23.2 16 15.4 24.1 34.9 24.1 58.4998 0 23.5-8 43-24.1 58.5-16.1 15.4-36.9 23.2-62.4 23.2h-41.6v69.9h-63.3v-233.2998z m101.5 56.7h-38.2v49.8998h38.2c7.4 0 13.7-2.5 18.9-7.5 5.2-5 7.8-10.8 7.8-17.5 0-6.6998-2.6-12.4998-7.8-17.4998-5.3-4.9-11.6-7.4-18.9-7.4z m119.5 176.3998v-233.0998h166.5v56.7h-103.2v176.3998h-63.3z m186.1-233.0998h63.2v129.8998l99.8-129.8998h55v233.1998h-63.2v-130l-100.2 129.9h-54.6v-233.0998z m447.6 0v233.1998h-63.3v-73.3h-33.3l-40 73.3h-66.7l48.3-84.9c-1.1-0.4-2.5-1.2-4.3-2.2-1.8-1-5-3.5-9.5-7.5-4.6-4-8.6-8.3-12.1-13-3.5-4.7-6.7-11.2-9.6-19.3-2.9-8.2-4.3-16.9-4.3-26.2998 0-22.7 8-41.7 24-57 16-15.3 36.3-23 60.9-23h109.9z m-124.6 63.3c-4.6 4.4-6.9 9.9-6.9 16.6 0 6.6998 2.3 12.1998 7 16.6998 4.7 4.4 10.6 6.7 17.9 6.7h43.4v-46.5998h-43.5c-7.3 0-13.3 2.2-17.9 6.6z",
+                          "fillRule": "evenodd",
+                          "viewBox": [
+                            0,
+                            0,
+                            2164,
+                            270
+                          ],
+                          "fill": "$ink",
+                          "width": 208,
+                          "height": 26
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "Gti3L",
+              "name": "Cell CLOSING",
+              "layout": "vertical",
+              "gap": 16,
+              "children": [
+                {
+                  "type": "text",
+                  "id": "K00oc",
+                  "name": "Caption",
+                  "fill": "$ink-80",
+                  "content": "CLOSING  ·  headline, next step, contacts — красная плоскость",
+                  "fontFamily": "$font-ui",
+                  "fontSize": 24,
+                  "fontWeight": "600"
+                },
+                {
+                  "type": "frame",
+                  "id": "p64io",
+                  "name": "Master / CLOSING",
+                  "reusable": true,
+                  "clip": true,
+                  "width": 1920,
+                  "height": 1080,
+                  "fill": "$brand-red",
+                  "layout": "none",
+                  "children": [
+                    {
+                      "type": "path",
+                      "id": "X8omI",
+                      "x": 1240,
+                      "y": -140,
+                      "name": "Sign Motif",
+                      "geometry": "M0 0v270h269.9v-270h-269.9z m44.9 225v-180h180v180h-180z m116.7-9.1v-56.7l-24.3-24.3 24.3-24.3v-56.6l-80.9999 81 80.9999 80.9z",
+                      "fillRule": "evenodd",
+                      "viewBox": [
+                        0,
+                        0,
+                        270,
+                        270
+                      ],
+                      "fill": "#FFFFFF26",
+                      "width": 860,
+                      "height": 860
+                    },
+                    {
+                      "type": "frame",
+                      "id": "S1hrpi",
+                      "x": 108,
+                      "y": 96,
+                      "name": "Logo",
+                      "width": 320,
+                      "height": 40,
+                      "layout": "none",
+                      "children": [
+                        {
+                          "type": "path",
+                          "id": "k2vMP",
+                          "x": 0,
+                          "y": 0,
+                          "name": "Sign",
+                          "geometry": "M0 0v270h269.9v-270h-269.9z m44.9 225v-180h180v180h-180z m116.7-9.1v-56.7l-24.3-24.3 24.3-24.3v-56.6l-80.9999 81 80.9999 80.9z",
+                          "fillRule": "evenodd",
+                          "viewBox": [
+                            0,
+                            0,
+                            2164,
+                            270
+                          ],
+                          "fill": "#FFFFFF",
+                          "width": 320,
+                          "height": 40
+                        },
+                        {
+                          "type": "path",
+                          "id": "C907b",
+                          "x": 0,
+                          "y": 0,
+                          "name": "Wordmark",
+                          "geometry": "M410.5 87.7c-12.7 12.6-19 28.5-19 47.6 0 19.1 6.3 35 19 47.6 12.7 12.6 28.6 19 47.6 19 11.8 0 23-2.5 33.5-7.5 10.5-5 18.1-10 22.8-15.1l7-7.5 36.6 40c-0.9 1.3-2.1 3-3.8 5.1-1.7 2.1-5.6 5.9-11.7 11.2-6.1 5.4-12.7 10.1-19.8 14.2-7.1 4.1-16.5 7.8-28.1 11.1-11.7 3.3-23.8 5-36.3 5-36.2 0-66.9-12.1-92.1-36.3-25.4-24.2-38-53.1-38-86.9 0-33.7 12.6-62.7 37.8-86.9 25.2-24.2 55.9-36.3 92.1-36.3 12.5 0 24.3 1.6 35.6 4.9 11.3 3.3 20.6 7.2 27.9 11.7 7.3 4.6 13.7 9.1 19.2 13.7 5.5 4.6 9.4 8.5 11.8 11.7l3.7 4.7-38.4 40c-0.7-0.9-1.5-2-2.6-3.3-1.1-1.4-3.6-3.7-7.5-7.2-3.9-3.5-8-6.4-12.2-9.1-4.2-2.7-9.8-5-16.7-7.2-6.9-2.1-13.8-3.2-20.9-3.2-18.9 0-34.8 6.4-47.5 19z m170.5-68.9998h63.2v129.8998l99.8-129.8998h55v233.1998h-63.2v-130l-100.2 129.9h-54.6v-233.0998z m472.4 0v233.1998h-63.2v-89.9h-84.9v89.9h-63.2v-233.1998h63.2v86.6998h84.9v-86.6998h63.2z m106.3 179.7998h119.8v53.3h-183.1v-233.0998h179.8v53.3h-116.6v36.5998h89.9v50.1h-89.9v39.8h0.1z m149.5-179.7998h104.9c25.6 0 46.4 7.7 62.4 23.2 16 15.4 24.1 34.9 24.1 58.4998 0 23.5-8 43-24.1 58.5-16.1 15.4-36.9 23.2-62.4 23.2h-41.6v69.9h-63.3v-233.2998z m101.5 56.7h-38.2v49.8998h38.2c7.4 0 13.7-2.5 18.9-7.5 5.2-5 7.8-10.8 7.8-17.5 0-6.6998-2.6-12.4998-7.8-17.4998-5.3-4.9-11.6-7.4-18.9-7.4z m119.5 176.3998v-233.0998h166.5v56.7h-103.2v176.3998h-63.3z m186.1-233.0998h63.2v129.8998l99.8-129.8998h55v233.1998h-63.2v-130l-100.2 129.9h-54.6v-233.0998z m447.6 0v233.1998h-63.3v-73.3h-33.3l-40 73.3h-66.7l48.3-84.9c-1.1-0.4-2.5-1.2-4.3-2.2-1.8-1-5-3.5-9.5-7.5-4.6-4-8.6-8.3-12.1-13-3.5-4.7-6.7-11.2-9.6-19.3-2.9-8.2-4.3-16.9-4.3-26.2998 0-22.7 8-41.7 24-57 16-15.3 36.3-23 60.9-23h109.9z m-124.6 63.3c-4.6 4.4-6.9 9.9-6.9 16.6 0 6.6998 2.3 12.1998 7 16.6998 4.7 4.4 10.6 6.7 17.9 6.7h43.4v-46.5998h-43.5c-7.3 0-13.3 2.2-17.9 6.6z",
+                          "fillRule": "evenodd",
+                          "viewBox": [
+                            0,
+                            0,
+                            2164,
+                            270
+                          ],
+                          "fill": "#FFFFFF",
+                          "width": 320,
+                          "height": 40
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "id": "O6GA6",
+                      "x": 108,
+                      "y": 420,
+                      "name": "ph:headline",
+                      "fill": "#FFFFFF",
+                      "textGrowth": "fixed-width",
+                      "width": 1100,
+                      "content": "Следующий шаг — пробное занятие на этой неделе",
+                      "lineHeight": 1.05,
+                      "fontFamily": "$font-display",
+                      "fontSize": 84,
+                      "fontWeight": "600",
+                      "letterSpacing": -1.8
+                    },
+                    {
+                      "type": "text",
+                      "id": "W1g2M",
+                      "x": 108,
+                      "y": 930,
+                      "name": "ph:contacts",
+                      "fill": "#FFFFFFCC",
+                      "content": "Ваш консультант: Мария Иванова  ·  synergy.ru",
+                      "fontFamily": "$font-ui",
+                      "fontSize": 30,
+                      "fontWeight": "500"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "frame",
+          "id": "wC27k",
+          "name": "Row A4 Variants",
+          "gap": 64,
+          "children": [
+            {
+              "type": "frame",
+              "id": "kkM9H",
+              "name": "Cell A4_PAGE",
+              "layout": "vertical",
+              "gap": 16,
+              "children": [
+                {
+                  "type": "text",
+                  "id": "K9crb5",
+                  "name": "Caption",
+                  "fill": "$ink-80",
+                  "content": "A4_PAGE  ·  meta, title, subtitle, body",
+                  "fontFamily": "$font-ui",
+                  "fontSize": 24,
+                  "fontWeight": "600"
+                },
+                {
+                  "type": "frame",
+                  "id": "kfc3c",
+                  "name": "Master / A4_PAGE",
+                  "reusable": true,
+                  "clip": true,
+                  "width": 794,
+                  "height": 1123,
+                  "fill": "$surface",
+                  "layout": "none",
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "yobrm",
+                      "x": 60,
+                      "y": 52,
+                      "name": "Logo",
+                      "width": 168,
+                      "height": 21,
+                      "layout": "none",
+                      "children": [
+                        {
+                          "type": "path",
+                          "id": "g4mVBq",
+                          "x": 0,
+                          "y": 0,
+                          "name": "Sign",
+                          "geometry": "M0 0v270h269.9v-270h-269.9z m44.9 225v-180h180v180h-180z m116.7-9.1v-56.7l-24.3-24.3 24.3-24.3v-56.6l-80.9999 81 80.9999 80.9z",
+                          "fillRule": "evenodd",
+                          "viewBox": [
+                            0,
+                            0,
+                            2164,
+                            270
+                          ],
+                          "fill": "$brand-red",
+                          "width": 168,
+                          "height": 21
+                        },
+                        {
+                          "type": "path",
+                          "id": "Sysmb",
+                          "x": 0,
+                          "y": 0,
+                          "name": "Wordmark",
+                          "geometry": "M410.5 87.7c-12.7 12.6-19 28.5-19 47.6 0 19.1 6.3 35 19 47.6 12.7 12.6 28.6 19 47.6 19 11.8 0 23-2.5 33.5-7.5 10.5-5 18.1-10 22.8-15.1l7-7.5 36.6 40c-0.9 1.3-2.1 3-3.8 5.1-1.7 2.1-5.6 5.9-11.7 11.2-6.1 5.4-12.7 10.1-19.8 14.2-7.1 4.1-16.5 7.8-28.1 11.1-11.7 3.3-23.8 5-36.3 5-36.2 0-66.9-12.1-92.1-36.3-25.4-24.2-38-53.1-38-86.9 0-33.7 12.6-62.7 37.8-86.9 25.2-24.2 55.9-36.3 92.1-36.3 12.5 0 24.3 1.6 35.6 4.9 11.3 3.3 20.6 7.2 27.9 11.7 7.3 4.6 13.7 9.1 19.2 13.7 5.5 4.6 9.4 8.5 11.8 11.7l3.7 4.7-38.4 40c-0.7-0.9-1.5-2-2.6-3.3-1.1-1.4-3.6-3.7-7.5-7.2-3.9-3.5-8-6.4-12.2-9.1-4.2-2.7-9.8-5-16.7-7.2-6.9-2.1-13.8-3.2-20.9-3.2-18.9 0-34.8 6.4-47.5 19z m170.5-68.9998h63.2v129.8998l99.8-129.8998h55v233.1998h-63.2v-130l-100.2 129.9h-54.6v-233.0998z m472.4 0v233.1998h-63.2v-89.9h-84.9v89.9h-63.2v-233.1998h63.2v86.6998h84.9v-86.6998h63.2z m106.3 179.7998h119.8v53.3h-183.1v-233.0998h179.8v53.3h-116.6v36.5998h89.9v50.1h-89.9v39.8h0.1z m149.5-179.7998h104.9c25.6 0 46.4 7.7 62.4 23.2 16 15.4 24.1 34.9 24.1 58.4998 0 23.5-8 43-24.1 58.5-16.1 15.4-36.9 23.2-62.4 23.2h-41.6v69.9h-63.3v-233.2998z m101.5 56.7h-38.2v49.8998h38.2c7.4 0 13.7-2.5 18.9-7.5 5.2-5 7.8-10.8 7.8-17.5 0-6.6998-2.6-12.4998-7.8-17.4998-5.3-4.9-11.6-7.4-18.9-7.4z m119.5 176.3998v-233.0998h166.5v56.7h-103.2v176.3998h-63.3z m186.1-233.0998h63.2v129.8998l99.8-129.8998h55v233.1998h-63.2v-130l-100.2 129.9h-54.6v-233.0998z m447.6 0v233.1998h-63.3v-73.3h-33.3l-40 73.3h-66.7l48.3-84.9c-1.1-0.4-2.5-1.2-4.3-2.2-1.8-1-5-3.5-9.5-7.5-4.6-4-8.6-8.3-12.1-13-3.5-4.7-6.7-11.2-9.6-19.3-2.9-8.2-4.3-16.9-4.3-26.2998 0-22.7 8-41.7 24-57 16-15.3 36.3-23 60.9-23h109.9z m-124.6 63.3c-4.6 4.4-6.9 9.9-6.9 16.6 0 6.6998 2.3 12.1998 7 16.6998 4.7 4.4 10.6 6.7 17.9 6.7h43.4v-46.5998h-43.5c-7.3 0-13.3 2.2-17.9 6.6z",
+                          "fillRule": "evenodd",
+                          "viewBox": [
+                            0,
+                            0,
+                            2164,
+                            270
+                          ],
+                          "fill": "$ink",
+                          "width": 168,
+                          "height": 21
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "id": "hUeqU",
+                      "x": 434,
+                      "y": 54,
+                      "name": "ph:meta",
+                      "fill": "$ink-60",
+                      "textGrowth": "fixed-width",
+                      "width": 300,
+                      "content": "Дорожная карта · 16.12.2026",
+                      "textAlign": "right",
+                      "fontFamily": "$font-ui",
+                      "fontSize": 13,
+                      "fontWeight": "500"
+                    },
+                    {
+                      "type": "rectangle",
+                      "id": "KelYS",
+                      "x": 60,
+                      "y": 120,
+                      "name": "Accent Marker",
+                      "fill": "$brand-red",
+                      "width": 32,
+                      "height": 4
+                    },
+                    {
+                      "type": "text",
+                      "id": "Q6FWM",
+                      "x": 60,
+                      "y": 136,
+                      "name": "ph:title",
+                      "fill": "$ink",
+                      "textGrowth": "fixed-width",
+                      "width": 674,
+                      "content": "Через 10 месяцев — аналитик данных",
+                      "lineHeight": 1.1,
+                      "fontFamily": "$font-display",
+                      "fontSize": 32,
+                      "fontWeight": "600",
+                      "letterSpacing": -0.6
+                    },
+                    {
+                      "type": "text",
+                      "id": "uUaG9",
+                      "x": 60,
+                      "y": 184,
+                      "name": "ph:subtitle",
+                      "fill": "$ink-60",
+                      "textGrowth": "fixed-width",
+                      "width": 674,
+                      "content": "Персональный план для Ивана Петрова по итогам встречи",
+                      "lineHeight": 1.4,
+                      "fontFamily": "$font-ui",
+                      "fontSize": 15,
+                      "fontWeight": "500"
+                    },
+                    {
+                      "type": "frame",
+                      "id": "j4Pyg",
+                      "x": 60,
+                      "y": 236,
+                      "name": "ph:body",
+                      "width": 674,
+                      "height": 800,
+                      "layout": "vertical",
+                      "gap": 20,
+                      "children": [
+                        {
+                          "type": "frame",
+                          "id": "NSnfD",
+                          "name": "Section",
+                          "width": "fill_container",
+                          "layout": "vertical",
+                          "gap": 6,
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "YLmfH",
+                              "name": "Heading",
+                              "fill": "$ink",
+                              "content": "Где вы сейчас",
+                              "fontFamily": "$font-display",
+                              "fontSize": 19,
+                              "fontWeight": "600"
+                            },
+                            {
+                              "type": "text",
+                              "id": "n5AcSY",
+                              "name": "Text",
+                              "fill": "$ink-80",
+                              "textGrowth": "fixed-width",
+                              "width": "fill_container",
+                              "content": "Финансовый аналитик, 5 лет. SQL, Excel, отчётность для руководства.",
+                              "lineHeight": 1.5,
+                              "fontFamily": "$font-ui",
+                              "fontSize": 14,
+                              "fontWeight": "normal"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "mywIF",
+                          "name": "Section",
+                          "width": "fill_container",
+                          "layout": "vertical",
+                          "gap": 6,
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "NfFI8",
+                              "name": "Heading",
+                              "fill": "$ink",
+                              "content": "Чего не хватает",
+                              "fontFamily": "$font-display",
+                              "fontSize": 19,
+                              "fontWeight": "600"
+                            },
+                            {
+                              "type": "text",
+                              "id": "o2hYIj",
+                              "name": "Text",
+                              "fill": "$ink-80",
+                              "textGrowth": "fixed-width",
+                              "width": "fill_container",
+                              "content": "Статистика и A/B-тесты, Python для анализа, BI-визуализация.",
+                              "lineHeight": 1.5,
+                              "fontFamily": "$font-ui",
+                              "fontSize": 14,
+                              "fontWeight": "normal"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "O6D1u",
+                          "name": "Section",
+                          "width": "fill_container",
+                          "layout": "vertical",
+                          "gap": 6,
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "o9EtMJ",
+                              "name": "Heading",
+                              "fill": "$ink",
+                              "content": "Что предлагаем",
+                              "fontFamily": "$font-display",
+                              "fontSize": 19,
+                              "fontWeight": "600"
+                            },
+                            {
+                              "type": "text",
+                              "id": "nZPzo",
+                              "name": "Text",
+                              "fill": "$ink-80",
+                              "textGrowth": "fixed-width",
+                              "width": "fill_container",
+                              "content": "Курс «Аналитик данных», 10 месяцев, онлайн.",
+                              "lineHeight": 1.5,
+                              "fontFamily": "$font-ui",
+                              "fontSize": 14,
+                              "fontWeight": "normal"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "rectangle",
+                      "id": "mJiKF",
+                      "x": 60,
+                      "y": 1064,
+                      "name": "Footer Rule",
+                      "fill": "$border",
+                      "width": 674,
+                      "height": 1
+                    },
+                    {
+                      "type": "text",
+                      "id": "Ujydw",
+                      "x": 60,
+                      "y": 1076,
+                      "name": "Footer Text",
+                      "fill": "$ink-40",
+                      "content": "Университет «Синергия»",
+                      "fontFamily": "$font-ui",
+                      "fontSize": 11,
+                      "fontWeight": "500"
+                    },
+                    {
+                      "type": "text",
+                      "id": "OQsNO",
+                      "x": 674,
+                      "y": 1076,
+                      "name": "Page Number",
+                      "fill": "$ink-40",
+                      "textGrowth": "fixed-width",
+                      "width": 60,
+                      "content": "1",
+                      "textAlign": "right",
+                      "fontFamily": "$font-ui",
+                      "fontSize": 11,
+                      "fontWeight": "500"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "iX0Ld",
+              "name": "Cell A4_COVER",
+              "layout": "vertical",
+              "gap": 16,
+              "children": [
+                {
+                  "type": "text",
+                  "id": "wwsuH",
+                  "name": "Caption",
+                  "fill": "$ink-80",
+                  "content": "A4_COVER  ·  title, subtitle, meta, body — красная шапка",
+                  "fontFamily": "$font-ui",
+                  "fontSize": 24,
+                  "fontWeight": "600"
+                },
+                {
+                  "type": "frame",
+                  "id": "Gxda9",
+                  "name": "Master / A4_COVER",
+                  "reusable": true,
+                  "clip": true,
+                  "width": 794,
+                  "height": 1123,
+                  "fill": "$surface",
+                  "layout": "none",
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "B7OGeP",
+                      "x": 0,
+                      "y": 0,
+                      "name": "Header Band",
+                      "clip": true,
+                      "width": 794,
+                      "height": 300,
+                      "fill": "$brand-red",
+                      "layout": "none",
+                      "children": [
+                        {
+                          "type": "path",
+                          "id": "uFAwr",
+                          "x": 520,
+                          "y": -40,
+                          "name": "Sign Motif",
+                          "geometry": "M0 0v270h269.9v-270h-269.9z m44.9 225v-180h180v180h-180z m116.7-9.1v-56.7l-24.3-24.3 24.3-24.3v-56.6l-80.9999 81 80.9999 80.9z",
+                          "fillRule": "evenodd",
+                          "viewBox": [
+                            0,
+                            0,
+                            270,
+                            270
+                          ],
+                          "fill": "#FFFFFF26",
+                          "width": 340,
+                          "height": 340
+                        },
+                        {
+                          "type": "frame",
+                          "id": "k63jC",
+                          "x": 60,
+                          "y": 48,
+                          "name": "Logo",
+                          "width": 168,
+                          "height": 21,
+                          "layout": "none",
+                          "children": [
+                            {
+                              "type": "path",
+                              "id": "IdfAl",
+                              "x": 0,
+                              "y": 0,
+                              "name": "Sign",
+                              "geometry": "M0 0v270h269.9v-270h-269.9z m44.9 225v-180h180v180h-180z m116.7-9.1v-56.7l-24.3-24.3 24.3-24.3v-56.6l-80.9999 81 80.9999 80.9z",
+                              "fillRule": "evenodd",
+                              "viewBox": [
+                                0,
+                                0,
+                                2164,
+                                270
+                              ],
+                              "fill": "#FFFFFF",
+                              "width": 168,
+                              "height": 21
+                            },
+                            {
+                              "type": "path",
+                              "id": "NDxlM",
+                              "x": 0,
+                              "y": 0,
+                              "name": "Wordmark",
+                              "geometry": "M410.5 87.7c-12.7 12.6-19 28.5-19 47.6 0 19.1 6.3 35 19 47.6 12.7 12.6 28.6 19 47.6 19 11.8 0 23-2.5 33.5-7.5 10.5-5 18.1-10 22.8-15.1l7-7.5 36.6 40c-0.9 1.3-2.1 3-3.8 5.1-1.7 2.1-5.6 5.9-11.7 11.2-6.1 5.4-12.7 10.1-19.8 14.2-7.1 4.1-16.5 7.8-28.1 11.1-11.7 3.3-23.8 5-36.3 5-36.2 0-66.9-12.1-92.1-36.3-25.4-24.2-38-53.1-38-86.9 0-33.7 12.6-62.7 37.8-86.9 25.2-24.2 55.9-36.3 92.1-36.3 12.5 0 24.3 1.6 35.6 4.9 11.3 3.3 20.6 7.2 27.9 11.7 7.3 4.6 13.7 9.1 19.2 13.7 5.5 4.6 9.4 8.5 11.8 11.7l3.7 4.7-38.4 40c-0.7-0.9-1.5-2-2.6-3.3-1.1-1.4-3.6-3.7-7.5-7.2-3.9-3.5-8-6.4-12.2-9.1-4.2-2.7-9.8-5-16.7-7.2-6.9-2.1-13.8-3.2-20.9-3.2-18.9 0-34.8 6.4-47.5 19z m170.5-68.9998h63.2v129.8998l99.8-129.8998h55v233.1998h-63.2v-130l-100.2 129.9h-54.6v-233.0998z m472.4 0v233.1998h-63.2v-89.9h-84.9v89.9h-63.2v-233.1998h63.2v86.6998h84.9v-86.6998h63.2z m106.3 179.7998h119.8v53.3h-183.1v-233.0998h179.8v53.3h-116.6v36.5998h89.9v50.1h-89.9v39.8h0.1z m149.5-179.7998h104.9c25.6 0 46.4 7.7 62.4 23.2 16 15.4 24.1 34.9 24.1 58.4998 0 23.5-8 43-24.1 58.5-16.1 15.4-36.9 23.2-62.4 23.2h-41.6v69.9h-63.3v-233.2998z m101.5 56.7h-38.2v49.8998h38.2c7.4 0 13.7-2.5 18.9-7.5 5.2-5 7.8-10.8 7.8-17.5 0-6.6998-2.6-12.4998-7.8-17.4998-5.3-4.9-11.6-7.4-18.9-7.4z m119.5 176.3998v-233.0998h166.5v56.7h-103.2v176.3998h-63.3z m186.1-233.0998h63.2v129.8998l99.8-129.8998h55v233.1998h-63.2v-130l-100.2 129.9h-54.6v-233.0998z m447.6 0v233.1998h-63.3v-73.3h-33.3l-40 73.3h-66.7l48.3-84.9c-1.1-0.4-2.5-1.2-4.3-2.2-1.8-1-5-3.5-9.5-7.5-4.6-4-8.6-8.3-12.1-13-3.5-4.7-6.7-11.2-9.6-19.3-2.9-8.2-4.3-16.9-4.3-26.2998 0-22.7 8-41.7 24-57 16-15.3 36.3-23 60.9-23h109.9z m-124.6 63.3c-4.6 4.4-6.9 9.9-6.9 16.6 0 6.6998 2.3 12.1998 7 16.6998 4.7 4.4 10.6 6.7 17.9 6.7h43.4v-46.5998h-43.5c-7.3 0-13.3 2.2-17.9 6.6z",
+                              "fillRule": "evenodd",
+                              "viewBox": [
+                                0,
+                                0,
+                                2164,
+                                270
+                              ],
+                              "fill": "#FFFFFF",
+                              "width": 168,
+                              "height": 21
+                            }
+                          ]
+                        },
+                        {
+                          "type": "text",
+                          "id": "csyFs",
+                          "x": 60,
+                          "y": 150,
+                          "name": "ph:title",
+                          "fill": "#FFFFFF",
+                          "textGrowth": "fixed-width",
+                          "width": 520,
+                          "content": "Через 10 месяцев — аналитик данных",
+                          "lineHeight": 1.08,
+                          "fontFamily": "$font-display",
+                          "fontSize": 36,
+                          "fontWeight": "600",
+                          "letterSpacing": -0.8
+                        },
+                        {
+                          "type": "text",
+                          "id": "AbXbE",
+                          "x": 60,
+                          "y": 244,
+                          "name": "ph:subtitle",
+                          "fill": "#FFFFFFCC",
+                          "textGrowth": "fixed-width",
+                          "width": 520,
+                          "content": "Персональный план Ивана Петрова · 16.12.2026",
+                          "fontFamily": "$font-ui",
+                          "fontSize": 14,
+                          "fontWeight": "500"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "YYP1A",
+                      "x": 60,
+                      "y": 336,
+                      "name": "ph:body",
+                      "width": 674,
+                      "height": 700,
+                      "layout": "vertical",
+                      "gap": 20,
+                      "children": [
+                        {
+                          "type": "frame",
+                          "id": "fU4Qs",
+                          "name": "Key Facts",
+                          "width": "fill_container",
+                          "gap": 16,
+                          "children": [
+                            {
+                              "type": "frame",
+                              "id": "R3BgmD",
+                              "name": "Fact",
+                              "width": "fill_container",
+                              "fill": "$brand-red-soft",
+                              "cornerRadius": 12,
+                              "layout": "vertical",
+                              "gap": 4,
+                              "padding": 16,
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "id": "A9t0I",
+                                  "name": "Value",
+                                  "fill": "$brand-red",
+                                  "content": "185 000 ₽",
+                                  "fontFamily": "$font-display",
+                                  "fontSize": 24,
+                                  "fontWeight": "600"
+                                },
+                                {
+                                  "type": "text",
+                                  "id": "p3cRCV",
+                                  "name": "Label",
+                                  "fill": "$ink-60",
+                                  "content": "медиана на руки",
+                                  "fontFamily": "$font-ui",
+                                  "fontSize": 12,
+                                  "fontWeight": "500"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "frame",
+                              "id": "XzVOa",
+                              "name": "Fact",
+                              "width": "fill_container",
+                              "fill": "$surface-alt",
+                              "cornerRadius": 12,
+                              "layout": "vertical",
+                              "gap": 4,
+                              "padding": 16,
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "id": "etnAo",
+                                  "name": "Value",
+                                  "fill": "$ink",
+                                  "content": "312",
+                                  "fontFamily": "$font-display",
+                                  "fontSize": 24,
+                                  "fontWeight": "600"
+                                },
+                                {
+                                  "type": "text",
+                                  "id": "utT6C",
+                                  "name": "Label",
+                                  "fill": "$ink-60",
+                                  "content": "вакансий",
+                                  "fontFamily": "$font-ui",
+                                  "fontSize": 12,
+                                  "fontWeight": "500"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "frame",
+                              "id": "n24Mjj",
+                              "name": "Fact",
+                              "width": "fill_container",
+                              "fill": "$info-soft",
+                              "cornerRadius": 12,
+                              "layout": "vertical",
+                              "gap": 4,
+                              "padding": 16,
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "id": "xIi3s",
+                                  "name": "Value",
+                                  "fill": "$ink",
+                                  "content": "10 мес.",
+                                  "fontFamily": "$font-display",
+                                  "fontSize": 24,
+                                  "fontWeight": "600"
+                                },
+                                {
+                                  "type": "text",
+                                  "id": "gpW1J",
+                                  "name": "Label",
+                                  "fill": "$ink-60",
+                                  "content": "до позиции",
+                                  "fontFamily": "$font-ui",
+                                  "fontSize": 12,
+                                  "fontWeight": "500"
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "k3Le5j",
+                          "name": "Section",
+                          "width": "fill_container",
+                          "layout": "vertical",
+                          "gap": 6,
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "EN1DT",
+                              "name": "Heading",
+                              "fill": "$ink",
+                              "content": "Где вы сейчас",
+                              "fontFamily": "$font-display",
+                              "fontSize": 19,
+                              "fontWeight": "600"
+                            },
+                            {
+                              "type": "text",
+                              "id": "Q98Pj",
+                              "name": "Text",
+                              "fill": "$ink-80",
+                              "textGrowth": "fixed-width",
+                              "width": "fill_container",
+                              "content": "Финансовый аналитик, 5 лет. SQL, Excel, отчётность для руководства.",
+                              "lineHeight": 1.5,
+                              "fontFamily": "$font-ui",
+                              "fontSize": 14,
+                              "fontWeight": "normal"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "N3QVh4",
+                          "name": "Section",
+                          "width": "fill_container",
+                          "layout": "vertical",
+                          "gap": 6,
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "qoKSM",
+                              "name": "Heading",
+                              "fill": "$ink",
+                              "content": "Чего не хватает",
+                              "fontFamily": "$font-display",
+                              "fontSize": 19,
+                              "fontWeight": "600"
+                            },
+                            {
+                              "type": "text",
+                              "id": "uWPmj",
+                              "name": "Text",
+                              "fill": "$ink-80",
+                              "textGrowth": "fixed-width",
+                              "width": "fill_container",
+                              "content": "Статистика и A/B-тесты, Python для анализа, BI-визуализация.",
+                              "lineHeight": 1.5,
+                              "fontFamily": "$font-ui",
+                              "fontSize": 14,
+                              "fontWeight": "normal"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "rectangle",
+                      "id": "GDXg1",
+                      "x": 60,
+                      "y": 1064,
+                      "name": "Footer Rule",
+                      "fill": "$border",
+                      "width": 674,
+                      "height": 1
+                    },
+                    {
+                      "type": "text",
+                      "id": "S6cnGB",
+                      "x": 60,
+                      "y": 1076,
+                      "name": "Footer Text",
+                      "fill": "$ink-40",
+                      "content": "Университет «Синергия»",
+                      "fontFamily": "$font-ui",
+                      "fontSize": 11,
+                      "fontWeight": "500"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
     }
   ],
   "variables": {
