@@ -16,6 +16,28 @@ export interface QualityReportConfig {
     readonly backoffMs: number;
 }
 
+/** Персональный отчёт руководителю отдела: качество звонков сотрудников за вчера. */
+export interface PersonalReportConfig {
+    /** Cron (Europe/Moscow) формирования отчёта. */
+    readonly cron: string;
+    /** Сколько ошибок показывать у сотрудника. */
+    readonly maxMistakes: number;
+    /** Сколько пояснений VocalAI отдавать модели на одну ошибку и их длина. */
+    readonly maxReasonsPerMistake: number;
+    readonly reasonMaxChars: number;
+    /** Максимальная длина формулировки ошибки от модели. */
+    readonly mistakeTextMaxChars: number;
+    /** Максимальная длина одной части сообщения Telegram. */
+    readonly messageMaxChars: number;
+    readonly llm: {
+        readonly model: string;
+        readonly timeoutMs: number;
+        readonly concurrency: number;
+        /** false: формулировки не запрашиваются, ошибки выводятся названиями критериев. */
+        readonly enabled: boolean;
+    };
+}
+
 export interface VocalAiBaseConfig {
     /** ID проектов VocalAI для синхронизации; пустой список: планировщик не регистрирует ни одного job. */
     readonly projectIds: readonly string[];
@@ -35,6 +57,7 @@ export interface VocalAiBaseConfig {
     readonly analyticsStatementTimeoutMs: number;
     readonly toolResponseMaxChars: number;
     readonly qualityReport: QualityReportConfig;
+    readonly personalReport: PersonalReportConfig;
 }
 
 const base: VocalAiBaseConfig = {
@@ -60,16 +83,43 @@ const base: VocalAiBaseConfig = {
         attempts: 5,
         backoffMs: 60_000,
     },
+    personalReport: {
+        cron: '0 9 * * *',
+        maxMistakes: 3,
+        maxReasonsPerMistake: 5,
+        reasonMaxChars: 400,
+        mistakeTextMaxChars: 120,
+        messageMaxChars: 3900,
+        llm: {
+            model: 'anthropic/claude-sonnet-4.5',
+            timeoutMs: 30_000,
+            concurrency: 4,
+            enabled: true,
+        },
+    },
 };
 
 /** Профиль выбирается по `APP_ENV` (`configProfile`): дев-стенды — `development`, прод — `production`. */
 interface VocalAiProfileConfig {
     /** Группа Telegram ежедневного отчёта качества (ID строкой, `-100…`); `null`: не настроена, отчёт сохраняется как `skipped`. */
     readonly qualityReportChatId: string | null;
+    /** ID пользователей-руководителей отделов (`head_user_id`), которым уходит персональный отчёт; пусто: отчёт никому не формируется. */
+    readonly personalReportRecipientUserIds: readonly string[];
+    /** Тестовый чат для `send-test` персонального отчёта (ID строкой). */
+    readonly personalReportTestChatId: string;
 }
 
-const development: VocalAiProfileConfig = { qualityReportChatId: null };
-const production: VocalAiProfileConfig = { qualityReportChatId: '-1003289675141' };
+const development: VocalAiProfileConfig = {
+    qualityReportChatId: null,
+    personalReportRecipientUserIds: [],
+    personalReportTestChatId: '-5435298211',
+};
+const production: VocalAiProfileConfig = {
+    qualityReportChatId: '-1003289675141',
+    // TODO: подставить id пилотного РОПа, когда пользователь его сообщит; пока отчёт никому не уйдёт
+    personalReportRecipientUserIds: ['<id пилотного РОПа>'],
+    personalReportTestChatId: '-5435298211',
+};
 
 /** URL, логин и пароль VocalAI (`VOCAL_AI_BASE_URL`, `VOCAL_AI_SYNERGY_*`) остаются в env. */
 export const VOCAL_AI_CONFIG = defineModuleConfig({ base, development, production });
