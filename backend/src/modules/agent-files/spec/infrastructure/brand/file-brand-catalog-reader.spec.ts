@@ -16,7 +16,7 @@ async function copyBrand(): Promise<string> {
 }
 
 async function withFonts(dir: string): Promise<void> {
-    await mkdir(join(dir, 'fonts'));
+    await mkdir(join(dir, 'fonts'), { recursive: true });
     for (const family of ['Onest', 'Raleway']) {
         for (const w of ['Regular', 'Medium', 'SemiBold', 'Bold']) {
             await writeFile(join(dir, 'fonts', `${family}-${w}.ttf`), 'x');

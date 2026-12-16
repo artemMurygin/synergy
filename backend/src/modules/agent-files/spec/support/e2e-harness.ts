@@ -1,3 +1,4 @@
+import { FontAvailability } from '../../domain/brand/font-availability';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -132,6 +133,7 @@ export function buildE2e(options: E2eOptions | number = {}) {
                       new NodeScriptRunner({
                           memoryMb: SCRIPT_LIMITS.memoryMb,
                           outputMaxChars: SCRIPT_LIMITS.outputMaxChars,
+                          brandRoot: join(process.cwd(), 'brand'),
                       }),
                       SCRIPT_LIMITS,
                       (workspaceId) => join(root, workspaceId),
@@ -158,6 +160,8 @@ export function buildE2e(options: E2eOptions | number = {}) {
             ledgers,
             new ExcelJsSpreadsheet(),
             opts.validator ?? new FakeOoxmlValidator(),
+            { check: () => Promise.resolve(FontAvailability.unknown()) },
+            ['Onest', 'Raleway'],
             {
                 reviewMaxPages: 12,
                 reviewImageMaxSidePx: 800,

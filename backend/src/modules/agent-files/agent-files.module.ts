@@ -42,6 +42,8 @@ import {
 import { BrandCatalog } from './domain/brand/brand-catalog';
 import { BrandCatalogReaderPort } from './domain/ports/brand-catalog-reader.port';
 import { FileBrandCatalogReader } from './infrastructure/brand/file-brand-catalog-reader';
+import { InstalledFontsPort } from './domain/ports/installed-fonts.port';
+import { FcListInstalledFonts } from './infrastructure/brand/fc-list-installed-fonts';
 import { BrandStartupCheck } from './interface/startup/brand-startup-check';
 import { OoxmlValidatorPort } from './domain/ports/ooxml-validator.port';
 import { OoxmlPackageValidator } from './infrastructure/ooxml-package-validator';
@@ -118,6 +120,10 @@ const VISION_USE_CASE = Symbol('AGENT_FILES_VISION_USE_CASE');
             provide: BrandCatalog,
             inject: [BrandCatalogReaderPort],
             useFactory: (reader: BrandCatalogReaderPort): Promise<BrandCatalog> => reader.read(),
+        },
+        {
+            provide: InstalledFontsPort,
+            useFactory: (): FcListInstalledFonts => new FcListInstalledFonts(),
         },
         BrandStartupCheck,
         {
@@ -220,6 +226,8 @@ const VISION_USE_CASE = Symbol('AGENT_FILES_VISION_USE_CASE');
                 VerificationLedgers,
                 SpreadsheetPort,
                 OoxmlValidatorPort,
+                InstalledFontsPort,
+                BrandCatalog,
                 VERIFY_OFFICE_FILE_SETTINGS,
                 PinoLogger,
             ],
@@ -233,6 +241,8 @@ const VISION_USE_CASE = Symbol('AGENT_FILES_VISION_USE_CASE');
                 ledgers: VerificationLedgers,
                 spreadsheet: SpreadsheetPort,
                 validator: OoxmlValidatorPort,
+                installedFonts: InstalledFontsPort,
+                brand: BrandCatalog,
                 settings: VerifyOfficeFileSettings,
                 logger: PinoLogger,
             ): VerifyOfficeFileUseCase =>
@@ -246,6 +256,8 @@ const VISION_USE_CASE = Symbol('AGENT_FILES_VISION_USE_CASE');
                     ledgers,
                     spreadsheet,
                     validator,
+                    installedFonts,
+                    [brand.fonts.display, brand.fonts.body],
                     settings,
                     logger,
                 ),
@@ -284,6 +296,7 @@ const VISION_USE_CASE = Symbol('AGENT_FILES_VISION_USE_CASE');
                 new NodeScriptRunner({
                     memoryMb: settings.scriptExecution.limits.memoryMb,
                     outputMaxChars: settings.scriptExecution.limits.outputMaxChars,
+                    brandRoot: settings.brandRoot,
                 }),
         },
         { provide: WorkspaceInspectorPort, useClass: DiskWorkspaceInspector },

@@ -57,6 +57,42 @@ function fontFace(role, weight) {
   return { fontFace: fonts[role], bold: WEIGHT_TO_BOLD[weight] };
 }
 
+const mastersModule = require('./masters');
+
+const mastersMap = Object.freeze(Object.fromEntries(mastersModule.NAMES.map((n) => [n, n])));
+const LAYOUTS = Object.freeze({
+  slide: { name: 'SYNERGY_16x9', width: layout.slide.widthIn, height: layout.slide.heightIn },
+  a4: { name: 'SYNERGY_A4', width: 8.27, height: 11.69 },
+});
+
+// Формат задаётся на всю презентацию: размер листа, шрифты темы и только мастера своего формата.
+function setupPresentation(pres, format) {
+  if (format !== 'slide' && format !== 'a4') {
+    throw new Error(`Неизвестный формат «${format}». Доступны: slide, a4`);
+  }
+  const l = LAYOUTS[format];
+  pres.defineLayout({ name: l.name, width: l.width, height: l.height });
+  pres.layout = l.name;
+  pres.theme = { headFontFace: fonts.display, bodyFontFace: fonts.body };
+  const brandForMasters = { hex, fontFace, assets, logoAspect: assets.logoAspect };
+  const own = mastersModule.namesOf(format);
+  for (const name of own) pres.defineSlideMaster(mastersModule.buildMaster(name, brandForMasters));
+
+  const addSlide = pres.addSlide.bind(pres);
+  pres.addSlide = (options) => {
+    const name = typeof options === 'string' ? options : options && options.masterName;
+    if (name) {
+      const known = (pres.slideLayouts || []).map((x) => x._name);
+      if (!own.includes(name) && !known.includes(name)) {
+        throw new Error(`Мастер «${name}» недоступен в формате «${format}». Доступны: ${own.join(', ')}`);
+      }
+    }
+    return addSlide(options);
+  };
+  return pres;
+}
+
 module.exports = Object.freeze({
   colors, fonts, type, layout, chartSeries, assets, hex, argb, tileColors, fontFace,
+  logoAspect: assets.logoAspect, masters: mastersMap, masterArea: mastersModule.masterArea, setupPresentation,
 });

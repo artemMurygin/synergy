@@ -1,3 +1,4 @@
+import { delimiter } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
     NodeScriptRunner,
@@ -32,6 +33,8 @@ function setup(
         memoryMb: 512,
         outputMaxChars: 777,
         run,
+        brandRoot: '/app/brand',
+        librariesDir: '/app/node_modules',
         nodeVersion: overrides.nodeVersion ?? '26.0.0',
     });
     return { runner, calls };
@@ -52,9 +55,14 @@ describe('NodeScriptRunner', () => {
         const args = call.args;
         expect(args).toContain('--permission');
         const reads = args.filter((a) => a.startsWith('--allow-fs-read='));
-        expect(reads).toHaveLength(2);
-        expect(reads[0]).toBe('--allow-fs-read=/w/run');
-        expect(reads[1]?.endsWith('node_modules')).toBe(true);
+        expect(reads).toEqual([
+            '--allow-fs-read=/w/run',
+            '--allow-fs-read=/app/node_modules',
+            '--allow-fs-read=/app/brand',
+        ]);
+        expect(args.filter((a) => a.startsWith('--allow-fs-write='))).toEqual([
+            '--allow-fs-write=/w/run',
+        ]);
         expect(args).toContain('--allow-fs-write=/w/run');
         expect(args).toContain('--max-old-space-size=512');
         expect(args.at(-1)).toBe('/w/run/.exec/s.cjs');
@@ -80,7 +88,9 @@ describe('NodeScriptRunner', () => {
 
         const options = calls[0].options;
         expect(options.cwd).toBe('/w/run');
-        expect(Object.keys(options.env ?? {})).toEqual(['NODE_PATH']);
+        expect(options.env).toEqual({
+            NODE_PATH: ['/app/node_modules', '/app/brand/lib'].join(delimiter),
+        });
         expect(options.timeoutMs).toBe(30_000);
         expect(options.outputMaxChars).toBe(777);
     });
