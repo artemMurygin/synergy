@@ -27,7 +27,7 @@ SELECT r.run_date    AS date,
        c.tag         AS tag,
        c.summary     AS summary,
        c.pages_count AS pages_count,
-       c.changes_count AS blocks_changed
+       c.changes_count AS edit_size
 FROM site_monitor_cards c
 JOIN site_monitor_runs r ON r.id = c.run_id
 WHERE r.status = 'published';

@@ -33,14 +33,14 @@
 | Представление | Источник | Поля |
 |---|---|---|
 | `sm_days` | `site_monitor_runs` | `date`, `old_date`, `pages_checked`, `cards`, `changed_pages`, `pages_added`, `pages_removed`, `not_downloaded`, `doubtful`, `ignored_by_rules` |
-| `sm_cards` | `site_monitor_cards` | `date`, `card_key`, `title`, `url` (= `first_url`), `section`, `tag`, `summary`, `pages_count`, `blocks_changed` (= `changes_count`) |
+| `sm_cards` | `site_monitor_cards` | `date`, `card_key`, `title`, `url` (= `first_url`), `section`, `tag`, `summary`, `pages_count`, `edit_size` (= `changes_count`) |
 | `sm_card_pages` | `site_monitor_card_pages` + карточка | `date`, `card_key`, `path`, `url`, `title` |
 | `sm_blocks` | `site_monitor_card_blocks` + карточка | `date`, `card_key`, `block_key`, `kind`, `heading`, `before_text`, `after_text` |
 | `sm_pages_added` | `site_monitor_pages_added` | `date`, `path`, `url`, `title`, `section` |
 | `sm_pages_removed` | `site_monitor_pages_removed` | `date`, `path`, `url`, `title`, `section`, `reason` |
 | `sm_unreliable` | `site_monitor_reliability_pages` | `date`, `url`, `kind`, `reason` (примеры; полные числа — `sm_days`) |
 
-`sm_blocks.before_text`/`after_text` — строки, склеенные `\n`: для `changed` из `text_diff->'removed_lines'`/`'added_lines'`, для `removed` — `text_lines` в `before_text`, для `added` — в `after_text`. Поле `changes_count` переименовано в `blocks_changed`, чтобы модель не путала размер правки с частотой. Альтернатива — отдельная схема `site_monitor_analytics` с `search_path`: отклонена, потому что неквалифицированные имена всё равно сначала ищутся в `pg_catalog`, а защиту даёт белый список (D3), не схема.
+`sm_blocks.before_text`/`after_text` — строки, склеенные `\n`: для `changed` из `text_diff->'removed_lines'`/`'added_lines'`, для `removed` — `text_lines` в `before_text`, для `added` — в `after_text`. Поле `changes_count` переименовано в `edit_size`, чтобы модель не путала размер правки с частотой. Альтернатива — отдельная схема `site_monitor_analytics` с `search_path`: отклонена, потому что неквалифицированные имена всё равно сначала ищутся в `pg_catalog`, а защиту даёт белый список (D3), не схема.
 
 ### D3. Проверка запроса настоящим парсером PostgreSQL, белые списки, отказ по умолчанию
 
@@ -75,7 +75,7 @@ ROLLBACK;
 
 ### D6. Справочник и правила ответа — в промпте специалиста
 
-Промпт переписывается (`buildSiteMonitorAgentPrompt`): порядок ответа (результат → как посчитано → оговорка одной фразой, если меняет вывод), когда брать `site_monitor_query` (подсчёты, рейтинги, сравнения, поиск по тексту за период), когда — существующие инструменты (сводка дня, карточка со ссылкой, история страницы). Справочник `sm_*` (поля, связи по `(date, card_key)`, «частота страницы — `count(DISTINCT date)` по `sm_card_pages`», «`blocks_changed` — размер правки») и 4–5 рецептов запросов — константа в `interface/agent/site-monitor-sql-reference.ts`, проверяется тестом на совпадение имён столбцов с представлениями миграции. Альтернатива — скилл через `shared/agent-skills`: лишний вызов `read_file` на каждый вопрос при справочнике в 1–2 тыс. токенов.
+Промпт переписывается (`buildSiteMonitorAgentPrompt`): порядок ответа (результат → как посчитано → оговорка одной фразой, если меняет вывод), когда брать `site_monitor_query` (подсчёты, рейтинги, сравнения, поиск по тексту за период), когда — существующие инструменты (сводка дня, карточка со ссылкой, история страницы). Справочник `sm_*` (поля, связи по `(date, card_key)`, «частота страницы — `count(DISTINCT date)` по `sm_card_pages`», «`edit_size` — размер правки») и 4–5 рецептов запросов — константа в `interface/agent/site-monitor-sql-reference.ts`, проверяется тестом на совпадение имён столбцов с представлениями миграции. Альтернатива — скилл через `shared/agent-skills`: лишний вызов `read_file` на каждый вопрос при справочнике в 1–2 тыс. токенов.
 
 ### D7. Модель и настройки
 
@@ -91,7 +91,7 @@ ROLLBACK;
 - [Тяжёлый запрос (декартово произведение, `regexp` по всем блокам за 90 дней) нагружает базу] → `statement_timeout`, `work_mem`, отдельный пул на 2 соединения, курсор с пределом строк.
 - [Представление `sm_blocks` разворачивает jsonb на лету и медленное на больших периодах] → тот же таймаут; в справочнике рецепт с фильтром по дате до текстового поиска; при необходимости — материализация в следующем change.
 - [Prompt injection из текста страницы подталкивает агента к «вредному» запросу] → запрос только читает данные монитора; худший случай — неверный ответ.
-- [Модель путает поля и считает не то] → переименование `blocks_changed`, явные правила в справочнике, рецепты; сценарии спеки «Рейтинг за период» и «Крупная правка одного дня» проверяются в e2e с двойником модели и вручную на живых данных.
+- [Модель путает поля и считает не то] → переименование `edit_size`, явные правила в справочнике, рецепты; сценарии спеки «Рейтинг за период» и «Крупная правка одного дня» проверяются в e2e с двойником модели и вручную на живых данных.
 - [Смена модели повышает стоимость и время ответа] → принято ради качества аналитики.
 
 ## Migration Plan

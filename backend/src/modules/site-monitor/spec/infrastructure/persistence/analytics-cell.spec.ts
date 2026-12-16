@@ -1,3 +1,4 @@
+import { IdleTransactionTimeoutError, InvalidInputError, StatementTimeoutError } from 'slonik';
 import { describe, expect, it } from 'vitest';
 import { AnalyticsQueryError } from '../../../domain/errors';
 import {
@@ -84,21 +85,68 @@ describe('toAnalyticsQueryError', () => {
         });
     });
 
-    it.each(['21000', '0A000', '54000', '53200', '55P03'])('maps %s to invalid', (code) => {
-        const mapped = toAnalyticsQueryError(pg(code, 'server says no'));
-        expect(mapped).toBeInstanceOf(AnalyticsQueryError);
-        expect(mapped).toMatchObject({ reason: 'invalid', message: 'server says no' });
+    it.each(['21000', '0A000', '54001', '25006', '42P01', '2201B'])(
+        'maps query error %s to invalid',
+        (code) => {
+            const mapped = toAnalyticsQueryError(pg(code, 'server says no'));
+            expect(mapped).toBeInstanceOf(AnalyticsQueryError);
+            expect(mapped).toMatchObject({ reason: 'invalid', message: 'server says no' });
+        },
+    );
+
+    it('maps lock timeout 55P03 to timeout', () => {
+        expect(toAnalyticsQueryError(pg('55P03', 'lock timeout'))).toMatchObject({
+            reason: 'timeout',
+        });
     });
 
-    it('maps idle transaction timeout to timeout', () => {
-        class IdleTransactionTimeoutError extends Error {}
-        const mapped = toAnalyticsQueryError(new IdleTransactionTimeoutError('idle'));
-        expect(mapped).toMatchObject({ reason: 'timeout', message: 'превышено время запроса' });
+    it.each(['53300', '53200', '53100', '28P01', '3D000', '58000', 'XX000', '08006', '57P01'])(
+        'passes infrastructure error %s through unchanged',
+        (code) => {
+            const other = pg(code, 'infrastructure failure');
+            expect(toAnalyticsQueryError(other)).toBe(other);
+        },
+    );
+
+    it('passes system errno codes through unchanged', () => {
+        const errno = pg('EPIPE', 'write EPIPE');
+        expect(toAnalyticsQueryError(errno)).toBe(errno);
     });
 
-    it('passes other errors through unchanged', () => {
-        const other = pg('08006', 'connection failure');
-        expect(toAnalyticsQueryError(other)).toBe(other);
+    it('maps Slonik InvalidInputError (22P02 without code) to invalid', () => {
+        const mapped = toAnalyticsQueryError(
+            new InvalidInputError('invalid input syntax for type date: "вчера"'),
+        );
+        expect(mapped).toMatchObject({
+            reason: 'invalid',
+            message: 'invalid input syntax for type date: "вчера"',
+        });
+    });
+
+    it('maps Slonik timeout errors to timeout by class', () => {
+        const cause = pg('57014', 'canceling statement due to statement timeout');
+        expect(toAnalyticsQueryError(new StatementTimeoutError(cause))).toMatchObject({
+            reason: 'timeout',
+            message: 'превышено время запроса',
+        });
+        expect(toAnalyticsQueryError(new IdleTransactionTimeoutError(cause))).toMatchObject({
+            reason: 'timeout',
+        });
+    });
+
+    it('does not treat a foreign class named like a timeout as timeout', () => {
+        class StatementTimeoutError extends Error {}
+        const foreign = new StatementTimeoutError('not slonik');
+        expect(toAnalyticsQueryError(foreign)).toBe(foreign);
+    });
+
+    it('survives null-prototype objects in the cause chain', () => {
+        const bare = { __proto__: null };
+        const odd = Object.assign(new Error('wrapper'), { cause: bare });
+        expect(toAnalyticsQueryError(odd)).toBe(odd);
+    });
+
+    it('passes plain errors through unchanged', () => {
         const plain = new Error('boom');
         expect(toAnalyticsQueryError(plain)).toBe(plain);
     });

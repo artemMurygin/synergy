@@ -61,7 +61,7 @@ describe('SITE_MONITOR_SQL_REFERENCE', () => {
         expect(SITE_MONITOR_SQL_REFERENCE).toContain('(date, card_key)');
         expect(SITE_MONITOR_SQL_REFERENCE).toMatch(/count\(DISTINCT date\) по sm_card_pages/);
         expect(SITE_MONITOR_SQL_REFERENCE).toMatch(/одна карточка охватывает несколько страниц/);
-        expect(SITE_MONITOR_SQL_REFERENCE).toMatch(/blocks_changed — размер правки/);
+        expect(SITE_MONITOR_SQL_REFERENCE).toMatch(/edit_size — размер правки/);
         expect(SITE_MONITOR_SQL_REFERENCE).toMatch(/sm_unreliable[^\n]*только примеры/);
         expect(SITE_MONITOR_SQL_REFERENCE).toMatch(/полные числа[^\n]*sm_days/);
     });

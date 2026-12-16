@@ -6,11 +6,11 @@
 
 Авторизация: `Authorization: Bearer <SITE_MONITOR_INGEST_TOKEN>`, без JWT сотрудника. Нет или неверный токен — 401 (токен сотрудника тоже); токен на сервере не задан — 503 `SITE_MONITOR_INGEST_DISABLED`.
 
-| Шаг | Запрос | Ответ |
-|---|---|---|
-| 1 | `POST /site-monitor/ingest/reports` — JSON `{schemaVersion:1, model, descriptions, screenshots}`, gzip допустим (`Content-Encoding: gzip`), распакованное до 16 МБ | 201 `{uploadId, date, expectedShots:[{cardId, blockKey, side}]}` |
-| 2 | `PUT /site-monitor/ingest/reports/:uploadId/shots/:cardId/:blockKey/:side` — raw `image/png` до 5 МБ; `side` = `old`/`new`; повтор заменяет | 204 |
-| 3 | `POST /site-monitor/ingest/reports/:uploadId/publish` | 200 `{uploadId, date, missingShots}` |
+| Шаг | Запрос                                                                                                                                                             | Ответ                                                            |
+| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------- |
+| 1   | `POST /site-monitor/ingest/reports` — JSON `{schemaVersion:1, model, descriptions, screenshots}`, gzip допустим (`Content-Encoding: gzip`), распакованное до 16 МБ | 201 `{uploadId, date, expectedShots:[{cardId, blockKey, side}]}` |
+| 2   | `PUT /site-monitor/ingest/reports/:uploadId/shots/:cardId/:blockKey/:side` — raw `image/png` до 5 МБ; `side` = `old`/`new`; повтор заменяет                        | 204                                                              |
+| 3   | `POST /site-monitor/ingest/reports/:uploadId/publish`                                                                                                              | 200 `{uploadId, date, missingShots}`                             |
 
 - До публикации прогон — черновик (`uploading`), чтению он не виден. Публикация атомарно вытесняет прежний опубликованный прогон этого дня: повторная отправка заменяет данные, сводка второй раз не уходит. Повтор `publish` для опубликованного прогона даёт тот же ответ без нового события.
 - Снимки, которых нет к моменту публикации, получают статус `not_uploaded`. Брошенный черновик удаляется через 24 часа.
@@ -48,16 +48,16 @@ curl -sS -X POST "$API/site-monitor/ingest/reports/$UPLOAD/publish" -H "Authoriz
 
 JWT, право `site_monitor.read` (без области; проверяется на каждый запрос; у `admin` есть автоматически, у `developer`/`employee` нет). `:date` — `YYYY-MM-DD` или `latest`.
 
-| Запрос | Что отдаёт |
-|---|---|
-| `GET /site-monitor/runs?limit&before` | список дней (по убыванию даты, `nextBefore`) |
-| `GET /site-monitor/runs/:date` | обзор дня: вкладки, метки, разделы, источники описаний |
-| `GET /site-monitor/runs/:date/cards?tags&substantive&section&q&page&pageSize` | карточки изменённых страниц |
-| `GET /site-monitor/runs/:date/cards/:cardId` | карточка: страницы, meta, блоки, ссылки на снимки |
-| `GET /site-monitor/runs/:date/pages-added?section&q` | добавленные страницы |
-| `GET /site-monitor/runs/:date/pages-removed?section&q&reason` | удалённые страницы |
-| `GET /site-monitor/runs/:date/reliability` | не скачано, под сомнением, общие блоки |
-| `GET /site-monitor/shots/:token` | PNG снимка по подписанной ссылке, без входа |
+| Запрос                                                                        | Что отдаёт                                             |
+| ----------------------------------------------------------------------------- | ------------------------------------------------------ |
+| `GET /site-monitor/runs?limit&before`                                         | список дней (по убыванию даты, `nextBefore`)           |
+| `GET /site-monitor/runs/:date`                                                | обзор дня: вкладки, метки, разделы, источники описаний |
+| `GET /site-monitor/runs/:date/cards?tags&substantive&section&q&page&pageSize` | карточки изменённых страниц                            |
+| `GET /site-monitor/runs/:date/cards/:cardId`                                  | карточка: страницы, meta, блоки, ссылки на снимки      |
+| `GET /site-monitor/runs/:date/pages-added?section&q`                          | добавленные страницы                                   |
+| `GET /site-monitor/runs/:date/pages-removed?section&q&reason`                 | удалённые страницы                                     |
+| `GET /site-monitor/runs/:date/reliability`                                    | не скачано, под сомнением, общие блоки                 |
+| `GET /site-monitor/shots/:token`                                              | PNG снимка по подписанной ссылке, без входа            |
 
 Ссылка на снимок — JWT HS256 (`SITE_MONITOR_SHOT_URL_SECRET`) на 1 час; ответ `Cache-Control: private, max-age=3600`. Для агента, без HTTP: `SearchChangesInPeriodUseCase`, `GetPageHistoryUseCase`.
 
@@ -67,16 +67,16 @@ Change `site-monitor-agent`. Специалист `site-monitor` (`SiteMonitorAg
 
 Инструменты (`interface/agent/site-monitor-tools.ts`), в схемах нет `userId`: пользователь берётся из `AgentRunContext`, право `site_monitor.read` проверяют use case'ы на каждый вызов.
 
-| Инструмент | Что делает |
-|---|---|
-| `site_monitor_list_days` | список дней (`before`, `limit` 1..100) |
-| `site_monitor_day_summary` | сводка дня (`date` или `latest`) |
+| Инструмент                    | Что делает                                                                                                                                                                                                                   |
+| ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `site_monitor_list_days`      | список дней (`before`, `limit` 1..100)                                                                                                                                                                                       |
+| `site_monitor_day_summary`    | сводка дня (`date` или `latest`)                                                                                                                                                                                             |
 | `site_monitor_search_changes` | поиск карточек за день/период: `from`, `to`, `tags`, `substantive`, `section`, `q` (2..200, подстрока без учёта регистра, включая строки «было»/«стало»), `limit` 1..50 (20), `cursor`; в ответе `aggregates` и `reportDays` |
-| `site_monitor_get_card` | карточка: страницы, meta, блоки, ссылки, подписи картинок; без снимков |
-| `site_monitor_pages` | новые/удалённые страницы дня (`kind`, `section`, `q`, `reason`, `limit` 1..100, 30) |
-| `site_monitor_page_history` | история страницы (`https://synergy.ru/media`, `synergy.ru/media`, `/media`); чужой домен — `invalid_input` |
-| `site_monitor_reliability` | надёжность проверки дня |
-| `site_monitor_query` | аналитический SQL-запрос по представлениям `sm_*` (`sql` 10..8000 символов): подсчёты, рейтинги, сравнения, текст за период; ответ `{columns, rows, rowCount, truncated}` |
+| `site_monitor_get_card`       | карточка: страницы, meta, блоки, ссылки, подписи картинок; без снимков                                                                                                                                                       |
+| `site_monitor_pages`          | новые/удалённые страницы дня (`kind`, `section`, `q`, `reason`, `limit` 1..100, 30)                                                                                                                                          |
+| `site_monitor_page_history`   | история страницы (`https://synergy.ru/media`, `synergy.ru/media`, `/media`); чужой домен — `invalid_input`                                                                                                                   |
+| `site_monitor_reliability`    | надёжность проверки дня                                                                                                                                                                                                      |
+| `site_monitor_query`          | аналитический SQL-запрос по представлениям `sm_*` (`sql` 10..8000 символов): подсчёты, рейтинги, сравнения, текст за период; ответ `{columns, rows, rowCount, truncated}`                                                    |
 
 Ошибки возвращаются объектом: `{status:'query_error', message}` (запрос отклонён или не выполнен, только `site_monitor_query`), `{status:'access_denied'}` (без дат и чисел), `report_not_found`, `card_not_found`, `invalid_input` (с `message`); прочее пробрасывается. Ссылки в ответах — `<portalUrl>/site-monitor/<date>` (`?tab=`, `?card=`); без `portalUrl` поля `link` нет.
 
@@ -90,18 +90,19 @@ Change `site-monitor-agent-sql-analytics`. Инструмент `site_monitor_qu
 
 Представления (миграция `db/migrations/063_site_monitor_analytics_views.sql`, схема `public`, только `status='published'`, без служебных id, связь по `(date, card_key)`):
 
-| Представление | Содержимое |
-|---|---|
-| `sm_days` | день: `date`, `old_date`, `pages_checked`, `cards`, `changed_pages`, `pages_added`, `pages_removed`, `not_downloaded`, `doubtful`, `ignored_by_rules` |
-| `sm_cards` | карточка: `date`, `card_key`, `title`, `url`, `section`, `tag`, `summary`, `pages_count`, `blocks_changed` |
-| `sm_card_pages` | страницы карточки: `date`, `card_key`, `path`, `url`, `title` |
-| `sm_blocks` | блоки: `date`, `card_key`, `block_key`, `kind`, `heading`, `before_text`, `after_text` |
-| `sm_pages_added`, `sm_pages_removed` | новые и удалённые страницы (у удалённых ещё `reason`) |
-| `sm_unreliable` | замечания надёжности: `date`, `url`, `kind`, `reason` |
+| Представление                        | Содержимое                                                                                                                                            |
+| ------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `sm_days`                            | день: `date`, `old_date`, `pages_checked`, `cards`, `changed_pages`, `pages_added`, `pages_removed`, `not_downloaded`, `doubtful`, `ignored_by_rules` |
+| `sm_cards`                           | карточка: `date`, `card_key`, `title`, `url`, `section`, `tag`, `summary`, `pages_count`, `edit_size`                                                 |
+| `sm_card_pages`                      | страницы карточки: `date`, `card_key`, `path`, `url`, `title`                                                                                         |
+| `sm_blocks`                          | блоки: `date`, `card_key`, `block_key`, `kind`, `heading`, `before_text`, `after_text`                                                                |
+| `sm_pages_added`, `sm_pages_removed` | новые и удалённые страницы (у удалённых ещё `reason`)                                                                                                 |
+| `sm_unreliable`                      | замечания надёжности: `date`, `url`, `kind`, `reason`                                                                                                 |
 
-`blocks_changed` - число изменённых блоков карточки, а не число изменений страницы; частота = число дней или карточек (`count(DISTINCT date)` по `sm_card_pages`).
+`edit_size` - размер правки (`card.size` монитора: сколько отдельных изменений блоков, мета-тегов и ссылок в карточке за день), а не число изменений страницы; частота = число дней или карточек (`count(DISTINCT date)` по `sm_card_pages`).
 
 Ограничения и слои защиты:
+
 1. Право `site_monitor.read` (нет права - `access_denied`, запрос не выполняется).
 2. Разбор текста `libpg-query`: ровно один `SELECT` / `WITH ... SELECT`, без `INTO` и `FOR UPDATE/SHARE`; таблицы только `sm_*` или CTE без схемы; функции только из белого списка и без схемы (в том числе в `FROM`); неизвестный узел дерева - отказ. Отказ - `query_error` («разрешён только запрос на чтение», «недоступный объект: <имя>»).
 3. Отдельный пул Slonik на `POSTGRES_URL` (не общий `PG_POOL`), транзакция `READ ONLY`, `SET LOCAL` для `statement_timeout`, `lock_timeout`, `idle_in_transaction_session_timeout`, `work_mem`; курсор с `FETCH queryMaxRows + 1`, затем `ROLLBACK`.
@@ -112,29 +113,31 @@ Change `site-monitor-agent-sql-analytics`. Инструмент `site_monitor_qu
 Принятый риск: отдельной роли БД с правами только на `sm_*` нет (решение владельца). Защита держится на разборе запроса и `READ ONLY`; пул работает под той же учётной записью, что и приложение.
 
 Откат: убрать инструмент и представления, затем
+
 ```sql
 DROP VIEW sm_days, sm_cards, sm_card_pages, sm_blocks, sm_pages_added, sm_pages_removed, sm_unreliable;
 DELETE FROM schema_migrations WHERE name LIKE '063%';
 ```
+
 (тот же текст - комментарий в начале файла миграции). Сквозной тест: `PROGRAMS_ETL_TEST_ADMIN_URL=... npx vitest run src/modules/site-monitor/spec/e2e/site-monitor-analytics.e2e.spec.ts`.
 
 ## Коды ошибок
 
 Формат — общий (`shared/http`).
 
-| HTTP | Код | Когда |
-|---|---|---|
-| 400 | `SITE_MONITOR_INVALID_RUN` | неизвестная `schemaVersion`, нарушение схемы, дата не `YYYY-MM-DD`, повтор `card.id`/`block.key`, метка вне 5 |
-| 400 | `SITE_MONITOR_INVALID_SHOT_IMAGE` | тело снимка не PNG |
-| 401 | — | нет или неверный токен приёма / JWT |
-| 403 | `SITE_MONITOR_ACCESS_DENIED` | нет права `site_monitor.read` |
-| 404 | `SITE_MONITOR_RUN_NOT_FOUND` | нет опубликованного дня / черновика |
-| 404 | `SITE_MONITOR_SHOT_NOT_EXPECTED` | снимка нет в плане `expectedShots` |
-| 404 | `SITE_MONITOR_CARD_NOT_FOUND` | нет карточки |
-| 404 | `SITE_MONITOR_SHOT_NOT_FOUND` | токен истёк/поддельный, снимок удалён или просрочен |
-| 409 | `SITE_MONITOR_RUN_NOT_UPLOADING` | загрузка снимка или публикация прогона, уже вытесненного/опубликованного |
-| 413 | — | тело больше 16 МБ (JSON) или 5 МБ (PNG) |
-| 503 | `SITE_MONITOR_INGEST_DISABLED` | `SITE_MONITOR_INGEST_TOKEN` не задан |
+| HTTP | Код                               | Когда                                                                                                         |
+| ---- | --------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| 400  | `SITE_MONITOR_INVALID_RUN`        | неизвестная `schemaVersion`, нарушение схемы, дата не `YYYY-MM-DD`, повтор `card.id`/`block.key`, метка вне 5 |
+| 400  | `SITE_MONITOR_INVALID_SHOT_IMAGE` | тело снимка не PNG                                                                                            |
+| 401  | —                                 | нет или неверный токен приёма / JWT                                                                           |
+| 403  | `SITE_MONITOR_ACCESS_DENIED`      | нет права `site_monitor.read`                                                                                 |
+| 404  | `SITE_MONITOR_RUN_NOT_FOUND`      | нет опубликованного дня / черновика                                                                           |
+| 404  | `SITE_MONITOR_SHOT_NOT_EXPECTED`  | снимка нет в плане `expectedShots`                                                                            |
+| 404  | `SITE_MONITOR_CARD_NOT_FOUND`     | нет карточки                                                                                                  |
+| 404  | `SITE_MONITOR_SHOT_NOT_FOUND`     | токен истёк/поддельный, снимок удалён или просрочен                                                           |
+| 409  | `SITE_MONITOR_RUN_NOT_UPLOADING`  | загрузка снимка или публикация прогона, уже вытесненного/опубликованного                                      |
+| 413  | —                                 | тело больше 16 МБ (JSON) или 5 МБ (PNG)                                                                       |
+| 503  | `SITE_MONITOR_INGEST_DISABLED`    | `SITE_MONITOR_INGEST_TOKEN` не задан                                                                          |
 
 ## Срок хранения
 

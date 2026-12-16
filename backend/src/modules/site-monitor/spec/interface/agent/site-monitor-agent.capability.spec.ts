@@ -127,7 +127,7 @@ describe('buildSiteMonitorAgentPrompt', () => {
 
     it('does not present edit size as the number of changes and counts frequency by days', () => {
         const prompt = buildSiteMonitorAgentPrompt(new Date('2026-11-30T09:00:00Z'));
-        expect(prompt).toMatch(/blocks_changed[^.]*не выдавай за число изменений/i);
+        expect(prompt).toMatch(/edit_size[^.]*не выдавай за число изменений/i);
         expect(prompt).toMatch(/частот[^.]*числ[^.]*дней/i);
     });
 

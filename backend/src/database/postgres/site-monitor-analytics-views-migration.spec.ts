@@ -35,7 +35,7 @@ const VIEW_COLUMNS: Record<string, string[]> = {
         'tag',
         'summary',
         'pages_count',
-        'blocks_changed',
+        'edit_size',
     ],
     sm_card_pages: ['date', 'card_key', 'path', 'url', 'title'],
     sm_blocks: ['date', 'card_key', 'block_key', 'kind', 'heading', 'before_text', 'after_text'],
@@ -161,9 +161,9 @@ describe.skipIf(adminUrl === undefined)('063_site_monitor_analytics_views migrat
         },
     );
 
-    it('renames changes_count to blocks_changed and first_url to url', async () => {
-        const rows = await query(`SELECT blocks_changed, url FROM sm_cards`);
-        expect(rows).toEqual([{ blocks_changed: 3, url: 'https://x.ru/a' }]);
+    it('renames changes_count to edit_size and first_url to url', async () => {
+        const rows = await query(`SELECT edit_size, url FROM sm_cards`);
+        expect(rows).toEqual([{ edit_size: 3, url: 'https://x.ru/a' }]);
     });
 
     it('joins block lines of changed, added and removed kinds', async () => {

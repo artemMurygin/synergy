@@ -1,5 +1,5 @@
 /* eslint-disable @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-explicit-any -- tool answers are parsed JSON */
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { PinoLogger } from 'nestjs-pino';
@@ -71,13 +71,17 @@ function blockOf(index: number, n: string): Record<string, unknown> {
     };
 }
 
-function card(id: string, path: string, blocks: number): Record<string, unknown> {
+function cardKey(name: string): string {
+    return createHash('sha256').update(name).digest('hex');
+}
+
+function card(name: string, path: string, blocks: number): Record<string, unknown> {
     return {
-        id,
+        id: cardKey(name),
         title: `Карточка ${path}`,
         tag: 'изменён текст',
         section: path,
-        size: 1,
+        size: blocks,
         urls: [{ url: `https://synergy.ru${path}`, title: path }],
         meta: [],
         outside: null,
@@ -220,12 +224,12 @@ describe.skipIf(adminUrl === undefined)('site-monitor analytics end to end', () 
         expect(result.truncated).toBe(false);
     });
 
-    it('counts blocks_changed of the big card, not days', async () => {
+    it('reports edit_size of the big card as one edit, not as days', async () => {
         const result = await call(
             tools,
-            `SELECT card_key, blocks_changed FROM sm_cards WHERE title LIKE '%big-page%'`,
+            `SELECT card_key, edit_size FROM sm_cards WHERE title LIKE '%big-page%'`,
         );
-        expect(result.rows).toEqual([['c-big', BIG_BLOCKS]]);
+        expect(result.rows).toEqual([[cardKey('c-big'), BIG_BLOCKS]]);
     });
 
     it('turns a query to a table outside sm_* into query_error', async () => {
