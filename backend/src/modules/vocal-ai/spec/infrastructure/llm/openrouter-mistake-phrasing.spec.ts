@@ -72,7 +72,7 @@ describe('OpenRouterMistakePhrasing', () => {
 
         await make(model).phrase(INPUT);
 
-        const serialized = calls[0].messages.map((m) => String(m.content)).join('\n');
+        const serialized = calls[0].messages.map((m) => JSON.stringify(m.content)).join('\n');
         expect(serialized).not.toMatch(/@/);
         expect(serialized).not.toContain('Иванов');
         expect(Object.keys(INPUT.items[0]).sort()).toEqual(

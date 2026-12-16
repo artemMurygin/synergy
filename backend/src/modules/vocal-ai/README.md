@@ -103,3 +103,76 @@ DELETE FROM schema_migrations WHERE name LIKE '061%';
 ### Тесты
 
 Сквозной тест на реальной БД: `PROGRAMS_ETL_TEST_ADMIN_URL=... npx vitest run src/modules/vocal-ai/spec/e2e/quality-report.e2e.spec.ts`.
+
+## Личный отчёт РОПу
+
+Change `vocal-ai-personal-quality-report`. Каждый день в 09:00 МСК (очередь `vocal-ai-personal-report`, cron `personalReport.cron`) руководитель отдела из белого списка получает в личный Telegram сообщение о вчерашних звонках его сотрудников: оценка за период с 1-го числа месяца, изменение к последнему снимку, звонки за день и до трёх главных ошибок. 1-го числа месяца процент считается за прошлый месяц («Итог за <месяц> <год>»). Код живёт в `VocalAiQualityReportModule` (папки `personal-report/`), отдельного Nest-модуля нет.
+
+### Получатели и белый список
+
+Получатель - руководитель отдела (`head_user_id`), чей `userId` указан в профиле `vocal-ai.config.ts`: `personalReportRecipientUserIds` (production - id пилотного РОПа, development - пустой список: отчёты не формируются). Руководитель нескольких отделов получает по сообщению на отдел. Отдел вне списка не обрабатывается, `run` с таким `departmentIds` отвечает 400. Тестовый чат `send-test` - `personalReportTestChatId`.
+
+Готовность доставки определяется в момент отправки (порядок проверки): `bot_not_configured`, `head_inactive`, `not_linked` (нет привязки Telegram), `notifications_off`, `ok`. При любой причине кроме `ok` отчёт и снимки сохраняются как `skipped` с этой причиной, поэтому после привязки первое сообщение придёт уже с динамикой.
+
+### Связь сотрудника и звонков
+
+Сотрудник отдела связывается со звонками по email (нижний регистр) = `manager_external_id`. Оценка - как в ежедневном отчёте: основная группа `mainMetricGroupId` (2462), штрафы не учитываются. В сообщение попадают сотрудники с хотя бы одним звонком за вчера (МСК), по убыванию оценки, затем по ФИО. Остальные перечислены в блоке «Нет в отчёте» с причиной: `no_email` (у сотрудника нет email) или `email_not_in_calls` (в звонках проекта такого ключа нет).
+
+### Ошибки и LLM
+
+Ошибка - критерий основной группы с баллом ниже максимума (кроме исключений). Показываются топ-3 по числу звонков, при равенстве по названию; формулировку «текст - K из M» для сотрудника готовит LLM (OpenRouter, `OPENROUTER_API_KEY`). В модель уходят только названия критериев, числа и пояснения оценщика (до 5 на критерий, до 400 знаков), без ФИО, email и названия отдела. Ответ проверяется строгой схемой; невалидный элемент заменяется названием критерия. Сбой, таймаут (30 с), `llm.enabled=false` или отсутствие ключа не блокируют отчёт: используются названия критериев (`phrasing='fallback'`). Сотрудник без ошибок в LLM не отправляется («ошибок нет»).
+
+### Хранение и однократная доставка
+
+Отчёт (готовые части сообщения `parts`, числа и снимки сотрудников) создаётся один раз на пару (дата, отдел) одной транзакцией: повторный запуск не пересчитывает и не вызывает LLM. Базой сравнения служит последний снимок сотрудника того же месяца строго раньше даты, отдел не учитывается; дата базы показывается («к 12 дек.»), если это не вчера. Часть сообщения не длиннее 3900 символов, делится по границам сотрудников. Доставка идёт по частям, `sent_parts` сохраняется после каждой: временная ошибка Telegram возвращает отчёт в `pending` и повтор шлёт только оставшиеся части, постоянная - `failed`. День без звонков - запись `skipped/no_calls`. Резерв отправки - 120 с. Задание обходит отделы по очереди, временная ошибка одного отдела переносится (`moveToDelayed`) и не мешает остальным; 5 попыток, backoff 60 с.
+
+### Конфиг
+
+Блок `personalReport` в `vocal-ai.config.ts`: `cron` (`0 9 * * *`), `maxMistakes` 3, `maxReasonsPerMistake` 5, `reasonMaxChars` 400, `mistakeTextMaxChars` 120, `messageMaxChars` 3900, `llm` { `model` `anthropic/claude-sonnet-4.5`, `timeoutMs` 30000, `concurrency` 4, `enabled` true }. Проект, группа, цель и порог «стабильно» берутся из `qualityReport`. Новых переменных окружения нет.
+
+### Эндпоинты (JWT, роль `admin`)
+
+Префикс `/admin/vocal-ai/personal-report`. `date` (YYYY-MM-DD) и `at` (ISO) одновременно нельзя (400), неизвестный отдел - 404.
+
+- `GET recipients` - отделы белого списка: руководитель, готовность (`ok`, `not_linked`, `notifications_off`, `head_inactive`, `bot_not_configured`), число связанных сотрудников и несвязанные с причинами. Без LLM и отправки.
+- `POST send-test` `{ departmentId, date?, at?, chatId?, dryRun?, llm?, debug? }` - считает заново и шлёт в `chatId` или тестовый чат (руководителю не уходит, пока `chatId` не указан явно). Ничего не сохраняет, отдел любой. Ответ: `outcome` (`sent`, `dry_run`, `failed`, `no_calls`), `parts`, `messageIds`, `failureReason`, при `debug` - `llm` (вход, выход, отброшенное).
+- `POST run` `{ date?, at?, send, departmentIds? }` - как запуск в 09:00; `send=false` сохраняет отчёт как `skipped/manual_no_send` (база сравнения). Существующий отчёт за дату не меняется.
+- `DELETE reports?from&to&departmentId?` - удалить сохранённые отчёты; ответ `{ from, to, deleted }`, `from > to` - 400.
+
+```bash
+curl "$API/admin/vocal-ai/personal-report/recipients" -H "Authorization: Bearer $TOKEN"
+
+curl -X POST "$API/admin/vocal-ai/personal-report/send-test" \
+  -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
+  -d '{"departmentId":"<id отдела>","date":"2026-12-16","dryRun":true,"debug":true}'
+
+curl -X POST "$API/admin/vocal-ai/personal-report/run" \
+  -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
+  -d '{"date":"2026-12-16","send":false}'
+
+curl -X DELETE "$API/admin/vocal-ai/personal-report/reports?from=2026-12-15&to=2026-12-16" \
+  -H "Authorization: Bearer $TOKEN"
+```
+
+### Порядок пилота
+
+1. Деплой с id пилотного РОПа в профиле `production`; миграция 063 применяется при старте.
+2. `GET recipients`: отдел есть, готовность `not_linked` или `ok`.
+3. Сверка цифр: `send-test` с `dryRun` и `debug`, затем отправка в тестовый чат.
+4. РОП привязывает Telegram. До этого отчёты сохраняются как `skipped/not_linked` вместе со снимками, первое сообщение придёт с динамикой.
+5. Расширение - добавить `userId` в белый список и задеплоить.
+6. Откат функции: очистить белый список или убрать провайдеры личного отчёта из `VocalAiQualityReportModule`; запись планировщика `vocal-ai-personal-report` в Redis при желании удалить вручную.
+
+### Миграция 063 и откат
+
+`backend/db/migrations/063_vocal_ai_personal_quality_reports.sql` создаёт `vocal_ai_personal_reports` и `vocal_ai_personal_report_employees` (только новые таблицы). Откат:
+
+```sql
+DROP TABLE vocal_ai_personal_report_employees;
+DROP TABLE vocal_ai_personal_reports;
+DELETE FROM schema_migrations WHERE name LIKE '063%';
+```
+
+### Тесты личного отчёта
+
+Сквозной тест на реальной БД: `PROGRAMS_ETL_TEST_ADMIN_URL=... npx vitest run src/modules/vocal-ai/spec/e2e/personal-report.e2e.spec.ts`.
