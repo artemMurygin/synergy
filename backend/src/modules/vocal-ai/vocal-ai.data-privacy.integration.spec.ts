@@ -29,7 +29,7 @@ const BASE_URL = 'https://vocal.example.test/';
 describeWithAnalyticsDb('VocalAI: утечка данных расшифровки и клиента', (getDb) => {
     const org = new FakeOrgStructure(
         OrgSnapshot.create({
-            departments: [{ id: 'd1', name: 'Отдел продаж' }],
+            departments: [{ id: 'd1', name: 'Отдел продаж', headUserId: null, parentId: null }],
             employees: [
                 {
                     userId: 'alpha',

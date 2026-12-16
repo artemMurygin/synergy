@@ -3,6 +3,10 @@ import type { EmployeeKey } from './employee-key.value-object';
 export interface OrgDepartment {
     id: string;
     name: string;
+    /** Руководитель отдела (id пользователя); `null`, если не назначен. */
+    headUserId: string | null;
+    /** Родительский отдел; `null` для корневого. */
+    parentId: string | null;
 }
 
 export interface OrgEmployee {
