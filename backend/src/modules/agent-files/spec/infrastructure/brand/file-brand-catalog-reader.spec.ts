@@ -29,8 +29,10 @@ afterEach(async () => {
 });
 
 describe('FileBrandCatalogReader', () => {
-    it('names the missing font file when fonts are absent (real brand dir has none)', async () => {
-        await expect(new FileBrandCatalogReader(REAL).read()).rejects.toThrow(/Onest-Regular\.ttf/);
+    it('reads the real brand directory with fonts', async () => {
+        const catalog = await new FileBrandCatalogReader(REAL).read();
+
+        expect(catalog.assets.logo).toBe(join(REAL, 'assets/logo.png'));
     });
 
     it('reads a complete directory', async () => {
