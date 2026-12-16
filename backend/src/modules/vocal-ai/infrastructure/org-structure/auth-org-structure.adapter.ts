@@ -52,7 +52,12 @@ export class AuthOrgStructureAdapter implements OrgStructurePort {
             if (result.items.length === 0 || seen >= result.total) break;
         }
         const snapshot = OrgSnapshot.create({
-            departments: departments.map((d) => ({ id: d.id, name: d.name })),
+            departments: departments.map((d) => ({
+                id: d.id,
+                name: d.name,
+                headUserId: d.head?.id ?? null,
+                parentId: d.parentId,
+            })),
             employees,
         });
         this.cached = { snapshot, expiresAt: this.now() + CACHE_TTL_MS };

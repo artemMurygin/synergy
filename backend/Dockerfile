@@ -20,7 +20,7 @@ FROM ${NODE_IMAGE} AS runtime
 # шрифты: DejaVu, Noto (кириллица), Carlito (метрики Calibri), Liberation (метрики Arial/Times)
 RUN apk add --no-cache ffmpeg tini \
     libreoffice-writer libreoffice-calc libreoffice-impress \
-    font-dejavu font-noto font-carlito font-liberation
+    fontconfig font-dejavu font-noto font-carlito font-liberation
 
 ENV NODE_ENV=production \
     PORT=3000 \
@@ -33,6 +33,9 @@ COPY --chown=node:node package.json ./
 # SQL-миграции применяются автоматически при старте; seeds нужны для seed:employees:prod
 COPY --chown=node:node db ./db
 COPY --chown=node:node static ./static
+# Каталог бренда (brand.json, логотипы, модуль synergy-brand) и фирменные шрифты для LibreOffice
+COPY --chown=node:node brand ./brand
+RUN mkdir -p /usr/share/fonts/synergy && cp /app/brand/fonts/*.ttf /usr/share/fonts/synergy/ && fc-cache -f
 
 COPY --chown=node:node scripts/seed-users.mjs scripts/seed-portal.mjs ./scripts/
 

@@ -13,8 +13,8 @@ const emp = (
 const snapshot = (): OrgSnapshot =>
     OrgSnapshot.create({
         departments: [
-            { id: 'd1', name: 'ОП-1' },
-            { id: 'd2', name: 'ОП-2' },
+            { id: 'd1', name: 'ОП-1', headUserId: null, parentId: null },
+            { id: 'd2', name: 'ОП-2', headUserId: null, parentId: null },
         ],
         employees: [
             emp('u1', 'ivanov@x.ru', 'd1'),
@@ -35,14 +35,19 @@ describe('OrgSnapshot', () => {
     });
 
     it('departmentOf не учитывает регистр и возвращает null без сопоставления', () => {
-        expect(snapshot().departmentOf('Ivanov@X.ru')).toEqual({ id: 'd1', name: 'ОП-1' });
+        expect(snapshot().departmentOf('Ivanov@X.ru')).toEqual({
+            id: 'd1',
+            name: 'ОП-1',
+            headUserId: null,
+            parentId: null,
+        });
         expect(snapshot().departmentOf('unknown@x.ru')).toBeNull();
         expect(snapshot().departmentOf('')).toBeNull();
     });
 
     it('нормализует ключи карты к нижнему регистру', () => {
         const org = OrgSnapshot.create({
-            departments: [{ id: 'd1', name: 'ОП-1' }],
+            departments: [{ id: 'd1', name: 'ОП-1', headUserId: null, parentId: null }],
             employees: [emp('u1', '  Ivanov@X.ru ', 'd1')],
         });
         expect(org.departmentOf('ivanov@x.ru')?.id).toBe('d1');

@@ -33,6 +33,7 @@ export class VocalAiSettings implements VocalAiSettingsValues {
     readonly analyticsStatementTimeoutMs: number;
     readonly toolResponseMaxChars: number;
     readonly qualityReport: VocalAiBaseConfig['qualityReport'];
+    readonly personalReport: VocalAiBaseConfig['personalReport'];
 
     constructor(values: VocalAiSettingsValues) {
         this.baseUrl = values.baseUrl;
@@ -51,6 +52,7 @@ export class VocalAiSettings implements VocalAiSettingsValues {
         this.analyticsStatementTimeoutMs = values.analyticsStatementTimeoutMs;
         this.toolResponseMaxChars = values.toolResponseMaxChars;
         this.qualityReport = values.qualityReport;
+        this.personalReport = values.personalReport;
     }
 
     toJSON(): Record<string, unknown> {

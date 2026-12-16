@@ -24,7 +24,11 @@ describe('NodeScriptRunner (настоящий Node)', () => {
         base = await mkdtemp(join(tmpdir(), 'node-script-'));
         workspace = join(base, 'run');
         await mkdir(workspace);
-        runner = new NodeScriptRunner({ memoryMb: 512, outputMaxChars: 20_000 });
+        runner = new NodeScriptRunner({
+            memoryMb: 512,
+            outputMaxChars: 20_000,
+            brandRoot: join(process.cwd(), 'brand'),
+        });
     });
 
     afterEach(async () => {

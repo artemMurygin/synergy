@@ -44,8 +44,8 @@ const REFERENCE = {
 
 const ORG = OrgSnapshot.create({
     departments: [
-        { id: 'd1', name: 'Отдел продаж' },
-        { id: 'd2', name: 'Поддержка' },
+        { id: 'd1', name: 'Отдел продаж', headUserId: null, parentId: null },
+        { id: 'd2', name: 'Поддержка', headUserId: null, parentId: null },
     ],
     employees: [
         {
@@ -251,8 +251,8 @@ const CALL_EMPLOYEES = [
 
 const PEOPLE_ORG = OrgSnapshot.create({
     departments: [
-        { id: 'd1', name: 'Отдел продаж' },
-        { id: 'd2', name: 'Поддержка' },
+        { id: 'd1', name: 'Отдел продаж', headUserId: null, parentId: null },
+        { id: 'd2', name: 'Поддержка', headUserId: null, parentId: null },
     ],
     employees: [
         person({
@@ -368,6 +368,8 @@ describe('ResolveCallFilterUseCase: большие отделы', () => {
         const departments = Array.from({ length: departmentsCount }, (_, i) => ({
             id: `dep${String(i)}`,
             name: `Отдел ${String(i)}`,
+            headUserId: null,
+            parentId: null,
         }));
         const people = Array.from({ length: employeesCount }, (_, i) =>
             person({
@@ -431,7 +433,7 @@ describe('ResolveCallFilterUseCase: excludeMe', () => {
 
     it('если в отделе остался только пользователь, ключ отдела не пропадает', async () => {
         const org = OrgSnapshot.create({
-            departments: [{ id: 'solo', name: 'Один' }],
+            departments: [{ id: 'solo', name: 'Один', headUserId: null, parentId: null }],
             employees: [
                 person({
                     userId: 'boss',
@@ -494,7 +496,7 @@ describe('ResolveCallFilterUseCase: несвязанные', () => {
 
     it('совпадает только ФИО: сотрудник без email указан несвязанным, звонки по ФИО не берутся', async () => {
         const org = OrgSnapshot.create({
-            departments: [{ id: 'd1', name: 'Отдел' }],
+            departments: [{ id: 'd1', name: 'Отдел', headUserId: null, parentId: null }],
             employees: [
                 person({
                     userId: 'boris',
@@ -529,7 +531,7 @@ describe('ResolveCallFilterUseCase: несвязанные', () => {
 
     it('уволенный без email не входит в число отдела', async () => {
         const org = OrgSnapshot.create({
-            departments: [{ id: 'd1', name: 'Отдел' }],
+            departments: [{ id: 'd1', name: 'Отдел', headUserId: null, parentId: null }],
             employees: [
                 person({
                     userId: 'a',
@@ -563,8 +565,8 @@ describe('ResolveCallFilterUseCase: несвязанные', () => {
     it('no_linked_employees: отдел целиком без email', async () => {
         const org = OrgSnapshot.create({
             departments: [
-                { id: 'empty', name: 'Без почты' },
-                { id: 'ok', name: 'Обычный' },
+                { id: 'empty', name: 'Без почты', headUserId: null, parentId: null },
+                { id: 'ok', name: 'Обычный', headUserId: null, parentId: null },
             ],
             employees: [
                 person({ userId: 'x', fullName: 'X', email: null, departmentId: 'empty' }),
@@ -586,7 +588,7 @@ describe('ResolveCallFilterUseCase: несвязанные', () => {
 
     it('no_linked_employees: отдел без связанных, даже если задан employees', async () => {
         const org = OrgSnapshot.create({
-            departments: [{ id: 'empty', name: 'Без почты' }],
+            departments: [{ id: 'empty', name: 'Без почты', headUserId: null, parentId: null }],
             employees: [
                 person({ userId: 'x', fullName: 'X', email: null, departmentId: 'empty' }),
                 person({
@@ -604,7 +606,7 @@ describe('ResolveCallFilterUseCase: несвязанные', () => {
 
     it('org_structure_missing проверяется раньше no_linked_employees', async () => {
         const org = OrgSnapshot.create({
-            departments: [{ id: 'd1', name: 'Отдел' }],
+            departments: [{ id: 'd1', name: 'Отдел', headUserId: null, parentId: null }],
             employees: [
                 person({
                     userId: 'x',

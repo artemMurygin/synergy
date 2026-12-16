@@ -17,6 +17,7 @@ import {
     RenderTimeoutError,
     RenderUnavailableError,
 } from '../../domain/ports/document-renderer.port';
+import { FontAvailability } from '../../domain/brand/font-availability';
 import { ContentHash } from '../../domain/verification/content-hash';
 import { DesignAssessment } from '../../domain/verification/design-assessment';
 import { OoxmlStructureIssue, DocumentIssue } from '../../domain/verification/document-issue';
@@ -32,7 +33,14 @@ import {
 
 // eslint-disable-next-line @typescript-eslint/explicit-function-return-type
 async function setup(
-    options: { fileName?: string; data?: Buffer; maxPages?: number; maxRounds?: number } = {},
+    options: {
+        fileName?: string;
+        data?: Buffer;
+        maxPages?: number;
+        maxRounds?: number;
+        fonts?: FontAvailability;
+        typefaces?: string[];
+    } = {},
 ) {
     const fileName = options.fileName ?? 'report.docx';
     const data = options.data ?? Buffer.from('FILE');
@@ -66,6 +74,9 @@ async function setup(
         ledgers,
         new ExcelJsSpreadsheet(),
         validator,
+        { check: () => Promise.resolve(options.fonts ?? FontAvailability.installed()) },
+        { list: () => Promise.resolve(options.typefaces ?? []) },
+        ['Onest', 'Raleway'],
         {
             reviewMaxPages: options.maxPages ?? 12,
             reviewImageMaxSidePx: 800,
@@ -424,5 +435,55 @@ describe('VerifyOfficeFileUseCase', () => {
                 hash: ContentHash.of(Buffer.from('CHANGED')),
             }),
         ).toThrow(/требует проверки/);
+    });
+
+    describe('фирменные шрифты', () => {
+        const defect = (family: string): string =>
+            `фирменный шрифт ${family} не установлен на сервере, отрисовка неточна`;
+
+        it.each([
+            ['docx', 'report.docx'],
+            ['pptx', 'deck.pptx'],
+            ['xlsx', 'book.xlsx'],
+        ])('%s: при missing и использовании семейства добавляет дефект', async (_k, name) => {
+            const s = await setup({
+                fileName: name,
+                typefaces: ['Onest SemiBold'],
+                fonts: FontAvailability.missing(['Onest']),
+            });
+            s.rasterizer.setTexts(['a']);
+
+            const text = await s.useCase.execute(s.ctx, name);
+
+            expect(text).toContain(defect('Onest'));
+            expect(text).toContain('Найдены замечания');
+        });
+
+        it('при missing, но без использования семейства файла дефекта нет', async () => {
+            const s = await setup({
+                typefaces: ['Arial'],
+                fonts: FontAvailability.missing(['Onest']),
+            });
+            s.rasterizer.setTexts(['a']);
+
+            expect(await s.useCase.execute(s.ctx, s.fileName)).not.toContain('фирменный шрифт');
+        });
+
+        it('при unknown дефекта нет', async () => {
+            const s = await setup({
+                typefaces: ['Onest'],
+                fonts: FontAvailability.unknown(),
+            });
+            s.rasterizer.setTexts(['a']);
+
+            expect(await s.useCase.execute(s.ctx, s.fileName)).not.toContain('фирменный шрифт');
+        });
+
+        it('при installed дефекта нет', async () => {
+            const s = await setup({ typefaces: ['Onest'] });
+            s.rasterizer.setTexts(['a']);
+
+            expect(await s.useCase.execute(s.ctx, s.fileName)).not.toContain('фирменный шрифт');
+        });
     });
 });

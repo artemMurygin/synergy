@@ -9,8 +9,8 @@ import { describeWithAnalyticsDb } from './analytics-test-db';
 
 const ORG = OrgSnapshot.create({
     departments: [
-        { id: 'dep-a', name: 'Отдел А' },
-        { id: 'dep-b', name: 'Отдел Б' },
+        { id: 'dep-a', name: 'Отдел А', headUserId: null, parentId: null },
+        { id: 'dep-b', name: 'Отдел Б', headUserId: null, parentId: null },
     ],
     employees: [
         {

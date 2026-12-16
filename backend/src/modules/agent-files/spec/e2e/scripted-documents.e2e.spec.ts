@@ -96,6 +96,32 @@ describe('сквозные сценарии со скриптами (насто�
         expect(await zip.file('ppt/slides/slide1.xml')?.async('string')).toContain('Версия 2');
     });
 
+    it('скрипт подключает synergy-brand, ставит логотип на титул; запись в каталог бренда запрещена', async () => {
+        const s = scripted();
+        const code = `
+const PptxGenJS = require('pptxgenjs');
+const fs = require('node:fs');
+const brand = require('synergy-brand');
+const pptx = new PptxGenJS();
+const slide = pptx.addSlide();
+slide.addImage({ path: brand.assets.logo, x: 0.5, y: 0.5, w: 2, h: 0.6 });
+slide.addText('Титул', { x: 1, y: 2, w: 8, h: 1, fontSize: 32 });
+try {
+  fs.writeFileSync(brand.assets.logo, 'x');
+  console.log('WRITE_ALLOWED');
+} catch (e) {
+  console.log('WRITE_DENIED ' + e.code);
+}
+pptx.writeFile({ fileName: 'brand.pptx' }).then(() => console.log('ok'));
+`;
+        const run = await runScript(s.presentationTools, code);
+        expect(run).toContain('exitCode: 0');
+        expect(run).toContain('created: brand.pptx');
+        expect(run).not.toContain('logo.png');
+        expect(run).toContain('WRITE_DENIED ERR_ACCESS_DENIED');
+        expect(run).not.toContain('WRITE_ALLOWED');
+    });
+
     it('файлы: run_script создаёт xlsx, проверка и публикация', async () => {
         const s = scripted();
         s.rasterizer.setTexts(['таблица']);
@@ -173,8 +199,11 @@ describe('сквозной сценарий при scriptExecution.enabled: fals
         const s = buildE2e({ scripts: false });
         expect('run_script' in s.filesTools).toBe(false);
         expect('run_script' in s.presentationTools).toBe(false);
-        expect(DocumentSkills.sourcesFor('files', false)).toEqual(['/files']);
-        expect(DocumentSkills.sourcesFor('presentations', false)).toEqual(['/presentations']);
+        expect(DocumentSkills.sourcesFor('files', false)).toEqual(['/files', '/brand']);
+        expect(DocumentSkills.sourcesFor('presentations', false)).toEqual([
+            '/presentations',
+            '/brand',
+        ]);
         for (const prompt of [
             buildFilesAgentPrompt({ visionEnabled: false, scriptEnabled: false }),
             buildPresentationsAgentPrompt({ scriptEnabled: false }),

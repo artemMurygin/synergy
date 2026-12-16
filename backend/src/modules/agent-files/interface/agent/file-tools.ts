@@ -3,6 +3,7 @@ import type { PinoLogger } from 'nestjs-pino';
 import { z } from 'zod';
 import type { AgentRunContext } from '../../../../shared/agent-capability';
 import type { DocxUseCases } from '../../application/docx.use-cases';
+import type { ExportPdfUseCase } from '../../application/export-pdf.use-case';
 import type { ImportFileUseCase } from '../../application/import-file.use-case';
 import type { PresentationUseCases } from '../../application/presentation.use-cases';
 import type { RunScriptUseCase } from '../../application/run-script.use-case';
@@ -25,6 +26,7 @@ export interface FileToolsDeps {
     readonly presentation: PresentationUseCases;
     readonly verify: VerifyOfficeFileUseCase;
     readonly publish: PublishFileUseCase;
+    readonly exportPdf: Pick<ExportPdfUseCase, 'run'>;
     /** Запуск скриптов; null или не задан — `scriptExecution.enabled` выключен, `run_script` не регистрируется. */
     readonly script?: ScriptToolDeps | null;
 }
@@ -101,6 +103,7 @@ const Schemas = {
         timeoutSec: z.number().int().optional(),
     }),
     publish_file: z.strictObject({ name: FILE_NAME }),
+    export_pdf: z.strictObject({ name: FILE_NAME }),
 } as const;
 
 const DESCRIPTIONS: Record<keyof typeof Schemas, string> = {
@@ -129,6 +132,8 @@ const DESCRIPTIONS: Record<keyof typeof Schemas, string> = {
         'Запускает JavaScript (Node.js) в рабочей папке: так создаются и собираются xlsx, docx и pptx. Вход: ровно одно из code (текст скрипта) или fileName (скрипт .js/.cjs/.mjs из папки), timeoutSec (необязателен). Перед написанием прочитай скилл office-scripts и скилл вида документа. Ответ: код выхода, вывод, изменения папки (created, modified, deleted, rejected), признак отката.',
     publish_file:
         'Публикует файл рабочей папки (xlsx, docx, pptx и др. документы) пользователю. Вход: name. Новый или изменённый xlsx, docx, pptx публикуется только после file_verify этой версии. Возвращает вложение с fileId и remainingIssues (замечания, оставшиеся в файле).',
+    export_pdf:
+        'Экспортирует проверенный docx или pptx рабочей папки в PDF (файл <имя>.pdf в той же папке). Вход: name исходного файла. Исходник должен быть проверен через file_verify в текущей версии. Возвращает имя и размер PDF; опубликовать его можно через publish_file.',
 };
 
 const DROPPED_KEYWORDS = new Set([
@@ -358,6 +363,22 @@ export const createPublishFileTool = (
         logger,
     );
 
+export const createExportPdfTool = (
+    deps: FileToolsDeps,
+    ctx: AgentRunContext,
+    logger?: PinoLogger,
+) =>
+    make(
+        'export_pdf',
+        Schemas.export_pdf,
+        async ({ name }) => {
+            const { pdfName, sizeBytes } = await deps.exportPdf.run(ctx, name);
+            return `PDF готов: ${pdfName}, ${String(sizeBytes)} байт`;
+        },
+        ctx,
+        logger,
+    );
+
 /** `run_script` только при включённом запуске скриптов. */
 export function scriptTools(deps: FileToolsDeps, ctx: AgentRunContext, logger?: PinoLogger) {
     return deps.script == null ? {} : { run_script: createRunScriptTool(deps.script, ctx, logger) };
@@ -398,6 +419,7 @@ export function createFileTools(deps: FileToolsDeps, ctx: AgentRunContext, logge
         pptx_read: createPptxReadTool(deps, ctx, logger),
         file_verify: createFileVerifyTool(deps, ctx, logger),
         publish_file: createPublishFileTool(deps, ctx, logger),
+        export_pdf: createExportPdfTool(deps, ctx, logger),
         ...scriptTools(deps, ctx, logger),
     };
 

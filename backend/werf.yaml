@@ -94,7 +94,7 @@ import:
     after: install
 shell:
   beforeInstall:
-    - apk add --no-cache ffmpeg tini libreoffice-writer libreoffice-calc libreoffice-impress font-dejavu font-noto font-carlito font-liberation
+    - apk add --no-cache ffmpeg tini libreoffice-writer libreoffice-calc libreoffice-impress fontconfig font-dejavu font-noto font-carlito font-liberation
     - addgroup -S node 2>/dev/null || true
     - adduser -S -G node node 2>/dev/null || true
   install:
@@ -103,6 +103,7 @@ shell:
   beforeSetup:
     - chmod +x /*.sh
     - cd /app
+    - mkdir -p /usr/share/fonts/synergy && cp /app/brand/fonts/*.ttf /usr/share/fonts/synergy/ && fc-cache -f
 docker:
   WORKDIR: /app
   ENV:

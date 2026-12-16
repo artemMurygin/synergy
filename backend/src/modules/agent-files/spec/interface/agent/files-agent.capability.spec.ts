@@ -114,7 +114,7 @@ describe('FilesAgentCapability', () => {
 
         expect(skillsMiddleware).toHaveBeenCalledWith({
             rootDir: DocumentSkills.ROOT_DIR,
-            sources: ['/files', '/scripts'],
+            sources: ['/files', '/brand', '/scripts'],
         });
         const args = createAgent.mock.calls[0]?.[0] as { middleware: unknown };
         expect(args.middleware).toEqual([{ name: 'SkillsMiddleware' }]);
@@ -125,7 +125,7 @@ describe('FilesAgentCapability', () => {
 
         expect(skillsMiddleware).toHaveBeenCalledWith({
             rootDir: DocumentSkills.ROOT_DIR,
-            sources: ['/files'],
+            sources: ['/files', '/brand'],
         });
         const args = createAgent.mock.calls[0]?.[0] as {
             tools: { name: string }[];

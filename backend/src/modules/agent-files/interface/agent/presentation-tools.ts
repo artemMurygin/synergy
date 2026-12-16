@@ -4,6 +4,7 @@ import { z } from 'zod';
 import type { AgentRunContext } from '../../../../shared/agent-capability';
 import {
     createDocxReadTool,
+    createExportPdfTool,
     createFileVerifyTool,
     createImportFileTool,
     createListWorkspaceTool,
@@ -114,6 +115,7 @@ export function createPresentationTools(
         ),
         file_verify: createFileVerifyTool(deps, ctx, logger),
         publish_file: createPublishFileTool(deps, ctx, logger),
+        export_pdf: createExportPdfTool(deps, ctx, logger),
         ...scriptTools(deps, ctx, logger),
     };
 }

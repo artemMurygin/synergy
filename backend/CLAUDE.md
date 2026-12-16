@@ -178,7 +178,7 @@ Change `programs-catalog-search-agent`. Агент `catalog` (`mode='isolated'`)
 | Таблица | `synergy_essay_checks`, миграция `054_synergy_essay_checks.sql`; хранится только текст, не файл |
 | Очередь | BullMQ `essay-check`: job `check-essay` (2 попытки), cron `purge-essay-checks` |
 | Оценка | один вызов LLM (`OpenRouterEssayGrader`); объём, К5 и итог считает код (`domain/essay-evaluation.ts`); пороги — `domain/essay-rules.ts` |
-| Настройки | `essay-check.config.ts` (`ESSAY_CHECK_CONFIG`: лимиты, срок хранения, модель); env `ESSAY_CHECK_*` игнорируется. Из env нужны `OPENROUTER_API_KEY`, Redis, для сайта — домен в `AUTH_ALLOWED_ORIGINS` |
+| Настройки | `essay-check.config.ts` (`ESSAY_CHECK_CONFIG`: лимиты, срок хранения, модель; лимит отправок `rateLimit` только в `production`, в `development` — `null`, без лимита); env `ESSAY_CHECK_*` игнорируется. Из env нужны `OPENROUTER_API_KEY`, Redis, для сайта — домен в `AUTH_ALLOWED_ORIGINS` |
 
 - Сквозной тест: `npx vitest run src/modules/essay-check/essay-check.e2e.spec.ts` (фейковый грейдер, очередь in-process).
 - Откат: убрать `EssayCheckModule` из `AppModule`; `DROP TABLE synergy_essay_checks; DELETE FROM schema_migrations WHERE name LIKE '054%';`
@@ -211,6 +211,13 @@ Change `vocal-ai-daily-quality-report`. Раз в день (09:00 МСК) в Tel
 - Таблицы `vocal_ai_quality_reports`, `vocal_ai_quality_report_departments`, миграция `061_vocal_ai_daily_quality_reports.sql` (откат — комментарий в начале файла).
 - Сквозной тест: `PROGRAMS_ETL_TEST_ADMIN_URL=... npx vitest run src/modules/vocal-ai/spec/e2e/quality-report.e2e.spec.ts`.
 
+### Личный отчёт РОПу
+
+Change `vocal-ai-personal-quality-report`. Раз в день (09:00 МСК) руководитель отдела из белого списка (`personalReportRecipientUserIds` профиля, в development пусто) получает в личный Telegram итоги вчерашних звонков сотрудников: оценка за месяц, изменение к последнему снимку, топ-3 ошибки (формулировки готовит LLM, при сбое - названия критериев). Код - в `VocalAiQualityReportModule` (`personal-report/`), очередь `vocal-ai-personal-report`, блок `personalReport` в `vocal-ai.config.ts`, Telegram-получатель - `TelegramRecipientLookupPort`.
+- Сотрудник связан со звонками по email (`manager_external_id`); отчёт хранится как части сообщения + снимки, доставка по частям один раз; без привязки Telegram - `skipped/not_linked`, снимки остаются.
+- Админка `/admin/vocal-ai/personal-report`: `GET recipients`, `POST send-test` (без `chatId` - тестовый чат, ничего не сохраняет), `POST run`, `DELETE reports`.
+- Таблицы `vocal_ai_personal_reports`, `vocal_ai_personal_report_employees`, миграция `063_vocal_ai_personal_quality_reports.sql`. Подробности, пилот и откат - `src/modules/vocal-ai/README.md`. Сквозной тест: `src/modules/vocal-ai/spec/e2e/personal-report.e2e.spec.ts`.
+
 ## Подбор резюме hh.ru (`src/modules/recruiting`)
 
 Change `hr-resume-screening-agent`. Специалист `recruiting` в профиле «приложение» ассистента: 7 инструментов (`inspect_sheet`, `preview_search`, `read_portrait_image`, `start_screening`, `screening_status`, `cancel_screening`, `explain_resume`) собирают план, `start_screening` ставит задачу в BullMQ `recruiting-screening` (concurrency 1, шаг = страница выдачи hh), подходящие резюме дописываются в Google-таблицу, итог шаблоном уходит в чат системным сообщением (`resume-screening.completed|failed|cancelled`), владельцу приходит уведомление. Поток, статусы, токен hh, доступ сервисного аккаунта и откат — `src/modules/recruiting/README.md`.
@@ -226,6 +233,7 @@ Change `hr-resume-screening-agent`. Специалист `recruiting` в про�
 - Выключатель: `scriptExecution.enabled` в `AGENT_FILES_CONFIG` (`true` в development и production). `false` — нет `run_script` и скиллов `/scripts`, промпты говорят о недоступности создания; чтение, правка вложений, проверка и публикация работают. Принятый риск прода: модель разрешений Node не равна песочнице контейнера (общий процесс и ядро, нет лимита CPU и сетевой изоляции ОС, сеть скрипту открыта намеренно); при инциденте выключить и перевыкатить.
 - Образ стендов собирает werf: пакеты LibreOffice и шрифты (кириллица, Carlito, Liberation) ставит `backend/werf.yaml` (`shell.beforeInstall`), `backend/Dockerfile` для стендов не используется. Env: `LIBREOFFICE_PATH` (необязателен, по умолчанию `soffice` из PATH; на macOS `/Applications/LibreOffice.app/Contents/MacOS/soffice`). Без LibreOffice backend стартует, проверка возвращает «визуальная оценка не выполнена».
 - Откат: выставить `scriptExecution.enabled: false` либо вернуть предыдущий образ backend; исключить `presentations` из профиля в `assistant/infrastructure/agent-profile-factory.ts`. Миграций и таблиц нет.
+- Change `agent-files-brand-style`: фирменный стиль и PDF. Каталог бренда `backend/brand/` (`brandRoot` в `AGENT_FILES_CONFIG`, описание — `brand/README.md`), модуль `synergy-brand` для скриптов (`require('synergy-brand')`, мастера pptxgenjs `slide` и `a4`), обязательный скилл `brand/brand-style` (источник `/brand`), шрифты Onest и Raleway (в образе — `werf.yaml`, локально — установить TTF). Инструмент `export_pdf(name)` у обоих специалистов: только проверенные docx/pptx; `publish_file` публикует PDF только из журнала происхождения экспорта. Подробности — `agent-files/README.md`, раздел «Фирменный стиль и экспорт в PDF».
 - Сквозные тесты: `npx vitest run src/modules/agent-files/spec/e2e`.
 
 ## Прочее

@@ -98,8 +98,8 @@ export class SlonikCallAnalyticsRepository implements CallAnalyticsQueryPort {
         return this.runReadOnly((c) => findEmployees(c, query, limit));
     }
 
-    knownEmployeeKeys(keys: readonly string[]): Promise<string[]> {
-        return this.runReadOnly((c) => knownEmployeeKeys(c, keys));
+    knownEmployeeKeys(keys: readonly string[], projectId?: string): Promise<string[]> {
+        return this.runReadOnly((c) => knownEmployeeKeys(c, keys, projectId));
     }
 
     lookupReference(

@@ -18,8 +18,8 @@ const emp = (fullName: string, managerId: string): EmployeeCandidate => ({
 
 const ORG = OrgSnapshot.create({
     departments: [
-        { id: 'd1', name: 'Отдел продаж' },
-        { id: 'd2', name: 'Поддержка' },
+        { id: 'd1', name: 'Отдел продаж', headUserId: null, parentId: null },
+        { id: 'd2', name: 'Поддержка', headUserId: null, parentId: null },
     ],
     employees: [
         { userId: 'a', fullName: 'a', email: 'a@example.test', departmentId: 'd1', isActive: true },
@@ -139,6 +139,8 @@ describe('LookupReferenceUseCase', () => {
             departments: Array.from({ length: 30 }, (_, i) => ({
                 id: `d${String(i)}`,
                 name: `Отдел ${String(i)}`,
+                headUserId: null,
+                parentId: null,
             })),
             employees: [],
         });

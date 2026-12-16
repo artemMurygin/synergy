@@ -1,4 +1,4 @@
-import { dirname, join, sep } from 'node:path';
+import { delimiter, dirname, join, sep } from 'node:path';
 import {
     ScriptRunnerPort,
     type ScriptRunInput,
@@ -15,6 +15,8 @@ export type RunProcessFn = (
 export interface NodeScriptRunnerOptions {
     memoryMb: number;
     outputMaxChars: number;
+    /** Каталог бренда: скрипту доступен на чтение (без записи), `lib` — в `NODE_PATH`. */
+    brandRoot: string;
     /** Внедряемый запуск процесса (в тестах). */
     run?: RunProcessFn;
     /** Каталог node_modules с библиотеками скриптов; по умолчанию — найденный по `exceljs`. */
@@ -31,9 +33,9 @@ export function supportsNetPermissionFlag(nodeVersion: string = process.versions
 }
 
 /**
- * Запуск скрипта процессом Node с моделью разрешений: чтение — папка запуска и библиотеки,
+ * Запуск скрипта процессом Node с моделью разрешений: чтение — папка запуска, библиотеки и каталог бренда,
  * запись — только папка запуска; сеть разрешена, дочерние процессы, воркеры и аддоны — нет.
- * Окружение процесса — только `NODE_PATH`. Ненулевой код выхода — результат, а не ошибка.
+ * Окружение процесса — только `NODE_PATH` (библиотеки и `<brandRoot>/lib`). Ненулевой код выхода — результат, а не ошибка.
  */
 export class NodeScriptRunner extends ScriptRunnerPort {
     private readonly librariesDir: string;
@@ -55,6 +57,7 @@ export class NodeScriptRunner extends ScriptRunnerPort {
                 // Повторяемый флаг, а не список через запятую: запятая поддерживается не всеми версиями Node.
                 `--allow-fs-read=${input.workspaceDir}`,
                 `--allow-fs-read=${this.librariesDir}`,
+                `--allow-fs-read=${this.options.brandRoot}`,
                 `--allow-fs-write=${input.workspaceDir}`,
                 ...this.netFlags,
                 `--max-old-space-size=${String(this.options.memoryMb)}`,
@@ -62,7 +65,11 @@ export class NodeScriptRunner extends ScriptRunnerPort {
             ],
             {
                 cwd: input.workspaceDir,
-                env: { NODE_PATH: this.librariesDir },
+                env: {
+                    NODE_PATH: [this.librariesDir, join(this.options.brandRoot, 'lib')].join(
+                        delimiter,
+                    ),
+                },
                 timeoutMs: input.timeoutSec * 1000,
                 outputMaxChars: this.options.outputMaxChars,
                 ...(input.signal === undefined ? {} : { signal: input.signal }),

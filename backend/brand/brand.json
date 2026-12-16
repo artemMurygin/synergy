@@ -1,0 +1,223 @@
+{
+    "version": "2026-12-16",
+    "source": "design/design-kit.lib.pen, раздел «Решение 01 · Synergy UI Kit» (снят с synergy.ru 23.10.2026)",
+    "colors": {
+        "brandRed": "#ED131C",
+        "brandRedHover": "#C81018",
+        "brandRedSoft": "#FDE8E9",
+        "ink": "#1C1C1C",
+        "ink80": "#3A3A3A",
+        "ink60": "#7E7F81",
+        "ink40": "#A8A9AC",
+        "surface": "#FFFFFF",
+        "surfaceAlt": "#F5F5F6",
+        "surfaceSunken": "#ECEDF0",
+        "border": "#E0E1E5",
+        "borderStrong": "#CACACB",
+        "success": "#1E9E62",
+        "successSoft": "#E6F4EC",
+        "warning": "#E08A00",
+        "warningSoft": "#FDF1DC",
+        "info": "#2563D9",
+        "infoSoft": "#E9EFFC",
+        "accentBlue": "#4561C8"
+    },
+    "chartSeries": [
+        "#1C1C1C",
+        "#7E7F81",
+        "#2563D9",
+        "#1E9E62",
+        "#E08A00",
+        "#A8A9AC"
+    ],
+    "chartHighlight": "#ED131C",
+    "fonts": {
+        "display": "Onest",
+        "body": "Raleway",
+        "displayNote": "Фирменный SynergySans заменён открытым Onest (OFL); Raleway — оригинальный шрифт интерфейса synergy.ru (OFL)",
+        "files": {
+            "Onest": [
+                "Onest-Regular.ttf",
+                "Onest-Medium.ttf",
+                "Onest-SemiBold.ttf",
+                "Onest-Bold.ttf"
+            ],
+            "Raleway": [
+                "Raleway-Regular.ttf",
+                "Raleway-Medium.ttf",
+                "Raleway-SemiBold.ttf",
+                "Raleway-Bold.ttf"
+            ]
+        }
+    },
+    "typeScale": {
+        "slide": {
+            "cover": {
+                "font": "display",
+                "sizePt": 44,
+                "weight": 600
+            },
+            "section": {
+                "font": "display",
+                "sizePt": 40,
+                "weight": 600
+            },
+            "title": {
+                "font": "display",
+                "sizePt": 32,
+                "weight": 600
+            },
+            "heading": {
+                "font": "display",
+                "sizePt": 22,
+                "weight": 600
+            },
+            "keyNumber": {
+                "font": "display",
+                "sizePt": 48,
+                "weight": 500
+            },
+            "body": {
+                "font": "body",
+                "sizePt": 18,
+                "weight": 400,
+                "lineHeight": 1.4
+            },
+            "caption": {
+                "font": "body",
+                "sizePt": 12,
+                "weight": 500
+            }
+        },
+        "document": {
+            "title": {
+                "font": "display",
+                "sizePt": 24,
+                "weight": 600
+            },
+            "h1": {
+                "font": "display",
+                "sizePt": 18,
+                "weight": 600
+            },
+            "h2": {
+                "font": "display",
+                "sizePt": 14,
+                "weight": 600
+            },
+            "keyNumber": {
+                "font": "display",
+                "sizePt": 22,
+                "weight": 500
+            },
+            "body": {
+                "font": "body",
+                "sizePt": 10.5,
+                "weight": 400,
+                "lineHeight": 1.5
+            },
+            "caption": {
+                "font": "body",
+                "sizePt": 8.5,
+                "weight": 500
+            }
+        },
+        "spreadsheet": {
+            "title": {
+                "font": "display",
+                "sizePt": 14,
+                "weight": 600
+            },
+            "header": {
+                "font": "body",
+                "sizePt": 10,
+                "weight": 600
+            },
+            "cell": {
+                "font": "body",
+                "sizePt": 10,
+                "weight": 400
+            }
+        },
+        "displayMinPt": 14
+    },
+    "layout": {
+        "slide": {
+            "widthIn": 13.333,
+            "heightIn": 7.5,
+            "marginIn": 0.75
+        },
+        "a4": {
+            "widthMm": 210,
+            "heightMm": 297,
+            "marginMm": 16
+        },
+        "gridStepPt": 4,
+        "radiusPx": {
+            "sm": 8,
+            "md": 12,
+            "lg": 16,
+            "xl": 24,
+            "pill": 100
+        }
+    },
+    "assets": {
+        "logo": "assets/logo.png",
+        "logoSvg": "assets/logo.svg",
+        "logoWhite": "assets/logo-white.png",
+        "logoWhiteSvg": "assets/logo-white.svg",
+        "mark": "assets/mark.png",
+        "markSvg": "assets/mark.svg",
+        "logoAspect": 8.015,
+        "sign": "assets/sign-red.png",
+        "signSvg": "assets/sign.svg",
+        "signWhite15": "assets/sign-white-15.png",
+        "signWhite06": "assets/sign-white-06.png"
+    },
+    "masters": {
+        "source": "design/design-kit.lib.pen, фрейм «Мастер-слайды» (yeLol)",
+        "slide": [
+            "TITLE",
+            "SECTION",
+            "SECTION_RED",
+            "CONTENT",
+            "CONTENT_DARK",
+            "TWO_COLUMNS",
+            "KEY_NUMBERS",
+            "KEY_NUMBERS_TILES",
+            "IMAGE_SPLIT",
+            "STATEMENT",
+            "CLOSING"
+        ],
+        "a4": [
+            "A4_COVER",
+            "A4_PAGE"
+        ]
+    },
+    "tilePalette": [
+        {
+            "bg": "brandRed",
+            "fg": "surface"
+        },
+        {
+            "bg": "ink",
+            "fg": "surface"
+        },
+        {
+            "bg": "infoSoft",
+            "fg": "ink"
+        },
+        {
+            "bg": "brandRedSoft",
+            "fg": "brandRed"
+        },
+        {
+            "bg": "surfaceAlt",
+            "fg": "ink"
+        },
+        {
+            "bg": "successSoft",
+            "fg": "ink"
+        }
+    ]
+}

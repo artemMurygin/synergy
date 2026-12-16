@@ -22,7 +22,7 @@ const EMPLOYEES = [
 ];
 
 const ORG = OrgSnapshot.create({
-    departments: [{ id: 'd1', name: 'Отдел продаж' }],
+    departments: [{ id: 'd1', name: 'Отдел продаж', headUserId: null, parentId: null }],
     employees: [
         {
             userId: 'ivanov',
@@ -94,7 +94,7 @@ describe('AggregateCallsUseCase', () => {
 
     it('возвращает org_structure_missing, если сотрудники звонков не сопоставлены с отделом', async () => {
         const stranger = OrgSnapshot.create({
-            departments: [{ id: 'd1', name: 'Отдел продаж' }],
+            departments: [{ id: 'd1', name: 'Отдел продаж', headUserId: null, parentId: null }],
             employees: [
                 {
                     userId: 'nobody',
@@ -183,7 +183,7 @@ describe('AggregateCallsUseCase', () => {
 });
 
 const PEOPLE = OrgSnapshot.create({
-    departments: [{ id: 'd1', name: 'Отдел продаж' }],
+    departments: [{ id: 'd1', name: 'Отдел продаж', headUserId: null, parentId: null }],
     employees: [
         {
             userId: 'ivanov',

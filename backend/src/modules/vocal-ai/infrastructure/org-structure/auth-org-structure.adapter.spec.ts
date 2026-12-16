@@ -81,13 +81,29 @@ describe('AuthOrgStructureAdapter', () => {
         ]);
         const snap = await adapter.snapshot();
         expect(snap.departments).toEqual([
-            { id: 'd1', name: 'Продажи' },
-            { id: 'd2', name: 'Поддержка' },
+            { id: 'd1', name: 'Продажи', headUserId: null, parentId: null },
+            { id: 'd2', name: 'Поддержка', headUserId: null, parentId: null },
         ]);
         expect(snap.departmentByEmail.size).toBe(5);
         expect(snap.departmentByEmail.get('ivan@example.com')).toBe('d1');
         expect(snap.departmentByEmail.get('petr@example.com')).toBe('d1');
         expect(snap.departmentByEmail.get('maria@example.com')).toBe('d1');
+    });
+
+    it('заполняет руководителя и родителя отдела из auth', async () => {
+        const { adapter, departments } = setup([]);
+        departments.execute.mockResolvedValue([
+            {
+                ...dep('d1', 'Продажи'),
+                head: { id: 'u7', login: 'boss', fullName: 'Босс', isActive: true },
+            },
+            { ...dep('d2', 'Группа А'), parentId: 'd1' },
+        ]);
+        const snap = await adapter.snapshot();
+        expect(snap.departments).toEqual([
+            { id: 'd1', name: 'Продажи', headUserId: 'u7', parentId: null },
+            { id: 'd2', name: 'Группа А', headUserId: null, parentId: 'd1' },
+        ]);
     });
 
     it('кладёт всех сотрудников, включая без email, без отдела и уволенных', async () => {

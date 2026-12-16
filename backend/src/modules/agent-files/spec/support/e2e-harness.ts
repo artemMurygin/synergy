@@ -1,8 +1,10 @@
-import { mkdtempSync, rmSync } from 'node:fs';
+import { FontAvailability } from '../../domain/brand/font-availability';
+import { mkdtempSync, realpathSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { AgentRunContext, type AttachmentRef } from '../../../../shared/agent-capability';
 import { DocxUseCases } from '../../application/docx.use-cases';
+import { ExportPdfUseCase } from '../../application/export-pdf.use-case';
 import { ImportFileUseCase } from '../../application/import-file.use-case';
 import { PresentationUseCases } from '../../application/presentation.use-cases';
 import { PublishedFileRegistries } from '../../application/published-file-registry';
@@ -104,7 +106,8 @@ const SCRIPT_LIMITS = ScriptExecutionLimits.of({
 export function buildE2e(options: E2eOptions | number = {}) {
     const opts: E2eOptions = typeof options === 'number' ? { maxRounds: options } : options;
     const maxRounds = opts.maxRounds ?? 3;
-    const root = opts.scripts === true ? mkdtempSync(join(tmpdir(), 'e2e-scripts-')) : null;
+    const root =
+        opts.scripts === true ? mkdtempSync(join(realpathSync(tmpdir()), 'e2e-scripts-')) : null;
     const storage = root === null ? new InMemoryWorkspaceStorage() : new DiskWorkspaceStorage(root);
     const factory = new WorkspaceFactory(
         storage,
@@ -131,6 +134,7 @@ export function buildE2e(options: E2eOptions | number = {}) {
                       new NodeScriptRunner({
                           memoryMb: SCRIPT_LIMITS.memoryMb,
                           outputMaxChars: SCRIPT_LIMITS.outputMaxChars,
+                          brandRoot: join(process.cwd(), 'brand'),
                       }),
                       SCRIPT_LIMITS,
                       (workspaceId) => join(root, workspaceId),
@@ -157,6 +161,9 @@ export function buildE2e(options: E2eOptions | number = {}) {
             ledgers,
             new ExcelJsSpreadsheet(),
             opts.validator ?? new FakeOoxmlValidator(),
+            { check: () => Promise.resolve(FontAvailability.unknown()) },
+            { list: () => Promise.resolve([]) },
+            ['Onest', 'Raleway'],
             {
                 reviewMaxPages: 12,
                 reviewImageMaxSidePx: 800,
@@ -172,6 +179,9 @@ export function buildE2e(options: E2eOptions | number = {}) {
             new PublishedFileRegistries(),
             ledgers,
         ),
+        exportPdf: new ExportPdfUseCase(factory, storage, renderer, ledgers, {
+            workDir: '/tmp/e2e-work',
+        }),
     };
     return {
         cleanup: (): void => {

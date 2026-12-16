@@ -26,6 +26,7 @@ Telegram-профиль не меняется. Решения — `openspec/chan
 | `run_script(code \| fileName, timeoutSec?)`                               | Запуск JavaScript (Node.js) в рабочей папке: так создаются xlsx, docx, pptx. Регистрируется только при `scriptExecution.enabled`                         |
 | `file_verify(name)`                                                       | Проверка xlsx/docx/pptx: структура OOXML, детерминированные проверки, визуальная оценка и оценка оформления; возвращает текст отчёта                     |
 | `publish_file(name)`                                                      | Шлюз публикации: сохраняет файл как документ пользователя, добавляет `AttachmentRef` в `ctx.attachments`; клиент получает событие `CUSTOM file-attached` |
+| `export_pdf(name)`                                                        | Экспорт проверенного docx/pptx в PDF (LibreOffice); у специалистов `files` и `presentations`, регистрируется независимо от `scriptExecution.enabled` |
 
 Публикация: допустимые типы xlsx, xls, csv, docx, doc, pdf, pptx, txt; файл не пустой и в пределах лимита `files`; иначе ошибка с перечнем типов. Изображения публиковать нельзя. Идемпотентна в запуске: имя + хэш содержимого дают прежний `fileId`, изменённый файл — новый.
 
@@ -95,6 +96,41 @@ Telegram-профиль не меняется. Решения — `openspec/chan
 - Стенды (werf): пакеты ставит `backend/werf.yaml` (`shell.beforeInstall`: `ffmpeg`, `tini`, `libreoffice-writer`, `libreoffice-calc`, `libreoffice-impress` без Base, Draw, Java и шрифты `font-dejavu`, `font-noto`, `font-carlito`, `font-liberation`); `backend/Dockerfile` для стендов не используется. Процесс работает под `node`, не под root.
 - macOS: `brew install --cask libreoffice`, затем в `.env` `LIBREOFFICE_PATH=/Applications/LibreOffice.app/Contents/MacOS/soffice` (либо ссылка `soffice` в PATH). Без LibreOffice проверка вернёт «визуальная оценка не выполнена».
 
+## Фирменный стиль и экспорт в PDF
+
+Change `agent-files-brand-style`. Решения — `openspec/changes/agent-files-brand-style/design.md`.
+
+### Каталог бренда
+
+- Каталог `backend/brand/` (состав и правила изменения — `brand/README.md`): `brand.json` (цвета, серии графиков, шрифты, шкала типографики, раскладка), `assets/` (логотипы, знак), `fonts/` (Onest и Raleway, TTF, лицензия OFL), `lib/synergy-brand/` (модуль для скриптов).
+- Корень каталога — `brandRoot` в `AGENT_FILES_CONFIG` (по умолчанию `join(process.cwd(), 'brand')`, в образе `/app/brand`), env не добавлялся. Каталог читает `FileBrandCatalogReader`, значения кэшируются.
+- При старте `BrandStartupCheck` проверяет `brand.json` по Zod-схеме и наличие файлов `assets` и `fonts.files`: ошибка валит старт и называет файл. Шрифты проверяет `FcListInstalledFonts` (`fc-list : family`): `missing` — предупреждение в лог, `unknown` (нет `fc-list`, например macOS) — без реакции.
+- Процесс скрипта получает `--allow-fs-read=<brandRoot>` (запись не добавляется) и `NODE_PATH = <librariesDir><delimiter><brandRoot>/lib`: скрипт читает бренд, но не меняет его.
+
+### Модуль `synergy-brand` и мастера
+
+- В скрипте: `const brand = require('synergy-brand')`. Модуль на CommonJS без зависимостей, значения заморожены: `colors`, `fonts`, `type`, `assets`, `layout`, `hex(token)`, `argb(token)`, `fontFace(role, weight)`, `tileColors(index)`, `masterArea(name)`, `logoAspect`, `setupPresentation(pres, format)`, `masters`.
+- `setupPresentation(pres, 'slide' | 'a4')` задаёт размер листа, шрифты темы и регистрирует мастера своего формата. Слайды 16:9: `TITLE`, `SECTION`, `SECTION_RED`, `CONTENT`, `CONTENT_DARK`, `TWO_COLUMNS`, `KEY_NUMBERS`, `KEY_NUMBERS_TILES`, `IMAGE_SPLIT`, `STATEMENT`, `CLOSING`; A4: `A4_COVER`, `A4_PAGE`. Мастер чужого формата — ошибка с перечнем доступных.
+- Плейсхолдеры: `title`, `subtitle`, `body`, `left`, `right`, `numbers`, `pic` (у `IMAGE_SPLIT`). Фон, логотип, номер и декор лежат в мастере, остальное агент кладёт поверх в `masterArea(name)` (дюймы).
+- Правила стиля агенту даёт обязательный скилл `brand/brand-style` (источник `/brand`, подключён обоим специалистам всегда) и `references/synergy-brand.md`. Скиллы `presentation-design`, `document-design`, `spreadsheet-design` по умолчанию ведут фирменный стиль; нейтральные палитры — по просьбе пользователя. Приложенные пользователем файлы не перекрашиваются.
+
+### Шрифты
+
+- Onest (заголовки) и Raleway (текст), начертания 400/500/600/700 берутся через имя семейства (`fontFace('display', 600)`).
+- В образе (`backend/werf.yaml`): fontconfig ставится в `beforeInstall`, в `beforeSetup` шрифты копируются из `/app/brand/fonts` в `/usr/share/fonts/synergy` и выполняется `fc-cache -f`.
+- Локально на macOS: открыть TTF из `brand/fonts` в «Шрифтной книге» (Install Font) или скопировать в `~/Library/Fonts`. Без шрифтов LibreOffice подставит другой, отрисовка станет неточной. На macOS `fc-list` обычно нет, поэтому состояние `unknown`: дефект в `file_verify` не появляется.
+- Если шрифт на сервере не установлен (`missing`), `file_verify` добавляет дефект «фирменный шрифт <имя> не установлен на сервере, отрисовка неточна» (по `a:latin@typeface` и `w:rFonts`).
+
+### Экспорт в PDF и публикация
+
+- `export_pdf(name)` принимает только docx и pptx (иначе `UnsupportedExportKindError` с перечнем типов) и только файл, проверенный на текущем хэше (иначе «файл требует проверки»). Рендер идёт через `DocumentRendererPort` с общими слотами и таймаутом; недоступность или таймаут — «экспорт в PDF сейчас недоступен». PDF записывается в рабочую папку как `<имя>.pdf` с учётом лимитов, происхождение (`PdfProvenance`: хэши PDF и исходника) пишется в общий журнал запуска. xlsx в PDF не экспортируется.
+- `publish_file` для `.pdf` публикует файл, только если его хэш есть в журнале происхождения, текущий хэш исходника равен `sourceHash` и исходник проверен. PDF, записанный скриптом или изменённый, отклоняется: «PDF нужно получить экспортом из проверенного файла». Журнал живёт в памяти запуска, не в БД.
+
+### Откат
+
+- Стиль отдельно от PDF: вернуть нейтральный стиль можно, убрав раздел «Стиль по умолчанию — фирменный» из скиллов оформления (и `brand/brand-style` из `requiredSkills`).
+- PDF: убрать `export_pdf` из `file-tools.ts` и `presentation-tools.ts`; ветка `.pdf` в `publish_file` без журнала происхождения вернёт прежнее поведение.
+
 ## Рабочая папка и лимиты
 
 Реальный каталог `AGENT_WORKSPACE_ROOT/<uuid>`, создаётся лениво при первом обращении, плоская структура. Лимиты считаются по фактическим файлам при каждой записи, частичных файлов не остаётся.
@@ -135,6 +171,7 @@ Telegram-профиль не меняется. Решения — `openspec/chan
 
 - `agent-files.e2e.spec.ts`: сквозной сценарий на двойниках `files` и vision (вложение xlsx → `import_file` → `xlsx_read` → `publish_file` → `ctx.attachments` и событие, папка удалена).
 - `spec/e2e/scripted-documents.e2e.spec.ts`: настоящий `NodeScriptRunner` на диске и двойники рендера и модели (презентация: `run_script`, отказ публикации, оценка оформления, доработка, публикация; xlsx; откат по лимиту папки; «файл повреждён»; программная ошибка модели; `scriptExecution.enabled: false`). Нужен Node с флагом `--permission`.
+- `spec/e2e/brand-pdf.e2e.spec.ts`: настоящий `NodeScriptRunner` и двойники рендера и модели оценки (презентация A4 на `A4_COVER` → `file_verify` → `export_pdf` → публикация PDF; PDF, записанный скриптом, отклоняется; экспорт изменённого после проверки pptx отклоняется).
 - `spec/e2e/office-documents.e2e.spec.ts`: специалист по файлам с настоящими адаптерами docx/xlsx и двойниками рендера и модели оценки (ошибка формулы, правка вложения docx, недоступный рендер, вложение без правок, исчерпание кругов).
 - `spec/e2e/presentations.e2e.spec.ts`: специалист по презентациям с настоящим адаптером `Presentation` (правка вложения pptx, замечание по слайду, публикация, общая рабочая папка двух специалистов).
 - Адаптер LibreOffice тестируется отдельно в `spec/infrastructure/libreoffice`.

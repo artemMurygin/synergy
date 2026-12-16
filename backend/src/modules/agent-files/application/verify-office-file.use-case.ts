@@ -13,6 +13,8 @@ import {
     RenderUnavailableError,
 } from '../domain/ports/document-renderer.port';
 import { DocumentReviewPort } from '../domain/ports/document-review.port';
+import { InstalledFontsPort } from '../domain/ports/installed-fonts.port';
+import { UsedTypefacesPort } from '../domain/ports/used-typefaces.port';
 import { ImageResizerPort } from '../domain/ports/image-resizer.port';
 import { OoxmlValidatorPort } from '../domain/ports/ooxml-validator.port';
 import { PageRasterizerPort, type PageAnalysis } from '../domain/ports/page-rasterizer.port';
@@ -21,7 +23,7 @@ import { WorkspaceStoragePort } from '../domain/ports/workspace-storage.port';
 import { ContentHash } from '../domain/verification/content-hash';
 import type { DesignAssessment } from '../domain/verification/design-assessment';
 import { DeterministicChecks, type CellValue } from '../domain/verification/deterministic-checks';
-import type { DocumentIssue } from '../domain/verification/document-issue';
+import { DocumentIssue } from '../domain/verification/document-issue';
 import { OfficeFileKind } from '../domain/verification/office-file-kind';
 import { PageSelection } from '../domain/verification/page-selection';
 import { VerificationReport } from '../domain/verification/verification-report';
@@ -58,6 +60,10 @@ export class VerifyOfficeFileUseCase {
         private readonly ledgers: VerificationLedgers,
         private readonly spreadsheet: SpreadsheetPort,
         private readonly validator: OoxmlValidatorPort,
+        private readonly installedFonts: InstalledFontsPort,
+        private readonly usedTypefaces: UsedTypefacesPort,
+        /** Семейства фирменных шрифтов (display и body из brand.json). */
+        private readonly brandFamilies: readonly string[],
         private readonly settings: VerifyOfficeFileSettings,
         private readonly logger?: PinoLogger,
     ) {}
@@ -124,6 +130,8 @@ export class VerifyOfficeFileUseCase {
             };
         }
 
+        const fontIssues = await this.brandFontIssues(input.data, kind);
+
         let rendered;
         try {
             rendered = await this.renderer.render({
@@ -134,7 +142,7 @@ export class VerifyOfficeFileUseCase {
             });
         } catch (error) {
             if (!isRenderFailure(error)) throw error;
-            return this.skipped(error, [], 0, input.fileName, kind);
+            return this.skipped(error, fontIssues, 0, input.fileName, kind);
         }
 
         // Разбор PDF и чтение ячеек — раздельно: сбой одной части не отменяет проверки по другой.
@@ -157,7 +165,10 @@ export class VerifyOfficeFileUseCase {
                 cellsError = asError(error);
             }
         }
-        const deterministic = DeterministicChecks.run({ kind, pages: analysis ?? [], cells });
+        const deterministic = [
+            ...fontIssues,
+            ...DeterministicChecks.run({ kind, pages: analysis ?? [], cells }),
+        ];
         const partialError = analysisError ?? cellsError;
         if (analysis === undefined || partialError !== undefined) {
             const reason = partialError ?? new Error('причина не указана');
@@ -218,6 +229,26 @@ export class VerifyOfficeFileUseCase {
             }),
             pageTexts,
         };
+    }
+
+    /** Фирменный шрифт используется в файле, но не установлен на сервере: отрисовка (и PDF) неточны. */
+    private async brandFontIssues(data: Buffer, kind: OfficeFileKind): Promise<DocumentIssue[]> {
+        const availability = await this.installedFonts.check(this.brandFamilies).catch(() => null);
+        if (availability?.state !== 'missing') return [];
+        const used = await this.usedTypefaces.list({ file: data, kind });
+        return availability.missingFamilies
+            .filter((family) =>
+                used.some((face) => face === family || face.startsWith(`${family} `)),
+            )
+            .map((family) =>
+                DocumentIssue.of({
+                    source: 'deterministic',
+                    kind: 'font',
+                    page: null,
+                    location: null,
+                    description: `фирменный шрифт ${family} не установлен на сервере, отрисовка неточна`,
+                }),
+            );
     }
 
     private async pageImages(

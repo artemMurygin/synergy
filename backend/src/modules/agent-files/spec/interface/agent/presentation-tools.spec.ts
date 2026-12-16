@@ -22,6 +22,7 @@ function build(): {
             edit: vi.fn().mockResolvedValue({ applied: 1, replacements: 0, warnings: [] }),
         },
         verify: { execute: vi.fn().mockResolvedValue('Файл принят') },
+        exportPdf: { run: vi.fn().mockResolvedValue({ pdfName: 'p.pdf', sizeBytes: 10 }) },
         publish: { execute: vi.fn().mockResolvedValue({ fileId: 'f1' }) },
     };
     return {
@@ -36,6 +37,7 @@ describe('createPresentationTools', () => {
         expect(names).toEqual(
             [
                 'docx_read',
+                'export_pdf',
                 'file_verify',
                 'import_file',
                 'list_workspace',
@@ -45,6 +47,14 @@ describe('createPresentationTools', () => {
                 'xlsx_read',
             ].sort(),
         );
+    });
+
+    it('export_pdf экспортирует презентацию через use case и отвечает текстом', async () => {
+        const { deps, tools } = build();
+        const out = await tools.export_pdf.invoke({ name: 'p.pptx' });
+        expect(deps.exportPdf.run).toHaveBeenCalledWith(ctx, 'p.pptx');
+        expect(out).toContain('p.pdf');
+        expect(out).toContain('10');
     });
 
     it('инструмента pptx_create нет', () => {
