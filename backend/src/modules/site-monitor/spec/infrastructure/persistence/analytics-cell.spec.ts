@@ -84,6 +84,18 @@ describe('toAnalyticsQueryError', () => {
         });
     });
 
+    it.each(['21000', '0A000', '54000', '53200', '55P03'])('maps %s to invalid', (code) => {
+        const mapped = toAnalyticsQueryError(pg(code, 'server says no'));
+        expect(mapped).toBeInstanceOf(AnalyticsQueryError);
+        expect(mapped).toMatchObject({ reason: 'invalid', message: 'server says no' });
+    });
+
+    it('maps idle transaction timeout to timeout', () => {
+        class IdleTransactionTimeoutError extends Error {}
+        const mapped = toAnalyticsQueryError(new IdleTransactionTimeoutError('idle'));
+        expect(mapped).toMatchObject({ reason: 'timeout', message: 'превышено время запроса' });
+    });
+
     it('passes other errors through unchanged', () => {
         const other = pg('08006', 'connection failure');
         expect(toAnalyticsQueryError(other)).toBe(other);

@@ -188,6 +188,7 @@ export function createSiteMonitorTools(deps: SiteMonitorToolsDeps, ctx: AgentRun
         schema: S,
         hint: string,
         execute: (args: z.infer<S>) => Promise<unknown>,
+        options: { compact?: boolean } = {},
     ): Promise<string> {
         const parsed = schema.safeParse(raw);
         if (!parsed.success)
@@ -199,7 +200,12 @@ export function createSiteMonitorTools(deps: SiteMonitorToolsDeps, ctx: AgentRun
         const args = parsed.data;
         const date = (args as { date?: unknown }).date;
         try {
-            return ToolResponseBudget.fit(await execute(args), deps.responseMaxChars, hint);
+            return ToolResponseBudget.fit(
+                await execute(args),
+                deps.responseMaxChars,
+                hint,
+                options,
+            );
         } catch (error) {
             return ToolResponseBudget.fit(
                 explain(error, typeof date === 'string' ? date : undefined),
@@ -409,15 +415,21 @@ export function createSiteMonitorTools(deps: SiteMonitorToolsDeps, ctx: AgentRun
 
     const query = tool(
         (raw: unknown) =>
-            run(raw, siteMonitorQuerySchema, QUERY_HINT, async (args) => {
-                const result = await deps.runAnalyticsQuery.execute({ userId, sql: args.sql });
-                return {
-                    columns: result.columns,
-                    rows: result.rows,
-                    rowCount: result.rowCount,
-                    truncated: result.truncated,
-                };
-            }),
+            run(
+                raw,
+                siteMonitorQuerySchema,
+                QUERY_HINT,
+                async (args) => {
+                    const result = await deps.runAnalyticsQuery.execute({ userId, sql: args.sql });
+                    return {
+                        columns: result.columns,
+                        rows: result.rows,
+                        rowCount: result.rowCount,
+                        truncated: result.truncated,
+                    };
+                },
+                { compact: false },
+            ),
         {
             name: 'site_monitor_query',
             description: DESCRIPTIONS.query,

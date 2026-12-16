@@ -87,17 +87,33 @@ function findPostgresError(error: unknown): { code: string; message: string } | 
     return undefined;
 }
 
+const TIMEOUT_ERROR_NAMES: ReadonlySet<string> = new Set([
+    'StatementTimeoutError',
+    'IdleTransactionTimeoutError',
+]);
+
+function hasTimeoutName(error: unknown): boolean {
+    const seen = new Set<unknown>();
+    let current: unknown = error;
+    while (typeof current === 'object' && current !== null && !seen.has(current)) {
+        seen.add(current);
+        if (TIMEOUT_ERROR_NAMES.has(current.constructor.name)) return true;
+        current = (current as ErrorLike).cause;
+    }
+    return false;
+}
+
 /**
  * Переводит ошибку PostgreSQL в `AnalyticsQueryError`; прочие ошибки возвращает как есть
  * (вызывающий пробрасывает их). Текст сервера берётся без деталей соединения.
  */
 export function toAnalyticsQueryError(error: unknown): unknown {
     if (error instanceof AnalyticsQueryError) return error;
+    if (hasTimeoutName(error)) return new AnalyticsQueryError('timeout', TIMEOUT_MESSAGE);
     const pg = findPostgresError(error);
     if (pg === undefined) return error;
     if (pg.code === QUERY_CANCELED) return new AnalyticsQueryError('timeout', TIMEOUT_MESSAGE);
-    if (pg.code.startsWith('42') || pg.code.startsWith('22')) {
-        return new AnalyticsQueryError('invalid', pg.message);
-    }
-    return error;
+    // Сбои соединения и остановка сервера (08xxx, 57Pxx) - не ошибка запроса.
+    if (pg.code.startsWith('08') || pg.code.startsWith('57P')) return error;
+    return new AnalyticsQueryError('invalid', pg.message);
 }

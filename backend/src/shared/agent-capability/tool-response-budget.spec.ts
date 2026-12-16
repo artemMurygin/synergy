@@ -11,6 +11,13 @@ const PARSED = z.looseObject({
 });
 
 describe('ToolResponseBudget', () => {
+    it('keeps numbers exact when compact is disabled', () => {
+        const out = ToolResponseBudget.fit({ rows: [[0.033, 1.25]] }, 1000, undefined, {
+            compact: false,
+        });
+        expect(JSON.parse(out)).toEqual({ rows: [[0.033, 1.25]] });
+    });
+
     it('ответ в пределах бюджета не меняется (кроме компактности и округления до 0,1)', () => {
         const out = ToolResponseBudget.fit({ rows: [{ a: 1.26, b: 'x' }], echo: { p: 'q' } }, 1000);
         expect(JSON.parse(out)).toEqual({ rows: [{ a: 1.3, b: 'x' }], echo: { p: 'q' } });

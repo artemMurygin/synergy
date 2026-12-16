@@ -12,6 +12,7 @@ import type {
 } from '../../application/analytics/analytics-query-result';
 import type { AnalyticsSql } from '../../application/analytics/analytics-sql';
 import { SiteMonitorAnalyticsQueryPort } from '../../application/ports/site-monitor-analytics-query.port';
+import { AnalyticsQueryError } from '../../domain/errors';
 import { toAnalyticsCell, toAnalyticsQueryError } from './analytics-cell';
 
 const LOCK_TIMEOUT = '1s';
@@ -20,7 +21,7 @@ const CURSOR = 'sm_query';
 
 /** Текст запроса как есть (проверен guard'ом): шаблонный тег Slonik без подстановок. */
 function rawQuery(text: string): QuerySqlToken {
-    return sql.unsafe(Object.assign([text], { raw: [text] }));
+    return sql.unsafe(Object.assign([text], { raw: Object.freeze([text]) }));
 }
 
 /**
@@ -78,6 +79,14 @@ function toResult(
     limits: AnalyticsQueryLimits,
 ): AnalyticsQueryResult {
     const fields = fetched.fields;
+    const names = fields.map((field) => field.name);
+    const duplicates = [...new Set(names.filter((name, i) => names.indexOf(name) !== i))];
+    if (duplicates.length > 0) {
+        throw new AnalyticsQueryError(
+            'invalid',
+            `повторяются имена столбцов результата: ${duplicates.join(', ')}; задайте разные алиасы через AS`,
+        );
+    }
     const truncated = fetched.rows.length > limits.maxRows;
     const rows: AnalyticsCell[][] = fetched.rows
         .slice(0, limits.maxRows)

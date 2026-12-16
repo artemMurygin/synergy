@@ -59,8 +59,13 @@ function withKept(
 
 /** Укладывает ответ тула в предел символов: компактный JSON, усечение целыми записями. */
 export const ToolResponseBudget = {
-    fit(payload: unknown, maxChars: number, hint: string = DEFAULT_TRUNCATION_HINT): string {
-        const data = compact(payload);
+    fit(
+        payload: unknown,
+        maxChars: number,
+        hint: string = DEFAULT_TRUNCATION_HINT,
+        options: { compact?: boolean } = {},
+    ): string {
+        const data = options.compact === false ? payload : compact(payload);
         const full = JSON.stringify(data);
         if (full.length <= maxChars) return full;
 
