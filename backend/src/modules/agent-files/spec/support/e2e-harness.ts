@@ -106,7 +106,8 @@ const SCRIPT_LIMITS = ScriptExecutionLimits.of({
 export function buildE2e(options: E2eOptions | number = {}) {
     const opts: E2eOptions = typeof options === 'number' ? { maxRounds: options } : options;
     const maxRounds = opts.maxRounds ?? 3;
-    const root = opts.scripts === true ? mkdtempSync(join(realpathSync(tmpdir()), 'e2e-scripts-')) : null;
+    const root =
+        opts.scripts === true ? mkdtempSync(join(realpathSync(tmpdir()), 'e2e-scripts-')) : null;
     const storage = root === null ? new InMemoryWorkspaceStorage() : new DiskWorkspaceStorage(root);
     const factory = new WorkspaceFactory(
         storage,

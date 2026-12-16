@@ -55,7 +55,7 @@ const manifestSchema = z
     .superRefine((brand, ctx) => {
         for (const [index, tile] of brand.tilePalette.entries()) {
             for (const side of ['bg', 'fg'] as const) {
-                if (!(tile[side] in brand.colors)) {
+                if (!Object.hasOwn(brand.colors, tile[side])) {
                     ctx.addIssue({
                         code: 'custom',
                         path: ['tilePalette', index, side],
