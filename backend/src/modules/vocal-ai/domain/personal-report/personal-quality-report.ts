@@ -30,7 +30,7 @@ export interface PersonalQualityReportState extends PersonalQualityReportProps {
 
 const NO_CALLS = 'no_calls';
 
-const compareEmployees = (a: EmployeeDayResult, b: EmployeeDayResult): number =>
+export const compareEmployees = (a: EmployeeDayResult, b: EmployeeDayResult): number =>
     b.score.tenths - a.score.tenths || a.fullName.localeCompare(b.fullName, 'ru');
 
 const sortEmployees = (employees: readonly EmployeeDayResult[]): EmployeeDayResult[] => {

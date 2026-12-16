@@ -100,17 +100,19 @@ export async function findEmployees(
     }));
 }
 
-/** Какие из ключей (email lower-case) встречаются в звонках; порядок как во входном списке. */
+/** Какие из ключей (email lower-case) встречаются в звонках (проекта projectId, если задан); порядок как во входном списке. */
 export async function knownEmployeeKeys(
     connection: CommonQueryMethods,
     keys: readonly string[],
+    projectId?: string,
 ): Promise<string[]> {
     if (keys.length === 0) return [];
     const rows = await connection.any(
         sql.type(z.object({ key: z.string() }))`
             SELECT DISTINCT ${EMPLOYEE_KEY} AS key
             FROM vocal_ai_calls c
-            WHERE ${EMPLOYEE_KEY} = ANY(${sql.array([...keys], 'text')})`,
+            WHERE ${EMPLOYEE_KEY} = ANY(${sql.array([...keys], 'text')})
+              ${projectId === undefined ? sql.fragment`` : sql.fragment`AND c.project_id = ${projectId}`}`,
     );
     const found = new Set(rows.map((r) => r.key));
     return keys.filter((key) => found.has(key));
