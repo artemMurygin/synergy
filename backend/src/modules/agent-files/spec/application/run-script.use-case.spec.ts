@@ -9,7 +9,7 @@ import { WorkspaceError } from '../../domain/errors';
 import { ScriptExecutionLimits } from '../../domain/script-execution-limits';
 import { ScriptRequest } from '../../domain/script-request';
 import { ContentHash } from '../../domain/verification/content-hash';
-import { type VerificationReport } from '../../domain/verification/verification-report';
+import { VerificationReport } from '../../domain/verification/verification-report';
 import { WorkspaceFileName } from '../../domain/workspace-file-name';
 import { WorkspaceLimits } from '../../domain/workspace-limits';
 import { RenderSemaphore } from '../../infrastructure/libreoffice/render-semaphore';
@@ -222,7 +222,7 @@ describe('RunScriptUseCase', () => {
         s.ledgers.for(s.ctx).recordCheck({
             fileName: 'doc.docx',
             hash: ContentHash.of(Buffer.from('old')),
-            report: { status: 'accepted' } as unknown as VerificationReport,
+            report: VerificationReport.accepted({ reviewedPages: [1], totalPages: 1 }),
             pageTexts: [],
         });
         s.runner.onRun = () => {

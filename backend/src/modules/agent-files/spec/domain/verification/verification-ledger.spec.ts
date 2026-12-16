@@ -4,7 +4,7 @@ import {
     VerificationRoundsExhaustedError,
 } from '../../../domain/errors';
 import { ContentHash } from '../../../domain/verification/content-hash';
-import { DocumentIssue } from '../../../domain/verification/document-issue';
+import { DocumentIssue, OoxmlStructureIssue } from '../../../domain/verification/document-issue';
 import { VerificationLedger } from '../../../domain/verification/verification-ledger';
 import { VerificationReport } from '../../../domain/verification/verification-report';
 
@@ -17,6 +17,11 @@ const issue = DocumentIssue.of({
 });
 const ok = VerificationReport.accepted({ reviewedPages: [1], totalPages: 1 });
 const bad = VerificationReport.withIssues({ issues: [issue], reviewedPages: [1], totalPages: 1 });
+const broken = VerificationReport.withIssues({
+    issues: [OoxmlStructureIssue.of('связь на отсутствующую часть')],
+    reviewedPages: [],
+    totalPages: 0,
+});
 const h = (s: string): ContentHash => ContentHash.of(Buffer.from(s));
 const check = (
     l: VerificationLedger,
@@ -159,5 +164,54 @@ describe('VerificationLedger', () => {
         expect(l.previousPageTexts('f.docx')).toEqual(['a', 'b']);
         check(l, h('2'), ok, ['a', 'c']);
         expect(l.previousPageTexts('f.docx')).toEqual(['a', 'c']);
+    });
+    describe('повреждённый файл при исчерпанных кругах', () => {
+        it('не публикуется, но правится и проверяется снова, после исправления публикуется', () => {
+            const l = new VerificationLedger(1);
+            check(l, h('1'), broken);
+            expect(() => l.assertPublishable({ fileName: 'f.docx', hash: h('1') })).toThrow(
+                DocumentVerificationRequiredError,
+            );
+            expect(() => {
+                l.assertEditable('f.docx');
+            }).not.toThrow();
+            check(l, h('2'), broken);
+            check(l, h('3'));
+            expect(l.assertPublishable({ fileName: 'f.docx', hash: h('3') })).toBe(ok);
+        });
+
+        it('после исправления лимит снова действует: править и проверять нельзя', () => {
+            const l = new VerificationLedger(1);
+            check(l, h('1'), broken);
+            check(l, h('2'));
+            expect(() => {
+                l.assertEditable('f.docx');
+            }).toThrow(VerificationRoundsExhaustedError);
+            expect(() => {
+                check(l, h('3'));
+            }).toThrow(VerificationRoundsExhaustedError);
+        });
+
+        it('удалённый повреждённый файл можно создать и проверить под тем же именем', () => {
+            const l = new VerificationLedger(1);
+            check(l, h('1'), broken);
+            l.forget('f.docx');
+            expect(() => {
+                l.assertEditable('f.docx');
+            }).not.toThrow();
+            check(l, h('2'));
+            expect(l.assertPublishable({ fileName: 'f.docx', hash: h('2') })).toBe(ok);
+        });
+
+        it('rename переносит признак повреждения на новое имя', () => {
+            const l = new VerificationLedger(1);
+            check(l, h('1'), broken);
+            l.rename('f.docx', 'g.docx');
+            expect(() => {
+                l.assertEditable('g.docx');
+            }).not.toThrow();
+            check(l, h('2'), ok, [], 'g.docx');
+            expect(l.assertPublishable({ fileName: 'g.docx', hash: h('2') })).toBe(ok);
+        });
     });
 });

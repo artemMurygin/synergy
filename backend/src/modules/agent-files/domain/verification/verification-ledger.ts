@@ -1,6 +1,6 @@
 import { DocumentVerificationRequiredError, VerificationRoundsExhaustedError } from '../errors';
 import { type ContentHash } from './content-hash';
-import { STRUCTURE_ISSUE_KIND } from './document-issue';
+import { type DocumentIssue, STRUCTURE_ISSUE_KIND } from './document-issue';
 import { type VerificationReport } from './verification-report';
 
 export interface VerificationEntry {
@@ -18,6 +18,8 @@ export class VerificationLedger {
     private readonly importedHashes = new Map<string, ContentHash>();
     /** Круги удалённых файлов: удаление и пересоздание под тем же именем не обнуляет лимит. */
     private readonly retiredRounds = new Map<string, number>();
+    /** Файлы, последняя проверка которых нашла повреждение: их можно исправлять сверх лимита кругов. */
+    private readonly brokenFiles = new Set<string>();
 
     constructor(readonly maxRounds: number) {}
 
@@ -28,7 +30,7 @@ export class VerificationLedger {
         pageTexts: readonly string[];
     }): void {
         const rounds = this.roundsOf(input.fileName);
-        if (rounds >= this.maxRounds) {
+        if (this.isRoundsLimitReached(input.fileName)) {
             throw new VerificationRoundsExhaustedError(
                 `Лимит кругов проверки (${String(this.maxRounds)}) исчерпан: файл можно публиковать с оставшимися замечаниями`,
             );
@@ -40,6 +42,8 @@ export class VerificationLedger {
             lastReport: input.report,
             pageTexts: input.pageTexts,
         });
+        if (structuralIssues(input.report).length > 0) this.brokenFiles.add(input.fileName);
+        else this.brokenFiles.delete(input.fileName);
     }
 
     /** Запоминает хэш неизменённого вложения: оно публикуется без проверки. */
@@ -52,9 +56,7 @@ export class VerificationLedger {
         const entry = this.entries.get(input.fileName);
         if (entry?.verifiedHash.equals(input.hash) === true) {
             // Повреждённый файл не публикуется даже при исчерпанных кругах: его нужно исправить.
-            const structural = entry.lastReport.issues.filter(
-                (issue) => issue.kind === STRUCTURE_ISSUE_KIND,
-            );
+            const structural = structuralIssues(entry.lastReport);
             if (structural.length > 0) {
                 throw new DocumentVerificationRequiredError(
                     `Публикация отклонена, пока файл не исправлен: ${structural.map((issue) => issue.toText()).join('; ')}`,
@@ -75,7 +77,7 @@ export class VerificationLedger {
     }
 
     assertEditable(fileName: string): void {
-        if (this.roundsOf(fileName) >= this.maxRounds) {
+        if (this.isRoundsLimitReached(fileName)) {
             throw new VerificationRoundsExhaustedError(
                 `Лимит кругов проверки (${String(this.maxRounds)}) исчерпан: править файл в этом запуске нельзя, опубликуйте его с оставшимися замечаниями`,
             );
@@ -93,14 +95,19 @@ export class VerificationLedger {
             this.importedHashes.delete(from);
             this.importedHashes.set(to, imported);
         }
+        if (this.brokenFiles.delete(from)) this.brokenFiles.add(to);
     }
 
-    /** Удаление файла: проверка и вложение забываются, потраченные круги сохраняются. */
+    /** Удаление файла: проверка и вложение забываются, потраченные круги и признак повреждения сохраняются. */
     forget(fileName: string): void {
         const rounds = this.roundsOf(fileName);
         if (rounds > 0) this.retiredRounds.set(fileName, rounds);
         this.entries.delete(fileName);
         this.importedHashes.delete(fileName);
+    }
+
+    private isRoundsLimitReached(fileName: string): boolean {
+        return this.roundsOf(fileName) >= this.maxRounds && !this.brokenFiles.has(fileName);
     }
 
     private roundsOf(fileName: string): number {
@@ -113,4 +120,8 @@ export class VerificationLedger {
     previousPageTexts(fileName: string): readonly string[] | null {
         return this.entries.get(fileName)?.pageTexts ?? null;
     }
+}
+
+function structuralIssues(report: VerificationReport): readonly DocumentIssue[] {
+    return report.issues.filter((issue) => issue.kind === STRUCTURE_ISSUE_KIND);
 }
