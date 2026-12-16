@@ -202,6 +202,8 @@ async function main(): Promise<void> {
             departments: Array.from({ length: DEPARTMENTS }, (_, i) => ({
                 id: `d${String(i)}`,
                 name: `Отдел ${String(i)}`,
+                headUserId: null,
+                parentId: null,
             })),
             employees: Array.from({ length: EMPLOYEES }, (_, i) => ({
                 userId: `u${String(i)}`,

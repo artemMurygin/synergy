@@ -31,6 +31,7 @@ import { SetTelegramNotificationsUseCase } from './application/set-telegram-noti
 import { UnlinkAccountUseCase } from './application/unlink-account.use-case';
 import { VoiceMessageHandler } from './application/voice-message-handler';
 import { GroupChatMessengerPort } from './contracts/group-chat-messenger';
+import { TelegramRecipientLookupPort } from './contracts/telegram-recipient-lookup';
 import { ClockPort } from './domain/ports/clock.port';
 import { LinkTokenStorePort } from './domain/ports/link-token-store.port';
 import { TelegramDeliveryLogPort } from './domain/ports/telegram-delivery-log.port';
@@ -47,6 +48,7 @@ import { UpdateDeduplicator } from './infrastructure/cache/update-deduplicator';
 import { TelegramSettings } from './infrastructure/config/telegram-settings';
 import { TelegramDeliveryLog } from './infrastructure/persistence/telegram-delivery-log';
 import { TelegramLinkRepository } from './infrastructure/persistence/telegram-link.repository';
+import { TelegramRecipientLookup } from './infrastructure/persistence/telegram-recipient-lookup';
 import { BotApiClient } from './infrastructure/telegram/bot-api-client';
 import { BotFiles } from './infrastructure/telegram/bot-files';
 import { BotMessenger } from './infrastructure/telegram/bot-messenger';
@@ -92,6 +94,7 @@ import { registerTelegramErrorStatuses } from './interface/telegram-error-status
         { provide: ClockPort, useClass: Clock },
         { provide: UserDirectoryPort, useClass: UserDirectory },
         { provide: TelegramLinkRepositoryPort, useClass: TelegramLinkRepository },
+        { provide: TelegramRecipientLookupPort, useClass: TelegramRecipientLookup },
         { provide: TelegramDeliveryLogPort, useClass: TelegramDeliveryLog },
         { provide: LinkTokenStorePort, useClass: LinkTokenStore },
         { provide: UpdateDeduplicatorPort, useClass: UpdateDeduplicator },
@@ -128,7 +131,7 @@ import { registerTelegramErrorStatuses } from './interface/telegram-error-status
         MessengerChannel,
         MessengerChannelRegistration,
     ],
-    exports: [GroupChatMessengerPort],
+    exports: [GroupChatMessengerPort, TelegramRecipientLookupPort],
 })
 export class TelegramModule implements OnModuleInit {
     onModuleInit(): void {

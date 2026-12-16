@@ -29,7 +29,7 @@ const CALL: CallSearchItem = {
 };
 
 const PEOPLE = OrgSnapshot.create({
-    departments: [{ id: 'd1', name: 'Отдел' }],
+    departments: [{ id: 'd1', name: 'Отдел', headUserId: null, parentId: null }],
     employees: [
         {
             userId: 'ivanov',

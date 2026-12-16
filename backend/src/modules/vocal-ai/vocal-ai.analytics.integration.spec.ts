@@ -21,7 +21,7 @@ import { SlonikCallAnalyticsRepository } from './infrastructure/persistence/anal
 describeWithAnalyticsDb('VocalAI analytics: сквозной сценарий', (getDb) => {
     const ORG = new FakeOrgStructure(
         OrgSnapshot.create({
-            departments: [{ id: 'd1', name: 'Отдел продаж' }],
+            departments: [{ id: 'd1', name: 'Отдел продаж', headUserId: null, parentId: null }],
             employees: [
                 {
                     userId: 'alpha',

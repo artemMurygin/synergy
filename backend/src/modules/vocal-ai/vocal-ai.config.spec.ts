@@ -26,17 +26,35 @@ describe('VOCAL_AI_CONFIG', () => {
                 attempts: 5,
                 backoffMs: 60_000,
             },
+            personalReport: {
+                cron: '0 9 * * *',
+                maxMistakes: 3,
+                maxReasonsPerMistake: 5,
+                reasonMaxChars: 400,
+                mistakeTextMaxChars: 120,
+                messageMaxChars: 3900,
+                llm: {
+                    model: 'anthropic/claude-sonnet-4.5',
+                    timeoutMs: 30_000,
+                    concurrency: 4,
+                    enabled: true,
+                },
+            },
         });
     });
 
-    it('профили отличаются только группой отчёта качества', () => {
+    it('профили отличаются группой отчёта качества и получателями персонального отчёта', () => {
         expect(VOCAL_AI_CONFIG.forProfile('development')).toEqual({
             ...VOCAL_AI_CONFIG.base,
             qualityReportChatId: null,
+            personalReportRecipientUserIds: [],
+            personalReportTestChatId: '-5435298211',
         });
         expect(VOCAL_AI_CONFIG.forProfile('production')).toEqual({
             ...VOCAL_AI_CONFIG.base,
             qualityReportChatId: '-1003289675141',
+            personalReportRecipientUserIds: ['<id пилотного РОПа>'],
+            personalReportTestChatId: '-5435298211',
         });
     });
 

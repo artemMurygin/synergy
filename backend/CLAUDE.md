@@ -211,6 +211,13 @@ Change `vocal-ai-daily-quality-report`. Раз в день (09:00 МСК) в Tel
 - Таблицы `vocal_ai_quality_reports`, `vocal_ai_quality_report_departments`, миграция `061_vocal_ai_daily_quality_reports.sql` (откат — комментарий в начале файла).
 - Сквозной тест: `PROGRAMS_ETL_TEST_ADMIN_URL=... npx vitest run src/modules/vocal-ai/spec/e2e/quality-report.e2e.spec.ts`.
 
+### Личный отчёт РОПу
+
+Change `vocal-ai-personal-quality-report`. Раз в день (09:00 МСК) руководитель отдела из белого списка (`personalReportRecipientUserIds` профиля, в development пусто) получает в личный Telegram итоги вчерашних звонков сотрудников: оценка за месяц, изменение к последнему снимку, топ-3 ошибки (формулировки готовит LLM, при сбое - названия критериев). Код - в `VocalAiQualityReportModule` (`personal-report/`), очередь `vocal-ai-personal-report`, блок `personalReport` в `vocal-ai.config.ts`, Telegram-получатель - `TelegramRecipientLookupPort`.
+- Сотрудник связан со звонками по email (`manager_external_id`); отчёт хранится как части сообщения + снимки, доставка по частям один раз; без привязки Telegram - `skipped/not_linked`, снимки остаются.
+- Админка `/admin/vocal-ai/personal-report`: `GET recipients`, `POST send-test` (без `chatId` - тестовый чат, ничего не сохраняет), `POST run`, `DELETE reports`.
+- Таблицы `vocal_ai_personal_reports`, `vocal_ai_personal_report_employees`, миграция `063_vocal_ai_personal_quality_reports.sql`. Подробности, пилот и откат - `src/modules/vocal-ai/README.md`. Сквозной тест: `src/modules/vocal-ai/spec/e2e/personal-report.e2e.spec.ts`.
+
 ## Подбор резюме hh.ru (`src/modules/recruiting`)
 
 Change `hr-resume-screening-agent`. Специалист `recruiting` в профиле «приложение» ассистента: 7 инструментов (`inspect_sheet`, `preview_search`, `read_portrait_image`, `start_screening`, `screening_status`, `cancel_screening`, `explain_resume`) собирают план, `start_screening` ставит задачу в BullMQ `recruiting-screening` (concurrency 1, шаг = страница выдачи hh), подходящие резюме дописываются в Google-таблицу, итог шаблоном уходит в чат системным сообщением (`resume-screening.completed|failed|cancelled`), владельцу приходит уведомление. Поток, статусы, токен hh, доступ сервисного аккаунта и откат — `src/modules/recruiting/README.md`.
