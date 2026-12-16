@@ -54,7 +54,12 @@ export const DocumentErrorCode = {
     EditOperation: 'AGENT_FILES.DOCUMENT.EDIT_OPERATION',
     RenderUnavailable: 'AGENT_FILES.DOCUMENT.RENDER_UNAVAILABLE',
     RenderTimeout: 'AGENT_FILES.DOCUMENT.RENDER_TIMEOUT',
+    BrandCatalogInvalid: 'AGENT_FILES.DOCUMENT.BRAND_CATALOG_INVALID',
     VerificationInternal: 'AGENT_FILES.DOCUMENT.VERIFICATION_INTERNAL',
+    UnsupportedExportKind: 'AGENT_FILES.DOCUMENT.UNSUPPORTED_EXPORT_KIND',
+    PdfExportNotVerified: 'AGENT_FILES.DOCUMENT.PDF_EXPORT_NOT_VERIFIED',
+    PdfExportUnavailable: 'AGENT_FILES.DOCUMENT.PDF_EXPORT_UNAVAILABLE',
+    PdfProvenance: 'AGENT_FILES.DOCUMENT.PDF_PROVENANCE',
 } as const;
 
 export type DocumentErrorCode = (typeof DocumentErrorCode)[keyof typeof DocumentErrorCode];
@@ -101,4 +106,29 @@ export class EditOperationError extends DocumentError {
     ) {
         super(`операция ${String(operation)}: ${reason}`);
     }
+}
+
+/** Каталог бренда повреждён или неполон: в тексте путь поля или имя файла; останавливает старт. */
+export class BrandCatalogInvalidError extends DocumentError {
+    readonly code = DocumentErrorCode.BrandCatalogInvalid;
+}
+
+/** Экспорт в PDF запрошен для файла не того типа: поддерживаются только docx и pptx. */
+export class UnsupportedExportKindError extends DocumentError {
+    readonly code = DocumentErrorCode.UnsupportedExportKind;
+}
+
+/** Экспортируемая версия файла не проверена через file_verify. */
+export class PdfExportNotVerifiedError extends DocumentError {
+    readonly code = DocumentErrorCode.PdfExportNotVerified;
+}
+
+/** Рендер для экспорта недоступен или не уложился в срок. */
+export class PdfExportUnavailableError extends DocumentError {
+    readonly code = DocumentErrorCode.PdfExportUnavailable;
+}
+
+/** PDF не получен экспортом из проверенного неизменённого файла. */
+export class PdfProvenanceError extends DocumentError {
+    readonly code = DocumentErrorCode.PdfProvenance;
 }

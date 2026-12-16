@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { AgentRunContext } from '../../../../shared/agent-capability';
 import {
     DocumentVerificationRequiredError,
+    PdfProvenanceError,
     WorkspaceError,
     WorkspaceErrorCode,
 } from '../../domain/errors';
@@ -20,6 +21,7 @@ import { VerificationLedgers } from '../../application/verification-ledgers';
 import { WorkspaceFactory } from '../../application/workspace-factory';
 import { ContentHash } from '../../domain/verification/content-hash';
 import { DocumentIssue } from '../../domain/verification/document-issue';
+import { PdfProvenance } from '../../domain/verification/pdf-provenance';
 import { VerificationReport } from '../../domain/verification/verification-report';
 
 const XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
@@ -87,7 +89,7 @@ function setup() {
         const data = await storage.read(factory.workspaceIdOf(ctx), WorkspaceFileName.of(name));
         ledgers.for(ctx).recordImport({ fileName: name, hash: ContentHash.of(data) });
     };
-    return { storage, userFiles, useCase, ctx, put, verify, importUnchanged, ledgers };
+    return { storage, userFiles, useCase, ctx, put, verify, importUnchanged, ledgers, factory };
 }
 
 const codeOf = async (promise: Promise<unknown>): Promise<unknown> => {
@@ -239,7 +241,7 @@ describe('PublishFileUseCase', () => {
             expect(userFiles.saved).toHaveLength(1);
         });
 
-        it.each(['a.csv', 'a.txt', 'a.pdf'])('%s публикуется без проверки', async (name) => {
+        it.each(['a.csv', 'a.txt'])('%s публикуется без проверки', async (name) => {
             const { useCase, ctx, put } = setup();
             await put(name, 'data');
 
@@ -278,6 +280,81 @@ describe('PublishFileUseCase', () => {
             const result = await useCase.execute({ ctx, name: 'a.pptx' });
 
             expect(result.remainingIssues).toEqual([]);
+        });
+    });
+
+    describe('PDF', () => {
+        /** docx проверен и экспортирован в report.pdf: происхождение записано в журнал. */
+        const exported = async (s: ReturnType<typeof setup>, pdf = 'pdf-bytes'): Promise<void> => {
+            await s.put('report.docx', 'docx');
+            await s.verify('report.docx');
+            await s.put('report.pdf', pdf);
+            s.ledgers.for(s.ctx).recordPdfExport(
+                PdfProvenance.of({
+                    pdfName: 'report.pdf',
+                    pdfHash: ContentHash.of(Buffer.from(pdf)),
+                    sourceName: 'report.docx',
+                    sourceHash: ContentHash.of(Buffer.from('docx')),
+                }),
+            );
+        };
+
+        it('PDF, полученный экспортом проверенного файла, публикуется', async () => {
+            const s = setup();
+            await exported(s);
+
+            const ref = await s.useCase.execute({ ctx: s.ctx, name: 'report.pdf' });
+
+            expect(ref).toMatchObject({ name: 'report.pdf' });
+            expect(s.userFiles.saved[0]?.mediaType).toBe('application/pdf');
+        });
+
+        it('PDF без записи об экспорте (например, из скрипта) отклоняется', async () => {
+            const s = setup();
+            await s.put('forged.pdf', 'from-script');
+
+            const error = await s.useCase
+                .execute({ ctx: s.ctx, name: 'forged.pdf' })
+                .catch((e: unknown) => e);
+
+            expect(error).toBeInstanceOf(PdfProvenanceError);
+            expect((error as Error).message).toContain(
+                'PDF нужно получить экспортом из проверенного файла',
+            );
+            expect(s.userFiles.saved).toHaveLength(0);
+        });
+
+        it('PDF отклоняется, если исходник изменён после экспорта', async () => {
+            const s = setup();
+            await exported(s);
+            await s.put('report.docx', 'docx-changed');
+
+            await expect(
+                s.useCase.execute({ ctx: s.ctx, name: 'report.pdf' }),
+            ).rejects.toBeInstanceOf(PdfProvenanceError);
+        });
+
+        it('PDF отклоняется, если исходник удалён', async () => {
+            const s = setup();
+            await exported(s);
+            const workspace = s.factory.forRun(s.ctx);
+            const source = WorkspaceFileName.of('report.docx');
+            await s.storage.remove(s.factory.workspaceIdOf(s.ctx), source);
+            workspace.release(source);
+
+            await expect(
+                s.useCase.execute({ ctx: s.ctx, name: 'report.pdf' }),
+            ).rejects.toBeInstanceOf(PdfProvenanceError);
+        });
+
+        it('PDF с изменённым содержимым отклоняется', async () => {
+            const s = setup();
+            await exported(s);
+            await s.put('report.pdf', 'tampered');
+
+            await expect(
+                s.useCase.execute({ ctx: s.ctx, name: 'report.pdf' }),
+            ).rejects.toBeInstanceOf(PdfProvenanceError);
         });
     });
 });

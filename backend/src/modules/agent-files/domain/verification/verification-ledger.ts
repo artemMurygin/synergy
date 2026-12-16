@@ -1,6 +1,7 @@
 import { DocumentVerificationRequiredError, VerificationRoundsExhaustedError } from '../errors';
 import { type ContentHash } from './content-hash';
 import { type DocumentIssue, STRUCTURE_ISSUE_KIND } from './document-issue';
+import { type PdfProvenance } from './pdf-provenance';
 import { type VerificationReport } from './verification-report';
 
 export interface VerificationEntry {
@@ -20,6 +21,8 @@ export class VerificationLedger {
     private readonly retiredRounds = new Map<string, number>();
     /** Файлы, последняя проверка которых нашла повреждение: их можно исправлять сверх лимита кругов. */
     private readonly brokenFiles = new Set<string>();
+    /** PDF, полученные экспортом: хэш PDF -> происхождение. */
+    private readonly pdfExports = new Map<string, PdfProvenance>();
 
     constructor(readonly maxRounds: number) {}
 
@@ -74,6 +77,42 @@ export class VerificationLedger {
         throw new DocumentVerificationRequiredError(
             'Файл изменён и требует проверки: вызовите file_verify',
         );
+    }
+
+    /** Запоминает PDF, полученный экспортом проверенного файла. */
+    recordPdfExport(provenance: PdfProvenance): void {
+        this.pdfExports.set(provenance.pdfHash.value, provenance);
+    }
+
+    /** Имя исходника, из которого получен PDF с этим хэшем; `null`, если PDF не экспортирован. */
+    pdfSourceName(pdfHash: ContentHash): string | null {
+        return this.pdfExports.get(pdfHash.value)?.sourceName ?? null;
+    }
+
+    /**
+     * PDF публикуется, только если он получен экспортом, исходник с тем же хэшем не изменился
+     * и эта версия исходника проверена (без повреждений) или является неизменённым вложением.
+     */
+    isPublishablePdf(pdfHash: ContentHash, currentSourceHash: ContentHash | null): boolean {
+        const provenance = this.pdfExports.get(pdfHash.value);
+        if (provenance === undefined || currentSourceHash === null) return false;
+        if (!provenance.sourceHash.equals(currentSourceHash)) return false;
+        return this.isVerifiedHash(currentSourceHash);
+    }
+
+    private isVerifiedHash(hash: ContentHash): boolean {
+        for (const entry of this.entries.values()) {
+            if (
+                entry.verifiedHash.equals(hash) &&
+                structuralIssues(entry.lastReport).length === 0
+            ) {
+                return true;
+            }
+        }
+        for (const imported of this.importedHashes.values()) {
+            if (imported.equals(hash)) return true;
+        }
+        return false;
     }
 
     assertEditable(fileName: string): void {

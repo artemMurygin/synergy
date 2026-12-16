@@ -80,6 +80,8 @@ export const AGENT_FILES_CONFIG = defineModuleConfig({
         reviewDesignMinScore: 4,
         /** Критерии оценки оформления; текст читается один раз при старте. */
         designRubricPath: DocumentSkills.RUBRIC_FILE,
+        /** Каталог бренда (`brand.json`, ресурсы, шрифты); проверяется при старте. */
+        brandRoot: join(process.cwd(), 'brand'),
     },
     development: { scriptExecution: SCRIPT_EXECUTION },
     production: { scriptExecution: SCRIPT_EXECUTION },
@@ -99,6 +101,8 @@ export interface AgentFilesSettings {
     readonly reviewDesignMinScore: number;
     /** Путь к `design-rubric.md`. */
     readonly designRubricPath: string;
+    /** Каталог бренда. */
+    readonly brandRoot: string;
     /** Модель визуальной оценки файлов. */
     readonly reviewModel: ChatModelSetting;
     readonly reviewMaxPages: number;
@@ -133,6 +137,7 @@ export function resolveAgentFilesSettings(config: ConfigService<Env, true>): Age
         scriptExecution: { enabled, limits: ScriptExecutionLimits.of(limits) },
         reviewDesignMinScore: base.reviewDesignMinScore,
         designRubricPath: base.designRubricPath,
+        brandRoot: base.brandRoot,
         reviewModel: base.reviewModel,
         reviewMaxPages: base.reviewMaxPages,
         reviewMaxRounds: base.reviewMaxRounds,

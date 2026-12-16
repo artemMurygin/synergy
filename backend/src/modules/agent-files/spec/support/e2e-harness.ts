@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { AgentRunContext, type AttachmentRef } from '../../../../shared/agent-capability';
 import { DocxUseCases } from '../../application/docx.use-cases';
+import { ExportPdfUseCase } from '../../application/export-pdf.use-case';
 import { ImportFileUseCase } from '../../application/import-file.use-case';
 import { PresentationUseCases } from '../../application/presentation.use-cases';
 import { PublishedFileRegistries } from '../../application/published-file-registry';
@@ -172,6 +173,9 @@ export function buildE2e(options: E2eOptions | number = {}) {
             new PublishedFileRegistries(),
             ledgers,
         ),
+        exportPdf: new ExportPdfUseCase(factory, storage, renderer, ledgers, {
+            workDir: '/tmp/e2e-work',
+        }),
     };
     return {
         cleanup: (): void => {

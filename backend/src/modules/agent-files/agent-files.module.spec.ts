@@ -25,6 +25,7 @@ import { FindOwnedFilesUseCase } from '../files/application/find-owned-files.use
 import { OpenFileForProcessingUseCase } from '../files/application/open-file-for-processing.use-case';
 import { StoreGeneratedFileUseCase } from '../files/application/store-generated-file.use-case';
 import { FilesModule } from '../files/files.module';
+import { BrandCatalogReaderPort } from './domain/ports/brand-catalog-reader.port';
 import { AgentFilesModule } from './agent-files.module';
 import { PresentationUseCases } from './application/presentation.use-cases';
 import { VerificationLedgers } from './application/verification-ledgers';
@@ -91,6 +92,9 @@ async function compile(env: Record<string, string>): Promise<TestingModule> {
     })
         .overrideModule(FilesModule)
         .useModule(FilesModuleStub)
+        // Шрифтов бренда в репозитории нет (кладутся в образ): чтение каталога подменяем.
+        .overrideProvider(BrandCatalogReaderPort)
+        .useValue({ read: () => Promise.resolve({}) })
         .compile();
     return module;
 }

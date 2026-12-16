@@ -29,6 +29,7 @@ describe('AGENT_FILES_CONFIG', () => {
             presentationReadMaxChars: 20_000,
             reviewDesignMinScore: 4,
             designRubricPath: DocumentSkills.RUBRIC_FILE,
+            brandRoot: join(process.cwd(), 'brand'),
         });
     });
 
@@ -112,6 +113,7 @@ describe('resolveAgentFilesSettings', () => {
         expect(settings.scriptExecution.limits.maxConcurrent).toBe(2);
         expect(settings.reviewDesignMinScore).toBe(4);
         expect(settings.designRubricPath).toBe(DocumentSkills.RUBRIC_FILE);
+        expect(settings.brandRoot).toBe(join(process.cwd(), 'brand'));
     });
 
     it('uses the production profile when NODE_ENV is production', () => {

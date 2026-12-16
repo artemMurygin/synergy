@@ -5,6 +5,7 @@ import { ImageDescription } from '../../../domain/image-description';
 import {
     DocumentVerificationRequiredError,
     EditOperationError,
+    PdfExportUnavailableError,
     VerificationInternalError,
     WorkspaceError,
     WorkspaceErrorCode,
@@ -43,6 +44,9 @@ function build(overrides: Partial<Record<keyof FileToolsDeps, unknown>> = {}): {
             read: vi.fn().mockResolvedValue({ slides: [], skippedImages: 0 }),
         },
         verify: { execute: vi.fn().mockResolvedValue('Файл принят') },
+        exportPdf: {
+            run: vi.fn().mockResolvedValue({ pdfName: 'report.pdf', sizeBytes: 2048 }),
+        },
         publish: {
             execute: vi.fn().mockResolvedValue(
                 AttachmentRef.of({
@@ -80,6 +84,7 @@ describe('createFileTools', () => {
             'pptx_read',
             'file_verify',
             'publish_file',
+            'export_pdf',
         ]) {
             expect(names).toContain(n);
         }
@@ -294,11 +299,44 @@ describe('createFileTools', () => {
         expect(out).toMatchObject({ remainingIssues: ['Страница 2: текст обрезан'] });
     });
 
+    describe('export_pdf', () => {
+        it('возвращает текст с именем и размером PDF', async () => {
+            const { deps, tools } = build();
+            const out = await tools.export_pdf.invoke({ name: 'report.docx' });
+            expect(deps.exportPdf.run).toHaveBeenCalledWith(ctx, 'report.docx');
+            expect(out).toContain('report.pdf');
+            expect(out).toContain('2048');
+        });
+
+        it('ошибка экспорта уходит агенту текстом, запуск продолжается', async () => {
+            const { deps, tools } = build();
+            deps.exportPdf.run.mockRejectedValue(
+                new PdfExportUnavailableError('экспорт в PDF сейчас недоступен'),
+            );
+            const out = await tools.export_pdf.invoke({ name: 'report.docx' });
+            expect(out).toContain('экспорт в PDF сейчас недоступен');
+        });
+
+        it('строгая схема: лишнее поле отклоняется, use case не вызывается', async () => {
+            const { deps, tools } = build();
+            const out = await tools.export_pdf.invoke({ name: 'a.docx', userId: 'evil' });
+            expect(out).toContain('userId');
+            expect(deps.exportPdf.run).not.toHaveBeenCalled();
+        });
+
+        it('регистрируется и при выключенном запуске скриптов', () => {
+            const names = Object.keys(build({ script: null }).tools);
+            expect(names).toContain('export_pdf');
+            expect(names).not.toContain('run_script');
+        });
+    });
+
     it('общие со специалистом по презентациям фабрики экспортируются по отдельности', () => {
         const { deps } = build();
         const factories = [
             fileTools.createFileVerifyTool,
             fileTools.createPublishFileTool,
+            fileTools.createExportPdfTool,
             fileTools.createListWorkspaceTool,
             fileTools.createImportFileTool,
             fileTools.createXlsxReadTool,
@@ -309,6 +347,7 @@ describe('createFileTools', () => {
         expect(names).toEqual([
             'file_verify',
             'publish_file',
+            'export_pdf',
             'list_workspace',
             'import_file',
             'xlsx_read',

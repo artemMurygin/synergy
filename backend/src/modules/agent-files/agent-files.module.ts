@@ -26,6 +26,11 @@ import {
     type PresentationSettings,
 } from './application/presentation.use-cases';
 import { RunScriptUseCase } from './application/run-script.use-case';
+import {
+    EXPORT_PDF_SETTINGS,
+    ExportPdfUseCase,
+    type ExportPdfSettings,
+} from './application/export-pdf.use-case';
 import { PublishFileUseCase } from './application/publish-file.use-case';
 import { PublishedFileRegistries } from './application/published-file-registry';
 import { VerificationLedgers } from './application/verification-ledgers';
@@ -34,6 +39,10 @@ import {
     VerifyOfficeFileUseCase,
     type VerifyOfficeFileSettings,
 } from './application/verify-office-file.use-case';
+import { BrandCatalog } from './domain/brand/brand-catalog';
+import { BrandCatalogReaderPort } from './domain/ports/brand-catalog-reader.port';
+import { FileBrandCatalogReader } from './infrastructure/brand/file-brand-catalog-reader';
+import { BrandStartupCheck } from './interface/startup/brand-startup-check';
 import { OoxmlValidatorPort } from './domain/ports/ooxml-validator.port';
 import { OoxmlPackageValidator } from './infrastructure/ooxml-package-validator';
 import { ScriptRunnerPort } from './domain/ports/script-runner.port';
@@ -99,6 +108,18 @@ const VISION_USE_CASE = Symbol('AGENT_FILES_VISION_USE_CASE');
             useFactory: (config: ConfigService<Env, true>): AgentFilesSettings =>
                 resolveAgentFilesSettings(config),
         },
+        {
+            provide: BrandCatalogReaderPort,
+            inject: [SETTINGS],
+            useFactory: (settings: AgentFilesSettings): FileBrandCatalogReader =>
+                new FileBrandCatalogReader(settings.brandRoot),
+        },
+        {
+            provide: BrandCatalog,
+            inject: [BrandCatalogReaderPort],
+            useFactory: (reader: BrandCatalogReaderPort): Promise<BrandCatalog> => reader.read(),
+        },
+        BrandStartupCheck,
         {
             provide: WorkspaceLimits,
             inject: [SETTINGS],
@@ -230,6 +251,31 @@ const VISION_USE_CASE = Symbol('AGENT_FILES_VISION_USE_CASE');
                 ),
         },
         PublishFileUseCase,
+        {
+            provide: EXPORT_PDF_SETTINGS,
+            inject: [SETTINGS],
+            useFactory: (settings: AgentFilesSettings): ExportPdfSettings => ({
+                workDir: settings.renderWorkDir,
+            }),
+        },
+        {
+            provide: ExportPdfUseCase,
+            inject: [
+                WorkspaceFactory,
+                WorkspaceStoragePort,
+                DocumentRendererPort,
+                VerificationLedgers,
+                EXPORT_PDF_SETTINGS,
+            ],
+            useFactory: (
+                factory: WorkspaceFactory,
+                storage: WorkspaceStoragePort,
+                renderer: DocumentRendererPort,
+                ledgers: VerificationLedgers,
+                settings: ExportPdfSettings,
+            ): ExportPdfUseCase =>
+                new ExportPdfUseCase(factory, storage, renderer, ledgers, settings),
+        },
         { provide: OoxmlValidatorPort, useClass: OoxmlPackageValidator },
         {
             provide: ScriptRunnerPort,
@@ -320,6 +366,7 @@ const VISION_USE_CASE = Symbol('AGENT_FILES_VISION_USE_CASE');
                 PresentationUseCases,
                 VerifyOfficeFileUseCase,
                 PublishFileUseCase,
+                ExportPdfUseCase,
                 SCRIPT_TOOL_DEPS,
                 PinoLogger,
             ],
@@ -333,6 +380,7 @@ const VISION_USE_CASE = Symbol('AGENT_FILES_VISION_USE_CASE');
                 presentation: PresentationUseCases,
                 verify: VerifyOfficeFileUseCase,
                 publish: PublishFileUseCase,
+                exportPdf: ExportPdfUseCase,
                 script: ScriptToolDeps | null,
                 logger: PinoLogger,
             ): FilesAgentCapability => {
@@ -350,6 +398,7 @@ const VISION_USE_CASE = Symbol('AGENT_FILES_VISION_USE_CASE');
                         presentation,
                         verify,
                         publish,
+                        exportPdf,
                         script,
                     },
                     createChatModel(config, FILES_AGENT_CONFIG.model),
@@ -368,6 +417,7 @@ const VISION_USE_CASE = Symbol('AGENT_FILES_VISION_USE_CASE');
                 PresentationUseCases,
                 VerifyOfficeFileUseCase,
                 PublishFileUseCase,
+                ExportPdfUseCase,
                 SCRIPT_TOOL_DEPS,
                 PinoLogger,
             ],
@@ -380,6 +430,7 @@ const VISION_USE_CASE = Symbol('AGENT_FILES_VISION_USE_CASE');
                 presentation: PresentationUseCases,
                 verify: VerifyOfficeFileUseCase,
                 publish: PublishFileUseCase,
+                exportPdf: ExportPdfUseCase,
                 script: ScriptToolDeps | null,
                 logger: PinoLogger,
             ): PresentationsAgentCapability => {
@@ -397,6 +448,7 @@ const VISION_USE_CASE = Symbol('AGENT_FILES_VISION_USE_CASE');
                         presentation,
                         verify,
                         publish,
+                        exportPdf,
                         script,
                     },
                     createChatModel(config, PRESENTATIONS_AGENT_CONFIG.model),

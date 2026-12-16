@@ -6,6 +6,7 @@ import type { PinoLogger } from 'nestjs-pino';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { AgentRunContext, type AttachmentRef } from '../../shared/agent-capability';
 import { DocxUseCases } from './application/docx.use-cases';
+import type { ExportPdfUseCase } from './application/export-pdf.use-case';
 import { ImportFileUseCase } from './application/import-file.use-case';
 import type { PresentationUseCases } from './application/presentation.use-cases';
 import type { VerifyOfficeFileUseCase } from './application/verify-office-file.use-case';
@@ -158,6 +159,7 @@ describe('agent-files: сквозной сценарий', () => {
                 // Презентации и проверка в этом сценарии не участвуют (сквозные сценарии: группа 15).
                 presentation: {} as unknown as PresentationUseCases,
                 verify: {} as unknown as VerifyOfficeFileUseCase,
+                exportPdf: {} as unknown as ExportPdfUseCase,
                 publish: new PublishFileUseCase(
                     factory,
                     storage,

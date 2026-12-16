@@ -5,6 +5,7 @@ import {
 } from '../../../domain/errors';
 import { ContentHash } from '../../../domain/verification/content-hash';
 import { DocumentIssue, OoxmlStructureIssue } from '../../../domain/verification/document-issue';
+import { PdfProvenance } from '../../../domain/verification/pdf-provenance';
 import { VerificationLedger } from '../../../domain/verification/verification-ledger';
 import { VerificationReport } from '../../../domain/verification/verification-report';
 
@@ -212,6 +213,58 @@ describe('VerificationLedger', () => {
             }).not.toThrow();
             check(l, h('2'), ok, [], 'g.docx');
             expect(l.assertPublishable({ fileName: 'g.docx', hash: h('2') })).toBe(ok);
+        });
+    });
+
+    describe('происхождение PDF', () => {
+        const provenance = (source = 'a', pdf = 'pdf'): PdfProvenance =>
+            PdfProvenance.of({
+                pdfName: 'f.pdf',
+                pdfHash: h(pdf),
+                sourceName: 'f.docx',
+                sourceHash: h(source),
+            });
+
+        it('PDF без записи об экспорте не публикуется', () => {
+            const l = new VerificationLedger(3);
+            check(l, h('a'));
+            expect(l.isPublishablePdf(h('pdf'), h('a'))).toBe(false);
+        });
+
+        it('публикуется, если экспорт записан, исходник не изменён и проверен', () => {
+            const l = new VerificationLedger(3);
+            check(l, h('a'));
+            l.recordPdfExport(provenance());
+            expect(l.isPublishablePdf(h('pdf'), h('a'))).toBe(true);
+        });
+
+        it('изменённый исходник или его отсутствие закрывают публикацию', () => {
+            const l = new VerificationLedger(3);
+            check(l, h('a'));
+            l.recordPdfExport(provenance());
+            expect(l.isPublishablePdf(h('pdf'), h('b'))).toBe(false);
+            expect(l.isPublishablePdf(h('pdf'), null)).toBe(false);
+        });
+
+        it('исходник без проверки этого хэша не даёт публиковать PDF', () => {
+            const l = new VerificationLedger(3);
+            check(l, h('other'));
+            l.recordPdfExport(provenance());
+            expect(l.isPublishablePdf(h('pdf'), h('a'))).toBe(false);
+        });
+
+        it('исходник с повреждением не даёт публиковать PDF', () => {
+            const l = new VerificationLedger(3);
+            check(l, h('a'), broken);
+            l.recordPdfExport(provenance());
+            expect(l.isPublishablePdf(h('pdf'), h('a'))).toBe(false);
+        });
+
+        it('неизменённое вложение считается проверенным исходником', () => {
+            const l = new VerificationLedger(3);
+            l.recordImport({ fileName: 'f.docx', hash: h('a') });
+            l.recordPdfExport(provenance());
+            expect(l.isPublishablePdf(h('pdf'), h('a'))).toBe(true);
         });
     });
 });

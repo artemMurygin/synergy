@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import { AttachmentRef, type AgentRunContext } from '../../../shared/agent-capability';
-import { WorkspaceError, WorkspaceErrorCode } from '../domain/errors';
+import { PdfProvenanceError, WorkspaceError, WorkspaceErrorCode } from '../domain/errors';
 import { UserFilesPort } from '../domain/ports/user-files.port';
 import { WorkspaceStoragePort } from '../domain/ports/workspace-storage.port';
 import { ContentHash } from '../domain/verification/content-hash';
@@ -64,7 +64,7 @@ export class PublishFileUseCase {
 
         const registry = this.registries.forRun(ctx);
         // Шлюз проверки до сохранения: непроверенный или изменённый файл не публикуется.
-        const remainingIssues = this.remainingIssues(ctx, fileName.value, content);
+        const remainingIssues = await this.remainingIssues(ctx, fileName, content);
         const hash = createHash('sha256').update(content).digest('hex');
         const knownId = registry.find(fileName.value, hash);
         if (knownId !== undefined) {
@@ -90,16 +90,41 @@ export class PublishFileUseCase {
         return withIssues(ref, remainingIssues);
     }
 
-    private remainingIssues(
+    private async remainingIssues(
         ctx: AgentRunContext,
-        fileName: string,
+        fileName: WorkspaceFileName,
         content: Buffer,
-    ): readonly string[] {
-        if (OfficeFileKind.fromFileName(fileName) === null) return [];
+    ): Promise<readonly string[]> {
+        if (isPdf(fileName.value)) {
+            await this.assertPdfPublishable(ctx, content);
+            return [];
+        }
+        if (OfficeFileKind.fromFileName(fileName.value) === null) return [];
         const report = this.ledgers
             .for(ctx)
-            .assertPublishable({ fileName, hash: ContentHash.of(content) });
+            .assertPublishable({ fileName: fileName.value, hash: ContentHash.of(content) });
         return report === null ? [] : report.issues.map((issue) => issue.toText());
+    }
+
+    /** PDF публикуется только как экспорт проверенного исходника, не изменённого с момента экспорта. */
+    private async assertPdfPublishable(ctx: AgentRunContext, content: Buffer): Promise<void> {
+        const ledger = this.ledgers.for(ctx);
+        const pdfHash = ContentHash.of(content);
+        const sourceName = ledger.pdfSourceName(pdfHash);
+        const sourceHash = sourceName === null ? null : await this.currentHash(ctx, sourceName);
+        if (!ledger.isPublishablePdf(pdfHash, sourceHash)) {
+            throw new PdfProvenanceError('PDF нужно получить экспортом из проверенного файла');
+        }
+    }
+
+    /** Хэш текущего содержимого исходника; `null`, если файла в папке уже нет. */
+    private async currentHash(
+        ctx: AgentRunContext,
+        sourceName: string,
+    ): Promise<ContentHash | null> {
+        const source = WorkspaceFileName.of(sourceName);
+        if (!this.factory.forRun(ctx).has(source)) return null;
+        return ContentHash.of(await this.storage.read(this.factory.workspaceIdOf(ctx), source));
     }
 }
 
@@ -112,6 +137,10 @@ function withIssues(ref: AttachmentRef, remainingIssues: readonly string[]): Pub
         sizeBytes: ref.sizeBytes,
         remainingIssues,
     };
+}
+
+function isPdf(name: string): boolean {
+    return name.toLowerCase().endsWith('.pdf');
 }
 
 function mediaTypeOf(name: string): string {
