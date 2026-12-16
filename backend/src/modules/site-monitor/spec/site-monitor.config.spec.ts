@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { SITE_MONITOR_CONFIG } from './site-monitor.config';
+import { SITE_MONITOR_CONFIG } from '../site-monitor.config';
 
 describe('SITE_MONITOR_CONFIG', () => {
     it.each(['development', 'production'] as const)('has spec values in %s', (profile) => {
