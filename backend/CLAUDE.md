@@ -178,7 +178,7 @@ Change `programs-catalog-search-agent`. Агент `catalog` (`mode='isolated'`)
 | Таблица | `synergy_essay_checks`, миграция `054_synergy_essay_checks.sql`; хранится только текст, не файл |
 | Очередь | BullMQ `essay-check`: job `check-essay` (2 попытки), cron `purge-essay-checks` |
 | Оценка | один вызов LLM (`OpenRouterEssayGrader`); объём, К5 и итог считает код (`domain/essay-evaluation.ts`); пороги — `domain/essay-rules.ts` |
-| Настройки | `essay-check.config.ts` (`ESSAY_CHECK_CONFIG`: лимиты, срок хранения, модель); env `ESSAY_CHECK_*` игнорируется. Из env нужны `OPENROUTER_API_KEY`, Redis, для сайта — домен в `AUTH_ALLOWED_ORIGINS` |
+| Настройки | `essay-check.config.ts` (`ESSAY_CHECK_CONFIG`: лимиты, срок хранения, модель; лимит отправок `rateLimit` только в `production`, в `development` — `null`, без лимита); env `ESSAY_CHECK_*` игнорируется. Из env нужны `OPENROUTER_API_KEY`, Redis, для сайта — домен в `AUTH_ALLOWED_ORIGINS` |
 
 - Сквозной тест: `npx vitest run src/modules/essay-check/essay-check.e2e.spec.ts` (фейковый грейдер, очередь in-process).
 - Откат: убрать `EssayCheckModule` из `AppModule`; `DROP TABLE synergy_essay_checks; DELETE FROM schema_migrations WHERE name LIKE '054%';`

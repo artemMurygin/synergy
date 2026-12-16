@@ -30,6 +30,7 @@ import { EssayCheckMaintenance } from './infrastructure/queue/essay-check-mainte
 import { EssayCheckQueueModule } from './infrastructure/queue/essay-check-queue.module';
 import { EssayCheckWorker } from './infrastructure/queue/essay-check.worker';
 import { OpenRouterEssayGrader } from './infrastructure/openrouter/openrouter-essay-grader';
+import { UnlimitedEssayCheckRateLimiter } from './infrastructure/rate-limit/unlimited-essay-check-rate-limiter';
 import { RedisEssayCheckRateLimiter } from './infrastructure/redis/redis-essay-check-rate-limiter';
 import { SlonikEssayCheckRepository } from './infrastructure/persistence/slonik-essay-check.repository';
 import { EssayCheckController } from './interface/http/essay-check.controller';
@@ -92,6 +93,7 @@ describe('EssayCheckModule', () => {
     afterEach(async () => {
         await app?.close();
         app = undefined;
+        delete values.APP_ENV;
     });
 
     it('is imported by AppModule', () => {
@@ -110,6 +112,7 @@ describe('EssayCheckModule', () => {
     });
 
     it('builds the use cases and adapters from the ESSAY_CHECK_* settings', async () => {
+        values.APP_ENV = 'prod';
         app = await createApp();
 
         expect(app.get(SubmitEssayCheckUseCase)).toBeInstanceOf(SubmitEssayCheckUseCase);
@@ -134,6 +137,14 @@ describe('EssayCheckModule', () => {
             retentionDays: 3,
             staleMinutes: 10,
         });
+    });
+
+    it('does not limit submissions on a dev stand', async () => {
+        values.APP_ENV = 'dev';
+        app = await createApp();
+
+        expect(app.get(ESSAY_CHECK_RATE_LIMITER)).toBeInstanceOf(UnlimitedEssayCheckRateLimiter);
+        expect(app.get(ESSAY_CHECK_SETTINGS)).toMatchObject({ rateLimit: null });
     });
 
     it('registers the three routes', async () => {

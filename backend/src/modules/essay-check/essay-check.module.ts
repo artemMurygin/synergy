@@ -5,6 +5,7 @@ import { Redis } from 'ioredis';
 import { PinoLogger } from 'nestjs-pino';
 import { PostgresModule } from '../../database/postgres/postgres.module';
 import { TransactionRunnerPort } from '../../database/postgres/transaction-runner.port';
+import { configProfile } from '../../shared/config/config-profile';
 import type { Env } from '../../shared/config/env.schema';
 import { GetEssayCheckUseCase } from './application/get-essay-check.use-case';
 import { ProcessEssayCheckUseCase } from './application/process-essay-check.use-case';
@@ -44,6 +45,7 @@ import {
 import { EssayCheckQueueModule } from './infrastructure/queue/essay-check-queue.module';
 import { EssayCheckMaintenance } from './infrastructure/queue/essay-check-maintenance';
 import { EssayCheckWorker } from './infrastructure/queue/essay-check.worker';
+import { UnlimitedEssayCheckRateLimiter } from './infrastructure/rate-limit/unlimited-essay-check-rate-limiter';
 import { RedisEssayCheckRateLimiter } from './infrastructure/redis/redis-essay-check-rate-limiter';
 import { EssayCheckController } from './interface/http/essay-check.controller';
 
@@ -66,7 +68,9 @@ const now = (): Date => new Date();
     providers: [
         {
             provide: ESSAY_CHECK_SETTINGS,
-            useFactory: (): EssayCheckSettings => essayCheckSettings(),
+            inject: [ConfigService],
+            useFactory: (config: ConfigService<Env, true>): EssayCheckSettings =>
+                essayCheckSettings(configProfile(config)),
         },
         {
             provide: ESSAY_CHECK_REPOSITORY,
@@ -134,11 +138,13 @@ const now = (): Date => new Date();
                 settings: EssayCheckSettings,
                 logger: PinoLogger,
             ): EssayCheckRateLimiter =>
-                new RedisEssayCheckRateLimiter(
-                    redis,
-                    { limit: settings.rateLimit, windowMinutes: settings.rateWindowMinutes },
-                    logger,
-                ),
+                settings.rateLimit === null
+                    ? new UnlimitedEssayCheckRateLimiter()
+                    : new RedisEssayCheckRateLimiter(
+                          redis,
+                          { limit: settings.rateLimit, windowMinutes: settings.rateWindowMinutes },
+                          logger,
+                      ),
         },
         {
             provide: SubmitEssayCheckUseCase,
