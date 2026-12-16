@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { BrandCatalog } from '../../../domain/brand/brand-catalog';
+import { parseBrandManifest } from '../../../infrastructure/brand/brand-manifest.schema';
 import { BrandCatalogInvalidError } from '../../../domain/errors';
 
 const ROOT = join(process.cwd(), 'brand');
@@ -18,9 +18,9 @@ function change(brand: Obj, path: string, value: unknown): void {
     else node[last] = value;
 }
 
-describe('BrandCatalog.of', () => {
+describe('parseBrandManifest', () => {
     it('accepts the real brand.json and exposes its sections', () => {
-        const catalog = BrandCatalog.of(ROOT, raw());
+        const catalog = parseBrandManifest(ROOT, raw());
 
         expect(catalog.colors.brandRed).toBe('#ED131C');
         expect(catalog.chartSeries).toHaveLength(6);
@@ -30,7 +30,7 @@ describe('BrandCatalog.of', () => {
     });
 
     it('resolves asset paths against root and keeps numeric values', () => {
-        const catalog = BrandCatalog.of('/srv/brand', raw());
+        const catalog = parseBrandManifest('/srv/brand', raw());
 
         expect(catalog.assets.logo).toBe('/srv/brand/assets/logo.png');
         expect(catalog.assets.logoAspect).toBe(8.015);
@@ -43,6 +43,7 @@ describe('BrandCatalog.of', () => {
         ['font files', 'fonts.files', undefined, 'fonts.files'],
         ['type size', 'typeScale.slide.title.sizePt', 'x', 'typeScale.slide.title.sizePt'],
         ['layout', 'layout.a4', undefined, 'layout.a4'],
+        ['layout field', 'layout.slide', {}, 'layout.slide.widthIn'],
         ['assets', 'assets.logo', '', 'assets.logo'],
         ['masters', 'masters.slide', undefined, 'masters.slide'],
         ['tile color', 'tilePalette', [{ bg: 'nope', fg: 'ink' }], 'tilePalette[0].bg'],
@@ -50,11 +51,11 @@ describe('BrandCatalog.of', () => {
         const brand = raw();
         change(brand, at, value);
 
-        expect(() => BrandCatalog.of(ROOT, brand)).toThrow(BrandCatalogInvalidError);
-        expect(() => BrandCatalog.of(ROOT, brand)).toThrow(path);
+        expect(() => parseBrandManifest(ROOT, brand)).toThrow(BrandCatalogInvalidError);
+        expect(() => parseBrandManifest(ROOT, brand)).toThrow(path);
     });
 
     it('rejects a non-object document', () => {
-        expect(() => BrandCatalog.of(ROOT, null)).toThrow(BrandCatalogInvalidError);
+        expect(() => parseBrandManifest(ROOT, null)).toThrow(BrandCatalogInvalidError);
     });
 });

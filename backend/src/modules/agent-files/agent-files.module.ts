@@ -43,6 +43,8 @@ import { BrandCatalog } from './domain/brand/brand-catalog';
 import { BrandCatalogReaderPort } from './domain/ports/brand-catalog-reader.port';
 import { FileBrandCatalogReader } from './infrastructure/brand/file-brand-catalog-reader';
 import { InstalledFontsPort } from './domain/ports/installed-fonts.port';
+import { UsedTypefacesPort } from './domain/ports/used-typefaces.port';
+import { OoxmlUsedTypefaces } from './infrastructure/ooxml-used-typefaces';
 import { FcListInstalledFonts } from './infrastructure/brand/fc-list-installed-fonts';
 import { BrandStartupCheck } from './interface/startup/brand-startup-check';
 import { OoxmlValidatorPort } from './domain/ports/ooxml-validator.port';
@@ -227,6 +229,7 @@ const VISION_USE_CASE = Symbol('AGENT_FILES_VISION_USE_CASE');
                 SpreadsheetPort,
                 OoxmlValidatorPort,
                 InstalledFontsPort,
+                UsedTypefacesPort,
                 BrandCatalog,
                 VERIFY_OFFICE_FILE_SETTINGS,
                 PinoLogger,
@@ -242,6 +245,7 @@ const VISION_USE_CASE = Symbol('AGENT_FILES_VISION_USE_CASE');
                 spreadsheet: SpreadsheetPort,
                 validator: OoxmlValidatorPort,
                 installedFonts: InstalledFontsPort,
+                usedTypefaces: UsedTypefacesPort,
                 brand: BrandCatalog,
                 settings: VerifyOfficeFileSettings,
                 logger: PinoLogger,
@@ -257,6 +261,7 @@ const VISION_USE_CASE = Symbol('AGENT_FILES_VISION_USE_CASE');
                     spreadsheet,
                     validator,
                     installedFonts,
+                    usedTypefaces,
                     [brand.fonts.display, brand.fonts.body],
                     settings,
                     logger,
@@ -289,6 +294,7 @@ const VISION_USE_CASE = Symbol('AGENT_FILES_VISION_USE_CASE');
                 new ExportPdfUseCase(factory, storage, renderer, ledgers, settings),
         },
         { provide: OoxmlValidatorPort, useClass: OoxmlPackageValidator },
+        { provide: UsedTypefacesPort, useClass: OoxmlUsedTypefaces },
         {
             provide: ScriptRunnerPort,
             inject: [SETTINGS],

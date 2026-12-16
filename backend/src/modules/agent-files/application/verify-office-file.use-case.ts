@@ -1,5 +1,4 @@
 import { Injectable } from '@nestjs/common';
-import JSZip from 'jszip';
 import type { PinoLogger } from 'nestjs-pino';
 import type { AgentRunContext } from '../../../shared/agent-capability';
 import {
@@ -15,6 +14,7 @@ import {
 } from '../domain/ports/document-renderer.port';
 import { DocumentReviewPort } from '../domain/ports/document-review.port';
 import { InstalledFontsPort } from '../domain/ports/installed-fonts.port';
+import { UsedTypefacesPort } from '../domain/ports/used-typefaces.port';
 import { ImageResizerPort } from '../domain/ports/image-resizer.port';
 import { OoxmlValidatorPort } from '../domain/ports/ooxml-validator.port';
 import { PageRasterizerPort, type PageAnalysis } from '../domain/ports/page-rasterizer.port';
@@ -61,6 +61,7 @@ export class VerifyOfficeFileUseCase {
         private readonly spreadsheet: SpreadsheetPort,
         private readonly validator: OoxmlValidatorPort,
         private readonly installedFonts: InstalledFontsPort,
+        private readonly usedTypefaces: UsedTypefacesPort,
         /** Семейства фирменных шрифтов (display и body из brand.json). */
         private readonly brandFamilies: readonly string[],
         private readonly settings: VerifyOfficeFileSettings,
@@ -234,7 +235,7 @@ export class VerifyOfficeFileUseCase {
     private async brandFontIssues(data: Buffer, kind: OfficeFileKind): Promise<DocumentIssue[]> {
         const availability = await this.installedFonts.check(this.brandFamilies).catch(() => null);
         if (availability?.state !== 'missing') return [];
-        const used = await usedTypefaces(data, kind);
+        const used = await this.usedTypefaces.list({ file: data, kind });
         return availability.missingFamilies
             .filter((family) =>
                 used.some((face) => face === family || face.startsWith(`${family} `)),
@@ -285,39 +286,6 @@ export class VerifyOfficeFileUseCase {
             }),
             pageTexts,
         };
-    }
-}
-
-const TYPEFACE_PATTERNS: Record<OfficeFileKind, { files: RegExp; attr: RegExp }> = {
-    presentation: {
-        files: /^ppt\/.+\.xml$/,
-        attr: /<a:(?:latin|ea|cs)\b[^>]*\btypeface="([^"]+)"/g,
-    },
-    document: {
-        files: /^word\/.+\.xml$/,
-        attr: /<w:rFonts\b[^>]*?\bw:(?:ascii|hAnsi|cs|eastAsia)="([^"]+)"/g,
-    },
-    spreadsheet: {
-        files: /^xl\/styles\.xml$/,
-        attr: /<font\b[^>]*>[\s\S]*?<name\b[^>]*\bval="([^"]+)"/g,
-    },
-};
-
-/** Имена шрифтов, которые файл использует явно; архив не читается — пустой список. */
-async function usedTypefaces(data: Buffer, kind: OfficeFileKind): Promise<string[]> {
-    const pattern = TYPEFACE_PATTERNS[kind];
-    try {
-        const zip = await JSZip.loadAsync(data);
-        const names = new Set<string>();
-        for (const entry of zip.file(pattern.files)) {
-            const xml = await entry.async('string');
-            for (const match of xml.matchAll(pattern.attr)) {
-                names.add(match[1]);
-            }
-        }
-        return [...names];
-    } catch {
-        return [];
     }
 }
 

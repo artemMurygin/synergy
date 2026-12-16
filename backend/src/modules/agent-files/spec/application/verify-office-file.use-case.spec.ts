@@ -1,5 +1,4 @@
 import ExcelJS from 'exceljs';
-import JSZip from 'jszip';
 import { describe, expect, it } from 'vitest';
 import type { PinoLogger } from 'nestjs-pino';
 import { AgentRunContext } from '../../../../shared/agent-capability';
@@ -40,6 +39,7 @@ async function setup(
         maxPages?: number;
         maxRounds?: number;
         fonts?: FontAvailability;
+        typefaces?: string[];
     } = {},
 ) {
     const fileName = options.fileName ?? 'report.docx';
@@ -75,6 +75,7 @@ async function setup(
         new ExcelJsSpreadsheet(),
         validator,
         { check: () => Promise.resolve(options.fonts ?? FontAvailability.installed()) },
+        { list: () => Promise.resolve(options.typefaces ?? []) },
         ['Onest', 'Raleway'],
         {
             reviewMaxPages: options.maxPages ?? 12,
@@ -109,33 +110,6 @@ const visualIssue = DocumentIssue.of({
     location: null,
     description: 'обрезка',
 });
-
-async function docxWithFont(family: string): Promise<Buffer> {
-    const zip = new JSZip();
-    zip.file(
-        'word/document.xml',
-        `<w:document xmlns:w="w"><w:body><w:p><w:r><w:rPr><w:rFonts w:ascii="${family}" w:hAnsi="${family}"/></w:rPr><w:t>x</w:t></w:r></w:p></w:body></w:document>`,
-    );
-    return zip.generateAsync({ type: 'nodebuffer' });
-}
-
-async function pptxWithFont(family: string): Promise<Buffer> {
-    const zip = new JSZip();
-    zip.file(
-        'ppt/slides/slide1.xml',
-        `<p:sld xmlns:a="a" xmlns:p="p"><a:r><a:rPr><a:latin typeface="${family}"/></a:rPr><a:t>x</a:t></a:r></p:sld>`,
-    );
-    return zip.generateAsync({ type: 'nodebuffer' });
-}
-
-async function xlsxWithFont(family: string): Promise<Buffer> {
-    const zip = new JSZip();
-    zip.file(
-        'xl/styles.xml',
-        `<styleSheet><fonts count="1"><font><name val="${family}"/></font></fonts></styleSheet>`,
-    );
-    return zip.generateAsync({ type: 'nodebuffer' });
-}
 
 async function xlsxWithError(): Promise<Buffer> {
     const wb = new ExcelJS.Workbook();
@@ -468,13 +442,13 @@ describe('VerifyOfficeFileUseCase', () => {
             `фирменный шрифт ${family} не установлен на сервере, отрисовка неточна`;
 
         it.each([
-            ['docx', 'report.docx', docxWithFont],
-            ['pptx', 'deck.pptx', pptxWithFont],
-            ['xlsx', 'book.xlsx', xlsxWithFont],
-        ])('%s: при missing и использовании семейства добавляет дефект', async (_k, name, make) => {
+            ['docx', 'report.docx'],
+            ['pptx', 'deck.pptx'],
+            ['xlsx', 'book.xlsx'],
+        ])('%s: при missing и использовании семейства добавляет дефект', async (_k, name) => {
             const s = await setup({
                 fileName: name,
-                data: await make('Onest SemiBold'),
+                typefaces: ['Onest SemiBold'],
                 fonts: FontAvailability.missing(['Onest']),
             });
             s.rasterizer.setTexts(['a']);
@@ -487,7 +461,7 @@ describe('VerifyOfficeFileUseCase', () => {
 
         it('при missing, но без использования семейства файла дефекта нет', async () => {
             const s = await setup({
-                data: await docxWithFont('Arial'),
+                typefaces: ['Arial'],
                 fonts: FontAvailability.missing(['Onest']),
             });
             s.rasterizer.setTexts(['a']);
@@ -497,7 +471,7 @@ describe('VerifyOfficeFileUseCase', () => {
 
         it('при unknown дефекта нет', async () => {
             const s = await setup({
-                data: await docxWithFont('Onest'),
+                typefaces: ['Onest'],
                 fonts: FontAvailability.unknown(),
             });
             s.rasterizer.setTexts(['a']);
@@ -506,7 +480,7 @@ describe('VerifyOfficeFileUseCase', () => {
         });
 
         it('при installed дефекта нет', async () => {
-            const s = await setup({ data: await docxWithFont('Onest') });
+            const s = await setup({ typefaces: ['Onest'] });
             s.rasterizer.setTexts(['a']);
 
             expect(await s.useCase.execute(s.ctx, s.fileName)).not.toContain('фирменный шрифт');

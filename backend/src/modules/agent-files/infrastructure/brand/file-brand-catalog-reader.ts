@@ -1,6 +1,7 @@
 import { access, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { BrandCatalog } from '../../domain/brand/brand-catalog';
+import { type BrandCatalog } from '../../domain/brand/brand-catalog';
+import { parseBrandManifest } from './brand-manifest.schema';
 import { BrandCatalogInvalidError } from '../../domain/errors';
 import { BrandCatalogReaderPort } from '../../domain/ports/brand-catalog-reader.port';
 
@@ -29,7 +30,7 @@ export class FileBrandCatalogReader extends BrandCatalogReaderPort {
                 error instanceof Error ? error : undefined,
             );
         }
-        const catalog = BrandCatalog.of(this.brandRoot, raw);
+        const catalog = parseBrandManifest(this.brandRoot, raw);
         for (const [name, value] of Object.entries(catalog.assets)) {
             if (typeof value === 'string') await assertExists(value, `assets.${name}`);
         }

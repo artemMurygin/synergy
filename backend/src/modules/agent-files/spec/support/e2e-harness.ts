@@ -161,6 +161,7 @@ export function buildE2e(options: E2eOptions | number = {}) {
             new ExcelJsSpreadsheet(),
             opts.validator ?? new FakeOoxmlValidator(),
             { check: () => Promise.resolve(FontAvailability.unknown()) },
+            { list: () => Promise.resolve([]) },
             ['Onest', 'Raleway'],
             {
                 reviewMaxPages: 12,
