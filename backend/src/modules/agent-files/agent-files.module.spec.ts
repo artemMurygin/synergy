@@ -94,7 +94,9 @@ async function compile(env: Record<string, string>): Promise<TestingModule> {
         .useModule(FilesModuleStub)
         // Шрифтов бренда в репозитории нет (кладутся в образ): чтение каталога подменяем.
         .overrideProvider(BrandCatalogReaderPort)
-        .useValue({ read: () => Promise.resolve({}) })
+        .useValue({
+            read: () => Promise.resolve({ fonts: { display: 'Onest', body: 'Raleway' } }),
+        })
         .compile();
     return module;
 }

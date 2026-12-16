@@ -33,6 +33,11 @@ interface LayoutInfo {
     images: string[];
 }
 
+function must<T>(value: T | null | undefined): T {
+    if (value === null || value === undefined) throw new Error('unexpected empty value');
+    return value;
+}
+
 async function layoutsOf(
     pres: PptxGenJS,
 ): Promise<{ layouts: Map<string, LayoutInfo>; zip: JSZip }> {
@@ -48,21 +53,23 @@ async function layoutsOf(
     for (const file of Object.keys(zip.files).filter((f) =>
         /ppt\/slideLayouts\/slideLayout\d+\.xml$/.test(f),
     )) {
-        const xml = await zip.file(file)!.async('string');
-        const name = /<p:cSld name="([^"]*)"/.exec(xml)![1];
+        const xml = await must(zip.file(file)).async('string');
+        const name = must(/<p:cSld name="([^"]*)"/.exec(xml))[1];
         const images = [...xml.matchAll(/<p:cNvPr[^>]*descr="([^"]+)"/g)].map((m) =>
             basename(m[1]),
         );
         const layout = internal.slideLayouts.find((l) => l._name === name);
         const placeholders = (layout?._slideObjects ?? [])
             .filter((o) => o._type === 'placeholder')
-            .map((o) => o.options.placeholder as string);
+            .map((o) => must(o.options.placeholder));
         layouts.set(name, { name, placeholders, images });
     }
     return { layouts, zip };
 }
 
-async function build(format: 'slide' | 'a4') {
+async function build(
+    format: 'slide' | 'a4',
+): Promise<{ pres: PptxGenJS; layouts: Map<string, LayoutInfo>; zip: JSZip }> {
     const pres = new PptxGenJS();
     brand.setupPresentation(pres, format);
     return { pres, ...(await layoutsOf(pres)) };
@@ -77,23 +84,23 @@ describe('synergy-brand: setupPresentation и список мастеров', ()
 
     it('slide: 16:9, шрифты темы и только 11 своих мастеров', async () => {
         const { pres, layouts, zip } = await build('slide');
-        const presentation = await zip.file('ppt/presentation.xml')!.async('string');
-        const cx = Number(/<p:sldSz cx="(\d+)" cy="(\d+)"/.exec(presentation)![1]);
-        const cy = Number(/<p:sldSz cx="(\d+)" cy="(\d+)"/.exec(presentation)![2]);
+        const presentation = await must(zip.file('ppt/presentation.xml')).async('string');
+        const cx = Number(must(/<p:sldSz cx="(\d+)" cy="(\d+)"/.exec(presentation))[1]);
+        const cy = Number(must(/<p:sldSz cx="(\d+)" cy="(\d+)"/.exec(presentation))[2]);
         expect(cx / 914400).toBeCloseTo(13.333, 2);
         expect(cy / 914400).toBeCloseTo(7.5, 2);
         const names = [...layouts.keys()].filter((n) => n !== 'DEFAULT');
         expect(names.sort()).toEqual([...SLIDE_NAMES].sort());
         expect(pres).toBeDefined();
-        const theme = await zip.file('ppt/theme/theme1.xml')!.async('string');
+        const theme = await must(zip.file('ppt/theme/theme1.xml')).async('string');
         expect(theme).toMatch(/<a:majorFont>\s*<a:latin typeface="Onest"/);
         expect(theme).toMatch(/<a:minorFont>\s*<a:latin typeface="Raleway"/);
     });
 
     it('a4: лист 8,27 x 11,69 in и только 2 своих мастера', async () => {
         const { layouts, zip } = await build('a4');
-        const presentation = await zip.file('ppt/presentation.xml')!.async('string');
-        const m = /<p:sldSz cx="(\d+)" cy="(\d+)"/.exec(presentation)!;
+        const presentation = await must(zip.file('ppt/presentation.xml')).async('string');
+        const m = must(/<p:sldSz cx="(\d+)" cy="(\d+)"/.exec(presentation));
         expect(Number(m[1]) / 914400).toBeCloseTo(8.27, 2);
         expect(Number(m[2]) / 914400).toBeCloseTo(11.69, 2);
         expect([...layouts.keys()].filter((n) => n !== 'DEFAULT').sort()).toEqual(
@@ -155,7 +162,7 @@ describe('synergy-brand: состав мастеров', () => {
     it.each(Object.entries(expected))('%s: плейсхолдеры и картинки', async (name, want) => {
         const format = A4_NAMES.includes(name) ? 'a4' : 'slide';
         const { layouts } = await build(format);
-        const info = layouts.get(name)!;
+        const info = must(layouts.get(name));
         expect([...info.placeholders].sort()).toEqual([...want.placeholders].sort());
         expect([...info.images].sort()).toEqual([...want.images].sort());
     });

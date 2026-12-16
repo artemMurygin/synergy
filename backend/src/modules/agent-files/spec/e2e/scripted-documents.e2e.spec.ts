@@ -199,8 +199,11 @@ describe('сквозной сценарий при scriptExecution.enabled: fals
         const s = buildE2e({ scripts: false });
         expect('run_script' in s.filesTools).toBe(false);
         expect('run_script' in s.presentationTools).toBe(false);
-        expect(DocumentSkills.sourcesFor('files', false)).toEqual(['/files']);
-        expect(DocumentSkills.sourcesFor('presentations', false)).toEqual(['/presentations']);
+        expect(DocumentSkills.sourcesFor('files', false)).toEqual(['/files', '/brand']);
+        expect(DocumentSkills.sourcesFor('presentations', false)).toEqual([
+            '/presentations',
+            '/brand',
+        ]);
         for (const prompt of [
             buildFilesAgentPrompt({ visionEnabled: false, scriptEnabled: false }),
             buildPresentationsAgentPrompt({ scriptEnabled: false }),
