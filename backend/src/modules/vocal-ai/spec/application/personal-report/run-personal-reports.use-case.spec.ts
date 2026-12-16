@@ -2,6 +2,7 @@
 import type { PinoLogger } from 'nestjs-pino';
 import { describe, expect, it, vi } from 'vitest';
 import { ArgumentInvalidError } from '../../../../../shared/errors';
+import { PermanentDeliveryError } from '../../../../../shared/outbox/domain/delivery-errors';
 import { GroupChatTransientError } from '../../../../telegram/contracts/group-chat-messenger';
 import { BuildPersonalReportUseCase } from '../../../application/personal-report/build-personal-report.use-case';
 import { DeliverPersonalReportUseCase } from '../../../application/personal-report/deliver-personal-report.use-case';
@@ -227,14 +228,15 @@ describe('RunPersonalReportsUseCase', () => {
         ]);
     });
 
-    it('постоянная ошибка сохранения у одного отдела: failed, остальные обработаны', async () => {
+    it('сбой сохранения после отправленной части: PermanentDeliveryError пробрасывается, обход останавливается', async () => {
         const { useCase, repo } = setup();
         const original = repo.save.bind(repo);
         vi.spyOn(repo, 'save').mockImplementation(async (r) => {
             if (r.department.id === 'd1') throw new Error('db down');
             await original(r);
         });
-        const result = await useCase.execute({ formedAt: FORMED_AT, send: true });
-        expect(result.map((r) => r.outcome)).toEqual(['failed', 'sent', 'sent']);
+        await expect(useCase.execute({ formedAt: FORMED_AT, send: true })).rejects.toBeInstanceOf(
+            PermanentDeliveryError,
+        );
     });
 });

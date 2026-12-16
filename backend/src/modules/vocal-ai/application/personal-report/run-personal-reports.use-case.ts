@@ -1,7 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
 import { ArgumentInvalidError } from '../../../../shared/errors';
-import { PermanentDeliveryError } from '../../../../shared/outbox/domain/delivery-errors';
 import type { OrgDepartment } from '../../domain/analytics/org-snapshot';
 import { ClockPort } from '../../domain/ports/clock.port';
 import { ORG_STRUCTURE_PORT, type OrgStructurePort } from '../../domain/ports/org-structure.port';
@@ -133,24 +132,16 @@ export class RunPersonalReportsUseCase {
     private async send(departmentId: string, reportDate: string): Promise<PersonalRunResult> {
         let outcome: PersonalRunOutcome;
         let retryAfterMs: number | undefined;
-        try {
-            const result = await this.deliver.execute({
-                reportDate,
-                departmentId,
-                now: this.clock.now(),
-            });
-            if (typeof result === 'string') outcome = result;
-            else {
-                outcome = 'retry_later';
-                retryAfterMs = result.retryAfterMs;
-            }
-        } catch (error: unknown) {
-            if (!(error instanceof PermanentDeliveryError)) throw error;
-            outcome = 'failed';
-            this.logger.error(
-                { departmentId, date: reportDate, err: error },
-                'Personal report delivery failed permanently',
-            );
+        // PermanentDeliveryError не перехватываем: как в ежедневном отчёте, он останавливает задание.
+        const result = await this.deliver.execute({
+            reportDate,
+            departmentId,
+            now: this.clock.now(),
+        });
+        if (typeof result === 'string') outcome = result;
+        else {
+            outcome = 'retry_later';
+            retryAfterMs = result.retryAfterMs;
         }
         const status = (await this.reports.find(reportDate, departmentId))?.status ?? null;
         return retryAfterMs === undefined

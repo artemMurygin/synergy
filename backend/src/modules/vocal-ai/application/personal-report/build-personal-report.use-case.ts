@@ -292,7 +292,7 @@ export class BuildPersonalReportUseCase {
             });
             if (!(error instanceof MistakePhrasingNotConfiguredError)) {
                 this.logger.warn(
-                    { employeeKey: draft.key, err: error },
+                    { err: error },
                     'Mistake phrasing failed: criterion titles are used',
                 );
             }
