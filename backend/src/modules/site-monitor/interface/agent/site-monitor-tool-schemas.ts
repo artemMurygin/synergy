@@ -90,6 +90,18 @@ export const PageHistoryInput = z
 
 export const ReliabilityInput = z.object({ date }).strict();
 
+export const siteMonitorQuerySchema = z
+    .object({
+        sql: z
+            .string()
+            .min(10)
+            .max(8000)
+            .describe(
+                'Один запрос SELECT (или WITH ... SELECT) к представлениям sm_*, 10..8000 символов',
+            ),
+    })
+    .strict();
+
 export type ListDaysArgs = z.infer<typeof ListDaysInput>;
 export type SearchChangesArgs = z.infer<typeof SearchChangesInput>;
 
@@ -147,6 +159,7 @@ export const SITE_MONITOR_TOOL_JSON_SCHEMAS = {
     pages: jsonSchema(PagesInput),
     page_history: jsonSchema(PageHistoryInput),
     reliability: jsonSchema(ReliabilityInput),
+    query: jsonSchema(siteMonitorQuerySchema),
 } as const;
 
 export interface InvalidInput {

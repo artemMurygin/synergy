@@ -10,8 +10,9 @@ import type { GetRunOverviewUseCase } from '../../application/get-run-overview.u
 import type { ListAddedPagesUseCase } from '../../application/list-added-pages.use-case';
 import type { ListRemovedPagesUseCase } from '../../application/list-removed-pages.use-case';
 import type { ListRunsUseCase } from '../../application/list-runs.use-case';
+import type { RunAnalyticsQueryUseCase } from '../../application/run-analytics-query.use-case';
 import type { SearchChangesInPeriodUseCase } from '../../application/search-changes-in-period.use-case';
-import { CardNotFoundError, RunNotFoundError } from '../../domain/errors';
+import { AnalyticsQueryError, CardNotFoundError, RunNotFoundError } from '../../domain/errors';
 import { portalReportLink, type PortalReportTarget } from './portal-report-link';
 import {
     CARD_PRESENT_LEVELS,
@@ -34,6 +35,7 @@ import {
     PagesInput,
     ReliabilityInput,
     SearchChangesInput,
+    siteMonitorQuerySchema,
     SITE_MONITOR_TOOL_JSON_SCHEMAS,
     formatInputError,
     normalizeSitePage,
@@ -49,6 +51,7 @@ export interface SiteMonitorToolsDeps {
     readonly listRemovedPages: ListRemovedPagesUseCase;
     readonly getPageHistory: GetPageHistoryUseCase;
     readonly getReliability: GetReliabilityUseCase;
+    readonly runAnalyticsQuery: RunAnalyticsQueryUseCase;
     /** `SiteMonitorDigestSettings.portalUrl`; null — ссылок в ответах нет. */
     readonly portalUrl: string | null;
     /** `SiteMonitorSettings.agentResponseMaxChars`. */
@@ -63,6 +66,7 @@ export const SITE_MONITOR_TOOL_NAMES = [
     'site_monitor_pages',
     'site_monitor_page_history',
     'site_monitor_reliability',
+    'site_monitor_query',
 ] as const;
 
 const PAGE_HISTORY_HINT = 'Показаны последние события, более ранние не вошли: сузьте период.';
@@ -70,6 +74,9 @@ const PAGE_HISTORY_HINT = 'Показаны последние события, �
 const DEFAULT_PAGES_LIMIT = 30;
 const REPORT_DAYS_LIMIT = 100;
 const MS_PER_DAY = 86_400_000;
+
+const QUERY_HINT =
+    'Показана часть строк: добавь LIMIT, агрегацию или сузь период в запросе. rowCount — число строк до сокращения.';
 
 const HINT = 'Ответ усечён по размеру: сузьте период, раздел или текст.';
 
@@ -87,6 +94,7 @@ const DESCRIPTIONS = {
         'История одной страницы synergy.ru за период (до 92 дней): дата, событие (изменена, появилась, удалена), метка, описание, причина удаления. Вход: page (https://synergy.ru/media, synergy.ru/media или /media), from, to, limit (1..100, по умолчанию 100; показываются последние события). Ответ: items, reportDays (даты отчётов периода), unreliableDays (дни с замечаниями надёжности), при усечении truncated. Чужие домены не принимаются.',
     reliability:
         'Надёжность проверки дня: не скачанные страницы и страницы под сомнением с причинами, число отфильтрованных изменений. Вход: date (YYYY-MM-DD).',
+    query: 'Аналитический SQL-запрос к данным монитора synergy.ru за любой период: подсчёты, рейтинги, сравнения периодов, поиск по тексту изменений (было/стало) за период. Вход: sql — один запрос SELECT (или WITH ... SELECT) к представлениям sm_* из справочника (10..8000 символов). Ответ: columns, rows, rowCount, truncated (строк больше лимита или ответ сокращён по размеру). Ошибка запроса: статус query_error с текстом — исправь запрос и повтори. Для сводки дня, карточки со ссылкой и истории страницы бери другие инструменты.',
 } as const;
 
 type Json = Record<string, unknown>;
@@ -121,6 +129,9 @@ function explain(error: unknown, date: string | undefined): Json {
         return { status: 'report_not_found', ...(date === undefined ? {} : { date }) };
     }
     if (error instanceof CardNotFoundError) return { status: 'card_not_found' };
+    if (error instanceof AnalyticsQueryError) {
+        return { status: 'query_error', message: error.message };
+    }
     if (error instanceof ArgumentInvalidError) {
         return { status: 'invalid_input', message: error.message };
     }
@@ -396,6 +407,24 @@ export function createSiteMonitorTools(deps: SiteMonitorToolsDeps, ctx: AgentRun
         },
     );
 
+    const query = tool(
+        (raw: unknown) =>
+            run(raw, siteMonitorQuerySchema, QUERY_HINT, async (args) => {
+                const result = await deps.runAnalyticsQuery.execute({ userId, sql: args.sql });
+                return {
+                    columns: result.columns,
+                    rows: result.rows,
+                    rowCount: result.rowCount,
+                    truncated: result.truncated,
+                };
+            }),
+        {
+            name: 'site_monitor_query',
+            description: DESCRIPTIONS.query,
+            schema: SITE_MONITOR_TOOL_JSON_SCHEMAS.query,
+        },
+    );
+
     return {
         siteMonitorListDays: listDays,
         siteMonitorDaySummary: daySummary,
@@ -404,6 +433,7 @@ export function createSiteMonitorTools(deps: SiteMonitorToolsDeps, ctx: AgentRun
         siteMonitorPages: pages,
         siteMonitorPageHistory: pageHistory,
         siteMonitorReliability: reliability,
+        siteMonitorQuery: query,
     };
 }
 

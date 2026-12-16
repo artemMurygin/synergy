@@ -1,4 +1,5 @@
 /* eslint-disable @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-explicit-any -- tool answers are parsed JSON */
+import type { RunAnalyticsQueryUseCase } from '../../application/run-analytics-query.use-case';
 import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -133,6 +134,7 @@ describe.skipIf(adminUrl === undefined)('site-monitor agent tools on a real data
                 ),
                 listAddedPages: new ListAddedPagesUseCase(access, query),
                 listRemovedPages: new ListRemovedPagesUseCase(access, query),
+                runAnalyticsQuery: {} as RunAnalyticsQueryUseCase,
                 getPageHistory: new GetPageHistoryUseCase(access, query, settings),
                 getReliability: new GetReliabilityUseCase(access, query),
                 portalUrl: 'https://portal.test',

@@ -8,6 +8,7 @@ import { GetRunOverviewUseCase } from '../../application/get-run-overview.use-ca
 import { ListAddedPagesUseCase } from '../../application/list-added-pages.use-case';
 import { ListRemovedPagesUseCase } from '../../application/list-removed-pages.use-case';
 import { ListRunsUseCase } from '../../application/list-runs.use-case';
+import type { RunAnalyticsQueryUseCase } from '../../application/run-analytics-query.use-case';
 import { SiteMonitorReportQueryPort } from '../../application/ports/site-monitor-report-query.port';
 import { SearchChangesInPeriodUseCase } from '../../application/search-changes-in-period.use-case';
 import { NOW, testSettings } from '../../application/test-doubles';
@@ -247,6 +248,7 @@ function setup(
             listRemovedPages: new ListRemovedPagesUseCase(access, query),
             getPageHistory: new GetPageHistoryUseCase(access, query, testSettings),
             getReliability: new GetReliabilityUseCase(access, query),
+            runAnalyticsQuery: {} as RunAnalyticsQueryUseCase,
             portalUrl: options.portalUrl === undefined ? 'https://portal.test' : options.portalUrl,
             responseMaxChars: options.max ?? 12000,
         },
@@ -273,10 +275,10 @@ const CALLS: [keyof Tools, unknown][] = [
 ];
 
 describe('createSiteMonitorTools', () => {
-    it('exposes seven tools with the documented names', () => {
+    it('exposes eight tools with the documented names', () => {
         const { tools } = setup();
         expect(Object.values(tools).map((t) => t.name)).toEqual([...SITE_MONITOR_TOOL_NAMES]);
-        expect(SITE_MONITOR_TOOL_NAMES).toHaveLength(7);
+        expect(SITE_MONITOR_TOOL_NAMES).toHaveLength(8);
     });
 
     describe('access', () => {
