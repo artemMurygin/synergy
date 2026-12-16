@@ -5,7 +5,7 @@ import { SITE_MONITOR_SQL_REFERENCE } from '../../../interface/agent/site-monito
 
 const MIGRATION = join(
     __dirname,
-    '../../../../../../db/migrations/063_site_monitor_analytics_views.sql',
+    '../../../../../../db/migrations/064_site_monitor_analytics_views.sql',
 );
 
 /** Представления и их столбцы из миграции: псевдонимы `AS name` до верхнего FROM каждого CREATE VIEW. */
@@ -48,7 +48,7 @@ describe('SITE_MONITOR_SQL_REFERENCE', () => {
         ]);
     });
 
-    it('lists exactly the views and columns of migration 063', () => {
+    it('lists exactly the views and columns of migration 064', () => {
         const fromMigration = migrationViews();
         const fromReference = referenceViews();
         expect([...fromReference.keys()].sort()).toEqual([...fromMigration.keys()].sort());

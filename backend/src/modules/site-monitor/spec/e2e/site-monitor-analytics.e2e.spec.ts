@@ -25,7 +25,7 @@ import {
 import { SITE_MONITOR_CONFIG } from '../../site-monitor.config';
 
 // Сквозной сценарий аналитического запроса: три опубликованных дня, инструмент `site_monitor_query`
-// на реальной БД с представлениями sm_* (миграция 063). Без PROGRAMS_ETL_TEST_ADMIN_URL пропускается.
+// на реальной БД с представлениями sm_* (миграция 064). Без PROGRAMS_ETL_TEST_ADMIN_URL пропускается.
 const adminUrl = process.env.PROGRAMS_ETL_TEST_ADMIN_URL;
 const READER = 'reader-user';
 const OUTSIDER = 'outsider-user';

@@ -44,7 +44,7 @@ const VIEW_COLUMNS: Record<string, string[]> = {
     sm_unreliable: ['date', 'url', 'kind', 'reason'],
 };
 
-describe.skipIf(adminUrl === undefined)('063_site_monitor_analytics_views migration', () => {
+describe.skipIf(adminUrl === undefined)('064_site_monitor_analytics_views migration', () => {
     const dbName = `sm_views_${randomUUID().replace(/-/g, '').slice(0, 12)}`;
     let client: Client;
 

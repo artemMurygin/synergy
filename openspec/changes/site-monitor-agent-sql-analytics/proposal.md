@@ -23,7 +23,7 @@
 
 ## Impact
 
-- Backend, модуль `site-monitor`: миграция `063_site_monitor_analytics_views.sql` (представления `sm_*`), порт и адаптер выполнения запроса (`infrastructure/persistence`), проверка запроса парсером (`infrastructure`), use case аналитического запроса с проверкой права `site_monitor.read`, инструмент `site_monitor_query`, промпт и модель специалиста (`site-monitor-agent.capability.ts`, `site-monitor-read.module.ts`), настройки в `site-monitor.config.ts` (пределы строк, символов, таймаут, размер пула), README модуля.
+- Backend, модуль `site-monitor`: миграция `064_site_monitor_analytics_views.sql` (представления `sm_*`), порт и адаптер выполнения запроса (`infrastructure/persistence`), проверка запроса парсером (`infrastructure`), use case аналитического запроса с проверкой права `site_monitor.read`, инструмент `site_monitor_query`, промпт и модель специалиста (`site-monitor-agent.capability.ts`, `site-monitor-read.module.ts`), настройки в `site-monitor.config.ts` (пределы строк, символов, таймаут, размер пула), README модуля.
 - Зависимость: `libpg-query` (парсер PostgreSQL, WASM, без нативной сборки).
 - БД: только представления, таблицы не меняются; дополнительный пул на 1–2 соединения к той же базе.
 - Риск: без отдельной роли защита держится на парсере и белых списках; ошибка в них может открыть чтение других таблиц базы (принято пользователем до появления роли).

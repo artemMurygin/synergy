@@ -88,7 +88,7 @@ Change `site-monitor-agent`. Специалист `site-monitor` (`SiteMonitorAg
 
 Change `site-monitor-agent-sql-analytics`. Инструмент `site_monitor_query` (`interface/agent/site-monitor-tools.ts`, схема `siteMonitorQuerySchema`) выполняет один SQL-запрос агента по боевой БД от имени собеседника; право `site_monitor.read` проверяется на каждый вызов (`RunAnalyticsQueryUseCase`: доступ, затем `SqlQueryGuard`, затем `SiteMonitorAnalyticsQuery`). Справочник столбцов для агента — `interface/agent/site-monitor-sql-reference.ts` (тест сверяет имена с миграцией).
 
-Представления (миграция `db/migrations/063_site_monitor_analytics_views.sql`, схема `public`, только `status='published'`, без служебных id, связь по `(date, card_key)`):
+Представления (миграция `db/migrations/064_site_monitor_analytics_views.sql`, схема `public`, только `status='published'`, без служебных id, связь по `(date, card_key)`):
 
 | Представление                        | Содержимое                                                                                                                                            |
 | ------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -116,7 +116,7 @@ Change `site-monitor-agent-sql-analytics`. Инструмент `site_monitor_qu
 
 ```sql
 DROP VIEW sm_days, sm_cards, sm_card_pages, sm_blocks, sm_pages_added, sm_pages_removed, sm_unreliable;
-DELETE FROM schema_migrations WHERE name LIKE '063%';
+DELETE FROM schema_migrations WHERE name = '064_site_monitor_analytics_views.sql';
 ```
 
 (тот же текст - комментарий в начале файла миграции). Сквозной тест: `PROGRAMS_ETL_TEST_ADMIN_URL=... npx vitest run src/modules/site-monitor/spec/e2e/site-monitor-analytics.e2e.spec.ts`.

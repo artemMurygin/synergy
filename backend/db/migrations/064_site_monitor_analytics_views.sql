@@ -2,7 +2,7 @@
 -- Только опубликованные дни (status = 'published'), без служебных id и ключей снимков.
 -- Откат (ручной, вместе с предыдущей версией кода):
 --   DROP VIEW sm_days, sm_cards, sm_card_pages, sm_blocks, sm_pages_added, sm_pages_removed, sm_unreliable;
---   DELETE FROM schema_migrations WHERE name LIKE '063%';
+--   DELETE FROM schema_migrations WHERE name = '064_site_monitor_analytics_views.sql';
 
 CREATE VIEW sm_days AS
 SELECT r.run_date            AS date,

@@ -28,7 +28,7 @@
 
 ### D2. Представления `sm_*` в схеме `public`, только опубликованные дни
 
-Миграция `063_site_monitor_analytics_views.sql` создаёт обычные (не материализованные) представления. Каждое соединяет таблицу с `site_monitor_runs` и фильтрует `status = 'published'`, наружу отдаёт `date` (= `run_date`) и бизнес-поля, без `id`/`run_id`/`card_id` и ключей снимков; связь карточки с её страницами и блоками — по паре `(date, card_key)`.
+Миграция `064_site_monitor_analytics_views.sql` создаёт обычные (не материализованные) представления. Каждое соединяет таблицу с `site_monitor_runs` и фильтрует `status = 'published'`, наружу отдаёт `date` (= `run_date`) и бизнес-поля, без `id`/`run_id`/`card_id` и ключей снимков; связь карточки с её страницами и блоками — по паре `(date, card_key)`.
 
 | Представление | Источник | Поля |
 |---|---|---|
@@ -96,7 +96,7 @@ ROLLBACK;
 
 ## Migration Plan
 
-1. Миграция `063` создаёт представления при старте; таблицы не меняются.
+1. Миграция `064` создаёт представления при старте; таблицы не меняются.
 2. Деплой backend с новым инструментом, промптом и моделью; новый пул поднимается при старте `SiteMonitorReadModule`.
 3. Проверка на стенде: вопросы из реальной сессии (топ страниц за 10 дней, история страницы, прошлая неделя) и сравнение недель.
-4. Откат: вернуть предыдущий образ backend; представления можно оставить или удалить `DROP VIEW sm_days, sm_cards, sm_card_pages, sm_blocks, sm_pages_added, sm_pages_removed, sm_unreliable; DELETE FROM schema_migrations WHERE name LIKE '063%';`.
+4. Откат: вернуть предыдущий образ backend; представления можно оставить или удалить `DROP VIEW sm_days, sm_cards, sm_card_pages, sm_blocks, sm_pages_added, sm_pages_removed, sm_unreliable; DELETE FROM schema_migrations WHERE name = '064_site_monitor_analytics_views.sql';`.

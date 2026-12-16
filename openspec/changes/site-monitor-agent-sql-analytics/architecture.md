@@ -39,7 +39,7 @@ Backend, модуль `site-monitor`: аналитический SQL-запро�
 | `buildSiteMonitorAgentPrompt` (existing) — `interface/agent/site-monitor-agent.capability.ts` | interface | Новые правила ответа, выбор инструментов, вставка справочника |
 | `SiteMonitorReadModule` (existing) — `site-monitor-read.module.ts` | module | Провайдеры use case, guard, адаптера и пула; модель `claude-sonnet-5.5` |
 | `site-monitor.config.ts` (existing) | config | + блок `analytics` (D7) |
-| Миграция `063_site_monitor_analytics_views.sql` (new) — `backend/db/migrations/` | БД | Представления `sm_*` (D2) |
+| Миграция `064_site_monitor_analytics_views.sql` (new) — `backend/db/migrations/` | БД | Представления `sm_*` (D2) |
 
 ### Method Signatures (ключевые, по каждому сервису)
 | Service.Method | Params | Returns | Краткое описание |
