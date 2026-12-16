@@ -2,7 +2,6 @@
 import type { PinoLogger } from 'nestjs-pino';
 import { describe, expect, it, vi } from 'vitest';
 import { ArgumentInvalidError } from '../../../../../shared/errors';
-import { PermanentDeliveryError } from '../../../../../shared/outbox/domain/delivery-errors';
 import { GroupChatTransientError } from '../../../../telegram/contracts/group-chat-messenger';
 import { BuildPersonalReportUseCase } from '../../../application/personal-report/build-personal-report.use-case';
 import { DeliverPersonalReportUseCase } from '../../../application/personal-report/deliver-personal-report.use-case';
@@ -228,15 +227,38 @@ describe('RunPersonalReportsUseCase', () => {
         ]);
     });
 
-    it('сбой сохранения после отправленной части: PermanentDeliveryError пробрасывается, обход останавливается', async () => {
-        const { useCase, repo } = setup();
+    it('сбой сохранения после отправленной части: отдел failed, остальные отделы обрабатываются', async () => {
+        const { useCase, repo, messenger, logger } = setup();
         const original = repo.save.bind(repo);
         vi.spyOn(repo, 'save').mockImplementation(async (r) => {
-            if (r.department.id === 'd1') throw new Error('db down');
+            if (r.department.id === 'd1' && r.sentParts > 0) throw new Error('db down');
             await original(r);
         });
-        await expect(useCase.execute({ formedAt: FORMED_AT, send: true })).rejects.toBeInstanceOf(
-            PermanentDeliveryError,
+        const result = await useCase.execute({ formedAt: FORMED_AT, send: true });
+
+        expect(result).toEqual([
+            { departmentId: 'd1', outcome: 'failed', status: 'sending', permanentFailure: true },
+            { departmentId: 'd2', outcome: 'sent', status: 'sent' },
+            { departmentId: 'd3', outcome: 'sent', status: 'sent' },
+        ]);
+        expect(messenger.sent.map((m) => m.chatId)).toEqual([111n, 111n, 222n]);
+        expect(await repo.find(DATE, 'd3')).not.toBeNull();
+        expect(logger.error).toHaveBeenCalledWith(
+            expect.objectContaining({ departmentId: 'd1', date: DATE }),
+            expect.any(String),
         );
+    });
+
+    it('excludeDepartmentIds: отдел пропускается без поиска, расчёта и доставки', async () => {
+        const { useCase, messenger, repo } = setup();
+        const result = await useCase.execute({
+            formedAt: FORMED_AT,
+            send: true,
+            excludeDepartmentIds: ['d1'],
+        });
+
+        expect(result.map((r) => r.departmentId)).toEqual(['d2', 'd3']);
+        expect(await repo.find(DATE, 'd1')).toBeNull();
+        expect(messenger.sent.map((m) => m.chatId)).toEqual([111n, 222n]);
     });
 });

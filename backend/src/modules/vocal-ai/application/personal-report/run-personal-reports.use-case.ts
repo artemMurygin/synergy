@@ -1,6 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
 import { ArgumentInvalidError } from '../../../../shared/errors';
+import { PermanentDeliveryError } from '../../../../shared/outbox/domain/delivery-errors';
 import type { OrgDepartment } from '../../domain/analytics/org-snapshot';
 import { ClockPort } from '../../domain/ports/clock.port';
 import { ORG_STRUCTURE_PORT, type OrgStructurePort } from '../../domain/ports/org-structure.port';
@@ -18,6 +19,8 @@ export interface RunPersonalReportsInput {
     readonly send: boolean;
     /** Ограничить обход отделами белого списка; вне списка — ошибка запроса. */
     readonly departmentIds?: readonly string[];
+    /** Пропустить отделы (повтор задания после постоянного сбоя доставки, чтобы не переотправить часть). */
+    readonly excludeDepartmentIds?: readonly string[];
 }
 
 export type PersonalRunOutcome =
@@ -36,6 +39,8 @@ export interface PersonalRunResult {
     /** Статус записи после запуска; null — записи нет. */
     readonly status: QualityReportStatus | null;
     readonly retryAfterMs?: number;
+    /** Часть могла уйти в Telegram, но прогресс не сохранён: отдел не повторять в этом задании. */
+    readonly permanentFailure?: true;
 }
 
 /** Причина `skipped` у отчёта, сохранённого вручную без отправки. */
@@ -61,7 +66,10 @@ export class RunPersonalReportsUseCase {
         const whitelisted = snapshot.departments.filter(
             (d) => d.headUserId !== null && this.settings.recipientUserIds.has(d.headUserId),
         );
-        const departments = this.select(whitelisted, input.departmentIds);
+        const excluded = new Set(input.excludeDepartmentIds);
+        const departments = this.select(whitelisted, input.departmentIds).filter(
+            (d) => !excluded.has(d.id),
+        );
         const reportDate = ReportPeriod.forFormation(input.formedAt).reportDate;
 
         const results: PersonalRunResult[] = [];
@@ -130,22 +138,30 @@ export class RunPersonalReportsUseCase {
     }
 
     private async send(departmentId: string, reportDate: string): Promise<PersonalRunResult> {
-        let outcome: PersonalRunOutcome;
-        let retryAfterMs: number | undefined;
-        // PermanentDeliveryError не перехватываем: как в ежедневном отчёте, он останавливает задание.
-        const result = await this.deliver.execute({
-            reportDate,
-            departmentId,
-            now: this.clock.now(),
-        });
-        if (typeof result === 'string') outcome = result;
-        else {
-            outcome = 'retry_later';
-            retryAfterMs = result.retryAfterMs;
+        let result: Awaited<ReturnType<DeliverPersonalReportUseCase['execute']>>;
+        try {
+            result = await this.deliver.execute({
+                reportDate,
+                departmentId,
+                now: this.clock.now(),
+            });
+        } catch (error) {
+            if (!(error instanceof PermanentDeliveryError)) throw error;
+            // Сбой одного отдела не должен останавливать обход остальных (спека «Однократная доставка»).
+            this.logger.error(
+                { departmentId, date: reportDate, err: error },
+                'Personal report delivery failed permanently',
+            );
+            const status = (await this.reports.find(reportDate, departmentId))?.status ?? null;
+            return { departmentId, outcome: 'failed', status, permanentFailure: true };
         }
         const status = (await this.reports.find(reportDate, departmentId))?.status ?? null;
-        return retryAfterMs === undefined
-            ? { departmentId, outcome, status }
-            : { departmentId, outcome, status, retryAfterMs };
+        if (typeof result === 'string') return { departmentId, outcome: result, status };
+        return {
+            departmentId,
+            outcome: 'retry_later',
+            status,
+            retryAfterMs: result.retryAfterMs,
+        };
     }
 }

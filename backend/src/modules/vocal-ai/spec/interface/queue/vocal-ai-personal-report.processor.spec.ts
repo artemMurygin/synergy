@@ -154,6 +154,68 @@ describe('VocalAiPersonalReportProcessor', () => {
         expect(logger.error).toHaveBeenCalledTimes(1);
     });
 
+    it('постоянный сбой отдела без переносов: задание падает UnrecoverableError после обхода', async () => {
+        const { processor, job, moveToDelayed, logger } = setup(
+            vi.fn().mockResolvedValue([
+                {
+                    departmentId: 'd1',
+                    outcome: 'failed',
+                    status: 'sending',
+                    permanentFailure: true,
+                },
+                { departmentId: 'd2', outcome: 'sent', status: 'sent' },
+            ]),
+        );
+
+        await expect(processor.process(job, 'tok')).rejects.toBeInstanceOf(UnrecoverableError);
+        expect(moveToDelayed).not.toHaveBeenCalled();
+        expect(logger.error).toHaveBeenCalledWith(
+            expect.objectContaining({ failedDepartmentIds: ['d1'] }),
+            expect.any(String),
+        );
+    });
+
+    it('постоянный сбой и перенос: отдел запоминается и исключается из повтора', async () => {
+        const { processor, job, updateData } = setup(
+            vi.fn().mockResolvedValue([
+                {
+                    departmentId: 'd1',
+                    outcome: 'failed',
+                    status: 'sending',
+                    permanentFailure: true,
+                },
+                {
+                    departmentId: 'd3',
+                    outcome: 'retry_later',
+                    status: 'pending',
+                    retryAfterMs: 5000,
+                },
+            ]),
+            { data: { transientRetries: 1, failedDepartmentIds: ['d0'] } },
+        );
+
+        await expect(processor.process(job, 'tok')).rejects.toBeInstanceOf(DelayedError);
+        expect(updateData).toHaveBeenCalledWith({
+            transientRetries: 2,
+            failedDepartmentIds: ['d0', 'd1'],
+        });
+    });
+
+    it('повтор передаёт в обход ранее сбойные отделы как исключённые', async () => {
+        const execute = vi.fn().mockResolvedValue(sent);
+        const { processor, job } = setup(execute, {
+            data: { transientRetries: 1, failedDepartmentIds: ['d1'] },
+        });
+
+        await processor.process(job, 'tok');
+
+        expect(execute).toHaveBeenCalledWith({
+            formedAt: new Date(TIMESTAMP),
+            send: true,
+            excludeDepartmentIds: ['d1'],
+        });
+    });
+
     it('прочие ошибки пробрасывает как есть', async () => {
         const error = new Error('boom');
         const { processor, job } = setup(vi.fn().mockRejectedValue(error));

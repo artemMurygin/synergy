@@ -207,7 +207,13 @@ export class BuildPersonalReportUseCase {
         const useLlm = input.llm && this.settings.llm.enabled;
         if (useLlm) {
             await runLimited(withMistakes, this.settings.llm.concurrency, async (draft) => {
-                phrased.set(draft.key, await this.phrase(draft, debug));
+                phrased.set(
+                    draft.key,
+                    await this.phrase(draft, debug, {
+                        departmentId: input.departmentId,
+                        date: period.reportDate,
+                    }),
+                );
             });
         }
 
@@ -264,6 +270,7 @@ export class BuildPersonalReportUseCase {
     private async phrase(
         draft: Draft,
         debug: EmployeePhrasingDebug[],
+        logContext: { departmentId: string; date: string },
     ): Promise<{ source: PhrasingSource; texts: Map<string, string> }> {
         const items: PhrasingInputItem[] = draft.mistakes.map((m) => ({
             criterionId: m.metricId,
@@ -292,7 +299,7 @@ export class BuildPersonalReportUseCase {
             });
             if (!(error instanceof MistakePhrasingNotConfiguredError)) {
                 this.logger.warn(
-                    { err: error },
+                    { ...logContext, err: error },
                     'Mistake phrasing failed: criterion titles are used',
                 );
             }
