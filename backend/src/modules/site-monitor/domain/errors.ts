@@ -10,6 +10,7 @@ export const SiteMonitorErrorCode = {
     ShotNotFound: 'SITE_MONITOR_SHOT_NOT_FOUND',
     InvalidRunTransition: 'SITE_MONITOR_INVALID_RUN_TRANSITION',
     IngestDisabled: 'SITE_MONITOR_INGEST_DISABLED',
+    AnalyticsQuery: 'SITE_MONITOR_ANALYTICS_QUERY',
 } as const;
 
 /** Модель отчёта нарушает инварианты (повтор ключей, неизвестная метка, дата и т.п.). */
@@ -78,5 +79,19 @@ export class IngestDisabledError extends BaseError {
 
     constructor() {
         super('Site monitor ingest is disabled: SITE_MONITOR_INGEST_TOKEN is not set');
+    }
+}
+
+export type AnalyticsQueryErrorReason = 'rejected' | 'timeout' | 'invalid';
+
+/** Аналитический запрос отклонён или не выполнен; `message` — текст для агента. */
+export class AnalyticsQueryError extends BaseError {
+    readonly code = SiteMonitorErrorCode.AnalyticsQuery;
+
+    constructor(
+        readonly reason: AnalyticsQueryErrorReason,
+        message: string,
+    ) {
+        super(message);
     }
 }

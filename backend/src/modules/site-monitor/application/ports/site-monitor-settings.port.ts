@@ -1,3 +1,12 @@
+/** Ограничения аналитического запроса агента (`site_monitor_query`). */
+export interface SiteMonitorAnalyticsSettings {
+    readonly queryMaxRows: number;
+    readonly queryTimeoutMs: number;
+    readonly queryWorkMemMb: number;
+    readonly queryPoolSize: number;
+    readonly queryCellMaxChars: number;
+}
+
 /** Настройки модуля, выбранные по профилю в DI-фабрике (`SITE_MONITOR_CONFIG.forProfile`). */
 export abstract class SiteMonitorSettings {
     abstract readonly maxShotMb: number;
@@ -11,5 +20,6 @@ export abstract class SiteMonitorSettings {
     abstract readonly maxPeriodDays: number;
     abstract readonly purgeCron: string;
     abstract readonly agentResponseMaxChars: number;
+    abstract readonly analytics: SiteMonitorAnalyticsSettings;
     abstract readonly telegramChatId: bigint | null;
 }
