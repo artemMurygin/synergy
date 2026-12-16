@@ -7,6 +7,8 @@ const SPECIALIST_REQUIRED: Record<DocumentSpecialist, readonly string[]> = {
     presentations: ['presentations/presentation-design'],
 };
 
+const BRAND_SOURCE = '/brand';
+const BRAND_REQUIRED = 'brand/brand-style';
 const SCRIPTS_SOURCE = '/scripts';
 const SCRIPTS_REQUIRED = 'scripts/office-scripts';
 
@@ -22,9 +24,9 @@ export const DocumentSkills = {
     /** Файл критериев оценки оформления (не скилл). */
     RUBRIC_FILE: join(__dirname, 'skills', 'design-rubric.md'),
 
-    /** Источники скиллов специалиста; `/scripts` — только при включённом запуске скриптов. */
+    /** Источники скиллов специалиста; `/brand` — всегда; `/scripts` — только при включённом запуске скриптов. */
     sourcesFor(specialist: DocumentSpecialist, isScriptEnabled: boolean): string[] {
-        return [`/${specialist}`, ...(isScriptEnabled ? [SCRIPTS_SOURCE] : [])];
+        return [`/${specialist}`, BRAND_SOURCE, ...(isScriptEnabled ? [SCRIPTS_SOURCE] : [])];
     },
 
     /** Обязательные скиллы (`<источник>/<имя>`) для `assertSkillsPresent`. */
@@ -32,6 +34,7 @@ export const DocumentSkills = {
         return [
             ...SPECIALIST_REQUIRED.files,
             ...SPECIALIST_REQUIRED.presentations,
+            BRAND_REQUIRED,
             ...(isScriptEnabled ? [SCRIPTS_REQUIRED] : []),
         ];
     },
